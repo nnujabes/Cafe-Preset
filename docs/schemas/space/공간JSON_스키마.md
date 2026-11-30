@@ -1,6 +1,6 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.4** (`space_json_v1.4 (11.30)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.5** (`space_json_v1.5 (11.30)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
 - **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`cafepreset_id_integrated_v1.4.xlsx`, 팀 기준 문서 7종 1번)
@@ -19,6 +19,7 @@
 | --- | --- |
 | v1.0 (11.30) | 확정 |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
+| v1.5 (11.30) | VL에 주는 파일에 공간 JSON(`walls`·`openings`로 점 지도를 벽에 맞춤, 유리는 `openings`로 뺌) 추가, `transforms.json`은 매장마다 한 파일·키프레임 목록 |
 | v1.4 (11.30) | VL에 주는 `transforms.json`에 키프레임별 보이는 벽 ID `walls` 추가, 음향 참조 v3 |
 | v1.3 (11.30) | 전용면적을 선택 입력으로: 비어 있으면 `scale_method` `none` (복원 크기 그대로) |
 | v1.2 (11.30) | 가구 사양표 연결: 펜던트 높이 규칙, 러그·펜던트 겹침 허용, 테이블 크기 조절 0.8·1.2배만. A.X 요구사항 "공간" 줄, 카운터 위치 생략 (ID 명세 v1.4) |
@@ -62,7 +63,7 @@ docs/schemas/space/
 
 | 필드 | 만드는 곳 | 내용 |
 | --- | --- | --- |
-| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`, `scale_method`(area·wall_length·synthetic·none), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.4 (11.30)`) |
+| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`, `scale_method`(area·wall_length·synthetic·none), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.5 (11.30)`) |
 | `room` | 공간 | `polygon`(벽 안쪽, 시계 반대), `area_m2`, `ceiling_h`(노출 천장은 슬래브까지), `ceiling_h_conf`, `volume_m3`, `surfaces_area`{floor, ceiling, wall, glass}, `above` |
 | `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`, `conf` |
 | `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
@@ -185,7 +186,7 @@ docs/schemas/space/
 - 공간은 `quality.warnings`에 코드 6개만 넣음 (`glass_sparse`, `ceiling_uncertain`, `area_mismatch`, `occluded_wall`, `low_coverage`, `entrance_uncertain`)
 - 문구는 **통합 ID 명세 기준** (병수 작성·관리), 앱이 띄움. `entrance_uncertain`은 예/아니요 질문
 
-## 6. VL에 주는 파일 (실제 매장, 키프레임마다)
+## 6. VL에 주는 파일 (실제 매장)
 
 | 파일 | 내용 |
 | --- | --- |
@@ -193,7 +194,11 @@ docs/schemas/space/
 | `S03_0042_orig.jpg` | 원본 프레임 |
 | `S03_0042.npy` | 점 지도 (높이 × 너비 × 3, float16, 공간 JSON 좌표, 못 믿는 화소 `NaN`) |
 | `S03_0042_conf.npy` | 점 신뢰도 지도 |
-| `transforms.json` | `{"image","original","orig_width","orig_height","width","height","scale","crop_x","crop_y","walls"}`, `x_512 = x_원본 × scale − crop_x`. `walls` = 그 키프레임에 보이는 벽 ID 목록 (공간 JSON `walls[].id`, 예: `["wall_0","wall_2"]`). VL은 벽 재질을 이 ID로 `walls[].material`에 넣음 |
+| `transforms.json` | **매장마다 한 파일**, 키프레임 목록: `{"store_id":"S03","keyframes":[{"image","original","orig_width","orig_height","width","height","scale","crop_x","crop_y","walls"}, …]}`. `x_512 = x_원본 × scale − crop_x`. `walls` = 그 키프레임에 보이는 벽 ID 목록 (공간 JSON `walls[].id`, 예: `["wall_0","wall_2"]`) |
+| `S03_space.json` | VL 전 공간 JSON (구조만: `room`·`walls`·`openings`·`columns`·`objects`. `surfaces`·`walls[].material`은 `null`, `fixtures`는 빈 목록) |
+
+- 키프레임 파일(`.jpg`, `_orig.jpg`, `.npy`, `_conf.npy`)은 키프레임마다, `transforms.json`과 공간 JSON은 매장마다 1개
+- VL이 벽 재질을 정할 때: 점 지도 좌표를 공간 JSON `walls[].p1`·`p2` 선분에 맞춰 사진의 어느 부분이 어느 벽인지 찾고, `openings`(유리 전면·창, 유리 문)에 해당하는 부분은 빼고 나머지로 `walls[].material`을 정함
 
 ## 7. 검사 규칙 (`validate_space.py`)
 
