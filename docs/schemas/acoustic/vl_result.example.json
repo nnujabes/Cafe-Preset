@@ -1,0 +1,14 @@
+{
+  "surfaces": {"floor": "floor_decotile", "ceiling": "ceiling_exposed"},
+  "walls": [
+    {"id": "wall_0", "material": null},
+    {"id": "wall_1", "material": "wall_brick"},
+    {"id": "wall_2", "material": "wall_paint"},
+    {"id": "wall_3", "material": "wall_paint"}
+  ],
+  "fixtures": [
+    {"id": "detector_0", "type": "detector", "pos": [1.2, 4.0, 3.1], "conf": 0.8, "views": 4, "visible": 5},
+    {"id": "sprinkler_0", "type": "sprinkler", "pos": [3.1, 2.4, 3.1], "conf": 0.4, "views": 2, "visible": 5},
+    {"id": "exit_sign_0", "type": "exit_sign", "pos": [5.3, 9.8, 2.4], "conf": 1.0, "views": 3, "visible": 3}
+  ]
+}

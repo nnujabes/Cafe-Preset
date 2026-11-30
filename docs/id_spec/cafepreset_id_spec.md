@@ -1,0 +1,319 @@
+# 카페프리셋 통합 ID 명세 v1.4
+
+- 팀 기준 문서 7종 중 1번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
+- 기준 시트: 통합 ID 시트 v1.4 (`cafepreset_id_integrated_v1.4.xlsx`)
+- 참조 문서: `space_json_v1 (11.30)` (공간 스키마), `음향VL_schema v1 (11.30)` (음향 스키마, 값 목록 추가 예정), `점검 결과 형식 v0.1 (11.30)`
+- 이 문서가 정하는 것: 이름 목록, A.X 입출력, 사장님께 보이는 문구. 구조·기본값·범위는 각 스키마가 기준입니다 (K29).
+
+## 0. 원칙
+
+| 바뀌는 것 | 고치는 문서 |
+| --- | --- |
+| 이름, A.X 입출력, 문구 | 이 문서 |
+| 공간 JSON·배치 후보·실행 결과 구조·기본값 | `space_json_v1` |
+| 음향 기본값, 흡음률, 스피커 사양 | 음향 스키마 |
+| 모델별 크기·좌석 수·상판 | 가구 사양표 (공간) |
+| 점검 결과 JSON | 점검 결과 형식 |
+| 스타일별 기본값, mods 규칙 | 스타일 정의표 (12.05 초안 예정) |
+
+### 0.1 ID 작성 규칙
+
+1. 영어 소문자, 숫자, 밑줄(_)만 씁니다.
+2. 물체 하나는 종류 ID 뒤에 0부터 번호를 붙입니다. 예: `sofa_0`
+3. 가구 모델 ID는 종류 ID로 시작합니다. 예: `sofa_fabric_n`. 예외: 스피커 제품 모델(`dm5c` 등)
+4. 한 ID는 한 뜻으로만 씁니다. 필드가 다르면 같은 이름을 쓸 수 있고, 그 경우 아래에 명시합니다.
+   - `window`: 위치(`near`)·`zones[].id`는 "창가", 창 물체는 `openings[].type`. 구역 유형은 `window_area`
+   - `counter`: 위치(`near`)는 "카운터 앞", 고정 물체 종류(`type`)는 "카운터"
+   - `peak`: `purpose.peak`는 붐비는 시간대. 음향 손님 상태는 `occ_peak`
+
+## 1. 이름 목록
+
+### 1.1 가구·물체 종류 (14)
+
+| ID | 이름 | 좌석 수 (학습 데이터 기준) | 크기 조절 |
+| --- | --- | --- | --- |
+| `seat_single` | 1인 의자 | 1 | 불가 (not_resizable) |
+| `table_2` | 2인 테이블 | 2 | 가능 |
+| `table_4` | 4인 테이블 | 4 | 가능 |
+| `sofa` | 소파 | 2 | 불가 (not_resizable) |
+| `armchair` | 암체어 | 1 | 불가 (not_resizable) |
+| `bar_stool` | 바 스툴 | 1 | 불가 (not_resizable) |
+| `bar_table` | 바 테이블 | 0 | 가능 |
+| `plant` | 화분 | — | 가능 |
+| `shelf` | 선반 | — | 가능 |
+| `partition` | 가벽 | — | 가능 |
+| `rug` | 러그 | — | 가능 |
+| `curtain` | 커튼 | — | 가능 |
+| `pendant_light` | 펜던트 조명 | — | 불가 (not_resizable) |
+| `speaker` | 스피커 | — | 불가 (not_resizable) |
+
+- 좌석 수: `table_2`·`table_4`는 의자를 포함한 세트, `seat_single`은 따로 놓인 의자, `bar_table`은 0석(바 스툴을 따로 셈). 모델별 좌석 수는 가구 사양표가 기준이며, 학습 데이터와 같아야 합니다.
+- 인스턴스 번호와 고정 물체는 공간이 붙입니다.
+
+### 1.2 고정 물체 (명령 대상 아님)
+
+| ID | 이름 | A.X 물체 목록 | 명령이 오면 |
+| --- | --- | --- | --- |
+| `counter` | 카운터 | 넣음 | 거절 `fixed_object` |
+| `showcase` | 냉장 쇼케이스 | 넣음 | 거절 `fixed_object` |
+| `column` | 기둥 | 넣지 않음 (위치 "기둥 옆"으로만 씀) | 거절 `fixed_object` |
+
+### 1.3 가구 모델 ID (56)
+
+형식: `{종류}_{재질}_{스타일 글자}`. 스타일 글자 `n` 노르딕, `i` 인더스트리얼, `v` 빈티지.
+
+| 종류 | 접두어 | 노르딕 (n) | 인더스트리얼 (i) | 빈티지 (v) | 개수 |
+| --- | --- | --- | --- | --- | --- |
+| 1인 의자 | `seat_single_` | wood, fabric | metal, wood | bentwood, wood | 6 |
+| 암체어 | `armchair_` | fabric, wood | leather, metal | velvet, leather | 6 |
+| 소파 | `sofa_` | fabric, leather, linen | leather, fabric | velvet, leather, fabric | 8 |
+| 2인 테이블 | `table_2_` | oak, birch | steel, concrete | walnut, marble | 6 |
+| 4인 테이블 | `table_4_` | oak, birch | steel, concrete | walnut, marble | 6 |
+| 바 스툴 | `bar_stool_` | wood, fabric | metal, leather | wood, velvet | 6 |
+| 바 테이블 | `bar_table_` | oak, birch | steel, concrete | walnut, marble | 6 |
+| 선반 | `shelf_` | oak, birch | metal, wood | walnut, brass | 6 |
+| 펜던트 조명 | `pendant_light_` | glass, rattan | metal, glass | brass, glass | 6 |
+
+- 합계 56개. 1인 의자 접두어는 v1.4에서 `chair_` → `seat_single_`로 바뀌었습니다 (K12).
+- 재질 한국어 이름: `fabric` 패브릭, `leather` 가죽, `linen` 린넨, `velvet` 벨벳, `wood` 원목, `metal` 메탈, `bentwood` 벤트우드, `oak` 오크, `birch` 자작나무, `steel` 스틸, `concrete` 콘크리트, `walnut` 월넛, `marble` 대리석, `glass` 유리, `rattan` 라탄, `brass` 황동
+
+### 1.4 마감 재질 (15 + other)
+
+| 면 | ID와 이름 |
+| --- | --- |
+| 바닥 | `floor_tile` 타일, `floor_decotile` 데코타일, `floor_epoxy` 에폭시, `floor_wood` 나무, `floor_concrete` 콘크리트 |
+| 벽 | `wall_paint` 페인트, `wall_gypsum` 석고, `wall_brick` 벽돌, `wall_tile` 타일, `wall_glass` 유리, `wall_wood` 목재 |
+| 천장 | `ceiling_exposed` 노출, `ceiling_tex` 텍스, `ceiling_gypsum` 석고, `ceiling_wood` 목재 |
+
+- `other`: VL이 목록 밖 재질을 볼 때만 씀. A.X는 출력하지 않습니다.
+- 벽 일괄 변경(`set_material` 대상 `wall`)에는 `wall_glass`를 쓰지 않습니다 (실패 `material_not_allowed`).
+
+### 1.5 색 (12)
+
+`white` 화이트, `light_beige` 연베이지, `oak` 오크, `walnut` 월넛, `cement_gray` 시멘트 그레이, `black` 블랙, `sage_green` 세이지 그린, `olive` 올리브, `terracotta` 테라코타, `burgundy` 버건디, `mustard` 머스터드, `navy` 네이비
+
+- 바닥·벽·천장 색은 공간 JSON(후보 공통), 가구 색은 배치 후보 `furniture[].color`(후보마다 다름)에 저장됩니다 (K28).
+
+### 1.6 위치 (5)
+
+| ID | 이름 |
+| --- | --- |
+| `window` | 창가 |
+| `entrance` | 입구 |
+| `counter` | 카운터 앞 |
+| `inner` | 안쪽 |
+| `column_side` | 기둥 옆 |
+
+- 목록에 없는 곳(예: "쇼케이스 옆")은 가장 가까운 위치로 바꿉니다. 겹칠 때 순서는 `space_json_v1` 참조.
+
+### 1.7 구역 유형 (5)
+
+| ID | 이름 |
+| --- | --- |
+| `work` | 작업 구역 |
+| `window_area` | 창가 구역 |
+| `group` | 단체 구역 |
+| `quiet` | 조용한 구역 |
+| `takeout` | 테이크아웃 구역 |
+
+- `window` → `window_area`는 `area_types`, `set_zone_target.zone`, `seats[].area_type`에만 적용 (K13). 학습 데이터는 V1.3에서 바뀝니다.
+
+### 1.8 스타일과 분위기 조정
+
+- 스타일: `nordic` 노르딕, `industrial` 인더스트리얼, `vintage` 빈티지, `recommend` (스타일을 말하지 않음)
+- 분위기 조정 `mods` (7): `brighter` 밝게, `cozier` 아늑하게, `premium` 고급스럽게, `minimal` 깔끔하게, `natural` 자연스럽게, `quieter` 조용하게, `livelier` 활기차게
+- 스타일별 기본 모델·재질·색·조명과 `mods` 규칙은 스타일 정의표가 기준입니다.
+
+### 1.9 부착물과 스피커
+
+- 부착물 (6): `sprinkler` 스프링클러, `detector` 감지기, `extinguisher` 소화기, `exit_sign` 비상구 표지, `aircon` 에어컨, `vent` 환기구. A.X는 보지 않습니다.
+- 스피커: 물체 종류 `speaker`, 인스턴스 `speaker_{n}`(인식한 것과 새로 놓는 것 같은 ID). 제품 모델 `dm5c`, `dm8c`, `dm3se`, `dm5se`는 음향 스키마 참조.
+
+### 1.10 수정 명령 (11)
+
+| op | 이름 | 필드 |
+| --- | --- | --- |
+| `set_style` | 스타일 변경 | `value`(스타일 ID) 또는 `mods`(배열) |
+| `replace` | 모델 교체 | `target`, `with`(모델 ID) |
+| `set_seats` | 좌석 수 변경 | `delta`: 정수 또는 "+" / "-" |
+| `move` | 이동 | `target`, `dx`, `dy` (m) |
+| `set_color` | 색 변경 | `target`(floor·wall·ceiling 또는 물체 ID), `value`(색 ID) |
+| `add` | 추가 | `type`(종류 ID), `count`, `near`(위치 ID) |
+| `remove` | 치우기 | `target` |
+| `set_light` | 조명 변경 | `level`: brighter / dimmer / warmer / cooler |
+| `resize` | 크기 조절 | `target`, `scale` |
+| `set_material` | 재질 변경 | `target`(floor·wall·ceiling), `value`(재질 ID) |
+| `set_zone_target` | 구역 음악 크기 | `zone`(구역 유형 ID), `level`: quieter / louder |
+
+- C1이 11종 모두 처리합니다 (K30). 실행 결과 구조는 `space_json_v1` 참조.
+
+### 1.11 실패 사유 (14)
+
+| 코드 | 사장님께 보이는 문구 (`failed[].message`) |
+| --- | --- |
+| `aisle_too_narrow` | 지나다닐 길이 너무 좁아져서 놓지 않았어요. |
+| `entrance_blocked` | 입구 앞은 지나다닐 수 있게 비워 두었어요. |
+| `overlap_wall` | 벽에 닿아서 더 옮길 수 없어요. |
+| `overlap_object` | 다른 가구와 겹쳐서 옮기지 않았어요. |
+| `blocked_by_column` | 기둥이 있어서 그 자리에 둘 수 없어요. |
+| `no_space` | 놓을 빈자리가 없어요. |
+| `out_of_zone` | 말씀하신 곳에는 놓을 자리가 없어요. |
+| `fixed_object` | 카운터와 쇼케이스, 기둥은 옮기지 않아요. |
+| `not_resizable` | 이 물건은 크기를 바꿀 수 없어요. |
+| `material_not_allowed` | 벽 전체를 유리로 바꾸는 배치는 다루지 않아요. |
+| `same_model` | 이미 같은 모델이에요. |
+| `out_of_range` | (조명) 조명을 더 밝게 할 수 없어요. / 조명을 더 어둡게 할 수 없어요. / 조명을 더 따뜻한 색으로 바꿀 수 없어요. / 조명을 더 하얀 색으로 바꿀 수 없어요. (구역 음악) 그 구역 음악을 더 줄일 수 없어요. / 그 구역 음악을 더 키울 수 없어요. |
+| `no_zone_seats` | 그 구역에 자리가 없어서 바꾸지 않았어요. |
+| `no_speaker` | 매장에 스피커가 없어요. |
+
+- 좌석 증감이 모자라면 실패가 아니라 부분 성공: "자리가 부족해서 ○석만 늘렸어요."
+- 구역 음악 `out_of_range` 문구 2개는 LLM 제안이며 공간·음향 확인 전입니다.
+
+### 1.12 경고 코드 (6)
+
+| 코드 | 문구 (앱이 표시) |
+| --- | --- |
+| `glass_sparse` | 유리 부분이 잘 찍히지 않았어요. 유리 쪽을 한 번 더 촬영해 주세요. |
+| `ceiling_uncertain` | 천장 높이를 정확히 재지 못했어요. 천장이 보이게 다시 찍거나 높이를 입력해 주세요. |
+| `area_mismatch` | 복원한 면적이 입력하신 면적과 차이가 커요. 전용면적으로 입력하셨는지 확인해 주세요. |
+| `occluded_wall` | 가구에 가려 보이지 않는 벽이 있어요. 가려진 쪽을 더 찍어 주시면 정확해져요. |
+| `low_coverage` | 덜 찍힌 곳이 있어요. 표시된 부분을 조금 더 촬영해 주세요. |
+| `entrance_uncertain` | 출입구를 확실히 찾지 못했어요. 이 문이 출입구가 맞나요? |
+
+### 1.13 점검 항목 (8)
+
+| ID | 이름 | 근거 |
+| --- | --- | --- |
+| `toilet` | 화장실 설치 | [식품위생법 시행규칙 별표14] |
+| `kitchen_partition` | 조리장 구획 | [식품위생법 시행규칙 별표14] |
+| `water_supply` | 급수 시설 | [식품위생법 시행규칙 별표14] |
+| `business_report` | 영업 신고 | [식품위생법 제37조제4항] |
+| `building_use` | 건축물 용도 | [건축법 시행령 별표1] |
+| `parking` | 부설주차장 | [주차장법 시행령 별표1] |
+| `signage` | 간판 표시 | [옥외광고물법 제3조] |
+| `accessibility` | 장애인 편의시설 | [장애인등편의법 시행령 별표2] |
+
+- 화면에만 보이는 추가 항목 4개와 점검 결과 구조는 `점검 결과 형식 v0.1` 참조.
+
+### 1.14 요구사항 값
+
+- purpose.customer 주 손님: `office_worker` 직장인, `student` 학생, `local` 동네 주민, `tourist` 관광객, `family` 가족 손님
+- purpose.stay 머무는 방식: `long_work` 오래 앉아 작업, `takeout` 테이크아웃, `meeting` 미팅, `date` 데이트, `dessert` 디저트 즐기기
+- purpose.menu 메뉴 (배열): `coffee` 커피, `dessert` 디저트, `bakery` 베이커리, `brunch` 브런치, `alcohol` 주류
+- purpose.peak 붐비는 시간대 (배열): `morning` 아침, `lunch` 점심, `afternoon` 오후, `evening` 저녁
+- purpose.price 가격대: `low` 저가, `mid` 중가, `premium` 프리미엄
+- purpose.extras 추가 요소 (배열): `roasting` 로스팅, `photo_zone` 포토존, `large_table` 큰 테이블, `pet` 반려동물 동반
+- music_importance 음악 중요도: `low` 낮음, `mid` 보통, `high` 높음
+
+### 1.15 거절 종류
+
+- `demolish` 벽 철거, `extension` 증축, `compare` 다른 매장 비교, `permit` 허가 대행, `quote` 견적, `fixed_object` 고정 물체 이동 (V1.3에서 추가)
+- A.X 출력에는 종류가 아니라 `reason` 문장만 나옵니다 (3.3).
+
+## 2. A.X 입출력
+
+### 2.1 A.X 입력 (학습 데이터와 같은 모양)
+
+| 유형 | 입력 줄 | 만드는 곳 |
+| --- | --- | --- |
+| 요구사항 (`requirements`) | `공간: 전용 140㎡(폭 9m×깊이 15.5m), 천장 3.6m(노출), 전면 유리, 기둥 2개` | 공간 요약 함수 |
+| 수정·되묻기 (`modify`, `clarify`) | `현재: style=nordic, seats=27` | 앱 |
+| | `물체: counter_0(카운터), table_2_0(2인 테이블, 창가), sofa_0(소파, 안쪽), …` | 공간 물체 목록 함수 |
+| | `선택한 물체: table_2_4` 또는 `없음` | 앱 |
+| | `방향 기준: 입구에서 매장 안을 바라본 방향` (고정) | 앱 |
+| 점검 설명 (`explain`) | `확인 항목` / `상태` / `근거` / `매물` 네 줄 | 점검 (점검 결과 형식 v0.1) |
+| 후보 설명 (`explain_style`) | `후보` / `스타일` / `목적 적합도` / `근거` / `다른 후보` | 미정 (아래 4장) |
+
+- 물체 목록 설명: `model`이 정해진 물체만 재질 포함(예: `sofa_0(2인 패브릭 소파, 입구)`), 아니면 종류 이름만 (K05). 고정 물체·스피커 포함, 기둥 제외. 카운터는 위치 없이 `counter_0(카운터)`.
+- 매물 요약: `전용 N㎡, N층 | 지하 N층, 전면 유리 | 일반 벽면`. 벽면은 유리 전면 유무로 정합니다. 지하층에는 "전면 유리"를 쓰지 않습니다 (K27).
+- "현재"는 대화 첫 턴 시점의 스타일·좌석 수입니다. 대화 중 새로 추가한 물체는 앱이 실행 결과 `new_ids`를 다음 턴 물체 목록에 넣습니다.
+
+### 2.2 A.X 출력
+
+```json
+{"intent":"requirements","purpose":{"customer":null,"stay":"long_work","menu":["coffee"],"peak":["morning"],"price":"low","extras":[]},
+ "style":"recommend","mods":[],"seats":54,"roasting":null,"area_types":[],"music_importance":null,"budget_krw":null,"missing":["customer"]}
+```
+```json
+{"intent":"modify","ops":[{"op":"set_seats","delta":"-"},{"op":"set_material","target":"floor","value":"floor_wood"}]}
+```
+```json
+{"intent":"clarify","target":"sofa_0","field":"direction","question":"어느 방향으로 얼마나 옮길까요?","options":["안쪽으로","오른쪽으로","입구 쪽으로"]}
+```
+```json
+{"intent":"reject","reason":"다른 가게와 견주는 기능은 제공하지 않아요."}
+```
+
+- `clarify.field`: `customer`, `stay`, `price`, `style`, `mods`, `target`, `direction`, `value`
+- 점검 설명·후보 설명은 JSON이 아니라 존댓말 문장입니다.
+
+### 2.3 A.X가 내는 값의 규칙
+
+| 값 | 규칙 |
+| --- | --- |
+| `move.dx`, `move.dy` | m. "조금" 0.5, "많이" 1.5. 입구에서 안을 본 방향 기준, 오른쪽 +dx, 안쪽 +dy (공간 좌표와 같음, K14) |
+| `resize.scale` | 0.5 / 0.8 / 1.2 / 1.5 |
+| `set_seats.delta` | 정수 또는 "+" / "-". "+" / "-"는 2석 (병수 확정) |
+| `seats` | 1 이상 정수 또는 null |
+| `budget_krw` | 원 단위 정수 또는 null |
+| `set_light.level`, `set_zone_target.level` | 한 번에 한 단계 |
+| `add.count` | 1 이상 정수 |
+
+## 3. 문구
+
+### 3.1 금지 표현
+
+A.X 출력, 실패·경고·확인 문구 모두: 가능합니다, 불가능합니다, 허가됩니다, 문제없습니다, 위법입니다, 영업이 어렵습니다
+
+### 3.2 고정 문장
+
+| 쓰는 곳 | 문장 |
+| --- | --- |
+| 점검 설명 마지막 문장 | 이 결과는 허가 판단이 아닌 사전 점검이에요. |
+| 영업 신고 답 | 카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요. |
+| 부설주차장 안내 | 주차 기준은 지역 조례마다 달라질 수 있어요. |
+| 구역 음악 안내 (`notices[]`, 항상 표시) | 다른 자리 음악도 함께 작아져요. (키울 때 "커져요") |
+| 고정 물체 거절 | 카운터는 고정 설비라 옮기는 배치는 다루지 않아요. (쇼케이스·기둥도 같은 형식) |
+
+### 3.3 거절 문장 (`reject.reason`)
+
+- 벽 철거 (`demolish`): 벽 철거는 배치 시뮬레이션 범위 밖이라 여기서는 다룰 수 없어요. 구조가 걸린 부분은 건축사나 시공 업체, 건물 관리 주체에 확인해 보세요. / 벽을 허무는 공사는 이 서비스가 계산하는 범위가 아니에요. 시공 업체나 건축사에게 도면과 함께 문의해 주세요. / 구조 변경은 시뮬레이션 밖의 일이라 제가 판단하지 않아요. 건물 관리사무소나 건축사에 먼저 확인해 보세요.
+- 증축 (`extension`): 증축은 배치 시뮬레이션 범위 밖이에요. 면적을 늘리는 계획은 건축사나 관할 구청 건축 담당 부서에 확인해 보세요. / 공간을 넓히는 증축은 이 서비스가 다루지 않아요. 건축사 또는 시공 업체에 문의해 주세요. / 증축 계획은 여기서 계산할 수 없는 내용이에요. 관할 구청 건축과나 건축사에게 확인해 보세요.
+- 다른 매장 비교 (`compare`): 다른 가게와 견주는 기능은 제공하지 않아요.
+- 허가 대행 (`permit`): 인허가 신청을 대신 처리하는 일은 이 서비스 범위 밖이에요. 신고나 허가 절차는 관할 구청 위생과나 행정사에게 문의해 주세요. / 서류 접수나 신청 대행은 하지 않아요. 영업 신고 절차는 관할 구청 담당 부서에 확인해 보세요. / 허가 관련 대행은 여기서 다루지 않아요. 관할 구청이나 행정사 사무소에 문의해 주세요.
+- 견적 확정 (`quote`): 공사 견적을 확정하는 일은 이 서비스 범위 밖이에요. 정확한 금액은 시공 업체에 현장 확인을 받아 견적서로 받아 보세요. / 비용을 확정해 드리는 기능은 없어요. 시공 업체에 견적을 요청해서 비교해 보세요. / 견적 확정은 현장을 보고 업체가 내는 거라 여기서는 다루지 않아요. 시공 업체에 문의해 주세요.
+
+### 3.4 확인 질문
+
+- 기준: `conf` 0.5 미만 또는 `views` 3장 미만 (views = 인식된 사진 수, K01·K21). 출입구가 애매하면 `entrance_uncertain`.
+- 문구 형식 (앱 고정 문구, 병수 관리): "{위치}에 {이름}이(가) 있는 것 같은데, 맞나요?" 예: "천장에 감지기가 있는 것 같은데, 맞나요?"
+- A.X는 확인 질문을 만들지 않습니다 (2장 18번 A안).
+
+### 3.5 실행 결과 표시
+
+- 이번 버전은 A.X가 실행 결과를 설명하지 않습니다. 앱이 `failed[].message`와 `notices[]` 문장을 그대로 보여 줍니다 (K31).
+
+## 4. 정할 것 (v1.5 이후)
+
+| # | 내용 | 누가 |
+| --- | --- | --- |
+| 1 | 음향 행을 "음향 스키마 참조"로 정리 (해찬님 값 목록 추가 후) | 병수 |
+| 2 | 후보 설명(`explain_style`) 입력: "목적 적합도" 점수를 만드는 모듈 | 전체 |
+| 3 | 후보 설명 입력의 후보 이름 "A안"과 `candidate_id`(a/b/c) 연결. 학습 데이터에 "D안"이 있어 V1.3에서 A~C로 정리 | 병수·공간 |
+| 4 | 스타일 정의표: `set_style` 때 바닥·벽·천장 마감과 조명을 바꿀지 | 병수 |
+| 5 | 구역 음악 `out_of_range` 문구 확인 | 공간·음향 |
+| 6 | 요구사항 입력의 "공간" 줄 형식(`공간: 전용 N㎡(폭 Nm×깊이 Nm), 천장 Nm[(노출)], 전면 유리 \| 일반 벽면, 기둥 N개 \| 기둥 없음`)을 공간 요약 함수에 전달. 매물 요약(K27)과 같은 규칙 사용 | 병수 → 공간 |
+
+## 5. v1.4 이후 확정 (v1.5에 반영 예정)
+
+- 2장 14번: A.X에는 점검 상태 "확인됨" / "확인 필요" 두 값만 넘김. risk는 화면 강조에만 씀
+- 2장 15번: 점검 추가 항목 4개는 이번 버전 화면에만 표시
+- 2장 16번: 점검 설명 마지막 문장 유지
+
+## 6. 변경 이력
+
+| 버전 | 날짜 | 내용 |
+| --- | --- | --- |
+| v1.2 | 2026-11 | ID 명세 첫 공유 (모델 ID, 점검 항목, 영업 신고 고정 답) |
+| v1.3 초안 | 2026-11-30 | 세 영역 의견 통합, 2장 검토·결정 현황 |
+| v1.4 | 2026-11-30 | 통합 시트 v1.4 반영: 1인 의자 접두어 seat_single_, window_area, 고정 물체 거절, 실패 사유 14개, 경고 문구 6개, 점검 항목 ID 8개, 가구 색 위치, 담당(앱 정해찬, 건축물대장·좌석 증감·확인 질문 문구 병수), 시트·스키마 역할 분담 |

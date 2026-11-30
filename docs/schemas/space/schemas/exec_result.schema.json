@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exec_result.schema.json",
+  "title": "실행 결과 JSON v1 (C1 → A.X)",
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "failed"
+      ]
+    },
+    "candidate_id": {
+      "enum": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "new_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "applied": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "enum": [
+              "move",
+              "add",
+              "remove",
+              "resize",
+              "replace",
+              "set_style",
+              "set_color",
+              "set_material",
+              "set_light",
+              "set_seats",
+              "set_zone_target"
+            ]
+          },
+          "new_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "enum": [
+              "move",
+              "add",
+              "remove",
+              "resize",
+              "replace",
+              "set_style",
+              "set_color",
+              "set_material",
+              "set_light",
+              "set_seats",
+              "set_zone_target"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "aisle_too_narrow",
+              "entrance_blocked",
+              "overlap_wall",
+              "overlap_object",
+              "blocked_by_column",
+              "no_space",
+              "out_of_zone",
+              "fixed_object",
+              "not_resizable",
+              "material_not_allowed",
+              "same_model",
+              "out_of_range",
+              "no_zone_seats",
+              "no_speaker"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "reason",
+          "message"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "enum": [
+                    "move",
+                    "add",
+                    "remove",
+                    "resize",
+                    "replace",
+                    "set_style",
+                    "set_color",
+                    "set_material",
+                    "set_light",
+                    "set_seats",
+                    "set_zone_target"
+                  ]
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "effect": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "ops",
+          "effect"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "changed": {
+      "type": "object"
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "status",
+    "candidate_id",
+    "base_version",
+    "new_version",
+    "applied",
+    "failed",
+    "alternatives",
+    "changed",
+    "notices"
+  ],
+  "additionalProperties": false
+}

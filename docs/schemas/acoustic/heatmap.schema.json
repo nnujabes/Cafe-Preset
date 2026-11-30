@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "⑤ 히트맵 (음향 → 3D·도면, 화면)",
+  "description": "배치 후보마다 파일 1개. values[row][col] 칸의 중심 = origin + (col + 0.5, row + 0.5) × cell. 좌표는 공간 JSON과 같다(y = 0 이 주 출입구 벽). 값은 후보끼리 비교하는 용도이며 실측 검증을 하지 않았다. 2026-11-30 합의 반영.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["candidate_id", "base_version", "unit", "band", "height", "occupancy", "origin", "cell", "cols", "rows", "min", "max", "values"],
+  "properties": {
+    "candidate_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "배치 후보 JSON의 candidate_id 와 같음 (a, b, c)"},
+    "base_version": {"type": ["integer", "null"], "description": "배치 후보 JSON의 base_version 과 같은 값 (어느 공간 JSON 버전으로 계산했는지). 후보에 없으면 null"},
+    "unit": {"const": "dB"},
+    "band": {"const": "500-1000Hz", "description": "500Hz와 1kHz의 에너지 평균"},
+    "height": {"const": 1.2, "description": "귀 높이, m"},
+    "occupancy": {"enum": ["occ_empty", "occ_weekday", "occ_peak"], "description": "계산에 쓴 손님 상태"},
+    "origin": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "격자 왼쪽 아래 [x, y], m"},
+    "cell": {"const": 0.25, "description": "칸 크기, m"},
+    "cols": {"type": "integer", "minimum": 1},
+    "rows": {"type": "integer", "minimum": 1},
+    "min": {"type": "number", "description": "색 범위 최솟값. 함께 계산한 후보끼리 같음"},
+    "max": {"type": "number", "description": "색 범위 최댓값. 함께 계산한 후보끼리 같음"},
+    "values": {"type": "array", "description": "rows개의 배열, 각각 cols개. 방 밖과 기둥 안은 null", "items": {"type": "array", "items": {"type": ["number", "null"]}}}
+  }
+}

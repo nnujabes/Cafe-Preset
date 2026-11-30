@@ -1,0 +1,36 @@
+# 비밀
+.env
+*.key
+credentials*.json
+
+# 무거운 데이터 (공유 드라이브에)
+data/*
+!data/sample/
+members/*/data/
+*.mp4
+*.mov
+*.ply
+*.npy
+*.npz
+*.pcd
+*.blend
+*.blend1
+
+# 모델 가중치
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.gguf
+
+# 파이썬·도구
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

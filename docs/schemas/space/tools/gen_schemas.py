@@ -1,0 +1,145 @@
+"""JSON Schema 3개를 만든다. 값 목록은 통합 ID 명세 v1.2 기준 (바뀌면 여기만 고치고 다시 실행)."""
+import json, pathlib
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "schemas"
+
+# ---- 값 목록: 이름은 통합 ID 명세 v1.4, 스피커 모델은 음향VL_schema v2 기준 ----
+FURNITURE = ["seat_single", "table_2", "table_4", "sofa", "armchair", "bar_stool", "bar_table", "shelf",
+             "pendant_light", "plant", "partition", "rug", "curtain", "speaker"]
+FIXED = ["counter", "showcase"]
+FIXTURES = ["sprinkler", "detector", "extinguisher", "exit_sign", "aircon", "vent", "speaker"]
+FLOOR = ["floor_tile", "floor_decotile", "floor_epoxy", "floor_wood", "floor_concrete"]
+WALL = ["wall_paint", "wall_gypsum", "wall_brick", "wall_tile", "wall_glass", "wall_wood"]
+CEIL = ["ceiling_exposed", "ceiling_tex", "ceiling_gypsum", "ceiling_wood"]
+ZONES = ["window", "entrance", "counter", "inner", "column_side"]
+AREA_TYPES = ["work", "window_area", "group", "quiet", "takeout"]
+COLORS = ["white", "light_beige", "oak", "walnut", "cement_gray", "black", "sage_green", "olive",
+          "terracotta", "burgundy", "mustard", "navy"]
+STYLES = ["nordic", "industrial", "vintage"]
+WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain"]
+REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_object", "blocked_by_column", "no_space",
+           "out_of_zone", "fixed_object", "not_resizable", "material_not_allowed", "same_model", "out_of_range",
+           "no_zone_seats", "no_speaker"]
+SEAT_TYPES = ["table_2", "table_4", "seat_single", "sofa", "armchair", "bar_stool"]
+SPEAKER_MODELS = ["dm5c", "dm8c", "dm3se", "dm5se"]  # 기준: 음향VL_schema v2 (11.30). 바뀌면 음향 목록에 맞춤
+OPS = ["move", "add", "remove", "resize", "replace", "set_style", "set_color", "set_material", "set_light",
+       "set_seats", "set_zone_target"]
+
+def nul(s): return {"anyOf": [s, {"type": "null"}]}
+NUM = {"type": "number"}
+NONNEG = {"type": "number", "minimum": 0}
+POS = {"type": "number", "exclusiveMinimum": 0}
+CONF = {"type": "number", "minimum": 0, "maximum": 1}
+XY = {"type": "array", "items": NUM, "minItems": 2, "maxItems": 2}
+XYZ = {"type": "array", "items": NUM, "minItems": 3, "maxItems": 3}
+WD = {"type": "array", "items": POS, "minItems": 2, "maxItems": 2}
+WDH = {"type": "array", "items": POS, "minItems": 3, "maxItems": 3}
+POLY = {"type": "array", "items": XY, "minItems": 3}
+def obj(props, required=None, extra=False):
+    return {"type": "object", "properties": props, "required": required if required is not None else list(props),
+            "additionalProperties": extra}
+MODEL = {"type": "string", "pattern": "^[a-z0-9_]+_[niv]$"}
+STEP = {"type": "integer", "minimum": -2, "maximum": 2}
+
+space = {
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "space.schema.json", "title": "공간 JSON v1.3 (ID 명세 v1.4)",
+ **obj({
+  "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
+               "version": {"type": "integer", "minimum": 1},
+               "source": {"enum": ["video", "synthetic", "manual"]},
+               "recon": {"type": "string"},
+               "scale_method": {"enum": ["area", "wall_length", "synthetic", "none"]},  # none: v1.3, 전용면적 없음
+               "created": {"type": "string"},
+               "id_spec": {"type": "string"}, "schema": {"type": "string"}}),
+  "room": obj({"polygon": POLY, "area_m2": POS, "ceiling_h": POS, "ceiling_h_conf": CONF, "volume_m3": POS,
+               "surfaces_area": obj({k: NONNEG for k in ("floor", "ceiling", "wall", "glass")}),
+               "above": {"enum": ["residential", "commercial", "none", "unknown"]}}),
+  "walls": {"type": "array", "minItems": 3, "items": obj({
+      "id": {"type": "string", "pattern": "^wall_[0-9]+$"}, "p1": XY, "p2": XY, "h": POS, "thickness": POS,
+      "material": nul({"enum": WALL + ["other"]}),
+      "neighbor": nul({"enum": ["unit", "street", "corridor"]}), "conf": CONF})},
+  "openings": {"type": "array", "items": {
+      "type": "object", "additionalProperties": False,
+      "required": ["id", "type", "wall", "offset", "w", "h", "sill", "conf"],
+      "properties": {"id": {"type": "string", "pattern": "^(door|window|glass_front)_[0-9]+$"},
+                     "type": {"enum": ["door", "window", "glass_front"]}, "wall": {"type": "string", "pattern": "^wall_[0-9]+$"},
+                     "offset": NONNEG, "w": POS, "h": POS, "sill": NONNEG,
+                     "is_entrance": {"type": "boolean"}, "glazed": {"type": "boolean"}, "conf": CONF},
+      "if": {"properties": {"type": {"const": "door"}}}, "then": {"required": ["is_entrance", "glazed"]}}},
+  "columns": {"type": "array", "items": obj({"id": {"type": "string", "pattern": "^column_[0-9]+$"},
+                                             "center": XY, "size": WD, "h": POS, "conf": CONF})},
+  "objects": {"type": "array", "items": obj({
+      "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
+      "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "color": nul({"enum": COLORS}),
+      "top_size": nul(WD), "top_h": nul(POS), "conf": CONF},
+      required=["id", "type", "model", "center", "size", "rot_z", "color", "conf"])},
+  "surfaces": obj({"floor": nul({"enum": FLOOR + ["other"]}), "ceiling": nul({"enum": CEIL + ["other"]}),
+                   "floor_conf": nul(CONF), "ceiling_conf": nul(CONF),
+                   "floor_color": nul({"enum": COLORS}), "wall_color": nul({"enum": COLORS}),
+                   "ceiling_color": nul({"enum": COLORS})}),
+  "lighting": obj({"brightness": STEP, "warmth": STEP}),
+  "fixtures": {"type": "array", "items": obj({
+      "id": {"type": "string", "pattern": "^[a-z_]+_[0-9]+$"}, "type": {"enum": FIXTURES}, "pos": XYZ,
+      "views": {"type": "integer", "minimum": 0}, "visible": {"type": "integer", "minimum": 0}, "conf": nul(CONF)})},
+  "zones": {"type": "array", "items": obj({"id": {"enum": ZONES}, "polygon": POLY})},
+  "building": obj({"use": nul({"type": "string"}), "floor": nul({"type": "integer"}),
+                   "area_registered_m2": nul(POS), "violation": nul({"type": "boolean"})}),
+  # v1.1: 사장님 입력 (점검 결과 형식 v0.1). 선택 필드. unknown = 사장님이 모른다고 답함, null = 아직 안 받음
+  "user_input": obj({"toilet": nul({"enum": ["in_unit", "shared", "none", "unknown"]}),
+                     "kitchen_partition": nul({"enum": ["yes", "no", "planned", "unknown"]}),
+                     "water_supply": nul({"enum": ["public", "other", "unknown"]}),
+                     "entrance_step": nul({"enum": ["none", "yes", "unknown"]}),
+                     "district": nul({"type": "string", "minLength": 1})}),
+  "quality": obj({"area_check_ratio": nul(POS), "warnings": {"type": "array", "items": {"enum": WARNINGS}, "uniqueItems": True}}),
+ })
+}
+
+FURN_ITEM = obj({
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
+    "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "seats": {"type": "integer", "minimum": 0},
+    "color": nul({"enum": COLORS}), "top_size": nul(WD), "top_h": nul(POS)},
+    required=["id", "type", "model", "center", "size", "rot_z", "seats", "color"])
+space["required"].remove("user_input")  # v1.1 선택 필드
+candidate = {
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1 (ID 명세 v1.4)",
+ **obj({
+  "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
+  "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
+  "furniture": {"type": "array", "items": FURN_ITEM},
+  "seats": {"type": "array", "items": obj({
+      "id": {"type": "string", "pattern": "^s_[0-9]{2,}$"}, "pos": XY, "zone": {"enum": ZONES},
+      "area_type": nul({"enum": AREA_TYPES}), "furniture": {"type": "string"}, "seat_type": {"enum": SEAT_TYPES}})},
+  "speakers": {"type": "array", "items": obj({
+      "id": {"type": "string", "pattern": "^speaker_[0-9]+$"}, "model": {"enum": SPEAKER_MODELS},
+      "mount": {"enum": ["ceiling", "wall"]}, "pos": XYZ, "power_w": POS,
+      "gain_db": {"type": "number", "minimum": -12, "maximum": 6}})},
+  "changed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+  "removed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
+  "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
+ })
+}
+
+OPREF = obj({"op": {"enum": OPS}}, required=["op"], extra=True)
+result = {
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "exec_result.schema.json", "title": "실행 결과 JSON v1 (C1 → A.X)",
+ **obj({
+  "status": {"enum": ["ok", "partial", "failed"]}, "candidate_id": {"enum": ["a", "b", "c"]},
+  "base_version": {"type": "integer", "minimum": 1}, "new_version": {"type": "integer", "minimum": 1},
+  "applied": {"type": "array", "items": {**OPREF, "properties": {"op": {"enum": OPS},
+              "new_ids": {"type": "array", "items": {"type": "string"}}}}},
+  "failed": {"type": "array", "items": {**obj({"op": {"enum": OPS}, "reason": {"enum": REASONS},
+             "message": {"type": "string"}}, required=["op", "reason", "message"], extra=True)}},
+  "alternatives": {"type": "array", "items": obj({"ops": {"type": "array", "items": OPREF},
+                   "effect": {"type": "object"}})},
+  "changed": {"type": "object"},
+  "notices": {"type": "array", "items": {"type": "string"}},
+ }, required=["status", "candidate_id", "base_version", "new_version", "applied", "failed", "alternatives", "changed", "notices"])
+}
+
+OUT.mkdir(exist_ok=True)
+for name, sch in (("space.schema.json", space), ("candidate.schema.json", candidate), ("exec_result.schema.json", result)):
+    (OUT / name).write_text(json.dumps(sch, ensure_ascii=False, indent=2), encoding="utf-8")
+print("schemas written")

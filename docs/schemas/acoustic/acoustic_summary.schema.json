@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "⑥ 음향 요약 (음향 → 자연어, 화면)",
+  "description": "배치 후보마다 파일 1개. 2026-11-30 합의 이름을 반영한 초안. 예측값이며 실측 검증을 하지 않았다. 균일도 판정 방식과 이웃 소음 경고 기준은 정해지지 않았다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "candidate_id",
+    "base_version",
+    "rt60",
+    "rt60_limit",
+    "seat_count",
+    "warnings",
+    "notes"
+  ],
+  "properties": {
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "base_version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "배치 후보 JSON의 base_version 과 같은 값 (어느 공간 JSON 버전으로 계산했는지). 후보에 없으면 null"
+    },
+    "q_mode": {
+      "enum": [
+        "team",
+        "cone"
+      ],
+      "description": "스피커 지향성 계산 방식 (음향 내부, 팀 결정 전)"
+    },
+    "heatmap_occupancy": {
+      "enum": [
+        "occ_empty",
+        "occ_weekday",
+        "occ_peak"
+      ],
+      "description": "seats, wall_levels 계산에 쓴 손님 상태"
+    },
+    "rt60": {
+      "type": "object",
+      "description": "손님 상태별 울림 시간(초). 키는 occ_empty, occ_weekday, occ_peak",
+      "minProperties": 3,
+      "maxProperties": 3,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^occ_(empty|weekday|peak)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bands",
+            "mid"
+          ],
+          "properties": {
+            "bands": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "125Hz",
+                "250Hz",
+                "500Hz",
+                "1000Hz",
+                "2000Hz",
+                "4000Hz"
+              ],
+              "patternProperties": {
+                "^(125|250|500|1000|2000|4000)Hz$": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "mid": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "500Hz와 1kHz 평균. 화면과 설명에 쓰는 대표값"
+            }
+          }
+        }
+      }
+    },
+    "rt60_limit": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "이용 목적별 울림 시간 상한, 초"
+    },
+    "seat_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seats": {
+      "type": "object",
+      "description": "좌석 위치의 음압(균일도). 스피커나 좌석이 없으면 이 항목이 없음",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max",
+        "mean",
+        "std",
+        "spread"
+      ],
+      "properties": {
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "mean": {
+          "type": "number"
+        },
+        "std": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "description": "최대 − 최소, dB. 6dB 초과면 경고 (판정 방식 팀 결정 전)"
+        },
+        "direct_spread": {
+          "type": "number",
+          "minimum": 0,
+          "description": "참고값: 반사음을 뺀 좌석 간 차이. 경고에 쓰지 않음"
+        }
+      }
+    },
+    "wall_levels": {
+      "type": "object",
+      "description": "벽에서 0.5m 안의 평균 음압(dB, 추정). 이웃 소음 경고는 만들지 않음: 기준값과 벽 너머 공간 정보가 필요",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^wall_(0|[1-9][0-9]*)$": {
+          "type": "number"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "경고 문장. 지금은 울림 시간과 좌석 음압 차이만"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "기본값이나 가정을 쓴 항목"
+    }
+  }
+}

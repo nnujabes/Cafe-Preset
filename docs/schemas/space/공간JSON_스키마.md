@@ -1,0 +1,217 @@
+# 공간 JSON 스키마
+
+- 현재 버전: **v1.3** (`space_json_v1.3 (11.30)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+
+- 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
+- **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`cafepreset_id_integrated_v1.4.xlsx`, 팀 기준 문서 7종 1번)
+- 통합 ID 명세에서 이 문서를 참조할 때는 `space_json_v1 (11.30)`로 적음
+- 음향이 정하는 값(흡음 키, 스피커 모델, `power_w` 기본값, 구역 음악 한 단계 dB)은 **음향 스키마 `음향VL_schema v2 (11.30)`** 기준. 이 문서는 구조만 정함
+- 이름이 바뀌면 `tools/gen_schemas.py`의 값 목록만 고치고 다시 실행 (지금 값 목록 = 통합 ID 명세 v1.4)
+
+**버전 규칙**
+| 바뀌는 것 | 버전 | 할 일 |
+| --- | --- | --- |
+| 선택 필드 추가, 규칙 숫자 조정 (기존 JSON이 그대로 통과) | v1.1, v1.2 … | 팀에 알리고 `docs/interface.md` 변경 기록 |
+| 필드 이름·필수 구조·좌표 규칙 변경 (기존 JSON이 깨짐) | v2.0 | 미리 협의, 예시·검사 코드 같이 배포 |
+
+**변경 기록**
+| 버전 | 바뀐 점 |
+| --- | --- |
+| v1.0 (11.30) | 확정 |
+| v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
+| v1.3 (11.30) | 전용면적을 선택 입력으로: 비어 있으면 `scale_method` `none` (복원 크기 그대로) |
+| v1.2 (11.30) | 가구 사양표 연결: 펜던트 높이 규칙, 러그·펜던트 겹침 허용, 테이블 크기 조절 0.8·1.2배만. A.X 요구사항 "공간" 줄, 카운터 위치 생략 (ID 명세 v1.4) |
+
+## 0. 파일 구성
+
+```
+docs/schemas/space/
+├─ 공간JSON_스키마.md             이 문서
+├─ schemas/
+│  ├─ space.schema.json           공간 JSON 형식
+│  ├─ candidate.schema.json       배치 후보 JSON 형식
+│  └─ exec_result.schema.json     실행 결과 JSON 형식
+├─ examples/
+│  ├─ space_S03.json              공간 JSON 예시
+│  ├─ candidate_S03_a.json        배치 후보 a 예시
+│  └─ exec_result_S03_a.json      실행 결과 예시
+└─ tools/
+   ├─ gen_schemas.py              값 목록 → schemas/ 생성
+   └─ validate_space.py           형식 + 숫자·연결 규칙 검사
+```
+
+**검사**: `python tools/validate_space.py examples/space_S03.json examples/candidate_S03_a.json --result examples/exec_result_S03_a.json` → `통과`
+
+---
+
+## 1. 기본 규칙
+
+| 항목 | 규칙 |
+| --- | --- |
+| 단위 | m, 각도는 도(°). 도면 표기만 mm |
+| 원점·축 | **y = 0 = 주 출입구가 있는 벽**, 안쪽으로 +y. x는 입구에서 안을 볼 때 오른쪽 +. z는 바닥 0 → 위 |
+| 출입구 | 주 출입구(`is_entrance: true`)는 1개. 애매하면 `quality.warnings`에 `entrance_uncertain` |
+| 물체 ID | `{종류}_{번호}`, 종류별 0부터. 수정해도 유지, 새로 추가하면 다음 번호, 지운 번호는 다시 안 씀 |
+| 박스 | `center` `[x,y,z]`(z도 상자 중심, 바닥 높이 = z − h/2) + `size` `[w,d,h]` + `rot_z`(0이면 w가 x축 방향, 시계 반대 +). 예외: `pendant_light`는 천장에 매달림, 윗면 = `ceiling_h` − 0.6 → z = `ceiling_h` − 0.6 − h/2 |
+| 모름 | 키는 항상 두고 값만 `null` (빈 문자열·0 쓰지 않음) |
+| 신뢰도 | `conf` 0~1. 확인 질문 기준(`conf` 0.5 미만 또는 `views` 3장 미만)과 문구는 **통합 ID 명세 기준**, 앱이 띄움 |
+| 버전 | 공간 JSON이 바뀔 때마다 `meta.version` +1. 배치 후보·실행 결과는 `base_version`으로 가리킴 |
+
+## 2. 공간 JSON
+
+| 필드 | 만드는 곳 | 내용 |
+| --- | --- | --- |
+| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`, `scale_method`(area·wall_length·synthetic·none), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.3 (11.30)`) |
+| `room` | 공간 | `polygon`(벽 안쪽, 시계 반대), `area_m2`, `ceiling_h`(노출 천장은 슬래브까지), `ceiling_h_conf`, `volume_m3`, `surfaces_area`{floor, ceiling, wall, glass}, `above` |
+| `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`, `conf` |
+| `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
+| `columns[]` | 공간 | `id`, `center` `[x,y]`, `size` `[w,d]`, `h`, `conf` (회전 없음) |
+| `objects[]` | 공간 | 영상에서 인식한 가구·고정 물체: `id`, `type`, `model`, `center`, `size`, `rot_z`, `color`(인식 단계는 `null`), `conf`. 테이블은 `top_size`, `top_h` |
+| `surfaces` | VL → 공간 (색은 명령 결과) | `floor`, `ceiling`, `floor_conf`, `ceiling_conf`(VL: 그 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수), `floor_color`, `wall_color`, `ceiling_color`(인식 단계는 `null`, `set_color` 결과) |
+| `lighting` | 공간 (명령 결과) | `brightness`, `warmth` (−2 ~ +2, 기본 0). 후보 a·b·c 공통 |
+| `fixtures[]` | VL → 공간 | `id`, `type`(부착물 7종, 스피커 포함), `pos`, `views`(인식된 사진 수), `visible`(보인 사진 수), `conf`(= views ÷ visible, visible 0이면 `null`) |
+| `zones[]` | C1 | 위치 구역 `id`, `polygon`. 겹치면 `entrance` > `counter` > `column_side` > `window` > `inner`. 같은 `id`가 여러 번 나올 수 있음 (기둥마다 `column_side`) |
+| `building` | 건축물대장 값 (병수). 이번 버전은 사장님 입력 | `use`, `floor`(지하는 음수), `area_registered_m2`, `violation`. 모르면 `null` → 점검은 "확인 필요" |
+| `user_input` (v1.1, 선택) | 사장님 입력 (앱 입력 화면, 해찬) | `toilet`(in_unit·shared·none·unknown), `kitchen_partition`(yes·no·planned·unknown), `water_supply`(public·other·unknown), `entrance_step`(none·yes·unknown), `district`(시·군·구 문자열). `unknown` = 모른다고 답함, `null` = 아직 안 받음. 없으면 필드째 빠져도 됨 |
+| `quality` | 공간 | `area_check_ratio`(크기 보정 전 복원 면적 ÷ 입력 전용면적, 0.7~1.3 밖이면 `area_mismatch`. 전용면적이 없으면 `null`), `warnings` |
+
+**위치 구역 계산 기준** (숫자는 C1 개발 때 조정 가능, 구조는 그대로)
+| 구역 | 범위 |
+| --- | --- |
+| `window` | 유리 전면이 있는 벽에서 안쪽 1.8m (유리 전면이 없으면 창이 있는 벽에서 1.2m) |
+| `entrance` | 주 출입구 문 폭 + 양옆 0.3m, 문에서 안쪽 1.5m |
+| `counter` | 카운터 앞면에서 1.0m |
+| `column_side` | 기둥 둘레 0.6m (기둥마다 하나, 기둥이 없으면 없음) |
+| `inner` | 방 전체 윤곽 (우선순위가 가장 낮아 다른 구역에 들지 않는 곳) |
+
+**넓이 규칙**
+- `surfaces_area.glass` = 유리 전면 + 창 (유리문은 유리 전면 안이면 포함)
+- `surfaces_area.wall` = 벽 전체 − 유리 − 나무문 (`glazed: false`)
+- `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2`
+- 전용면적은 선택 입력. 비어 있으면 `scale_method` = `none`: 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
+
+**인식 결과 → 종류 ID 변환** (값은 샘플로 확인 예정)
+| 인식 | 종류 | 규칙 |
+| --- | --- | --- |
+| table | `bar_table` / `table_2` / `table_4` | 높이 0.9m 이상 → `bar_table`, 아니면 폭 0.9m 미만 → `table_2`, 이상 → `table_4` |
+| chair | `armchair` / `bar_stool` / 세트 / `seat_single` | 폭 0.65m 이상 → `armchair` / 상판 0.9m 이상 가구에서 0.8m 안 → `bar_stool` / `table_2`·`table_4` 가장자리 0.6m 안 → 테이블 세트에 합침 / 나머지 → `seat_single` |
+| storage | `shelf` | 그대로 |
+| sofa, counter, showcase | 같음 | |
+
+- `model`은 사장님이 고르거나 C1 배치로 정해진 경우만 채우고, 인식한 가구는 `null` (각 모듈이 종류별 기본값)
+
+## 3. 배치 후보 JSON (C1 → 음향·3D·도면·A.X)
+
+| 필드 | 내용 |
+| --- | --- |
+| `candidate_id` | `a` / `b` / `c` |
+| `store_id`, `base_version` | 어느 공간 JSON 버전에서 만든 후보인지 |
+| `style` | 스타일 ID |
+| `furniture[]` | 그 후보의 **전체 가구** (고정 물체·그대로 둔 기존 가구 포함, 기둥·스피커 제외): `id`, `type`, `model`, `center`, `size`, `rot_z`, `seats`, `color`. 테이블은 `top_size`, `top_h` |
+| `seats[]` | 손님 한 자리: `id`(`s_01`…), `pos` `[x,y]`, `zone`, `area_type`, `furniture`, `seat_type` |
+| `speakers[]` | `id`(`speaker_{n}`), `model`, `mount`(ceiling·wall), `pos`, `power_w`(기본값은 **음향 스키마** 기준), `gain_db`(기본 0, 구역 음악 크기 누적, 한 단계 크기는 음향 스키마 기준(지금 3dB), C1 허용 범위 −12 ~ +6) |
+| `changed_objects`, `removed_objects` | 바뀐 물체, 지운 물체 ID (지운 기존 스피커 `speaker_{n}` 포함) |
+| `metrics` | `seats`, `min_aisle_m` |
+
+**색 저장 위치**: 바닥·벽·천장 색과 조명은 공간 JSON(후보 공통), **가구 색은 배치 후보 `furniture[].color`**(후보마다 다름). `set_color`의 `target`이 `floor`·`wall`·`ceiling`이면 공간 JSON, 물체 ID면 그 후보의 가구
+
+**좌석 수** (`furniture[].seats`, 기준은 **가구 사양표**, 지금 값은 A.X 학습 데이터와 같음): `table_2` 2, `table_4` 4 (의자 포함 세트), `seat_single`·`bar_stool`·`armchair` 1, `sofa` 2, 나머지 0
+
+**상판**: `table_2`·`table_4`는 박스에 의자 포함 → `top_size`·`top_h` 따로. `null`이면 기본값 0.7×0.7m / 1.2×0.8m, `top_h` 0.72m. `bar_table`은 `null`이면 박스 w·d·h
+
+**크기·좌석·모양**: 종류별 기본 크기, 좌석 수, 3D 모양은 가구 사양표(7종 3번)가 기준
+
+**겹침**: `rug`(바닥에 깔림)와 `pendant_light`(천장에 매달림)는 다른 가구와 겹쳐도 됨. 나머지 가구끼리·기둥과는 겹치지 않음
+
+**스피커**: 기존 스피커(`fixtures`의 `speaker_{n}`)를 쓰면 같은 ID로 옮김. 높이는 천장형 = 노출 천장이면 `ceiling_h − 0.3`, 아니면 `ceiling_h` / 벽걸이 = 2.5m(천장고 − 0.3 이하). 기본 모델 천장 `dm5c`, 벽 `dm3se` (스피커 모델 목록·기본값은 음향 스키마 기준)
+
+## 4. 실행 결과 JSON (C1 → A.X)
+
+| 필드 | 내용 |
+| --- | --- |
+| `status` | `ok` / `partial` / `failed` |
+| `candidate_id`, `base_version`, `new_version` | |
+| `applied[]` | 된 명령 (`add`면 `new_ids`) |
+| `failed[]` | 안 된 명령: `op`, `reason`(실패 사유 14종), `message`(통합 ID 명세 값규칙의 그 사유 문구를 그대로 넣음) |
+| `alternatives[]` | `ops`, `effect` |
+| `changed` | 바뀐 값 `[전, 후]` (예: `seats`, `min_aisle_m`) |
+| `notices[]` | 실패가 아닌 안내. 문구는 통합 ID 명세 값규칙 기준 (예: `set_zone_target` 때 "다른 자리 음악도 함께 작아져요.") |
+
+**C1이 실행하는 명령 (11종 모두)**
+| op | 바뀌는 곳 | 규칙 |
+| --- | --- | --- |
+| `move`, `add`, `remove`, `replace` | 그 후보 `furniture` | 위치·겹침·좌석 수 규칙, 실패 사유 |
+| `resize` | 그 후보 `furniture` | w·d에만 배율, h 그대로. `table_2`·`table_4`는 0.8·1.2배만 (상판도 같은 배율, 좌석 수 그대로), 0.5·1.5배는 `out_of_range`. 목록 밖 종류는 `not_resizable` |
+| `set_style` (`value` 또는 `mods`) | 그 후보 `style`, 가구 `model`·`color` | 스타일 정의표(C4)의 기본 모델·색으로 바꿈. 사장님이 바꾼 값 유지 여부는 정의표 규칙을 따름 |
+| `set_seats` (정수 또는 `"+"`·`"-"`, 기본 2석) | 그 후보 `furniture`·`seats` | 늘릴 때는 빈자리에 `table_2` 세트·`seat_single` 추가, 줄일 때는 안쪽부터 제거. 모자라면 부분 성공 |
+| `set_color` | 공간 JSON 또는 그 후보 가구 | 위 "색 저장 위치" |
+| `set_material`, `set_light` | 공간 JSON (버전 +1, 후보 `base_version`도 +1) | `wall`은 유리를 뺀 모든 벽, `wall_glass` 제외 |
+| `set_zone_target` | 그 후보 `speakers[].gain_db` | 아래 |
+
+- 어느 후보에 적용할지는 **앱이 지금 보고 있는 `candidate_id`를 C1에 넘김** (A.X 출력은 그대로)
+- 이번 버전은 A.X가 실행 결과를 설명하지 않음. **앱이 `failed[].message`와 `notices[]`를 그대로 화면에 띄움**
+- `set_zone_target`: C1이 구역 좌석 중심에서 가장 가까운 스피커 1대를 골라 배치 후보 `speakers[].gain_db`에 ±3을 더함 (음향은 `power_w × 10^(gain_db/10)`로 계산). 좌석이 없으면 `no_zone_seats`, 매장에 스피커가 하나도 없으면 `no_speaker`, −12 ~ +6을 넘으면 `out_of_range`. `applied`에 `speaker_id`, `gain_db` `[전, 후]`
+- **문구는 이 문서에 적지 않음.** C1은 `reason` 코드를 정하고, `message`·`notices` 문장은 통합 ID 명세(나중에는 `cafepreset_id_spec.json`)에서 읽어 넣음
+- A.X 입출력 값(이동 조금 0.5m·많이 1.5m, 배율 0.5·0.8·1.2·1.5, 좌석 증감 기본 2석)도 통합 ID 명세 기준
+
+## 5. A.X에 넘기는 문장 (공간이 만드는 함수)
+
+**물체 목록**: `id(설명, 위치)`를 쉼표로
+- 설명 = `model`이 있으면 모델 한국어 이름(재질 포함), 없으면 종류 이름만 (예: `sofa_0(소파, 안쪽)`)
+- 위치 = 구역 우선순위로 정한 위치 하나
+- 고정 물체(`counter_0`, `showcase_0`)와 스피커 포함, 기둥은 제외
+- 카운터는 위치 없이 씀: `counter_0(카운터)`
+- 직전 실행 결과의 `new_ids`(대화 중 새로 추가한 물체)도 다음 턴 목록에 넣음
+
+**매물 정보 요약**: "전용 N㎡, N층, 일반 벽면"
+- 면적: `building.area_registered_m2` 반올림, `null`이면 `room.area_m2`
+- 층: "N층" / "지하 N층", `floor`가 `null`이면 뺌
+- 벽면: `glass_front`가 있으면 "전면 유리", 없으면 "일반 벽면". 지하층은 "전면 유리"를 쓰지 않음
+
+**요구사항 "공간" 줄** (ID 명세 v1.4 2.1): `공간: 전용 N㎡(폭 Nm×깊이 Nm), 천장 Nm[(노출)], 전면 유리 | 일반 벽면, 기둥 N개 | 기둥 없음`
+- 예: `공간: 전용 83㎡(폭 7.2m×깊이 11.5m), 천장 3.3m(노출), 전면 유리, 기둥 1개`
+- 면적·벽면: 매물 정보 요약과 같은 규칙
+- 폭·깊이 = `room.polygon`의 x 범위·y 범위, 천장 = `room.ceiling_h`. 소수 1자리, `.0`은 뺌
+- `(노출)` = `surfaces.ceiling`이 `ceiling_exposed`일 때만
+- 기둥 = `columns` 개수, 0이면 "기둥 없음"
+
+## 5-1. C1이 받는 요구사항 JSON 값 (LLM 정의)
+
+`seats`, `style`, `mods`(스타일 정의표 규칙에 사용), `area_types`, `purpose.*`, `budget_krw`, `music_importance`, `roasting`(true면 로스팅 공간 확보), `missing`(C1은 읽지 않음, A.X 되묻기용)
+
+## 5-2. 경고 코드 문구
+
+- 공간은 `quality.warnings`에 코드 6개만 넣음 (`glass_sparse`, `ceiling_uncertain`, `area_mismatch`, `occluded_wall`, `low_coverage`, `entrance_uncertain`)
+- 문구는 **통합 ID 명세 기준** (병수 작성·관리), 앱이 띄움. `entrance_uncertain`은 예/아니요 질문
+
+## 6. VL에 주는 파일 (실제 매장, 키프레임마다)
+
+| 파일 | 내용 |
+| --- | --- |
+| `S03_0042.jpg` | MASt3R-SLAM 키프레임 사진 (512) |
+| `S03_0042_orig.jpg` | 원본 프레임 |
+| `S03_0042.npy` | 점 지도 (높이 × 너비 × 3, float16, 공간 JSON 좌표, 못 믿는 화소 `NaN`) |
+| `S03_0042_conf.npy` | 점 신뢰도 지도 |
+| `transforms.json` | `{"image","original","orig_width","orig_height","width","height","scale","crop_x","crop_y"}`, `x_512 = x_원본 × scale − crop_x` |
+
+## 7. 검사 규칙 (`validate_space.py`)
+
+| 종류 | 검사 |
+| --- | --- |
+| 형식 | 3개 JSON Schema (필드, 타입, 값 목록, ID 패턴) |
+| 방 | 면적 = 윤곽 넓이, 부피 = 면적 × 천장고, 벽 넓이·유리 넓이 계산값과 일치 |
+| 열림 | 붙은 벽이 있고, 벽 길이·높이 안. 주 출입구 1개이고 y = 0 벽 |
+| 물체 | ID가 종류로 시작, 중복 없음, z = 상자 중심, 방 안 |
+| 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` |
+| 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
+| 품질 | `scale_method` area면 전용면적 있음·면적 일치, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치 |
+| 배치 후보 | 버전·매장 일치, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙 |
+
+## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)
+
+| 내용 | 언제 | 바뀌는 것 |
+| --- | --- | --- |
+| ~~점검 사용자 입력 항목~~ | **v1.1에서 반영** | 맨 위 `user_input` 선택 필드 |
+| 스타일 정의표 형식 | 병수 12.05 초안 | `set_style` 실행 규칙만 (JSON 구조 그대로) |
+| ~~가구 사양표~~ | **v1.2에서 반영** | 펜던트 높이, 겹침, 테이블 크기 조절 |
+| 규칙 숫자 (의자 변환 0.65·0.8·0.6m, 통로 0.9m, 입구 1.2m, 구역 범위) | 샘플·C1 개발 때 | 숫자만 |

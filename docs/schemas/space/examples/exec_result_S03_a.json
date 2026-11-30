@@ -1,0 +1,72 @@
+{
+  "status": "partial",
+  "candidate_id": "a",
+  "base_version": 1,
+  "new_version": 2,
+  "applied": [
+    {
+      "op": "move",
+      "target": "sofa_0"
+    },
+    {
+      "op": "add",
+      "type": "seat_single",
+      "new_ids": [
+        "seat_single_2"
+      ]
+    },
+    {
+      "op": "set_zone_target",
+      "zone": "quiet",
+      "level": "quieter",
+      "speaker_id": "speaker_1",
+      "gain_db": [
+        0,
+        -3
+      ]
+    }
+  ],
+  "failed": [
+    {
+      "op": "add",
+      "type": "seat_single",
+      "count": 1,
+      "reason": "no_space",
+      "message": "놓을 빈자리가 없어요."
+    },
+    {
+      "op": "resize",
+      "target": "speaker_0",
+      "reason": "not_resizable",
+      "message": "이 물건은 크기를 바꿀 수 없어요."
+    }
+  ],
+  "alternatives": [
+    {
+      "ops": [
+        {
+          "op": "add",
+          "type": "seat_single",
+          "count": 1,
+          "near": "inner"
+        }
+      ],
+      "effect": {
+        "seats": 1
+      }
+    }
+  ],
+  "changed": {
+    "seats": [
+      11,
+      12
+    ],
+    "min_aisle_m": [
+      1.2,
+      1.2
+    ]
+  },
+  "notices": [
+    "다른 자리 음악도 함께 작아져요."
+  ]
+}

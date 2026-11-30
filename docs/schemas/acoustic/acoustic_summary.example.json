@@ -1,0 +1,71 @@
+{
+  "candidate_id": "a",
+  "base_version": 2,
+  "q_mode": "team",
+  "heatmap_occupancy": "occ_weekday",
+  "rt60": {
+    "occ_empty": {
+      "bands": {
+        "125Hz": 2.67,
+        "250Hz": 2.59,
+        "500Hz": 2.32,
+        "1000Hz": 2.11,
+        "2000Hz": 1.73,
+        "4000Hz": 1.52
+      },
+      "mid": 2.21
+    },
+    "occ_weekday": {
+      "bands": {
+        "125Hz": 2.39,
+        "250Hz": 2.22,
+        "500Hz": 1.66,
+        "1000Hz": 1.45,
+        "2000Hz": 1.19,
+        "4000Hz": 1.09
+      },
+      "mid": 1.55
+    },
+    "occ_peak": {
+      "bands": {
+        "125Hz": 2.17,
+        "250Hz": 1.94,
+        "500Hz": 1.28,
+        "1000Hz": 1.09,
+        "2000Hz": 0.89,
+        "4000Hz": 0.85
+      },
+      "mid": 1.19
+    }
+  },
+  "warnings": [
+    "울림 시간(빈 매장) 2.21초 > 목표 0.8초: 흡음재 필요",
+    "울림 시간(평일) 1.55초 > 목표 0.8초: 흡음재 필요",
+    "울림 시간(주말 피크) 1.19초 > 목표 0.8초: 흡음재 필요"
+  ],
+  "rt60_limit": 0.8,
+  "seat_count": 21,
+  "seats": {
+    "min": 60.9,
+    "max": 61.3,
+    "mean": 61.1,
+    "std": 0.09,
+    "spread": 0.3,
+    "direct_spread": 4.7
+  },
+  "wall_levels": {
+    "wall_0": 61.0,
+    "wall_1": 61.0,
+    "wall_2": 60.9,
+    "wall_3": 61.0
+  },
+  "notes": [
+    "table_2: 좌석 기본값 absorb_seat_wood 사용",
+    "counter: 겉넓이 × 기본 계수 사용",
+    "sofa: 좌석 기본값 absorb_sofa_fabric 사용",
+    "bar_stool: 좌석 기본값 absorb_seat_wood 사용",
+    "column: 겉넓이 × 기본 계수 사용",
+    "speaker_0: 높이를 규칙으로 2.90m 로 정함",
+    "speaker_1: 높이를 규칙으로 2.90m 로 정함"
+  ]
+}

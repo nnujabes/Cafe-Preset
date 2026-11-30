@@ -1,0 +1,913 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "space.schema.json",
+  "title": "공간 JSON v1.3 (ID 명세 v1.4)",
+  "type": "object",
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "pattern": "^S[0-9]{2,}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "enum": [
+            "video",
+            "synthetic",
+            "manual"
+          ]
+        },
+        "recon": {
+          "type": "string"
+        },
+        "scale_method": {
+          "enum": [
+            "area",
+            "wall_length",
+            "synthetic",
+            "none"
+          ]
+        },
+        "created": {
+          "type": "string"
+        },
+        "id_spec": {
+          "type": "string"
+        },
+        "schema": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "store_id",
+        "version",
+        "source",
+        "recon",
+        "scale_method",
+        "created",
+        "id_spec",
+        "schema"
+      ],
+      "additionalProperties": false
+    },
+    "room": {
+      "type": "object",
+      "properties": {
+        "polygon": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3
+        },
+        "area_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ceiling_h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ceiling_h_conf": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "volume_m3": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "surfaces_area": {
+          "type": "object",
+          "properties": {
+            "floor": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ceiling": {
+              "type": "number",
+              "minimum": 0
+            },
+            "wall": {
+              "type": "number",
+              "minimum": 0
+            },
+            "glass": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "floor",
+            "ceiling",
+            "wall",
+            "glass"
+          ],
+          "additionalProperties": false
+        },
+        "above": {
+          "enum": [
+            "residential",
+            "commercial",
+            "none",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "polygon",
+        "area_m2",
+        "ceiling_h",
+        "ceiling_h_conf",
+        "volume_m3",
+        "surfaces_area",
+        "above"
+      ],
+      "additionalProperties": false
+    },
+    "walls": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^wall_[0-9]+$"
+          },
+          "p1": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "p2": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "thickness": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "material": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wall_paint",
+                  "wall_gypsum",
+                  "wall_brick",
+                  "wall_tile",
+                  "wall_glass",
+                  "wall_wood",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "neighbor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unit",
+                  "street",
+                  "corridor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "p1",
+          "p2",
+          "h",
+          "thickness",
+          "material",
+          "neighbor",
+          "conf"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "openings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "wall",
+          "offset",
+          "w",
+          "h",
+          "sill",
+          "conf"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(door|window|glass_front)_[0-9]+$"
+          },
+          "type": {
+            "enum": [
+              "door",
+              "window",
+              "glass_front"
+            ]
+          },
+          "wall": {
+            "type": "string",
+            "pattern": "^wall_[0-9]+$"
+          },
+          "offset": {
+            "type": "number",
+            "minimum": 0
+          },
+          "w": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "sill": {
+            "type": "number",
+            "minimum": 0
+          },
+          "is_entrance": {
+            "type": "boolean"
+          },
+          "glazed": {
+            "type": "boolean"
+          },
+          "conf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "const": "door"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "is_entrance",
+            "glazed"
+          ]
+        }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^column_[0-9]+$"
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "conf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "center",
+          "size",
+          "h",
+          "conf"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+_[0-9]+$"
+          },
+          "type": {
+            "enum": [
+              "seat_single",
+              "table_2",
+              "table_4",
+              "sofa",
+              "armchair",
+              "bar_stool",
+              "bar_table",
+              "shelf",
+              "pendant_light",
+              "plant",
+              "partition",
+              "rug",
+              "curtain",
+              "speaker",
+              "counter",
+              "showcase"
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+_[niv]$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rot_z": {
+            "type": "number"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "enum": [
+                  "white",
+                  "light_beige",
+                  "oak",
+                  "walnut",
+                  "cement_gray",
+                  "black",
+                  "sage_green",
+                  "olive",
+                  "terracotta",
+                  "burgundy",
+                  "mustard",
+                  "navy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_size": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_h": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "model",
+          "center",
+          "size",
+          "rot_z",
+          "color",
+          "conf"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "surfaces": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "anyOf": [
+            {
+              "enum": [
+                "floor_tile",
+                "floor_decotile",
+                "floor_epoxy",
+                "floor_wood",
+                "floor_concrete",
+                "other"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ceiling": {
+          "anyOf": [
+            {
+              "enum": [
+                "ceiling_exposed",
+                "ceiling_tex",
+                "ceiling_gypsum",
+                "ceiling_wood",
+                "other"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor_conf": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ceiling_conf": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "light_beige",
+                "oak",
+                "walnut",
+                "cement_gray",
+                "black",
+                "sage_green",
+                "olive",
+                "terracotta",
+                "burgundy",
+                "mustard",
+                "navy"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wall_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "light_beige",
+                "oak",
+                "walnut",
+                "cement_gray",
+                "black",
+                "sage_green",
+                "olive",
+                "terracotta",
+                "burgundy",
+                "mustard",
+                "navy"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ceiling_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "light_beige",
+                "oak",
+                "walnut",
+                "cement_gray",
+                "black",
+                "sage_green",
+                "olive",
+                "terracotta",
+                "burgundy",
+                "mustard",
+                "navy"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "floor",
+        "ceiling",
+        "floor_conf",
+        "ceiling_conf",
+        "floor_color",
+        "wall_color",
+        "ceiling_color"
+      ],
+      "additionalProperties": false
+    },
+    "lighting": {
+      "type": "object",
+      "properties": {
+        "brightness": {
+          "type": "integer",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "warmth": {
+          "type": "integer",
+          "minimum": -2,
+          "maximum": 2
+        }
+      },
+      "required": [
+        "brightness",
+        "warmth"
+      ],
+      "additionalProperties": false
+    },
+    "fixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z_]+_[0-9]+$"
+          },
+          "type": {
+            "enum": [
+              "sprinkler",
+              "detector",
+              "extinguisher",
+              "exit_sign",
+              "aircon",
+              "vent",
+              "speaker"
+            ]
+          },
+          "pos": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "visible": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conf": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "pos",
+          "views",
+          "visible",
+          "conf"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "window",
+              "entrance",
+              "counter",
+              "inner",
+              "column_side"
+            ]
+          },
+          "polygon": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3
+          }
+        },
+        "required": [
+          "id",
+          "polygon"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "building": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "area_registered_m2": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "violation": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "use",
+        "floor",
+        "area_registered_m2",
+        "violation"
+      ],
+      "additionalProperties": false
+    },
+    "user_input": {
+      "type": "object",
+      "properties": {
+        "toilet": {
+          "anyOf": [
+            {
+              "enum": [
+                "in_unit",
+                "shared",
+                "none",
+                "unknown"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kitchen_partition": {
+          "anyOf": [
+            {
+              "enum": [
+                "yes",
+                "no",
+                "planned",
+                "unknown"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "water_supply": {
+          "anyOf": [
+            {
+              "enum": [
+                "public",
+                "other",
+                "unknown"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entrance_step": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "yes",
+                "unknown"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "district": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "toilet",
+        "kitchen_partition",
+        "water_supply",
+        "entrance_step",
+        "district"
+      ],
+      "additionalProperties": false
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "area_check_ratio": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "glass_sparse",
+              "ceiling_uncertain",
+              "area_mismatch",
+              "occluded_wall",
+              "low_coverage",
+              "entrance_uncertain"
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "area_check_ratio",
+        "warnings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "meta",
+    "room",
+    "walls",
+    "openings",
+    "columns",
+    "objects",
+    "surfaces",
+    "lighting",
+    "fixtures",
+    "zones",
+    "building",
+    "quality"
+  ],
+  "additionalProperties": false
+}
