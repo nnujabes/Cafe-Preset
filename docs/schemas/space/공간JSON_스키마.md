@@ -19,7 +19,7 @@
 | --- | --- |
 | v1.0 (11.30) | 확정 |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
-| v1.5 (11.30) | VL에 주는 파일에 공간 JSON(`walls`·`openings`로 점 지도를 벽에 맞춤, 유리는 `openings`로 뺌) 추가, `transforms.json`은 매장마다 한 파일·키프레임 목록 |
+| v1.5 (11.30) | (문장 보완: 벽 재질에서 문은 모두 뺌, VL 전 공간 JSON은 전체 형식에 `surfaces` 값만 `null` — PR #10 해찬 의견) VL에 주는 파일에 공간 JSON(`walls`·`openings`로 점 지도를 벽에 맞춤, 유리는 `openings`로 뺌) 추가, `transforms.json`은 매장마다 한 파일·키프레임 목록 |
 | v1.4 (11.30) | VL에 주는 `transforms.json`에 키프레임별 보이는 벽 ID `walls` 추가, 음향 참조 v3 |
 | v1.3 (11.30) | 전용면적을 선택 입력으로: 비어 있으면 `scale_method` `none` (복원 크기 그대로) |
 | v1.2 (11.30) | 가구 사양표 연결: 펜던트 높이 규칙, 러그·펜던트 겹침 허용, 테이블 크기 조절 0.8·1.2배만. A.X 요구사항 "공간" 줄, 카운터 위치 생략 (ID 명세 v1.4) |
@@ -195,10 +195,10 @@ docs/schemas/space/
 | `S03_0042.npy` | 점 지도 (높이 × 너비 × 3, float16, 공간 JSON 좌표, 못 믿는 화소 `NaN`) |
 | `S03_0042_conf.npy` | 점 신뢰도 지도 |
 | `transforms.json` | **매장마다 한 파일**, 키프레임 목록: `{"store_id":"S03","keyframes":[{"image","original","orig_width","orig_height","width","height","scale","crop_x","crop_y","walls"}, …]}`. `x_512 = x_원본 × scale − crop_x`. `walls` = 그 키프레임에 보이는 벽 ID 목록 (공간 JSON `walls[].id`, 예: `["wall_0","wall_2"]`) |
-| `S03_space.json` | VL 전 공간 JSON (구조만: `room`·`walls`·`openings`·`columns`·`objects`. `surfaces`·`walls[].material`은 `null`, `fixtures`는 빈 목록) |
+| `S03_space.json` | VL 전 공간 JSON. **공간 JSON 전체 형식 그대로**(검사 통과). VL이 채울 칸만 비움: `surfaces` 안의 값 7개(`floor`, `ceiling`, `*_conf`, `*_color`)는 `null`, `walls[].material`은 `null`, `fixtures`는 빈 목록. `surfaces` 자체를 `null`로 두면 검사에서 실패 |
 
 - 키프레임 파일(`.jpg`, `_orig.jpg`, `.npy`, `_conf.npy`)은 키프레임마다, `transforms.json`과 공간 JSON은 매장마다 1개
-- VL이 벽 재질을 정할 때: 점 지도 좌표를 공간 JSON `walls[].p1`·`p2` 선분에 맞춰 사진의 어느 부분이 어느 벽인지 찾고, `openings`(유리 전면·창, 유리 문)에 해당하는 부분은 빼고 나머지로 `walls[].material`을 정함
+- VL이 벽 재질을 정할 때: 점 지도 좌표를 공간 JSON `walls[].p1`·`p2` 선분에 맞춰 사진의 어느 부분이 어느 벽인지 찾고, `openings`에 해당하는 부분(유리 전면·창·**문 전부**, 유리 여부와 상관없음)은 빼고 나머지로 `walls[].material`을 정함
 
 ## 7. 검사 규칙 (`validate_space.py`)
 
