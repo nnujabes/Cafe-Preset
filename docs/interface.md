@@ -14,7 +14,7 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.4 (11.30) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.3 (11.30)` |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.4 (11.30)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | 초안 (11.30) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v3 (11.30)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.1 (11.30), 아직 안 올라옴 |
@@ -42,3 +42,4 @@
 | 11.30 | 3 | 초안 | 가구 사양표 초안 | 혁준 |
 | 11.30 | 4 | v2 | `base_version`, `gain_db` 반영 | 해찬 |
 | 11.30 | 4 | v3 | VL 결과 `surfaces`에 `floor_conf`·`ceiling_conf` 추가(필수), 마감 색은 넣지 않음. 히트맵·음향 요약은 그대로 | 해찬 |
+| 11.30 | 2 | v1.4 | VL에 주는 `transforms.json`에 키프레임별 벽 ID `walls`, 음향 참조 v3 | 혁준 |
