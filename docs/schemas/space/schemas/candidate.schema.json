@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "candidate.schema.json",
-  "title": "배치 후보 JSON v1 (ID 명세 v1.4)",
+  "title": "배치 후보 JSON v1 (ID 명세 v1.5)",
   "type": "object",
   "properties": {
     "candidate_id": {

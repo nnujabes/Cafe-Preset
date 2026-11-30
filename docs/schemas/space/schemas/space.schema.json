@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "space.schema.json",
-  "title": "공간 JSON v1.5 (ID 명세 v1.4)",
+  "title": "공간 JSON v1.5 (ID 명세 v1.5)",
   "type": "object",
   "properties": {
     "meta": {
