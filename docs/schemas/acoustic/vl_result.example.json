@@ -1,5 +1,5 @@
 {
-  "surfaces": {"floor": "floor_decotile", "ceiling": "ceiling_exposed"},
+  "surfaces": {"floor": "floor_decotile", "ceiling": "ceiling_exposed", "floor_conf": 0.8, "ceiling_conf": 1.0},
   "walls": [
     {"id": "wall_0", "material": null},
     {"id": "wall_1", "material": "wall_brick"},

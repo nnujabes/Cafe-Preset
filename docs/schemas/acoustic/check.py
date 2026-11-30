@@ -18,6 +18,10 @@ def extra_checks(kind, data):
     """형식 정의만으로는 확인할 수 없는 것"""
     problems = []
     if kind == "vl_result":
+        surfaces = data["surfaces"]
+        for key in ("floor", "ceiling"):
+            if (surfaces[key] is None) != (surfaces[f"{key}_conf"] is None):
+                problems.append(f"surfaces: {key} 와 {key}_conf 는 함께 null 이거나 함께 값이 있어야 함")
         for key in ("walls", "fixtures"):
             ids = [item["id"] for item in data[key]]
             problems += [f"{key}: id 가 겹침 {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
