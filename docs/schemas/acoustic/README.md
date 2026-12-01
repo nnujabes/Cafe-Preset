@@ -2,7 +2,7 @@
 
 기준: 해찬 (팀 기준 문서 7종 4번) · 작성 2026.11.30
 
-**버전: 음향VL_schema v4 (12.01)** · 통합 ID 시트에서 "스키마 참조"로 가리키는 대상입니다. 이름은 시트, 구조는 `*.schema.json`, 음향·VL이 정하는 값·기본값·범위는 [values.md](values.md)를 따릅니다. 바뀌면 버전을 올려 알립니다.
+**버전: 음향VL_schema v4.1 (12.01)** · 통합 ID 시트에서 "스키마 참조"로 가리키는 대상입니다. 이름은 시트, 구조는 `*.schema.json`, 음향·VL이 정하는 값·기본값·범위는 [values.md](values.md)를 따릅니다. 바뀌면 버전을 올려 알립니다.
 
 `values.md`는 직접 고치지 않습니다. 해찬이 음향 코드와 값 표에서 다시 만듭니다.
 
@@ -27,6 +27,7 @@
 - 마감 색(`floor_color`, `wall_color`, `ceiling_color`)은 VL 결과에 넣지 않음. 공간이 `null`로 채움
 - 히트맵·음향 요약에 `candidate_revision` (계산에 쓴 배치 후보의 `revision`, 1 이상 정수, 없으면 `null`). 공간 스키마 v1.6, 이슈 #18
 - 음향 요약의 `warnings`는 문장 대신 코드와 숫자 (점검 담당 제안). `rt60_over`: `occupancy`·`value`·`limit`, `seat_spread_over`: `value`·`limit`. 코드 설명은 [values.md](values.md) 3장, 사장님께 보이는 문구는 통합 ID 명세
+- 흡음률: 천장 텍스(`ceiling_tex`)는 석고 텍스로 보고 석고 계열 값(500Hz 0.10), 벽돌(`wall_brick`)은 줄눈 있는 노출 벽돌 값(0.12). 이슈 #24. 합성 사진의 텍스 천장 겉모양은 이 값과 별개
 
 ## 버전 내역
 
@@ -36,6 +37,7 @@
 | v2 (11.30) | ⑤⑥에 `base_version` 추가(필수), `gain_db` 반영 |
 | v3 (11.30) | ④ `surfaces`에 `floor_conf`, `ceiling_conf` 추가(필수). ⑤⑥은 바뀌지 않음 |
 | v4 (12.01) | ⑤⑥에 `candidate_revision` 추가(필수), ⑥ `warnings`를 코드와 숫자로. ④는 바뀌지 않음 |
+| v4.1 (12.01) | 값만 바뀜: `ceiling_tex` 흡음률을 석고 계열로 (500Hz 0.53 → 0.10). 파일 형식은 그대로 |
 
 ## 정해지지 않은 것
 

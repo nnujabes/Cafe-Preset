@@ -16,7 +16,7 @@
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.6 (12.01) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.6 (12.01)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
-| 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4 (12.01)` |
+| 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.1 (12.01)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.3 (12.01) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | 없음 |
@@ -51,3 +51,4 @@
 | 12.01 | 2 | v1.6 | 배치 후보 `revision`, 실행 결과 `new_revision` (선택 필드). 결과 파일은 `candidate_revision`으로 후보 상태 표시 | 혁준 |
 | 12.01 | 4 | v4 | 히트맵·음향 요약에 `candidate_revision` 추가(필수), 음향 요약 `warnings`를 문장에서 코드·숫자로. 예전 ⑤⑥ JSON은 통과하지 않음 | 해찬 |
 | 12.01 | 3 | v1.0 | 가구 사양표 확정: 좌석 수·상판·크기 조절 배율·모델 56개 고정. 기본 크기는 가정값, 실측 때 다듬어도 형식은 그대로 | 혁준 |
+| 12.01 | 4 | v4.1 | 천장 텍스(`ceiling_tex`) 흡음률을 석고 계열로 (500Hz 0.53 → 0.10), 벽돌 0.12 유지 (이슈 #24). 형식은 그대로 | 해찬 |
