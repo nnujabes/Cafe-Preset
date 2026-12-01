@@ -7,6 +7,7 @@
   "required": [
     "candidate_id",
     "base_version",
+    "candidate_revision",
     "rt60",
     "rt60_limit",
     "seat_count",
@@ -24,6 +25,14 @@
         "null"
       ],
       "description": "배치 후보 JSON의 base_version 과 같은 값 (어느 공간 JSON 버전으로 계산했는지). 후보에 없으면 null"
+    },
+    "candidate_revision": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "계산에 쓴 배치 후보의 revision (C1이 후보를 바꿀 때마다 +1). 후보에 없으면 null"
     },
     "q_mode": {
       "enum": [
@@ -141,9 +150,31 @@
     "warnings": {
       "type": "array",
       "items": {
-        "type": "string"
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "occupancy", "value", "limit"],
+            "properties": {
+              "code": {"const": "rt60_over"},
+              "occupancy": {"enum": ["occ_empty", "occ_weekday", "occ_peak"]},
+              "value": {"type": "number", "exclusiveMinimum": 0, "description": "그 손님 상태의 울림 시간(500Hz와 1kHz 평균), 초"},
+              "limit": {"type": "number", "exclusiveMinimum": 0, "description": "울림 시간 상한, 초 (rt60_limit 과 같음)"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "value", "limit"],
+            "properties": {
+              "code": {"const": "seat_spread_over"},
+              "value": {"type": "number", "minimum": 0, "description": "좌석 음압 차이, dB (seats.spread 와 같음)"},
+              "limit": {"type": "number", "minimum": 0, "description": "경고 기준, dB"}
+            }
+          }
+        ]
       },
-      "description": "경고 문장. 지금은 울림 시간과 좌석 음압 차이만"
+      "description": "경고 코드와 숫자. 사장님께 보이는 문구는 통합 ID 명세를 따름. 지금은 울림 시간과 좌석 음압 차이만"
     },
     "notes": {
       "type": "array",

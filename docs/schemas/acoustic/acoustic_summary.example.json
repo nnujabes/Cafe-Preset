@@ -1,6 +1,7 @@
 {
   "candidate_id": "a",
   "base_version": 2,
+  "candidate_revision": 2,
   "q_mode": "team",
   "heatmap_occupancy": "occ_weekday",
   "rt60": {
@@ -39,9 +40,24 @@
     }
   },
   "warnings": [
-    "울림 시간(빈 매장) 2.21초 > 목표 0.8초: 흡음재 필요",
-    "울림 시간(평일) 1.55초 > 목표 0.8초: 흡음재 필요",
-    "울림 시간(주말 피크) 1.19초 > 목표 0.8초: 흡음재 필요"
+    {
+      "code": "rt60_over",
+      "occupancy": "occ_empty",
+      "value": 2.21,
+      "limit": 0.8
+    },
+    {
+      "code": "rt60_over",
+      "occupancy": "occ_weekday",
+      "value": 1.55,
+      "limit": 0.8
+    },
+    {
+      "code": "rt60_over",
+      "occupancy": "occ_peak",
+      "value": 1.19,
+      "limit": 0.8
+    }
   ],
   "rt60_limit": 0.8,
   "seat_count": 21,
