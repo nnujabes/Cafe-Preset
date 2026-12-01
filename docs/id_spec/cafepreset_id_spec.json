@@ -1,0 +1,496 @@
+{
+ "version": "v1.6",
+ "source": "docs/id_spec/cafepreset_id_spec.md",
+ "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦",
+ "furniture_types": {
+  "seat_single": {
+   "name": "1인 의자",
+   "seats": 1,
+   "resizable": false
+  },
+  "table_2": {
+   "name": "2인 테이블",
+   "seats": 2,
+   "resizable": true
+  },
+  "table_4": {
+   "name": "4인 테이블",
+   "seats": 4,
+   "resizable": true
+  },
+  "sofa": {
+   "name": "소파",
+   "seats": 2,
+   "resizable": false
+  },
+  "armchair": {
+   "name": "암체어",
+   "seats": 1,
+   "resizable": false
+  },
+  "bar_stool": {
+   "name": "바 스툴",
+   "seats": 1,
+   "resizable": false
+  },
+  "bar_table": {
+   "name": "바 테이블",
+   "seats": 0,
+   "resizable": true
+  },
+  "plant": {
+   "name": "화분",
+   "seats": null,
+   "resizable": true
+  },
+  "shelf": {
+   "name": "선반",
+   "seats": null,
+   "resizable": true
+  },
+  "partition": {
+   "name": "가벽",
+   "seats": null,
+   "resizable": true
+  },
+  "rug": {
+   "name": "러그",
+   "seats": null,
+   "resizable": true
+  },
+  "curtain": {
+   "name": "커튼",
+   "seats": null,
+   "resizable": true
+  },
+  "pendant_light": {
+   "name": "펜던트 조명",
+   "seats": null,
+   "resizable": false
+  },
+  "speaker": {
+   "name": "스피커",
+   "seats": null,
+   "resizable": false
+  }
+ },
+ "resize": {
+  "scales": [
+   0.5,
+   0.8,
+   1.2,
+   1.5
+  ],
+  "table_scales": [
+   0.8,
+   1.2
+  ]
+ },
+ "fixed_objects": {
+  "counter": {
+   "name": "카운터",
+   "in_object_list": true
+  },
+  "showcase": {
+   "name": "냉장 쇼케이스",
+   "in_object_list": true
+  },
+  "column": {
+   "name": "기둥",
+   "in_object_list": false
+  }
+ },
+ "models": [
+  "seat_single_wood_n",
+  "seat_single_fabric_n",
+  "seat_single_metal_i",
+  "seat_single_wood_i",
+  "seat_single_bentwood_v",
+  "seat_single_wood_v",
+  "armchair_fabric_n",
+  "armchair_wood_n",
+  "armchair_leather_i",
+  "armchair_metal_i",
+  "armchair_velvet_v",
+  "armchair_leather_v",
+  "sofa_fabric_n",
+  "sofa_leather_n",
+  "sofa_linen_n",
+  "sofa_leather_i",
+  "sofa_fabric_i",
+  "sofa_velvet_v",
+  "sofa_leather_v",
+  "sofa_fabric_v",
+  "table_2_oak_n",
+  "table_2_birch_n",
+  "table_2_steel_i",
+  "table_2_concrete_i",
+  "table_2_walnut_v",
+  "table_2_marble_v",
+  "table_4_oak_n",
+  "table_4_birch_n",
+  "table_4_steel_i",
+  "table_4_concrete_i",
+  "table_4_walnut_v",
+  "table_4_marble_v",
+  "bar_stool_wood_n",
+  "bar_stool_fabric_n",
+  "bar_stool_metal_i",
+  "bar_stool_leather_i",
+  "bar_stool_wood_v",
+  "bar_stool_velvet_v",
+  "bar_table_oak_n",
+  "bar_table_birch_n",
+  "bar_table_steel_i",
+  "bar_table_concrete_i",
+  "bar_table_walnut_v",
+  "bar_table_marble_v",
+  "shelf_oak_n",
+  "shelf_birch_n",
+  "shelf_metal_i",
+  "shelf_wood_i",
+  "shelf_walnut_v",
+  "shelf_brass_v",
+  "pendant_light_glass_n",
+  "pendant_light_rattan_n",
+  "pendant_light_metal_i",
+  "pendant_light_glass_i",
+  "pendant_light_brass_v",
+  "pendant_light_glass_v"
+ ],
+ "material_ko": {
+  "fabric": "패브릭",
+  "leather": "가죽",
+  "linen": "린넨",
+  "velvet": "벨벳",
+  "wood": "원목",
+  "metal": "메탈",
+  "bentwood": "벤트우드",
+  "oak": "오크",
+  "birch": "자작나무",
+  "steel": "스틸",
+  "concrete": "콘크리트",
+  "walnut": "월넛",
+  "marble": "대리석",
+  "glass": "유리",
+  "rattan": "라탄",
+  "brass": "황동"
+ },
+ "style_letter": {
+  "n": "nordic",
+  "i": "industrial",
+  "v": "vintage"
+ },
+ "surface_materials": {
+  "floor": {
+   "floor_tile": "타일",
+   "floor_decotile": "데코타일",
+   "floor_epoxy": "에폭시",
+   "floor_wood": "나무",
+   "floor_concrete": "콘크리트"
+  },
+  "wall": {
+   "wall_paint": "페인트",
+   "wall_gypsum": "석고",
+   "wall_brick": "벽돌",
+   "wall_tile": "타일",
+   "wall_glass": "유리",
+   "wall_wood": "목재"
+  },
+  "ceiling": {
+   "ceiling_exposed": "노출",
+   "ceiling_tex": "텍스",
+   "ceiling_gypsum": "석고",
+   "ceiling_wood": "목재"
+  }
+ },
+ "colors": {
+  "white": "화이트",
+  "light_beige": "연베이지",
+  "oak": "오크",
+  "walnut": "월넛",
+  "cement_gray": "시멘트 그레이",
+  "black": "블랙",
+  "sage_green": "세이지 그린",
+  "olive": "올리브",
+  "terracotta": "테라코타",
+  "burgundy": "버건디",
+  "mustard": "머스터드",
+  "navy": "네이비"
+ },
+ "near": {
+  "window": "창가",
+  "entrance": "입구",
+  "counter": "카운터 앞",
+  "inner": "안쪽",
+  "column_side": "기둥 옆"
+ },
+ "area_types": {
+  "work": "작업 구역",
+  "window_area": "창가 구역",
+  "group": "단체 구역",
+  "quiet": "조용한 구역",
+  "takeout": "테이크아웃 구역"
+ },
+ "styles": {
+  "nordic": "노르딕",
+  "industrial": "인더스트리얼",
+  "vintage": "빈티지",
+  "recommend": "추천"
+ },
+ "mods": {
+  "brighter": "밝게",
+  "cozier": "아늑하게",
+  "premium": "고급스럽게",
+  "minimal": "깔끔하게",
+  "natural": "자연스럽게",
+  "quieter": "조용하게",
+  "livelier": "활기차게"
+ },
+ "fixtures": {
+  "sprinkler": "스프링클러",
+  "detector": "감지기",
+  "extinguisher": "소화기",
+  "exit_sign": "비상구 표지",
+  "aircon": "에어컨",
+  "vent": "환기구"
+ },
+ "ops": {
+  "set_style": {
+   "name": "스타일 변경",
+   "fields": "`value`(스타일 ID) 또는 `mods`(배열)"
+  },
+  "replace": {
+   "name": "모델 교체",
+   "fields": "`target`, `with`(모델 ID)"
+  },
+  "set_seats": {
+   "name": "좌석 수 변경",
+   "fields": "`delta`: 정수 또는 \"+\" / \"-\""
+  },
+  "move": {
+   "name": "이동",
+   "fields": "`target`, `dx`, `dy` (m)"
+  },
+  "set_color": {
+   "name": "색 변경",
+   "fields": "`target`(floor·wall·ceiling 또는 물체 ID), `value`(색 ID)"
+  },
+  "add": {
+   "name": "추가",
+   "fields": "`type`(종류 ID), `count`, `near`(위치 ID)"
+  },
+  "remove": {
+   "name": "치우기",
+   "fields": "`target`"
+  },
+  "set_light": {
+   "name": "조명 변경",
+   "fields": "`level`: brighter / dimmer / warmer / cooler"
+  },
+  "resize": {
+   "name": "크기 조절",
+   "fields": "`target`, `scale`"
+  },
+  "set_material": {
+   "name": "재질 변경",
+   "fields": "`target`(floor·wall·ceiling), `value`(재질 ID)"
+  },
+  "set_zone_target": {
+   "name": "구역 음악 크기",
+   "fields": "`zone`(구역 유형 ID), `level`: quieter / louder"
+  }
+ },
+ "failure_reasons": {
+  "aisle_too_narrow": "지나다닐 길이 너무 좁아져서 놓지 않았어요.",
+  "entrance_blocked": "입구 앞은 지나다닐 수 있게 비워 두었어요.",
+  "overlap_wall": "벽에 닿아서 더 옮길 수 없어요.",
+  "overlap_object": "다른 가구와 겹쳐서 옮기지 않았어요.",
+  "blocked_by_column": "기둥이 있어서 그 자리에 둘 수 없어요.",
+  "no_space": "놓을 빈자리가 없어요.",
+  "out_of_zone": "말씀하신 곳에는 놓을 자리가 없어요.",
+  "fixed_object": "카운터와 쇼케이스, 기둥은 옮기지 않아요.",
+  "not_resizable": "이 물건은 크기를 바꿀 수 없어요.",
+  "material_not_allowed": "벽 전체를 유리로 바꾸는 배치는 다루지 않아요.",
+  "same_model": "이미 같은 모델이에요.",
+  "out_of_range": {
+   "조명": [
+    "조명을 더 밝게 할 수 없어요.",
+    "조명을 더 어둡게 할 수 없어요.",
+    "조명을 더 따뜻한 색으로 바꿀 수 없어요.",
+    "조명을 더 하얀 색으로 바꿀 수 없어요."
+   ],
+   "구역 음악": [
+    "그 구역 음악을 더 줄일 수 없어요.",
+    "그 구역 음악을 더 키울 수 없어요."
+   ],
+   "테이블 크기": [
+    "테이블은 조금만 줄이거나 키울 수 있어요."
+   ]
+  },
+  "no_zone_seats": "그 구역에 자리가 없어서 바꾸지 않았어요.",
+  "no_speaker": "매장에 스피커가 없어요."
+ },
+ "warnings_space": {
+  "glass_sparse": "유리 부분이 잘 찍히지 않았어요. 유리 쪽을 한 번 더 촬영해 주세요.",
+  "ceiling_uncertain": "천장 높이를 정확히 재지 못했어요. 천장이 보이게 다시 찍거나 높이를 입력해 주세요.",
+  "area_mismatch": "복원한 면적이 입력하신 면적과 차이가 커요. 전용면적으로 입력하셨는지 확인해 주세요.",
+  "occluded_wall": "가구에 가려 보이지 않는 벽이 있어요. 가려진 쪽을 더 찍어 주시면 정확해져요.",
+  "low_coverage": "덜 찍힌 곳이 있어요. 표시된 부분을 조금 더 촬영해 주세요.",
+  "entrance_uncertain": "출입구를 확실히 찾지 못했어요. 이 문이 출입구가 맞나요?"
+ },
+ "warnings_acoustic": {
+  "rt60_over": {
+   "fields": [
+    "occupancy",
+    "value",
+    "limit"
+   ],
+   "message": "{손님 상태} 울림 시간이 {value}초로 목표 {limit}초보다 길어요. 흡음재를 더하면 소리가 덜 울려요."
+  },
+  "seat_spread_over": {
+   "fields": [
+    "value",
+    "limit"
+   ],
+   "message": "자리마다 음악 크기가 {value}dB까지 차이 나요. 스피커 위치를 바꿔 보세요."
+  }
+ },
+ "occupancy_ko": {
+  "occ_empty": "빈 매장",
+  "occ_weekday": "평일",
+  "occ_peak": "주말 피크"
+ },
+ "check_items": {
+  "toilet": {
+   "name": "화장실 설치",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  "kitchen_partition": {
+   "name": "조리장 구획",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  "water_supply": {
+   "name": "급수 시설",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  "business_report": {
+   "name": "영업 신고",
+   "statute": "[식품위생법 제37조제4항]"
+  },
+  "building_use": {
+   "name": "건축물 용도",
+   "statute": "[건축법 시행령 별표1]"
+  },
+  "parking": {
+   "name": "부설주차장",
+   "statute": "[주차장법 시행령 별표1]"
+  },
+  "signage": {
+   "name": "간판 표시",
+   "statute": "[옥외광고물법 제3조]"
+  },
+  "accessibility": {
+   "name": "장애인 편의시설",
+   "statute": "[장애인등편의법 시행령 별표2]"
+  }
+ },
+ "requirement_values": {
+  "purpose.customer": {
+   "office_worker": "직장인",
+   "student": "학생",
+   "local": "동네 주민",
+   "tourist": "관광객",
+   "family": "가족 손님"
+  },
+  "purpose.stay": {
+   "long_work": "오래 앉아 작업",
+   "takeout": "테이크아웃",
+   "meeting": "미팅",
+   "date": "데이트",
+   "dessert": "디저트 즐기기"
+  },
+  "purpose.menu": {
+   "coffee": "커피",
+   "dessert": "디저트",
+   "bakery": "베이커리",
+   "brunch": "브런치",
+   "alcohol": "주류"
+  },
+  "purpose.peak": {
+   "morning": "아침",
+   "lunch": "점심",
+   "afternoon": "오후",
+   "evening": "저녁"
+  },
+  "purpose.price": {
+   "low": "저가",
+   "mid": "중가",
+   "premium": "프리미엄"
+  },
+  "purpose.extras": {
+   "roasting": "로스팅",
+   "photo_zone": "포토존",
+   "large_table": "큰 테이블",
+   "pet": "반려동물 동반"
+  },
+  "music_importance": {
+   "low": "낮음",
+   "mid": "보통",
+   "high": "높음"
+  }
+ },
+ "reject_kinds": {
+  "demolish": "벽 철거",
+  "extension": "증축",
+  "compare": "다른 매장 비교",
+  "permit": "허가 대행",
+  "quote": "견적",
+  "fixed_object": "고정 물체 이동"
+ },
+ "forbidden": [
+  "가능합니다",
+  "불가능합니다",
+  "허가됩니다",
+  "문제없습니다",
+  "위법입니다",
+  "영업이 어렵습니다"
+ ],
+ "fixed_sentences": {
+  "점검 설명 마지막 문장": "이 결과는 허가 판단이 아닌 사전 점검이에요.",
+  "영업 신고 답": "카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요.",
+  "부설주차장 안내": "주차 기준은 지역 조례마다 달라질 수 있어요.",
+  "구역 음악 안내 (`notices[]`, 항상 표시)": "다른 자리 음악도 함께 작아져요. (키울 때 \"커져요\")",
+  "고정 물체 거절": "카운터는 고정 설비라 옮기는 배치는 다루지 않아요. (쇼케이스·기둥도 같은 형식)"
+ },
+ "reject_sentences": {
+  "demolish": [
+   "벽 철거는 배치 시뮬레이션 범위 밖이라 여기서는 다룰 수 없어요. 구조가 걸린 부분은 건축사나 시공 업체, 건물 관리 주체에 확인해 보세요.",
+   "벽을 허무는 공사는 이 서비스가 계산하는 범위가 아니에요. 시공 업체나 건축사에게 도면과 함께 문의해 주세요.",
+   "구조 변경은 시뮬레이션 밖의 일이라 제가 판단하지 않아요. 건물 관리사무소나 건축사에 먼저 확인해 보세요."
+  ],
+  "extension": [
+   "증축은 배치 시뮬레이션 범위 밖이에요. 면적을 늘리는 계획은 건축사나 관할 구청 건축 담당 부서에 확인해 보세요.",
+   "공간을 넓히는 증축은 이 서비스가 다루지 않아요. 건축사 또는 시공 업체에 문의해 주세요.",
+   "증축 계획은 여기서 계산할 수 없는 내용이에요. 관할 구청 건축과나 건축사에게 확인해 보세요."
+  ],
+  "compare": [
+   "다른 가게와 견주는 기능은 제공하지 않아요."
+  ],
+  "permit": [
+   "인허가 신청을 대신 처리하는 일은 이 서비스 범위 밖이에요. 신고나 허가 절차는 관할 구청 위생과나 행정사에게 문의해 주세요.",
+   "서류 접수나 신청 대행은 하지 않아요. 영업 신고 절차는 관할 구청 담당 부서에 확인해 보세요.",
+   "허가 관련 대행은 여기서 다루지 않아요. 관할 구청이나 행정사 사무소에 문의해 주세요."
+  ],
+  "quote": [
+   "공사 견적을 확정하는 일은 이 서비스 범위 밖이에요. 정확한 금액은 시공 업체에 현장 확인을 받아 견적서로 받아 보세요.",
+   "비용을 확정해 드리는 기능은 없어요. 시공 업체에 견적을 요청해서 비교해 보세요.",
+   "견적 확정은 현장을 보고 업체가 내는 거라 여기서는 다루지 않아요. 시공 업체에 문의해 주세요."
+  ]
+ },
+ "confirm_question": {
+  "format": "{위치}에 {이름}이(가) 있는 것 같은데, 맞나요?",
+  "conf_below": 0.5,
+  "views_below": 3
+ }
+}
