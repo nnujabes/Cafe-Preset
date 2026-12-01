@@ -1,9 +1,16 @@
-# 점검 결과 형식 v0.2 (초안)
+# 점검 결과 형식 v0.3 (초안)
 
-- 팀 기준 문서 7종 중 5번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
-- 참조: 통합 ID 명세 v1.5, `space_json_v1.5 (11.30)`, `음향VL_schema v3 (11.30)`
+- 팀 기준 문서 7종 중 5번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30 · 수정 2026-12-01
+- 참조: 통합 ID 명세 v1.5, `space_json_v1.6 (12.01)`, `음향VL_schema v4 (12.01)`
 - 이 문서가 정하는 것: 점검(C3)이 받는 입력, 점검 결과 JSON의 모양, 앱 화면과 A.X 입력으로 바꾸는 규칙, 사장님 입력 질문 문구
 - 이 문서가 정하지 않는 것: 항목별 판정 기준(면적 기준, 이웃 소음 기준값 등). 조문 원문을 확인한 뒤 점검 로직을 만들 때 정함
+
+### v0.3에서 바뀐 것 (12.01)
+
+| # | 내용 | 요청 |
+| --- | --- | --- |
+| 1 | `items[].candidate_revision` 추가: 후보별 항목에 판정에 쓴 배치 후보의 `revision`을 적음. 앱은 (`candidate_id`, `candidate_revision`)으로 낡은 결과를 바꿈 (이슈 #19) | 공간 |
+| 2 | 참조 버전 갱신: `space_json_v1.6 (12.01)`, `음향VL_schema v4 (12.01)` | — |
 
 ### v0.2에서 바뀐 것 (11.30 공간·앱 회신 반영)
 
@@ -30,7 +37,7 @@
 
 ## 2. 입력
 
-### 2.1 공간 JSON에서 읽는 값 (구조는 `space_json_v1.5 (11.30)` 참조)
+### 2.1 공간 JSON에서 읽는 값 (구조는 `space_json_v1.6 (12.01)` 참조)
 
 | 값 | 쓰는 점검 항목 |
 | --- | --- |
@@ -46,13 +53,13 @@
 
 | 값 | 출처 | 쓰는 점검 항목 |
 | --- | --- | --- |
-| 통로 폭 `metrics.min_aisle_m` | 배치 후보 (`space_json_v1.5 (11.30)` 참조) | 통로·출입구 동선 (화면 전용) |
-| `wall_levels` (벽별 추정 음압 dB, `occ_weekday` 기준) | 음향 요약 (`음향VL_schema v3 (11.30)` 참조) | 이웃 생활소음 (화면 전용) |
-| `candidate_id`, `base_version` | 배치 후보, 음향 요약 | 후보별 항목의 기준 표시 |
+| 통로 폭 `metrics.min_aisle_m` | 배치 후보 (`space_json_v1.6 (12.01)` 참조) | 통로·출입구 동선 (화면 전용) |
+| `wall_levels` (벽별 추정 음압 dB, `occ_weekday` 기준) | 음향 요약 (`음향VL_schema v4 (12.01)` 참조) | 이웃 생활소음 (화면 전용) |
+| `candidate_id`, `base_version`, `revision` | 배치 후보 (음향 요약은 `candidate_id`, `base_version`, `candidate_revision`) | 후보별 항목의 기준 표시 |
 
 - 이웃 생활소음: 어느 벽인지는 `walls[].neighbor`로 고릅니다. `wall_levels`는 벽 사이 차이가 작아 참고값으로만 씁니다. 기준값(몇 dB부터 "확인 필요"로 볼지)은 음향과 함께 정합니다.
 
-### 2.3 사장님 입력 `user_input` (공간 JSON 맨 위, `space_json_v1.5 (11.30)`)
+### 2.3 사장님 입력 `user_input` (공간 JSON 맨 위, `space_json_v1.6 (12.01)`)
 
 입력 화면은 영상을 올린 뒤에 보여 줍니다 (앱 결정). 입력 전 공간 JSON에는 `user_input`이 없을 수 있습니다.
 
@@ -86,7 +93,7 @@
 
 ```json
 {
-  "version": "checkup_v0.2",
+  "version": "checkup_v0.3",
   "base_version": 2,
   "listing_summary": "전용 118㎡, 3층, 일반 벽면",
   "items": [
@@ -101,6 +108,7 @@
       "inputs_used": ["user_input.entrance_step", "openings[].w"],
       "location": {"ids": ["door_0"], "pos": null},
       "candidate_id": null,
+      "candidate_revision": null,
       "display_only": false,
       "highlight": false
     },
@@ -115,6 +123,7 @@
       "inputs_used": ["room.above", "walls[].neighbor", "wall_levels"],
       "location": {"ids": ["wall_1"], "pos": null},
       "candidate_id": "a",
+      "candidate_revision": 2,
       "display_only": true,
       "highlight": false
     }
@@ -136,11 +145,12 @@
 | `items[].inputs_used` | 판정에 쓴 입력 필드 |
 | `items[].location` | 문제 위치. `ids`는 공간 JSON ID(`door_0`, `wall_1`, `sprinkler_0`, 구역 이름), `pos`는 `[x, y]` (m, 공간 좌표). 위치가 없는 항목은 `null` |
 | `items[].candidate_id` | 후보별 항목만 `a` / `b` / `c`. 매장 기준 항목은 `null` |
+| `items[].candidate_revision` | 후보별 항목만, 판정에 쓴 배치 후보의 `revision` (1 이상 정수). 매장 기준 항목은 `null` |
 | `items[].display_only` | `true`면 화면에만 표시, A.X에 넘기지 않음 (2장 15번) |
 | `items[].highlight` | `status`가 `risk`일 때 `true`. 화면 강조에만 씀 |
 
 - 후보별 항목은 후보마다 한 번씩 들어갑니다. 예: `neighbor_noise`가 `candidate_id` `a`·`b`·`c`로 3개.
-- 후보별 항목 다시 만들기: 수정 명령을 실행하면 C1 → 음향 요약 다시 계산 → 점검이 그 후보의 후보별 항목(`neighbor_noise`, `egress_route`)만 다시 만듭니다. 앱은 같은 `candidate_id`의 이전 결과를 새 결과로 바꿉니다. 매장 기준 항목은 공간 JSON `meta.version`이 바뀔 때만 다시 만듭니다.
+- 후보별 항목 다시 만들기: 수정 명령을 실행하면 C1 → 음향 요약 다시 계산 → 점검이 그 후보의 후보별 항목(`neighbor_noise`, `egress_route`)만 다시 만듭니다. 앱은 (`candidate_id`, `candidate_revision`)이 지금 후보와 다르면 낡은 결과로 보고 새 결과로 바꿉니다. 매장 기준 항목은 공간 JSON `meta.version`이 바뀔 때만 다시 만듭니다.
 - v0.1의 `fixed_answer`, `regional_note`는 `note` 하나로 합쳤습니다.
 
 ---
@@ -214,5 +224,4 @@
 | 1 | 설비(`utilities`) 입력 항목. 정해지면 질문 문구와 값을 앱에 알림 | 병수 → 해찬 |
 | 2 | 이웃 생활소음 기준값 (`wall_levels` 사용 방법) | 병수·음향 |
 | 3 | 항목별 판정 기준 (점검 로직 v1) | 병수 |
-| 4 | 후보만 바뀔 때(가구 이동 등) 오래된 후보별 결과를 구분하는 값. 공간 JSON `base_version`은 그대로라 배치 후보 쪽 값이 필요함 | 병수·공간·음향 |
-| 5 | 점검 결과 형식 파일(`.schema.json`)과 예시 (자동 검사용) | 병수 |
+| 4 | 점검 결과 형식 파일(`.schema.json`)과 예시 (자동 검사용) | 병수 |
