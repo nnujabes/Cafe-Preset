@@ -6,7 +6,7 @@
     "recon": "mast3r_slam",
     "scale_method": "area",
     "created": "2026-12-04T10:00:00",
-    "id_spec": "integrated_v1.4",
+    "id_spec": "integrated_v1.5",
     "schema": "space_json_v1.5 (11.30)"
   },
   "room": {

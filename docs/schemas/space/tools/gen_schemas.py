@@ -3,7 +3,7 @@ import json, pathlib
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "schemas"
 
-# ---- 값 목록: 이름은 통합 ID 명세 v1.4, 스피커 모델은 음향VL_schema v3 기준 ----
+# ---- 값 목록: 이름은 통합 ID 명세 v1.5, 스피커 모델은 음향VL_schema v3 기준 ----
 FURNITURE = ["seat_single", "table_2", "table_4", "sofa", "armchair", "bar_stool", "bar_table", "shelf",
              "pendant_light", "plant", "partition", "rug", "curtain", "speaker"]
 FIXED = ["counter", "showcase"]
@@ -43,7 +43,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.5 (ID 명세 v1.4)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.5 (ID 명세 v1.5)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -103,7 +103,7 @@ FURN_ITEM = obj({
 space["required"].remove("user_input")  # v1.1 선택 필드
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1 (ID 명세 v1.4)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1 (ID 명세 v1.5)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
