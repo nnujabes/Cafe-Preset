@@ -16,7 +16,7 @@
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.5 (11.30) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.6 (12.01)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | 초안 (11.30) |
-| 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v3 (11.30)` |
+| 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4 (12.01)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.3 (12.01) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | 없음 |
@@ -48,3 +48,4 @@
 | 11.30 | 2 | v1.5 | VL에 주는 파일에 공간 JSON(`walls`·`openings`), `transforms.json`은 매장마다 한 파일·키프레임 목록 (PR #9 해찬 요청) | 혁준 |
 | 11.30 | 1 | v1.5 | 참조 버전 갱신 (공간 v1.5, 음향 v3, 점검 v0.2), 음향 값 행·좌석 수는 각 스키마·가구 사양표 참조, 좌석 증감 2석 C1 적용, 테이블 `out_of_range` 문구, 후보 이름 A안~C안 = `candidate_id` a~c, 점검 상태 두 값 | 병수 |
 | 12.01 | 2 | v1.6 | 배치 후보 `revision`, 실행 결과 `new_revision` (선택 필드). 결과 파일은 `candidate_revision`으로 후보 상태 표시 | 혁준 |
+| 12.01 | 4 | v4 | 히트맵·음향 요약에 `candidate_revision` 추가(필수), 음향 요약 `warnings`를 문장에서 코드·숫자로. 예전 ⑤⑥ JSON은 통과하지 않음 | 해찬 |
