@@ -4,10 +4,11 @@
   "description": "배치 후보마다 파일 1개. values[row][col] 칸의 중심 = origin + (col + 0.5, row + 0.5) × cell. 좌표는 공간 JSON과 같다(y = 0 이 주 출입구 벽). 값은 후보끼리 비교하는 용도이며 실측 검증을 하지 않았다. 2026-11-30 합의 반영.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["candidate_id", "base_version", "unit", "band", "height", "occupancy", "origin", "cell", "cols", "rows", "min", "max", "values"],
+  "required": ["candidate_id", "base_version", "candidate_revision", "unit", "band", "height", "occupancy", "origin", "cell", "cols", "rows", "min", "max", "values"],
   "properties": {
     "candidate_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "배치 후보 JSON의 candidate_id 와 같음 (a, b, c)"},
     "base_version": {"type": ["integer", "null"], "description": "배치 후보 JSON의 base_version 과 같은 값 (어느 공간 JSON 버전으로 계산했는지). 후보에 없으면 null"},
+    "candidate_revision": {"type": ["integer", "null"], "minimum": 1, "description": "계산에 쓴 배치 후보의 revision (C1이 후보를 바꿀 때마다 +1). 후보에 없으면 null"},
     "unit": {"const": "dB"},
     "band": {"const": "500-1000Hz", "description": "500Hz와 1kHz의 에너지 평균"},
     "height": {"const": 1.2, "description": "귀 높이, m"},

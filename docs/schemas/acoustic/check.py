@@ -47,6 +47,18 @@ def extra_checks(kind, data):
         s = data["seats"]
         if not s["min"] <= s["mean"] <= s["max"]:
             problems.append("seats: min ≤ mean ≤ max 가 아님")
+    if kind == "acoustic_summary":
+        keys = [(w["code"], w.get("occupancy")) for w in data["warnings"]]
+        if len(set(keys)) != len(keys):
+            problems.append("warnings: 같은 경고가 겹침")
+        for w in data["warnings"]:
+            if w["value"] <= w["limit"]:
+                problems.append(f"warnings {w['code']}: value 가 limit 보다 크지 않음")
+            if w["code"] == "rt60_over":
+                if w["value"] != data["rt60"][w["occupancy"]]["mid"] or w["limit"] != data["rt60_limit"]:
+                    problems.append(f"warnings rt60_over {w['occupancy']}: rt60 의 mid·rt60_limit 과 다름")
+            elif w["value"] != data.get("seats", {}).get("spread"):
+                problems.append("warnings seat_spread_over: seats.spread 와 다름")
     return problems
 
 
