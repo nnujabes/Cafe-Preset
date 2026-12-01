@@ -145,12 +145,12 @@
 | `items[].inputs_used` | 판정에 쓴 입력 필드 |
 | `items[].location` | 문제 위치. `ids`는 공간 JSON ID(`door_0`, `wall_1`, `sprinkler_0`, 구역 이름), `pos`는 `[x, y]` (m, 공간 좌표). 위치가 없는 항목은 `null` |
 | `items[].candidate_id` | 후보별 항목만 `a` / `b` / `c`. 매장 기준 항목은 `null` |
-| `items[].candidate_revision` | 후보별 항목만, 판정에 쓴 배치 후보의 `revision` (1 이상 정수). 매장 기준 항목은 `null` |
+| `items[].candidate_revision` | 후보별 항목만, 판정에 쓴 배치 후보의 `revision` (1 이상 정수). 후보에 `revision`이 없거나 매장 기준 항목이면 `null` |
 | `items[].display_only` | `true`면 화면에만 표시, A.X에 넘기지 않음 (2장 15번) |
 | `items[].highlight` | `status`가 `risk`일 때 `true`. 화면 강조에만 씀 |
 
 - 후보별 항목은 후보마다 한 번씩 들어갑니다. 예: `neighbor_noise`가 `candidate_id` `a`·`b`·`c`로 3개.
-- 후보별 항목 다시 만들기: 수정 명령을 실행하면 C1 → 음향 요약 다시 계산 → 점검이 그 후보의 후보별 항목(`neighbor_noise`, `egress_route`)만 다시 만듭니다. 앱은 (`candidate_id`, `candidate_revision`)이 지금 후보와 다르면 낡은 결과로 보고 새 결과로 바꿉니다. 매장 기준 항목은 공간 JSON `meta.version`이 바뀔 때만 다시 만듭니다.
+- 후보별 항목 다시 만들기: 수정 명령을 실행하면 C1 → 음향 요약 다시 계산 → 점검이 `revision`이 바뀐 후보마다 후보별 항목(`neighbor_noise`, `egress_route`)만 다시 만듭니다 (재질 변경처럼 여러 후보가 함께 바뀔 수 있음). 앱은 (`candidate_id`, `candidate_revision`)이 지금 후보와 다르면 낡은 결과로 보고 새 결과로 바꿉니다. 매장 기준 항목은 공간 JSON `meta.version`이 바뀔 때만 다시 만듭니다.
 - v0.1의 `fixed_answer`, `regional_note`는 `note` 하나로 합쳤습니다.
 
 ---
