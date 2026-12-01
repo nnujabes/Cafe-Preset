@@ -3,6 +3,7 @@
   "store_id": "S03",
   "base_version": 1,
   "style": "nordic",
+  "revision": 2,
   "furniture": [
     {
       "id": "counter_0",

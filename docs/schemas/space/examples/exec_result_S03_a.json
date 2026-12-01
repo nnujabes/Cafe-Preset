@@ -3,6 +3,7 @@
   "candidate_id": "a",
   "base_version": 1,
   "new_version": 2,
+  "new_revision": 2,
   "applied": [
     {
       "op": "move",

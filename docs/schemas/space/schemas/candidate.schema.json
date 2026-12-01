@@ -25,6 +25,10 @@
         "vintage"
       ]
     },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
     "furniture": {
       "type": "array",
       "items": {

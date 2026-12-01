@@ -181,6 +181,12 @@ def main(argv):
         r = json.loads(pathlib.Path(res).read_text(encoding="utf-8"))
         shape_check(r, res, schema("exec_result.schema.json"))
         if r["new_version"] < r["base_version"]: err(f"[{res}] new_version < base_version")
+        # v1.6: 실행 결과의 new_revision = 그 후보(실행 뒤)의 revision
+        for cp in argv[1:]:
+            cj = json.loads(pathlib.Path(cp).read_text(encoding="utf-8-sig"))
+            if cj.get("candidate_id") == r["candidate_id"] and "new_revision" in r and "revision" in cj \
+                    and cj["revision"] != r["new_revision"]:
+                err(f"[{res}] new_revision {r['new_revision']} ≠ 후보 {cj['candidate_id']} revision {cj['revision']}")
     if errs:
         print(f"문제 {len(errs)}개"); [print(" -", e) for e in errs]; return 1
     print("통과"); return 0

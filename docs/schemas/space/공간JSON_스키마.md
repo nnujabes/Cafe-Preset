@@ -1,6 +1,6 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.5** (`space_json_v1.5 (11.30)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.6** (`space_json_v1.6 (12.01)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
 - **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_integrated.xlsx`, 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
@@ -19,6 +19,7 @@
 | --- | --- |
 | v1.0 (11.30) | 확정 |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
+| v1.6 (12.01) | 배치 후보 `revision`, 실행 결과 `new_revision` 선택 필드. 히트맵·음향 요약·점검 결과는 `candidate_revision`으로 어느 후보 상태로 계산했는지 적음 (점검 결과 형식 v0.2 정할 것 4번) |
 | v1.5 (11.30) | (문장 보완: 벽 재질에서 문은 모두 뺌, VL 전 공간 JSON은 전체 형식에 `surfaces` 값만 `null` — PR #10 해찬 의견) VL에 주는 파일에 공간 JSON(`walls`·`openings`로 점 지도를 벽에 맞춤, 유리는 `openings`로 뺌) 추가, `transforms.json`은 매장마다 한 파일·키프레임 목록 |
 | v1.4 (11.30) | VL에 주는 `transforms.json`에 키프레임별 보이는 벽 ID `walls` 추가, 음향 참조 v3 |
 | v1.3 (11.30) | 전용면적을 선택 입력으로: 비어 있으면 `scale_method` `none` (복원 크기 그대로) |
@@ -63,7 +64,7 @@ docs/schemas/space/
 
 | 필드 | 만드는 곳 | 내용 |
 | --- | --- | --- |
-| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`, `scale_method`(area·wall_length·synthetic·none), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.5 (11.30)`) |
+| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`, `scale_method`(area·wall_length·synthetic·none), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.6 (12.01)`) |
 | `room` | 공간 | `polygon`(벽 안쪽, 시계 반대), `area_m2`, `ceiling_h`(노출 천장은 슬래브까지), `ceiling_h_conf`, `volume_m3`, `surfaces_area`{floor, ceiling, wall, glass}, `above` |
 | `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`, `conf` |
 | `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
@@ -108,6 +109,7 @@ docs/schemas/space/
 | --- | --- |
 | `candidate_id` | `a` / `b` / `c` |
 | `store_id`, `base_version` | 어느 공간 JSON 버전에서 만든 후보인지 |
+| `revision` (v1.6) | 이 후보의 수정 번호. C1이 만들 때 1, 이 후보를 바꿀 때마다 +1 (가구 이동·추가·삭제·교체·크기·색·스타일·좌석 수·구역 음악, `base_version`이 오를 때 포함). 히트맵·음향 요약·점검 결과는 이 값을 `candidate_revision`으로 적어, 가구만 옮겨서 `base_version`이 그대로일 때도 낡은 결과를 구분함 |
 | `style` | 스타일 ID |
 | `furniture[]` | 그 후보의 **전체 가구** (고정 물체·그대로 둔 기존 가구 포함, 기둥·스피커 제외): `id`, `type`, `model`, `center`, `size`, `rot_z`, `seats`, `color`. 테이블은 `top_size`, `top_h` |
 | `seats[]` | 손님 한 자리: `id`(`s_01`…), `pos` `[x,y]`, `zone`, `area_type`, `furniture`, `seat_type` |
@@ -133,6 +135,7 @@ docs/schemas/space/
 | --- | --- |
 | `status` | `ok` / `partial` / `failed` |
 | `candidate_id`, `base_version`, `new_version` | |
+| `new_revision` (v1.6) | 실행 뒤 그 후보의 `revision`. 바뀐 것이 없으면(모두 실패) 실행 전과 같음 |
 | `applied[]` | 된 명령 (`add`면 `new_ids`) |
 | `failed[]` | 안 된 명령: `op`, `reason`(실패 사유 14종), `message`(통합 ID 명세 값규칙의 그 사유 문구를 그대로 넣음) |
 | `alternatives[]` | `ops`, `effect` |
@@ -211,7 +214,7 @@ docs/schemas/space/
 | 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` |
 | 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
 | 품질 | `scale_method` area면 전용면적 있음·면적 일치, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치 |
-| 배치 후보 | 버전·매장 일치, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙 |
+| 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙 |
 
 ## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)
 
