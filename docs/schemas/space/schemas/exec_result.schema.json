@@ -26,6 +26,10 @@
       "type": "integer",
       "minimum": 1
     },
+    "new_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
     "applied": {
       "type": "array",
       "items": {

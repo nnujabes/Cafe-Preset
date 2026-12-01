@@ -43,7 +43,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.5 (ID 명세 v1.5)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.6 (ID 명세 v1.5)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -107,6 +107,7 @@ candidate = {
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
+  "revision": {"type": "integer", "minimum": 1},  # v1.6 선택 필드: C1이 이 후보를 바꿀 때마다 +1
   "furniture": {"type": "array", "items": FURN_ITEM},
   "seats": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^s_[0-9]{2,}$"}, "pos": XY, "zone": {"enum": ZONES},
@@ -120,6 +121,7 @@ candidate = {
   "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
  })
 }
+candidate["required"].remove("revision")  # v1.6 선택 필드 (기존 JSON 그대로 통과)
 
 OPREF = obj({"op": {"enum": OPS}}, required=["op"], extra=True)
 result = {
@@ -128,6 +130,7 @@ result = {
  **obj({
   "status": {"enum": ["ok", "partial", "failed"]}, "candidate_id": {"enum": ["a", "b", "c"]},
   "base_version": {"type": "integer", "minimum": 1}, "new_version": {"type": "integer", "minimum": 1},
+  "new_revision": {"type": "integer", "minimum": 1},  # v1.6 선택 필드: 실행 뒤 그 후보의 revision
   "applied": {"type": "array", "items": {**OPREF, "properties": {"op": {"enum": OPS},
               "new_ids": {"type": "array", "items": {"type": "string"}}}}},
   "failed": {"type": "array", "items": {**obj({"op": {"enum": OPS}, "reason": {"enum": REASONS},
