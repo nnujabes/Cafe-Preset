@@ -17,7 +17,7 @@
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.6 (12.01)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | 초안 (11.30) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4 (12.01)` |
-| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.2 (11.30) |
+| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.3 (12.01) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | 없음 |
 
@@ -36,6 +36,7 @@
 | --- | --- | --- | --- | --- |
 | 11.30 | 1 | v1.4 | 통합 시트 v1.4 확정 | 병수 |
 | 11.30 | 5 | v0.2 | 점검 결과 형식 올림 (`user_input`, `location`, `candidate_id`) | 병수 |
+| 12.01 | 5 | v0.3 | 후보별 항목에 `candidate_revision` (이슈 #19), 참조 공간 v1.6·음향 v4 | 병수 |
 | 11.30 | 2 | v1.0 | 공간 스키마 확정 | 혁준 |
 | 11.30 | 2 | v1.1 | `user_input` 선택 필드 (점검 입력값) | 혁준 |
 | 11.30 | 2 | v1.2 | 가구 사양표 연결 (펜던트 높이, 러그·펜던트 겹침, 테이블 크기 조절), A.X "공간" 줄, 카운터 위치 생략 | 혁준 |
