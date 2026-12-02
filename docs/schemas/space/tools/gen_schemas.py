@@ -1,9 +1,9 @@
-"""JSON Schema 3개를 만든다. 값 목록은 통합 ID 명세 v1.2 기준 (바뀌면 여기만 고치고 다시 실행)."""
+"""JSON Schema 3개를 만든다. 값 목록의 기준은 아래 주석 (바뀌면 여기만 고치고 다시 실행)."""
 import json, pathlib
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "schemas"
 
-# ---- 값 목록: 이름은 통합 ID 명세 v1.5, 스피커 모델은 음향VL_schema v3 기준 ----
+# ---- 값 목록: 이름은 통합 ID 명세 v1.5, 스피커 모델은 음향VL_schema v4.1 기준 ----
 FURNITURE = ["seat_single", "table_2", "table_4", "sofa", "armchair", "bar_stool", "bar_table", "shelf",
              "pendant_light", "plant", "partition", "rug", "curtain", "speaker"]
 FIXED = ["counter", "showcase"]
@@ -21,7 +21,7 @@ REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_obje
            "out_of_zone", "fixed_object", "not_resizable", "material_not_allowed", "same_model", "out_of_range",
            "no_zone_seats", "no_speaker"]
 SEAT_TYPES = ["table_2", "table_4", "seat_single", "sofa", "armchair", "bar_stool"]
-SPEAKER_MODELS = ["dm5c", "dm8c", "dm3se", "dm5se"]  # 기준: 음향VL_schema v3 (11.30). 바뀌면 음향 목록에 맞춤
+SPEAKER_MODELS = ["dm5c", "dm8c", "dm3se", "dm5se"]  # 기준: 음향VL_schema v4.1 (12.01) values.md. 바뀌면 음향 목록에 맞춤
 OPS = ["move", "add", "remove", "resize", "replace", "set_style", "set_color", "set_material", "set_light",
        "set_seats", "set_zone_target"]
 
