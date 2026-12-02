@@ -2,7 +2,7 @@
 - layout/<id>.txt : SpatialLM 형식 (Wall / Door / Window / Bbox)
 - cam/<id>.json   : 프레임별 카메라 위치·방향·화각 (설계도 camera 그대로)
 
-SpatialLM 학습 라벨 이름 (SpatialLM_분류표_연결.md): 유리 전면·창 → Window, 기둥 → column, 카운터 → counter,
+SpatialLM 학습 라벨 이름 (README.md "정해 둔 것"): 유리 전면·창 → Window, 기둥 → column, 카운터 → counter,
 쇼케이스 → refrigerator, 테이블 → dining table, 의자 → chair, 소파 → sofa, 수납장 → cabinet
 사용: python export_labels.py <spec.json> <out_dir>
 """
