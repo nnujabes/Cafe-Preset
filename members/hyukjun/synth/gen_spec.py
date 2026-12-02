@@ -127,8 +127,14 @@ def make_spec(seed):
         gap = 1.0  # 카운터 뒤 작업 공간
         model = pick(rng, ["counter_wood_1", "counter_stone_1"], [50, 50])
         show = rng.random() < 0.6 and L - clen > 3.4
-        if clen >= 1.5:
-            c = float(np.round(rng.uniform(clen / 2 + 0.6, L - clen / 2 - (1.9 if show else 0.6)), 2))
+        # v1.1: 옆벽 카운터·쇼케이스는 앞벽(입구)에서 2m 이상 (입구 앞을 막지 않게)
+        lo, hi = clen / 2 + 0.6, L - clen / 2 - (1.9 if show else 0.6)
+        if side == "wall_1":
+            lo = clen / 2 + 2.0
+        elif side == "wall_3":
+            hi = L - clen / 2 - (1.3 if show else 0.0) - 2.0
+        if clen >= 1.5 and lo <= hi:
+            c = float(np.round(rng.uniform(lo, hi), 2))
             if side == "wall_2":
                 cx, cy, rot = W - c, D - gap - 0.35, 180
             elif side == "wall_1":
@@ -217,10 +223,12 @@ def make_spec(seed):
                 cx = x0 + (i + 0.5) * cell_w + rng.uniform(-0.15, 0.15)
                 cy = y0 + (j + 0.5) * cell_d + rng.uniform(-0.15, 0.15)
                 rot = int(rng.choice([0, 90]))
-                foot = rect(cx, cy, size[0], size[1] + 1.1, rot)
+                sofa = rng.random() < 0.12  # 소파 세트
+                # v1.1: 소파(폭 최대 1.8m)가 테이블보다 넓어서 소파 세트는 소파 폭으로 검사
+                foot = rect(cx, cy, max(size[0], 1.8) if sofa else size[0], size[1] + 1.1 + (0.4 if sofa else 0), rot)
                 if not free(foot):
                     continue
-                if rng.random() < 0.12:  # 소파 세트
+                if sofa:
                     sm = pick(rng, ["sofa_fabric_1", "sofa_leather_1"], [50, 50])
                     add("table", model, cx, cy, size, rot)
                     oy = size[1] / 2 + 0.5
@@ -297,7 +305,9 @@ def camera_path(rng, spec, offs, door_x):
     """입구 → 벽에서 일정 간격으로 둘레 한 바퀴 → 입구 근처. 프레임별 위치·회전(도)"""
     W, D, H = spec["room"]["w"], spec["room"]["d"], spec["room"]["h"]
     o0, o1, o2, o3 = offs["wall_0"], offs["wall_1"], offs["wall_2"], offs["wall_3"]
-    pts = [(door_x, o0), (W - o1, o0), (W - o1, D - o2), (o3, D - o2), (o3, o0), (door_x - 0.3, o0)]
+    # v1.1: 문이 구석에 있어도 출발·도착은 옆벽 경로 안쪽 (카운터를 뚫지 않게)
+    sx = float(np.clip(door_x, o3 + 0.3, W - o1 - 0.3)) if W - o1 - o3 > 0.6 else W / 2
+    pts = [(sx, o0), (W - o1, o0), (W - o1, D - o2), (o3, D - o2), (o3, o0), (max(o3, sx - 0.3), o0)]
     pts = np.array(pts, float)
     # 모서리를 둥글게: 촘촘히 나눈 뒤 이동 평균
     seg = []
@@ -335,12 +345,21 @@ def camera_path(rng, spec, offs, door_x):
     # v1: 진행 방향+40°와 방 중심 방향의 중간을 봄 → 옆벽 정면 대신 방 안쪽 (12.02 복원 시험: 흰 벽만 보면 추적이 끊김)
     base = np.radians(yaw + 40)
     to_c = np.arctan2(D / 2 - xy[:, 1], W / 2 - xy[:, 0])
-    yaw = np.degrees(np.unwrap(np.arctan2(np.sin(base) + np.sin(to_c), np.cos(base) + np.cos(to_c))))
+    # v1.1: 경로가 방 중심 가까이 지나면 중심 방향이 확 뒤집힘 → 중심에서 가까울수록 중심 방향 비중을 줄임
+    dist_c = np.hypot(W / 2 - xy[:, 0], D / 2 - xy[:, 1])
+    wc = np.clip((dist_c - 0.5) / max(1.0, 0.5 * min(W, D)), 0, 1)
+    yaw = np.degrees(np.unwrap(np.arctan2(np.sin(base) + wc * np.sin(to_c), np.cos(base) + wc * np.cos(to_c))))
     # 모퉁이에서 천천히 돌기: 2초 이동 평균 (초당 약 35° 이하)
     k = FPS
     padded = np.r_[np.repeat(yaw[:1], k), yaw, np.repeat(yaw[-1:], k)]
     yaw = np.convolve(padded, np.ones(2 * k + 1) / (2 * k + 1), "valid")
-    yaw = yaw + smooth_noise(nf, 12, 20)
+    # v1.1: 그래도 빠른 곳은 초당 25°로 자름 (흔들림 더해도 45° 이하) (앞뒤로 한 번씩)
+    lim = 25.0 / FPS
+    for order in (range(1, nf), range(nf - 2, -1, -1)):
+        for i in order:
+            j = i - 1 if order.step == 1 else i + 1
+            yaw[i] = yaw[j] + np.clip(yaw[i] - yaw[j], -lim, lim)
+    yaw = yaw + smooth_noise(nf, 8, 20)
     h0 = rng.uniform(1.4, 1.6)
     z = h0 + smooth_noise(nf, 0.02, 4)
     pitch = -5 + smooth_noise(nf, 5, 10)
