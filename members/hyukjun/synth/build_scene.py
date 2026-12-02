@@ -1,0 +1,466 @@
+"""설계도(spec JSON) → Blender 장면 → 걷는 영상(EEVEE, mp4)
+
+사용: blender -b --factory-startup -P build_scene.py -- <spec.json> <out.mp4> [--frames N] [--blend out.blend]
+모든 메시는 월드 좌표로 만들고 물체 원점은 (0,0,0) → 재질의 Object 좌표 = 미터
+"""
+import json
+import math
+import sys
+import time
+
+import bmesh
+import bpy
+from mathutils import Euler, Vector
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+SPEC, OUT = argv[0], argv[1]
+MAXF = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else None
+BLEND = argv[argv.index("--blend") + 1] if "--blend" in argv else None
+spec = json.load(open(SPEC, encoding="utf-8"))
+W, D, H = spec["room"]["w"], spec["room"]["d"], spec["room"]["h"]
+T = spec["walls"][0]["thickness"]
+import random
+R = random.Random(spec["seed"])
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+col = bpy.data.collections.new("store")
+scene.collection.children.link(col)
+
+
+# ---------- 재질
+def node_mat(name, base, rough=0.6, metal=0.0, pattern=None, scale=(1, 1), mortar=(0.3, 0.3, 0.3), axis="xy",
+             transmission=0.0, emission=None):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    if transmission:
+        bsdf.inputs["Transmission Weight"].default_value = transmission
+        bsdf.inputs["IOR"].default_value = 1.45
+    if emission:
+        bsdf.inputs["Emission Color"].default_value = (*emission, 1)
+        bsdf.inputs["Emission Strength"].default_value = 3.0
+    if pattern is None:
+        bsdf.inputs["Base Color"].default_value = (*base, 1)
+        return m
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    comb = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    a, b = {"xy": (0, 1), "xz": (0, 2), "yz": (1, 2)}[axis]
+    nt.links.new(sep.outputs[a], comb.inputs[0])
+    nt.links.new(sep.outputs[b], comb.inputs[1])
+    if pattern in ("brick", "tile", "plank"):
+        br = nt.nodes.new("ShaderNodeTexBrick")
+        br.inputs["Scale"].default_value = 1.0
+        br.inputs["Brick Width"].default_value = scale[0]
+        br.inputs["Row Height"].default_value = scale[1]
+        br.inputs["Mortar Size"].default_value = 0.01 if pattern != "brick" else 0.012
+        br.offset = 0.5 if pattern != "tile" else 0.0
+        c1 = [min(1, x * 1.08) for x in base]
+        c2 = [x * 0.88 for x in base]
+        br.inputs["Color1"].default_value = (*c1, 1)
+        br.inputs["Color2"].default_value = (*c2, 1)
+        br.inputs["Mortar"].default_value = (*mortar, 1)
+        nt.links.new(comb.outputs[0], br.inputs["Vector"])
+        nt.links.new(br.outputs["Color"], bsdf.inputs["Base Color"])
+    else:  # noise (콘크리트)
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = 3.0
+        nz.inputs["Detail"].default_value = 8.0
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = (*[x * 0.7 for x in base], 1)
+        ramp.color_ramp.elements[1].color = (*base, 1)
+        nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+        nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def surface_mat(kind, color, axis):
+    wood = [R.uniform(0.35, 0.6), R.uniform(0.22, 0.38), R.uniform(0.12, 0.22)]
+    if kind == "floor_tile":
+        return node_mat(kind, color, 0.35, pattern="tile", scale=(0.6, 0.6), mortar=(0.5, 0.5, 0.5), axis=axis)
+    if kind in ("floor_decotile", "floor_wood"):
+        w = R.uniform(0.12, 0.2)
+        return node_mat(kind, wood, 0.5, pattern="plank", scale=(R.uniform(0.9, 1.5), w), mortar=[x * 0.6 for x in wood], axis=axis)
+    if kind == "floor_epoxy":
+        return node_mat(kind, color, 0.15)
+    if kind in ("floor_concrete", "ceiling_exposed"):
+        return node_mat(kind, color, 0.9, pattern="noise", axis=axis)
+    if kind == "wall_brick":
+        c = R.choice([[0.55, 0.25, 0.18], [0.85, 0.83, 0.8]])
+        return node_mat(kind, c, 0.85, pattern="brick", scale=(0.21, 0.065), mortar=(0.6, 0.6, 0.58), axis=axis)
+    if kind == "wall_tile":
+        s = R.uniform(0.1, 0.3)
+        return node_mat(kind, color, 0.3, pattern="tile", scale=(s, s), mortar=(0.7, 0.7, 0.7), axis=axis)
+    if kind in ("wall_wood", "ceiling_wood"):
+        w = R.uniform(0.1, 0.2)
+        return node_mat(kind, wood, 0.6, pattern="plank", scale=(w, 2.4) if kind == "wall_wood" else (2.4, w),
+                        mortar=[x * 0.5 for x in wood], axis=axis)
+    if kind == "ceiling_tex":
+        return node_mat(kind, [0.9, 0.9, 0.88], 0.9, pattern="tile", scale=(0.6, 0.3), mortar=(0.55, 0.55, 0.55), axis=axis)
+    return node_mat(kind, color, 0.85)  # paint, gypsum
+
+
+MAT_CACHE = {}
+
+
+def mat(key, **kw):
+    if key not in MAT_CACHE:
+        MAT_CACHE[key] = node_mat(key, **kw)
+    return MAT_CACHE[key]
+
+
+GLASS = node_mat("glass", (0.9, 0.95, 0.95), 0.03, transmission=1.0)
+FRAME = node_mat("frame", (0.08, 0.08, 0.09), 0.4, metal=0.8)
+
+
+# ---------- 메시
+def box(name, x0, y0, z0, x1, y1, z1, material, rot_z=0.0, pivot=None):
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector(((x0 + x1) / 2 + v.co.x * (x1 - x0), (y0 + y1) / 2 + v.co.y * (y1 - y0), (z0 + z1) / 2 + v.co.z * (z1 - z0)))
+    if rot_z:
+        px, py = pivot
+        c, s = math.cos(math.radians(rot_z)), math.sin(math.radians(rot_z))
+        for v in bm.verts:
+            dx, dy = v.co.x - px, v.co.y - py
+            v.co.x, v.co.y = px + c * dx - s * dy, py + s * dx + c * dy
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    me.materials.append(material)
+    col.objects.link(ob)
+    return ob
+
+
+def cyl(name, x, y, z0, z1, r, material, verts=24):
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r, radius2=r, depth=z1 - z0)
+    for v in bm.verts:
+        v.co += Vector((x, y, (z0 + z1) / 2))
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    me.materials.append(material)
+    col.objects.link(ob)
+    return ob
+
+
+# ---------- 바닥·천장·바깥
+cols = spec["colors"]
+mats = spec["materials"]
+box("floor", -T, -T, -0.05, W + T, D + T, 0, surface_mat(mats["floor"], cols["floor"], "xy"))
+ceil_mat = surface_mat(mats["ceiling"], cols["ceiling"] if mats["ceiling"] != "ceiling_exposed" else
+                       R.choice([[0.15, 0.15, 0.16], [0.9, 0.9, 0.9], [0.5, 0.5, 0.52]]), "xy")
+box("ceiling", -T, -T, H, W + T, D + T, H + 0.05, ceil_mat)
+if mats["ceiling"] == "ceiling_exposed":  # 덕트·배관
+    duct = mat("duct", base=(0.7, 0.7, 0.72), rough=0.3, metal=0.9)
+    for k in range(R.randint(1, 3)):
+        x = R.uniform(1, W - 1)
+        cyl_ob = cyl(f"duct_{k}", 0, 0, -D / 2, D / 2, R.uniform(0.12, 0.25), duct)
+        cyl_ob.rotation_euler = Euler((math.radians(90), 0, 0))
+        cyl_ob.location = (x, D / 2, H - 0.35)
+ground = mat("ground", base=(0.35, 0.35, 0.36), rough=0.9)
+box("outside_ground", -60, -60, -0.06, 60, -T, -0.01, ground)
+box("sidewalk", -60, -3.0, -0.01, 60, -T, 0.0, mat("sidewalk", base=(0.6, 0.58, 0.55), rough=0.9, pattern="tile",
+                                                    scale=(0.3, 0.3), mortar=(0.45, 0.45, 0.45)))
+# 길 건너 건물: 유리 전면 너머로 하늘 대신 건물이 보이게 (가로로 빈틈없이, 창 무늬)
+x = -20.0
+k = 0
+while x < W + 20:
+    bw = R.uniform(6, 12)
+    c = R.choice([[0.7, 0.68, 0.64], [0.55, 0.5, 0.45], [0.8, 0.8, 0.78], [0.45, 0.47, 0.5]])
+    bm = node_mat(f"bldg_{k}", c, 0.8, pattern="tile", scale=(1.5, 1.2), mortar=[v * 0.5 for v in c], axis="xz")
+    box(f"bldg_{k}", x, -18 - R.uniform(0, 3), 0, x + bw, -12, R.uniform(8, 20), bm)
+    x += bw + R.uniform(0, 0.5)
+    k += 1
+
+# ---------- 벽 (열린 곳은 비우고 나머지를 상자로)
+wall_mats = {}
+for w in spec["walls"]:
+    p1, p2 = Vector((*w["p1"], 0)), Vector((*w["p2"], 0))
+    u = (p2 - p1).normalized()
+    n_out = Vector((u.y, -u.x, 0))  # 바깥 방향 (방이 왼쪽)
+    L = (p2 - p1).length
+    axis = "xz" if abs(u.x) > 0.5 else "yz"
+    m = surface_mat(mats["wall"], cols["wall"], axis)
+    ops = sorted([o for o in spec["openings"] if o["wall"] == w["id"] and o["type"] != "door" or
+                  (o["wall"] == w["id"] and o["type"] == "door" and not o.get("is_entrance"))],
+                 key=lambda o: o["offset"])
+    cuts = [0.0]
+    for o in ops:
+        cuts += [o["offset"] - o["w"] / 2, o["offset"] + o["w"] / 2]
+    cuts.append(L)
+
+    def seg(a, b, z0, z1, tag):
+        if b - a < 1e-3 or z1 - z0 < 1e-3:
+            return
+        q0 = p1 + u * (a - (T if a == 0 else 0))
+        q1 = p1 + u * (b + (T if b == L else 0))
+        r0 = q0
+        r1 = q1 + n_out * T
+        box(f"{w['id']}_{tag}", min(r0.x, r1.x), min(r0.y, r1.y), z0, max(r0.x, r1.x), max(r0.y, r1.y), z1, m)
+
+    for i in range(0, len(cuts) - 1):
+        a, b = cuts[i], cuts[i + 1]
+        if i % 2 == 0:
+            seg(a, b, 0, H, f"s{i}")
+        else:
+            o = ops[i // 2]
+            seg(a, b, 0, o["sill"], f"lo{i}")
+            seg(a, b, o["sill"] + o["h"], H, f"hi{i}")
+            mid = p1 + u * o["offset"] + n_out * (T / 2)
+            if o["type"] in ("window", "glass_front"):
+                # 유리 + 틀(세로 기둥 약 1.2m 간격)
+                q0, q1 = p1 + u * a + n_out * (T / 2 - 0.01), p1 + u * b + n_out * (T / 2 + 0.01)
+                if o["type"] == "glass_front":
+                    door = next(x for x in spec["openings"] if x["id"] == "door_0")
+                    d0, d1 = door["offset"] - door["w"] / 2, door["offset"] + door["w"] / 2
+                    for (s0, s1, z0, z1) in [(a, d0, o["sill"], o["sill"] + o["h"]), (d1, b, o["sill"], o["sill"] + o["h"]),
+                                             (d0, d1, door["h"], o["sill"] + o["h"])]:
+                        e0, e1 = p1 + u * s0 + n_out * (T / 2 - 0.01), p1 + u * s1 + n_out * (T / 2 + 0.01)
+                        if s1 - s0 > 0.02 and z1 - z0 > 0.02:
+                            box(f"glass_{o['id']}_{s0:.1f}", min(e0.x, e1.x), min(e0.y, e1.y), z0, max(e0.x, e1.x), max(e0.y, e1.y), z1, GLASS)
+                    if o["sill"] > 0:
+                        pass
+                    # 문틀
+                    for s in (d0, d1):
+                        e = p1 + u * s
+                        box(f"doorframe_{s:.1f}", e.x - 0.03, e.y - 0.03, 0, e.x + 0.03, e.y + 0.03, door["h"], FRAME)
+                    e0, e1 = p1 + u * d0, p1 + u * d1
+                    box("door_head", min(e0.x, e1.x), min(e0.y, e1.y) - 0.03, door["h"], max(e0.x, e1.x), max(e0.y, e1.y) + 0.03,
+                        door["h"] + 0.06, FRAME)
+                else:
+                    box(f"glass_{o['id']}", min(q0.x, q1.x), min(q0.y, q1.y), o["sill"], max(q0.x, q1.x), max(q0.y, q1.y),
+                        o["sill"] + o["h"], GLASS)
+                n = max(1, int((b - a) / 1.2))
+                for k in range(n + 1):
+                    e = p1 + u * (a + (b - a) * k / n)
+                    box(f"mullion_{o['id']}_{k}", e.x - 0.025, e.y - 0.025, o["sill"], e.x + 0.025, e.y + 0.025, o["sill"] + o["h"], FRAME)
+                for z in (o["sill"], o["sill"] + o["h"]):
+                    e0, e1 = p1 + u * a, p1 + u * b
+                    box(f"transom_{o['id']}_{z:.2f}", min(e0.x, e1.x) - 0.02, min(e0.y, e1.y) - 0.02, z - 0.03,
+                        max(e0.x, e1.x) + 0.02, max(e0.y, e1.y) + 0.02, z + 0.03, FRAME)
+            elif o["type"] == "door":
+                dm = mat("door_wood", base=(R.uniform(0.3, 0.6), 0.28, 0.18), rough=0.5)
+                e0, e1 = p1 + u * a + n_out * (T / 2 - 0.02), p1 + u * b + n_out * (T / 2 + 0.02)
+                box(f"{o['id']}_panel", min(e0.x, e1.x), min(e0.y, e1.y), 0, max(e0.x, e1.x), max(e0.y, e1.y), o["h"], dm)
+                h = p1 + u * (a + 0.1) - n_out * 0.05 * 0
+                cyl(f"{o['id']}_handle", h.x - n_out.x * 0.0, h.y, 1.0, 1.02, 0.02, FRAME)
+
+# ---------- 기둥
+colm = surface_mat("wall_paint", cols["wall"], "xz")
+for c in spec["columns"]:
+    x, y = c["center"]
+    s = c["size"][0]
+    if c["round"]:
+        cyl(c["id"], x, y, 0, H, s / 2, colm, 32)
+    else:
+        box(c["id"], x - s / 2, y - s / 2, 0, x + s / 2, y + s / 2, H, colm)
+
+
+# ---------- 가구 (여러 상자로 단순 모양)
+def furniture(o):
+    x, y, _ = o["center"]
+    w, d, h = o["size"]
+    rot = o["rot_z"]
+    m = o["model"]
+
+    def b(tag, x0, y0, z0, x1, y1, z1, material):  # 가구 로컬(중심 기준, 앞쪽 -y) → 월드
+        return box(f"{o['id']}_{tag}", x + x0, y + y0, z0, x + x1, y + y1, z1, material, rot, (x, y))
+
+    wood = mat("f_wood", base=(0.45, 0.3, 0.18), rough=0.5)
+    dark = mat("f_dark", base=(0.12, 0.12, 0.13), rough=0.4, metal=0.6)
+    fab = mat("f_fab_" + m, base=(R.uniform(0.2, 0.7), R.uniform(0.2, 0.6), R.uniform(0.2, 0.6)), rough=0.9)
+    top = wood if "wood" in m or "round" in m or "square" in m else mat("f_top", base=(0.85, 0.85, 0.82), rough=0.3)
+    if o["type"] == "table":
+        b("top", -w / 2, -d / 2, h - 0.04, w / 2, d / 2, h, top)
+        if "round" in m or "bar" in m:
+            b("leg", -0.04, -0.04, 0, 0.04, 0.04, h - 0.04, dark) if "round" in m else None
+            if "bar" in m:
+                for sx in (-w / 2 + 0.1, w / 2 - 0.1):
+                    b(f"leg{sx:.1f}", sx - 0.03, -0.03, 0, sx + 0.03, 0.03, h - 0.04, dark)
+        else:
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    lx, ly = sx * (w / 2 - 0.05), sy * (d / 2 - 0.05)
+                    b(f"leg{sx}{sy}", lx - 0.025, ly - 0.025, 0, lx + 0.025, ly + 0.025, h - 0.04, dark)
+    elif o["type"] == "chair":
+        seat_h = 0.45 if "stool" not in m else 0.73
+        cm = wood if "wood" in m else dark
+        b("seat", -w / 2, -d / 2, seat_h - 0.04, w / 2, d / 2, seat_h, cm)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                lx, ly = sx * (w / 2 - 0.04), sy * (d / 2 - 0.04)
+                b(f"leg{sx}{sy}", lx - 0.015, ly - 0.015, 0, lx + 0.015, ly + 0.015, seat_h - 0.04, dark)
+        if "stool" not in m:
+            b("back", -w / 2, d / 2 - 0.04, seat_h, w / 2, d / 2, h, cm)
+    elif o["type"] == "sofa":
+        sh = 0.42 if "bench" not in m else h
+        b("base", -w / 2, -d / 2, 0, w / 2, d / 2, sh, fab)
+        if "bench" not in m:
+            b("back", -w / 2, d / 2 - 0.2, sh, w / 2, d / 2, h, fab)
+            for sx in (-1, 1):
+                b(f"arm{sx}", sx * w / 2 - (0.15 if sx > 0 else 0), -d / 2, sh, sx * w / 2 + (0 if sx > 0 else 0.15), d / 2, sh + 0.2, fab)
+    elif o["type"] == "counter":
+        body = wood if "wood" in m else mat("f_stone", base=(0.75, 0.74, 0.72), rough=0.25)
+        b("body", -w / 2, -d / 2 + 0.05, 0, w / 2, d / 2, h - 0.04, body)
+        b("top", -w / 2 - 0.03, -d / 2, h - 0.04, w / 2 + 0.03, d / 2 + 0.03, h, mat("f_top", base=(0.85, 0.85, 0.82), rough=0.3))
+    elif o["type"] == "showcase":
+        b("base", -w / 2, -d / 2, 0, w / 2, d / 2, 0.8, dark)
+        b("glass", -w / 2, -d / 2, 0.8, w / 2, d / 2, h, GLASS)
+        b("cake", -w / 4, -d / 4, 0.82, w / 4, d / 4, 0.92, mat("f_cake", base=(0.9, 0.7, 0.5), rough=0.6))
+    elif o["type"] == "storage":
+        if "shelf" in m:
+            for sx in (-1, 1):
+                b(f"side{sx}", sx * w / 2 - (0.02 if sx > 0 else 0), -d / 2, 0, sx * w / 2 + (0 if sx > 0 else 0.02), d / 2, h, wood)
+            for k in range(5):
+                z = 0.05 + k * (h - 0.1) / 4
+                b(f"shelf{k}", -w / 2, -d / 2, z, w / 2, d / 2, z + 0.02, wood)
+        else:
+            b("body", -w / 2, -d / 2, 0, w / 2, d / 2, h, wood)
+
+
+for o in spec["objects"]:
+    furniture(o)
+
+# ---------- 부착물
+white = mat("fx_white", base=(0.92, 0.92, 0.9), rough=0.4)
+red = mat("fx_red", base=(0.75, 0.05, 0.04), rough=0.4)
+green = mat("fx_green", base=(0.05, 0.6, 0.2), rough=0.4, emission=(0.1, 0.9, 0.3))
+metal = mat("fx_metal", base=(0.7, 0.7, 0.7), rough=0.3, metal=0.9)
+for f in spec["fixtures"]:
+    x, y, z = f["pos"]
+    t = f["type"]
+    if t == "sprinkler":
+        cyl(f["id"], x, y, H - 0.06, H, 0.012, metal, 12)
+        cyl(f["id"] + "_d", x, y, H - 0.07, H - 0.06, 0.03, metal, 12)
+    elif t == "detector":
+        cyl(f["id"], x, y, H - 0.04, H, 0.05, white)
+    elif t == "extinguisher":
+        cyl(f["id"], x, y, 0, 0.5, 0.075, red, 16)
+    elif t == "exit_sign":
+        box(f["id"], x - 0.2, y - 0.03, z - 0.08, x + 0.2, y + 0.03, z + 0.08, green)
+    elif t == "speaker":
+        cyl(f["id"], x, y, H - 0.02, H, 0.1, white)
+        cyl(f["id"] + "_g", x, y, H - 0.025, H - 0.02, 0.08, mat("fx_grille", base=(0.3, 0.3, 0.3), rough=0.6))
+    elif t == "aircon":
+        box(f["id"], x - 0.4, y - 0.4, H - 0.05, x + 0.4, y + 0.4, H, white)
+        box(f["id"] + "_g", x - 0.25, y - 0.25, H - 0.055, x + 0.25, y + 0.25, H - 0.05, mat("fx_grille", base=(0.3, 0.3, 0.3), rough=0.6))
+    elif t == "vent":
+        box(f["id"], x - 0.15, y - 0.15, H - 0.01, x + 0.15, y + 0.15, H, mat("fx_vent", base=(0.6, 0.6, 0.6), rough=0.5))
+
+# 헷갈리는 예: 매입 조명 (감지기와 비슷한 흰 원)
+for k in range(R.randint(2, 6)):
+    cyl(f"downlight_{k}", R.uniform(0.8, W - 0.8), R.uniform(0.8, D - 0.8), H - 0.01, H, 0.06,
+        mat("fx_lamp", base=(1, 1, 0.95), rough=0.2, emission=(1, 0.95, 0.85)))
+
+
+# ---------- 조명
+def kelvin_rgb(k):
+    t = k / 100
+    r = 255 if t <= 66 else 329.7 * (t - 60) ** -0.1332
+    g = 99.47 * math.log(t) - 161.12 if t <= 66 else 288.1 * (t - 60) ** -0.0755
+    b = 255 if t >= 66 else (0 if t <= 19 else 138.5 * math.log(t - 10) - 305.04)
+    return tuple(max(0, min(255, c)) / 255 for c in (r, g, b))
+
+
+li = spec["lights"]
+lc = kelvin_rgb(li["kelvin"])
+sc = li["scale"]
+
+
+def light(name, typ, loc, energy, size=0.2, rot=(0, 0, 0)):
+    ld = bpy.data.lights.new(name, typ)
+    ld.energy = energy
+    ld.color = lc
+    if typ == "AREA":
+        ld.size = size
+    if typ == "SPOT":
+        ld.spot_size = math.radians(60)
+    ob = bpy.data.objects.new(name, ld)
+    ob.location = loc
+    ob.rotation_euler = rot
+    col.objects.link(ob)
+
+
+step = 2.4
+nx, ny = max(1, int(W / step)), max(1, int(D / step))
+for i in range(nx):
+    for j in range(ny):
+        x, y = (i + 0.5) * W / nx, (j + 0.5) * D / ny
+        if li["kind"] == "downlight":
+            light(f"L{i}_{j}", "AREA", (x, y, H - 0.03), 60 * sc, 0.25)
+        elif li["kind"] == "pendant":
+            cyl(f"pend_{i}_{j}", x, y, H - 0.6, H, 0.005, FRAME, 6)
+            cyl(f"shade_{i}_{j}", x, y, H - 0.75, H - 0.6, 0.15, mat("shade", base=(0.1, 0.1, 0.1), rough=0.5, metal=0.5))
+            light(f"L{i}_{j}", "POINT", (x, y, H - 0.8), 50 * sc)
+        else:
+            light(f"L{i}_{j}", "SPOT", (x, y, H - 0.1), 120 * sc, rot=(math.radians(R.uniform(-25, 25)), math.radians(R.uniform(-25, 25)), 0))
+light("fill", "AREA", (W / 2, D / 2, H - 0.05), 40 * sc * W * D / 20, max(W, D))
+
+world = bpy.data.worlds.new("world")
+scene.world = world
+world.use_nodes = True
+wn = world.node_tree
+sky = wn.nodes.new("ShaderNodeTexSky")
+sky.sky_type = "NISHITA"
+sky.sun_elevation = math.radians({"day": R.uniform(30, 60), "cloudy": R.uniform(20, 50), "evening": R.uniform(6, 14)}[li["sky"]])
+sky.sun_rotation = math.radians(R.uniform(0, 360))
+sky.air_density = 1.0 if li["sky"] != "cloudy" else 3.0
+wn.links.new(sky.outputs["Color"], wn.nodes["Background"].inputs["Color"])
+wn.nodes["Background"].inputs["Strength"].default_value = {"day": 0.25, "cloudy": 0.15, "evening": 0.15}[li["sky"]]
+
+# ---------- 카메라
+cam_spec = spec["camera"]
+cd = bpy.data.cameras.new("cam")
+cd.lens_unit = "FOV"
+cd.sensor_fit = "HORIZONTAL"
+cd.angle = math.radians(cam_spec["hfov_deg"])
+cd.clip_start = 0.05
+cam = bpy.data.objects.new("cam", cd)
+col.objects.link(cam)
+scene.camera = cam
+frames = cam_spec["frames"][:MAXF] if MAXF else cam_spec["frames"]
+for fr in frames:
+    f = fr["f"] + 1
+    cam.location = fr["pos"]
+    # Blender 카메라는 -Z를 봄: 수평(pitch 0)이면 X축 90°
+    cam.rotation_euler = Euler((math.radians(90 + fr["pitch"]), math.radians(fr["roll"]), math.radians(fr["yaw"] - 90)), "XYZ")
+    cam.keyframe_insert("location", frame=f)
+    cam.keyframe_insert("rotation_euler", frame=f)
+    scene.view_settings.exposure = fr["exposure"]
+    scene.view_settings.keyframe_insert("exposure", frame=f)
+
+# ---------- 렌더 설정
+scene.render.engine = "BLENDER_EEVEE_NEXT"
+scene.eevee.taa_render_samples = 16
+try:
+    scene.render.use_motion_blur = True
+    scene.render.motion_blur_shutter = 0.3
+except AttributeError:
+    pass
+scene.render.resolution_x, scene.render.resolution_y = cam_spec["width"], cam_spec["height"]
+scene.render.resolution_percentage = 100
+scene.render.fps = cam_spec["fps"]
+scene.frame_start, scene.frame_end = 1, len(frames)
+scene.view_settings.view_transform = "AgX"
+scene.render.image_settings.file_format = "FFMPEG"
+scene.render.ffmpeg.format = "MPEG4"
+scene.render.ffmpeg.codec = "H264"
+scene.render.ffmpeg.constant_rate_factor = "HIGH"
+scene.render.filepath = OUT
+
+if BLEND:
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+t0 = time.time()
+bpy.ops.render.render(animation=True)
+print(f"[render] {spec['store_id']} frames={len(frames)} sec={time.time() - t0:.1f}", flush=True)
