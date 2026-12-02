@@ -29,8 +29,54 @@ scene.collection.children.link(col)
 
 
 # ---------- 재질
+def add_detail(nt, bsdf, base):
+    """v1: 표면에 얼룩·결 (큰 얼룩 + 잔 결 + 요철). 무늬 없는 흰 벽이면 복원이 위치를 놓쳐서"""
+    link = next((l for l in nt.links if l.to_socket == bsdf.inputs["Base Color"]), None)
+    if link:
+        src = link.from_socket
+        nt.links.remove(link)
+    else:
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (*base, 1)
+        src = rgb.outputs[0]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    for scale, lo, detail in ((1.5, 0.80, 6.0), (35.0, 0.86, 3.0)):
+        nz = nt.nodes.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = scale
+        nz.inputs["Detail"].default_value = detail
+        nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.3
+        ramp.color_ramp.elements[0].color = (lo, lo, lo, 1)
+        ramp.color_ramp.elements[1].position = 0.7
+        ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+        nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        nt.links.new(src, mix.inputs[6])
+        nt.links.new(ramp.outputs["Color"], mix.inputs[7])
+        src = mix.outputs[2]
+    nt.links.new(src, bsdf.inputs["Base Color"])
+    bz = nt.nodes.new("ShaderNodeTexNoise")
+    bz.inputs["Scale"].default_value = 60.0
+    nt.links.new(tc.outputs["Object"], bz.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.15
+    nt.links.new(bz.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def node_mat(name, base, rough=0.6, metal=0.0, pattern=None, scale=(1, 1), mortar=(0.3, 0.3, 0.3), axis="xy",
-             transmission=0.0, emission=None):
+             transmission=0.0, emission=None, detail=False):
+    m = _node_mat(name, base, rough, metal, pattern, scale, mortar, axis, transmission, emission)
+    if detail:
+        add_detail(m.node_tree, m.node_tree.nodes["Principled BSDF"], base)
+    return m
+
+
+def _node_mat(name, base, rough, metal, pattern, scale, mortar, axis, transmission, emission):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -83,27 +129,27 @@ def node_mat(name, base, rough=0.6, metal=0.0, pattern=None, scale=(1, 1), morta
 def surface_mat(kind, color, axis):
     wood = [R.uniform(0.35, 0.6), R.uniform(0.22, 0.38), R.uniform(0.12, 0.22)]
     if kind == "floor_tile":
-        return node_mat(kind, color, 0.35, pattern="tile", scale=(0.6, 0.6), mortar=(0.5, 0.5, 0.5), axis=axis)
+        return node_mat(kind, color, 0.35, pattern="tile", scale=(0.6, 0.6), mortar=(0.5, 0.5, 0.5), axis=axis, detail=True)
     if kind in ("floor_decotile", "floor_wood"):
         w = R.uniform(0.12, 0.2)
-        return node_mat(kind, wood, 0.5, pattern="plank", scale=(R.uniform(0.9, 1.5), w), mortar=[x * 0.6 for x in wood], axis=axis)
+        return node_mat(kind, wood, 0.5, pattern="plank", scale=(R.uniform(0.9, 1.5), w), mortar=[x * 0.6 for x in wood], axis=axis, detail=True)
     if kind == "floor_epoxy":
-        return node_mat(kind, color, 0.15)
+        return node_mat(kind, color, 0.15, detail=True)
     if kind in ("floor_concrete", "ceiling_exposed"):
-        return node_mat(kind, color, 0.9, pattern="noise", axis=axis)
+        return node_mat(kind, color, 0.9, pattern="noise", axis=axis, detail=True)
     if kind == "wall_brick":
         c = R.choice([[0.55, 0.25, 0.18], [0.85, 0.83, 0.8]])
-        return node_mat(kind, c, 0.85, pattern="brick", scale=(0.21, 0.065), mortar=(0.6, 0.6, 0.58), axis=axis)
+        return node_mat(kind, c, 0.85, pattern="brick", scale=(0.21, 0.065), mortar=(0.6, 0.6, 0.58), axis=axis, detail=True)
     if kind == "wall_tile":
         s = R.uniform(0.1, 0.3)
-        return node_mat(kind, color, 0.3, pattern="tile", scale=(s, s), mortar=(0.7, 0.7, 0.7), axis=axis)
+        return node_mat(kind, color, 0.3, pattern="tile", scale=(s, s), mortar=(0.7, 0.7, 0.7), axis=axis, detail=True)
     if kind in ("wall_wood", "ceiling_wood"):
         w = R.uniform(0.1, 0.2)
         return node_mat(kind, wood, 0.6, pattern="plank", scale=(w, 2.4) if kind == "wall_wood" else (2.4, w),
-                        mortar=[x * 0.5 for x in wood], axis=axis)
+                        mortar=[x * 0.5 for x in wood], axis=axis, detail=True)
     if kind == "ceiling_tex":
-        return node_mat(kind, [0.9, 0.9, 0.88], 0.9, pattern="tile", scale=(0.6, 0.3), mortar=(0.55, 0.55, 0.55), axis=axis)
-    return node_mat(kind, color, 0.85)  # paint, gypsum
+        return node_mat(kind, [0.9, 0.9, 0.88], 0.9, pattern="tile", scale=(0.6, 0.3), mortar=(0.55, 0.55, 0.55), axis=axis, detail=True)
+    return node_mat(kind, color, 0.85, detail=True)  # paint, gypsum
 
 
 MAT_CACHE = {}
@@ -255,6 +301,103 @@ for w in spec["walls"]:
                 box(f"{o['id']}_panel", min(e0.x, e1.x), min(e0.y, e1.y), 0, max(e0.x, e1.x), max(e0.y, e1.y), o["h"], dm)
                 h = p1 + u * (a + 0.1) - n_out * 0.05 * 0
                 cyl(f"{o['id']}_handle", h.x - n_out.x * 0.0, h.y, 1.0, 1.02, 0.02, FRAME)
+
+
+# ---------- v1: 벽 장식 (걸레받이, 액자·포스터, 메뉴판, 선반, 시계, 콘센트). 정답 라벨에는 넣지 않음
+RD = random.Random(spec["seed"] * 7 + 1)
+
+
+def poster_mat(k):
+    m = bpy.data.materials.new(f"poster_{k}")
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.5
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    kind = RD.choice(["voronoi", "wave", "checker", "noise", "brick"])
+    tex = nt.nodes.new({"voronoi": "ShaderNodeTexVoronoi", "wave": "ShaderNodeTexWave", "checker": "ShaderNodeTexChecker",
+                        "noise": "ShaderNodeTexNoise", "brick": "ShaderNodeTexBrick"}[kind])
+    tex.inputs["Scale"].default_value = RD.uniform(3, 12)
+    nt.links.new(tc.outputs["Object"], tex.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    for e in ramp.color_ramp.elements:
+        e.color = (RD.random(), RD.random(), RD.random(), 1)
+    ramp.color_ramp.elements.new(0.5).color = (RD.random(), RD.random(), RD.random(), 1)
+    out = tex.outputs["Distance"] if kind == "voronoi" else tex.outputs["Fac"]
+    nt.links.new(out, ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def menu_mat(k):
+    """어두운 판 위에 밝은 글줄처럼 보이는 짧은 막대들"""
+    bg = (0.05, 0.06, 0.05) if RD.random() < 0.6 else (0.9, 0.88, 0.82)
+    fg = (0.9, 0.9, 0.85) if bg[0] < 0.5 else (0.1, 0.1, 0.1)
+    return node_mat(f"menu_{k}", bg, 0.7, pattern="brick", scale=(RD.uniform(0.08, 0.2), 0.05), mortar=fg, axis="xz")
+
+
+wood_d = mat("decor_wood", base=(0.4, 0.27, 0.16), rough=0.5)
+white_d = mat("decor_white", base=(0.93, 0.93, 0.9), rough=0.4)
+base_m = mat("baseboard", base=RD.choice([(0.1, 0.1, 0.1), (0.85, 0.85, 0.83), (0.35, 0.25, 0.18)]), rough=0.5)
+item_ms = [mat(f"item_{i}", base=(RD.random(), RD.random(), RD.random()), rough=0.5) for i in range(6)]
+nk = 0
+for w in spec["walls"]:
+    p1, p2 = Vector((*w["p1"], 0)), Vector((*w["p2"], 0))
+    u = (p2 - p1).normalized()
+    n_in = Vector((-u.y, u.x, 0))  # 방 안쪽
+    L = (p2 - p1).length
+    holes = sorted((o["offset"] - o["w"] / 2 - 0.15, o["offset"] + o["w"] / 2 + 0.15) for o in spec["openings"] if o["wall"] == w["id"])
+    solid, s0 = [], 0.0
+    for a, b in holes:
+        solid.append((s0, a))
+        s0 = max(s0, b)
+    solid.append((s0, L))
+
+    def panel(tag, a, b, z0, z1, depth, material):
+        q0, q1 = p1 + u * a, p1 + u * b + n_in * depth
+        box(f"dec_{tag}", min(q0.x, q1.x), min(q0.y, q1.y), z0, max(q0.x, q1.x), max(q0.y, q1.y), z1, material)
+
+    for a, b in solid:
+        if b - a < 0.3:
+            continue
+        panel(f"base_{nk}", a, b, 0, 0.08, 0.015, base_m)
+        nk += 1
+        s = a + RD.uniform(0.2, 0.8)
+        while s < b - 0.5:
+            kind = RD.choices(["poster", "menu", "shelf", "clock", "outlet", "none"], [4, 2, 2, 1, 2, 1])[0]
+            if kind == "poster":
+                pw, ph = RD.uniform(0.4, 1.1), RD.uniform(0.5, 1.2)
+                pw = min(pw, b - s - 0.1)
+                zc = RD.uniform(1.5, 1.9)
+                panel(f"pf_{nk}", s - 0.03, s + pw + 0.03, zc - ph / 2 - 0.03, zc + ph / 2 + 0.03, 0.025, FRAME if RD.random() < 0.5 else wood_d)
+                panel(f"p_{nk}", s, s + pw, zc - ph / 2, zc + ph / 2, 0.03, poster_mat(nk))
+                s += pw
+            elif kind == "menu":
+                pw = min(RD.uniform(0.8, 1.6), b - s - 0.1)
+                panel(f"m_{nk}", s, s + pw, 1.6, 1.6 + RD.uniform(0.5, 0.9), 0.03, menu_mat(nk))
+                s += pw
+            elif kind == "shelf":
+                pw = min(RD.uniform(0.8, 1.5), b - s - 0.1)
+                zs = RD.uniform(1.3, 1.8)
+                panel(f"sh_{nk}", s, s + pw, zs, zs + 0.03, 0.22, wood_d)
+                x = s + 0.05
+                while x < s + pw - 0.15:
+                    iw, ih = RD.uniform(0.06, 0.15), RD.uniform(0.08, 0.3)
+                    panel(f"it_{nk}_{x:.2f}", x, x + iw, zs + 0.03, zs + 0.03 + ih, RD.uniform(0.06, 0.18), RD.choice(item_ms))
+                    x += iw + RD.uniform(0.02, 0.12)
+                s += pw
+            elif kind == "clock":
+                c = p1 + u * (s + 0.18) + n_in * 0.03
+                ob = cyl(f"clk_{nk}", 0, 0, -0.02, 0.02, 0.17, RD.choice([white_d, FRAME]))
+                ob.rotation_euler = Euler((math.radians(90), 0, math.atan2(u.y, u.x)))
+                ob.location = (c.x, c.y, RD.uniform(2.0, 2.3))
+                s += 0.36
+            elif kind == "outlet":
+                panel(f"o_{nk}", s, s + 0.08, 0.3, 0.42, 0.01, white_d)
+                panel(f"sw_{nk}", s + 0.3, s + 0.38, 1.15, 1.27, 0.01, white_d) if RD.random() < 0.5 else None
+                s += 0.4
+            s += RD.uniform(0.3, 1.2)
+            nk += 1
 
 # ---------- 기둥
 colm = surface_mat("wall_paint", cols["wall"], "xz")

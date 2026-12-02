@@ -332,8 +332,15 @@ def camera_path(rng, spec, offs, door_x):
         y = np.convolve(x, ker / ker.sum(), "same")[corr * 2: corr * 2 + n]
         return y / (np.abs(y).max() + 1e-9) * amp
 
-    # 방 안쪽(진행 방향 왼쪽)으로 40° + ±20° 흔들림 → 진행 방향 기준 20~60°, 벽을 정면으로 보지 않음
-    yaw = yaw + 40 + smooth_noise(nf, 20, 20)
+    # v1: 진행 방향+40°와 방 중심 방향의 중간을 봄 → 옆벽 정면 대신 방 안쪽 (12.02 복원 시험: 흰 벽만 보면 추적이 끊김)
+    base = np.radians(yaw + 40)
+    to_c = np.arctan2(D / 2 - xy[:, 1], W / 2 - xy[:, 0])
+    yaw = np.degrees(np.unwrap(np.arctan2(np.sin(base) + np.sin(to_c), np.cos(base) + np.cos(to_c))))
+    # 모퉁이에서 천천히 돌기: 2초 이동 평균 (초당 약 35° 이하)
+    k = FPS
+    padded = np.r_[np.repeat(yaw[:1], k), yaw, np.repeat(yaw[-1:], k)]
+    yaw = np.convolve(padded, np.ones(2 * k + 1) / (2 * k + 1), "valid")
+    yaw = yaw + smooth_noise(nf, 12, 20)
     h0 = rng.uniform(1.4, 1.6)
     z = h0 + smooth_noise(nf, 0.02, 4)
     pitch = -5 + smooth_noise(nf, 5, 10)
