@@ -1,5 +1,5 @@
 {
- "version": "v1.6",
+ "version": "v1.7",
  "source": "docs/id_spec/cafepreset_id_spec.md",
  "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦",
  "furniture_types": {
@@ -40,37 +40,37 @@
   },
   "plant": {
    "name": "화분",
-   "seats": null,
+   "seats": 0,
    "resizable": true
   },
   "shelf": {
    "name": "선반",
-   "seats": null,
+   "seats": 0,
    "resizable": true
   },
   "partition": {
    "name": "가벽",
-   "seats": null,
+   "seats": 0,
    "resizable": true
   },
   "rug": {
    "name": "러그",
-   "seats": null,
+   "seats": 0,
    "resizable": true
   },
   "curtain": {
    "name": "커튼",
-   "seats": null,
+   "seats": 0,
    "resizable": true
   },
   "pendant_light": {
    "name": "펜던트 조명",
-   "seats": null,
+   "seats": 0,
    "resizable": false
   },
   "speaker": {
    "name": "스피커",
-   "seats": null,
+   "seats": 0,
    "resizable": false
   }
  },
@@ -253,7 +253,8 @@
   "extinguisher": "소화기",
   "exit_sign": "비상구 표지",
   "aircon": "에어컨",
-  "vent": "환기구"
+  "vent": "환기구",
+  "speaker": "스피커"
  },
  "ops": {
   "set_style": {
@@ -448,6 +449,47 @@
   "quote": "견적",
   "fixed_object": "고정 물체 이동"
  },
+ "purpose_clarify": {
+  "order": [
+   "customer",
+   "stay",
+   "price"
+  ],
+  "fields": {
+   "customer": {
+    "question": "주로 어떤 손님이 오실까요?",
+    "options": [
+     "직장인",
+     "학생",
+     "동네 주민",
+     "관광객",
+     "가족 손님"
+    ]
+   },
+   "stay": {
+    "question": "손님들이 주로 어떻게 머물다 가실까요?",
+    "options": [
+     "오래 앉아 작업",
+     "테이크아웃",
+     "미팅",
+     "데이트",
+     "디저트 즐기기"
+    ]
+   },
+   "price": {
+    "question": "가격대는 어느 정도로 생각하세요?",
+    "options": [
+     "저가",
+     "중가",
+     "프리미엄"
+    ]
+   }
+  }
+ },
+ "move_offsets_m": {
+  "조금": 0.3,
+  "많이": 1.0
+ },
  "forbidden": [
   "가능합니다",
   "불가능합니다",
@@ -458,7 +500,7 @@
  ],
  "fixed_sentences": {
   "점검 설명 마지막 문장": "이 결과는 허가 판단이 아닌 사전 점검이에요.",
-  "영업 신고 답": "카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요.",
+  "영업 신고 답": "[식품위생법 제37조제4항]에 따라 카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요.",
   "부설주차장 안내": "주차 기준은 지역 조례마다 달라질 수 있어요.",
   "구역 음악 안내 (`notices[]`, 항상 표시)": "다른 자리 음악도 함께 작아져요. (키울 때 \"커져요\")",
   "고정 물체 거절": "카운터는 고정 설비라 옮기는 배치는 다루지 않아요. (쇼케이스·기둥도 같은 형식)"

@@ -29,6 +29,15 @@ def rect(cx, cy, w, d, rot):
     return (cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2)
 
 
+# v1.2 --real-mats: 해찬 실사 사진 라벨 분포(12.03, train+valid)에 맞춘 재질 비율. 벽의 유리는 유리 전면으로 따로 다룸
+REAL_MAT_WEIGHTS = {
+    "floor": [81, 121, 87, 88, 55],    # decotile, tile, wood, epoxy, concrete
+    "wall": [194, 87, 85, 61, 23],     # paint, gypsum, brick, wood, tile
+    "ceiling": [23, 131, 61, 67],      # exposed, gypsum, tex, wood
+}
+USE_REAL_MATS = False
+
+
 def make_spec(seed):
     rng = np.random.default_rng(seed)
     split = "train" if seed < 10000 else ("val" if seed < 20000 else "test")
@@ -38,9 +47,12 @@ def make_spec(seed):
     T = 0.2  # 벽 두께
 
     mats = {
-        "floor": pick(rng, ["floor_decotile", "floor_tile", "floor_wood", "floor_epoxy", "floor_concrete"], [30, 25, 20, 15, 10]),
-        "wall": pick(rng, ["wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"], [45, 15, 15, 10, 10]),
-        "ceiling": pick(rng, ["ceiling_exposed", "ceiling_gypsum", "ceiling_tex", "ceiling_wood"], [30, 35, 25, 10]),
+        "floor": pick(rng, ["floor_decotile", "floor_tile", "floor_wood", "floor_epoxy", "floor_concrete"],
+                      REAL_MAT_WEIGHTS["floor"] if USE_REAL_MATS else [30, 25, 20, 15, 10]),
+        "wall": pick(rng, ["wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"],
+                     REAL_MAT_WEIGHTS["wall"] if USE_REAL_MATS else [45, 15, 15, 10, 10]),
+        "ceiling": pick(rng, ["ceiling_exposed", "ceiling_gypsum", "ceiling_tex", "ceiling_wood"],
+                        REAL_MAT_WEIGHTS["ceiling"] if USE_REAL_MATS else [30, 35, 25, 10]),
     }
     palette = [[0.92, 0.91, 0.88], [0.85, 0.80, 0.72], [0.62, 0.64, 0.66], [0.25, 0.28, 0.30], [0.55, 0.62, 0.55], [0.80, 0.70, 0.60]]
     colors = {k: palette[rng.integers(len(palette))] for k in ("wall", "floor", "ceiling")}
@@ -467,9 +479,12 @@ def make_spec_v2(seed):
     H = float(np.round(rng.uniform(2.7, 4.0), 2))
     T = 0.2
     mats = {
-        "floor": pick(rng, ["floor_decotile", "floor_tile", "floor_wood", "floor_epoxy", "floor_concrete"], [30, 25, 20, 15, 10]),
-        "wall": pick(rng, ["wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"], [45, 15, 15, 10, 10]),
-        "ceiling": pick(rng, ["ceiling_exposed", "ceiling_gypsum", "ceiling_tex", "ceiling_wood"], [30, 35, 25, 10]),
+        "floor": pick(rng, ["floor_decotile", "floor_tile", "floor_wood", "floor_epoxy", "floor_concrete"],
+                      REAL_MAT_WEIGHTS["floor"] if USE_REAL_MATS else [30, 25, 20, 15, 10]),
+        "wall": pick(rng, ["wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"],
+                     REAL_MAT_WEIGHTS["wall"] if USE_REAL_MATS else [45, 15, 15, 10, 10]),
+        "ceiling": pick(rng, ["ceiling_exposed", "ceiling_gypsum", "ceiling_tex", "ceiling_wood"],
+                        REAL_MAT_WEIGHTS["ceiling"] if USE_REAL_MATS else [30, 35, 25, 10]),
     }
     palette = [[0.92, 0.91, 0.88], [0.85, 0.80, 0.72], [0.62, 0.64, 0.66], [0.25, 0.28, 0.30], [0.55, 0.62, 0.55], [0.80, 0.70, 0.60]]
     colors = {k: palette[rng.integers(len(palette))] for k in ("wall", "floor", "ceiling")}
@@ -1148,6 +1163,7 @@ def _messy_try(r, loop, center_fn, habits, vscale):
 if __name__ == "__main__":
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
     seed, out = int(args[0]), args[1]
+    USE_REAL_MATS = "--real-mats" in sys.argv
     spec = make_spec_v2(seed) if "--v2" in sys.argv else make_spec(seed)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(spec, f, ensure_ascii=False)

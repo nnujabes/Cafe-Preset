@@ -16,6 +16,8 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 SPEC, OUT = argv[0], argv[1]
 MAXF = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else None
 BLEND = argv[argv.index("--blend") + 1] if "--blend" in argv else None
+TEX_DIR = argv[argv.index("--textures") + 1] if "--textures" in argv else None  # v1.2: 실제 사진 질감(CC0 PBR) 폴더
+TEX_RATIO = float(argv[argv.index("--tex-ratio") + 1]) if "--tex-ratio" in argv else 1.0  # 질감을 쓸 장면 비율 (장면마다 seed로 정함)
 spec = json.load(open(SPEC, encoding="utf-8"))
 W, D, H = spec["room"]["w"], spec["room"]["d"], spec["room"]["h"]
 T = spec["walls"][0]["thickness"]
@@ -169,7 +171,144 @@ def _node_mat(name, base, rough, metal, pattern, scale, mortar, axis, transmissi
     return m
 
 
+# v1.2 실제 사진 질감 (ambientCG CC0, 1K). 재질 ID → (질감 묶음, 한 장이 덮는 크기 m, 색 입히기)
+TEX_SETS = {"paint": ("Plaster", "PaintedPlaster"), "brick": ("Bricks",), "tile": ("Tiles",), "woodwall": ("Planks",),
+            "woodfloor": ("WoodFloor",), "concrete": ("Concrete",), "ceiling": ("OfficeCeiling",)}
+# 이름을 정해 고르는 묶음 (12.03 해찬 리뷰): 데코타일 = 체크·석재무늬 비닐 타일, 석고 = 마감 안 한 석고보드
+TEX_ONLY = {"deco": ("Tiles012", "Tiles013", "Tiles016", "Terrazzo004", "Terrazzo005", "Marble012"), "gypsum": ("Paper001",)}
+TEX_OF = {"wall_paint": ("paint", 2.0, True), "wall_gypsum": ("gypsum", 1.0, "board"), "wall_brick": ("brick", 1.2, False),
+          "wall_tile": ("tile", 1.0, False), "wall_wood": ("woodwall", 2.0, False), "floor_tile": ("tile", 1.2, False),
+          "floor_wood": ("woodfloor", 2.0, False), "floor_decotile": ("deco", 1.8, False),
+          "floor_concrete": ("concrete", 2.5, False), "ceiling_exposed": ("concrete", 2.5, True),
+          "ceiling_gypsum": ("paint", 2.0, True), "ceiling_tex": ("ceiling", 1.2, False), "ceiling_wood": ("woodwall", 2.0, False)}
+RT = random.Random(spec["seed"] * 13 + 7)
+TEX_PICK = {}  # 질감 고르기는 따로 (다른 무작위 값은 v1.1과 같게)
+
+
+# 카페에 어울리지 않는 질감 (12.03 눈으로 고름): 낡고 벗겨진 회벽, 석재 블록, 구멍 벽돌, 아스팔트 등
+TEX_EXCLUDE = {"PaintedPlaster006", "PaintedPlaster016", "Plaster007", "Bricks063", "Bricks066", "Bricks075A", "Bricks076A",
+               "Bricks078", "Bricks084", "Bricks088", "Bricks106A", "Bricks107A", "Bricks108A", "Bricks109A", "Bricks110A",
+               "Concrete045", "Concrete046", "Concrete049", "OfficeCeiling004", "Planks039"}
+
+
+def tex_files(group):
+    import os
+    have = [d for d in os.listdir(TEX_DIR) if os.path.isdir(os.path.join(TEX_DIR, d))]
+    if group in TEX_ONLY:
+        return sorted(d for d in have if d in TEX_ONLY[group])
+    named = {d for v in TEX_ONLY.values() for d in v}  # 이름으로 쓰는 것은 접두어 묶음에서 뺌 (Tiles012 등)
+    return sorted(d for d in have if d.startswith(TEX_SETS[group]) and d not in TEX_EXCLUDE and d not in named)
+
+
+def tex_mat(kind, color, axis):
+    """사진 질감 재질: 색·거칠기·법선 지도, Object 좌표(미터)를 벽 방향 평면으로 투영. 페인트류는 팔레트 색을 곱함."""
+    import os
+    group, size, tint = TEX_OF[kind]
+    if kind not in TEX_PICK:  # 한 장면 안에서 같은 재질은 같은 질감 (벽마다 다른 벽돌이 되지 않게)
+        TEX_PICK[kind] = RT.choice(tex_files(group))
+    tid = TEX_PICK[kind]
+    base = os.path.join(TEX_DIR, tid, f"{tid}_1K-JPG")
+    m = bpy.data.materials.new(f"{kind}_{tid}")
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1 / size, 1 / size, 1 / size)
+    mp.inputs["Location"].default_value = (RT.random(), RT.random(), RT.random())
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+
+    def img(suffix, noncolor):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(f"{base}_{suffix}.jpg", check_existing=True)
+        t.projection = "BOX"
+        t.projection_blend = 0.15
+        if noncolor:
+            t.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(mp.outputs[0], t.inputs["Vector"])
+        return t
+    col_t = img("Color", False)
+    src = col_t.outputs["Color"]
+    hs = nt.nodes.new("ShaderNodeHueSaturation")
+    nt.links.new(src, hs.inputs["Color"])
+    if tint == "board":  # 마감 안 한 석고보드: 회백색 종이 면 + 1.2m 간격 세로 이음매·2.4m 높이 가로 이음매(흰 퍼티)
+        hs.inputs["Saturation"].default_value = 0.0
+        g = RT.uniform(0.70, 0.80)
+        board = nt.nodes.new("ShaderNodeMix")
+        board.data_type = "RGBA"
+        board.blend_type = "MULTIPLY"
+        board.inputs[0].default_value = 1.0
+        nt.links.new(hs.outputs["Color"], board.inputs[6])
+        board.inputs[7].default_value = (g, g * RT.uniform(0.98, 1.0), g * RT.uniform(0.96, 0.99), 1)
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sep.inputs[0])
+        def band(coord, period, half, off):  # 이음매 가까이면 1
+            a = nt.nodes.new("ShaderNodeMath"); a.operation = "ADD"; a.inputs[1].default_value = off
+            nt.links.new(coord, a.inputs[0])
+            w = nt.nodes.new("ShaderNodeMath"); w.operation = "PINGPONG"; w.inputs[1].default_value = period / 2
+            nt.links.new(a.outputs[0], w.inputs[0])  # 0 = 이음매, period/2 = 판 가운데
+            c = nt.nodes.new("ShaderNodeMath"); c.operation = "LESS_THAN"; c.inputs[1].default_value = half
+            nt.links.new(w.outputs[0], c.inputs[0])
+            return c.outputs[0]
+        u = sep.outputs["X" if axis == "xz" else "Y"]
+        vb = band(u, 1.2, 0.06, RT.uniform(0, 1.2))
+        hb = band(sep.outputs["Z"], 2.4, 0.05, 0.0)
+        mx = nt.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"
+        nt.links.new(vb, mx.inputs[0]); nt.links.new(hb, mx.inputs[1])
+        putty = nt.nodes.new("ShaderNodeMix")
+        putty.data_type = "RGBA"
+        pf = nt.nodes.new("ShaderNodeMath"); pf.operation = "MULTIPLY"; pf.inputs[1].default_value = 0.75
+        nt.links.new(mx.outputs[0], pf.inputs[0]); nt.links.new(pf.outputs[0], putty.inputs[0])
+        nt.links.new(board.outputs[2], putty.inputs[6])
+        putty.inputs[7].default_value = (0.86, 0.86, 0.84, 1)
+        src = putty.outputs[2]
+    elif tint:  # 회색으로 바꾼 뒤 팔레트 색을 곱함 (페인트·석고·노출 천장)
+        hs.inputs["Saturation"].default_value = 0.0
+        hs.inputs["Value"].default_value = 1.35
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        nt.links.new(hs.outputs["Color"], mix.inputs[6])
+        mix.inputs[7].default_value = (*color, 1)
+        src = mix.outputs[2]
+    else:  # 원래 색에 약간의 변화
+        hs.inputs["Hue"].default_value = 0.5 + RT.uniform(-0.02, 0.02)
+        hs.inputs["Value"].default_value = RT.uniform(0.85, 1.15)
+        src = hs.outputs["Color"]
+    # 큰 얼룩 (조명·오염 같은 넓은 밝기 변화)
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 1.2
+    nz.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.85, 0.85, 0.85, 1)
+    nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    mix2 = nt.nodes.new("ShaderNodeMix")
+    mix2.data_type = "RGBA"
+    mix2.blend_type = "MULTIPLY"
+    mix2.inputs[0].default_value = 1.0
+    nt.links.new(src, mix2.inputs[6])
+    nt.links.new(ramp.outputs["Color"], mix2.inputs[7])
+    nt.links.new(mix2.outputs[2], bsdf.inputs["Base Color"])
+    rough_t = img("Roughness", True)
+    nt.links.new(rough_t.outputs["Color"], bsdf.inputs["Roughness"])
+    nrm_t = img("NormalGL", True)
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = 1.0
+    nt.links.new(nrm_t.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
 def surface_mat(kind, color, axis):
+    m = _surface_mat_proc(kind, color, axis)  # 무작위 값 쓰는 순서를 v1.1과 같게 하려고 항상 먼저 만듦
+    if TEX_DIR and kind in TEX_OF:
+        return tex_mat(kind, color, axis)
+    return m
+
+
+def _surface_mat_proc(kind, color, axis):
     wood = [R.uniform(0.35, 0.6), R.uniform(0.22, 0.38), R.uniform(0.12, 0.22)]
     if kind == "floor_tile":
         return node_mat(kind, color, 0.35, pattern="tile", scale=(0.6, 0.6), mortar=(0.5, 0.5, 0.5), axis=axis, detail=True)

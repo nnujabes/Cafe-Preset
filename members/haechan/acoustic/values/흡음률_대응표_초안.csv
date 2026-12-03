@@ -1,0 +1,16 @@
+﻿키,면,재질,pyroomacoustics_키,대응수준,125Hz,250Hz,500Hz,1000Hz,2000Hz,4000Hz,대안_키,대안_500Hz,DB_설명,DMS_분류,메모
+floor_tile,바닥,타일,ceramic_tiles,직접,0.01,0.01,0.01,0.02,0.02,0.02,,,Ceramic tiles with a smooth surface,Tile; Ceramic,
+floor_decotile,바닥,데코타일,linoleum_on_concrete,근사,0.02,0.03,0.03,0.03,0.03,0.02,,,"Linoleum, asphalt, rubber, or cork tile on concrete",,DMS에 해당 분류 없음
+floor_epoxy,바닥,에폭시,marble_floor,근사,0.01,0.01,0.01,0.02,0.02,0.02,unpainted_concrete,0.02,Marble floor,,DB와 DMS 모두 에폭시 없음. 매끈한 경질 바닥으로 대체
+floor_wood,바닥,나무,audience_floor,근사,0.09,0.06,0.05,0.05,0.05,0.04,stage_floor,0.06,"Audience floor, 2 layers, 33 mm on sleepers over concrete",Wood,DB 값은 장선 위 2겹 마루
+floor_concrete,바닥,콘크리트,concrete_floor,직접,0.01,0.03,0.05,0.02,0.02,0.02,,,Concrete floor,Concrete,
+wall_paint,벽,페인트,hard_surface,근사,0.02,0.02,0.03,0.03,0.04,0.05,smooth_brickwork_flush_pointing,0.02,"Walls, hard surfaces average (brick walls, plaster, hard floors, etc.)",Paint/plaster/enamel,DMS는 페인트와 석고를 한 분류로 묶음
+wall_gypsum,벽,석고,plasterboard,직접,0.15,0.1,0.06,0.04,0.04,0.05,,,"2 * 13 mm plasterboard on steel frame, 50 mm mineral wool in cavity, surface painted",Paint/plaster/enamel,DB 값은 석고보드 2겹+미네랄울. DMS로 페인트와 구분 불가
+wall_brick,벽,벽돌,smooth_brickwork_10mm_pointing,근사,0.08,0.09,0.12,0.16,0.22,0.24,brickwork,0.02,"Smooth brickwork, 10 mm deep pointing, pit sand mortar",Brickwork,줄눈 있는 노출 벽돌 가정 (12.01 팀 합의). 대안 값과 차이가 큼
+wall_tile,벽,타일,ceramic_tiles,직접,0.01,0.01,0.01,0.02,0.02,0.02,,,Ceramic tiles with a smooth surface,Tile; Ceramic,
+wall_glass,벽,유리,glass_window,직접,0.1,0.05,0.04,0.03,0.03,0.03,double_glazing_30mm,0.03,"Glass window, 0.68 kg/m2",Glass,복층 유리면 대안 사용
+wall_wood,벽,목재,wooden_lining,직접,0.27,0.23,0.22,0.15,0.1,0.07,wood_16mm,0.1,"Wooden lining, 12 mm fixed on frame",Wood,
+ceiling_exposed,천장,노출,rough_concrete,근사,0.02,0.03,0.03,0.03,0.04,0.07,,,Rough concrete,Concrete,DMS에 노출 천장 분류 없음. 덕트·배관 영향 미반영
+ceiling_tex,천장,텍스,ceiling_plasterboard,근사,0.2,0.15,0.1,0.08,0.04,0.02,ceiling_fissured_tile,0.53,Plasterboard ceiling on battens with large air-space above,Ceiling tile,석고 텍스 가정 (12.01 팀 합의). 흡음 텍스면 값이 크게 높아짐
+ceiling_gypsum,천장,석고,ceiling_plasterboard,직접,0.2,0.15,0.1,0.08,0.04,0.02,,,Plasterboard ceiling on battens with large air-space above,Paint/plaster/enamel,
+ceiling_wood,천장,목재,wooden_lining,근사,0.27,0.23,0.22,0.15,0.1,0.07,wood_16mm,0.1,"Wooden lining, 12 mm fixed on frame",Wood,우드 루버는 별도 값 필요
