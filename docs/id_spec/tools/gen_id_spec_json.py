@@ -30,7 +30,7 @@ ver = re.search(r"^# .*?(v[\d.]+)", md, re.M).group(1)
 J = {"version": ver, "source": "docs/id_spec/cafepreset_id_spec.md", "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦"}
 
 t = tables(section("1.1 "))[0]
-J["furniture_types"] = {code(r[0])[0]: {"name": r[1], "seats": (int(r[2]) if r[2].isdigit() else None), "resizable": r[3].startswith("가능")} for r in t[1:]}
+J["furniture_types"] = {code(r[0])[0]: {"name": r[1], "seats": (int(r[2]) if r[2].isdigit() else 0), "resizable": r[3].startswith("가능")} for r in t[1:]}
 J["resize"] = {"scales": [0.5, 0.8, 1.2, 1.5], "table_scales": [0.8, 1.2]}
 t = tables(section("1.2 "))[0]
 J["fixed_objects"] = {code(r[0])[0]: {"name": r[1], "in_object_list": not r[2].startswith("넣지")} for r in t[1:]}
@@ -53,6 +53,7 @@ J["styles"] = pairs(re.search(r"스타일: (.*)", s18).group(1).replace("`recomm
 J["mods"] = pairs(re.search(r"\(7\): (.*)", s18).group(1))
 s19 = section("1.9 ")
 J["fixtures"] = pairs(re.search(r"부착물 \(6\): (.*?)\. A\.X", s19).group(1))
+J["fixtures"]["speaker"] = "스피커"  # VL 결과 fixtures는 speaker 포함 7종 (1.9)
 J["ops"] = {code(r[0])[0]: {"name": r[1], "fields": r[2]} for r in tables(section("1.10 "))[0][1:]}
 fr = {}
 for r in tables(section("1.11 "))[0][1:]:
@@ -73,6 +74,13 @@ for line in s114.splitlines():
     if m: rv[m.group(1)] = pairs(m.group(2))
 J["requirement_values"] = rv
 J["reject_kinds"] = pairs(re.search(r"^- (`demolish`.*)$", section("1.15 "), re.M).group(1).replace(" (V1.3에서 추가)", ""))
+# v1.7: 요구사항 단계 되묻기 고정 질문·선택지 (2.4), 이동 거리 (2.3)
+J["purpose_clarify"] = {"order": [], "fields": {}}
+for r in tables(section("2.4 "))[0][1:]:
+    f = code(r[1])[0]; J["purpose_clarify"]["order"].append(f)
+    J["purpose_clarify"]["fields"][f] = {"question": r[2], "options": [x.strip() for x in r[3].split(",")]}
+mv = re.search(r'"조금" ([\d.]+), "많이" ([\d.]+)', section("2.3 "))
+J["move_offsets_m"] = {"조금": float(mv.group(1)), "많이": float(mv.group(2))}
 s31 = section("3.1 "); J["forbidden"] = [x.strip() for x in s31.strip().splitlines()[0].split(":", 1)[1].split(",")]
 J["fixed_sentences"] = {r[0]: r[1] for r in tables(section("3.2 "))[0][1:]}
 rs = {}
@@ -83,5 +91,5 @@ J["reject_sentences"] = rs
 s34 = section("3.4 ")
 J["confirm_question"] = {"format": re.search(r'"(\{위치\}[^"]+)"', s34).group(1), "conf_below": 0.5, "views_below": 3}
 assert len(J["models"]) == 56, len(J["models"])
-json.dump(J, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(J, open(dst, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
 print({k: (len(v) if isinstance(v, (dict, list)) else v) for k, v in J.items()})
