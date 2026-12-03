@@ -1,0 +1,142 @@
+{
+  "meta": {
+    "source": "example",
+    "unit": "m",
+    "version": 2
+  },
+  "room": {
+    "polygon": [
+      [
+        0,
+        0
+      ],
+      [
+        6.2,
+        0
+      ],
+      [
+        6.2,
+        9.8
+      ],
+      [
+        0,
+        9.8
+      ]
+    ],
+    "ceiling_h": 3.2,
+    "area_m2": 60.8,
+    "volume_m3": 194.4
+  },
+  "walls": [
+    {
+      "id": "wall_0",
+      "p1": [
+        0,
+        0
+      ],
+      "p2": [
+        6.2,
+        0
+      ],
+      "h": 3.2,
+      "thickness": 0.15,
+      "material": "wall_paint",
+      "neighbor": "street"
+    },
+    {
+      "id": "wall_1",
+      "p1": [
+        6.2,
+        0
+      ],
+      "p2": [
+        6.2,
+        9.8
+      ],
+      "h": 3.2,
+      "thickness": 0.15,
+      "material": "wall_brick",
+      "neighbor": "unit"
+    },
+    {
+      "id": "wall_2",
+      "p1": [
+        6.2,
+        9.8
+      ],
+      "p2": [
+        0,
+        9.8
+      ],
+      "h": 3.2,
+      "thickness": 0.15,
+      "material": "wall_paint",
+      "neighbor": "corridor"
+    },
+    {
+      "id": "wall_3",
+      "p1": [
+        0,
+        9.8
+      ],
+      "p2": [
+        0,
+        0
+      ],
+      "h": 3.2,
+      "thickness": 0.15,
+      "material": "wall_paint",
+      "neighbor": null
+    }
+  ],
+  "openings": [
+    {
+      "id": "glass_front_0",
+      "wall": "wall_0",
+      "offset": 2.2,
+      "w": 4.0,
+      "h": 2.4,
+      "sill": 0
+    },
+    {
+      "id": "door_0",
+      "wall": "wall_0",
+      "offset": 5.2,
+      "w": 0.9,
+      "h": 2.1,
+      "sill": 0,
+      "is_entrance": true,
+      "glazed": true
+    },
+    {
+      "id": "door_1",
+      "wall": "wall_2",
+      "offset": 0.9,
+      "w": 0.9,
+      "h": 2.1,
+      "sill": 0,
+      "is_entrance": false,
+      "glazed": false
+    }
+  ],
+  "columns": [
+    {
+      "id": "column_0",
+      "center": [
+        3.1,
+        4.9
+      ],
+      "size": [
+        0.5,
+        0.5
+      ],
+      "h": 3.2
+    }
+  ],
+  "objects": [],
+  "surfaces": {
+    "floor": "floor_decotile",
+    "ceiling": "ceiling_exposed"
+  },
+  "fixtures": []
+}

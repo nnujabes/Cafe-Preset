@@ -1,0 +1,624 @@
+"""카페프리셋 음향 엔진(C2): 흡음량 → 울림 시간(Eyring) → 격자별 음압 → 지표·경고 → 히트맵.
+
+실행 (members/haechan/acoustic 폴더에서):
+  python -I acoustics.py 공간.json 후보a.json [후보b.json ...] --out 결과폴더
+        [--purpose meeting|long_work|date|takeout|dessert] [--q team|cone]
+        [--occupancy occ_empty|occ_weekday|occ_peak]
+
+학습 모델 없이 공식으로 계산한다. 예측값이며 실측 검증은 하지 않았다. 후보끼리 비교하는 용도다.
+입력 형식은 2026-11-30 팀 합의를 따른다. 아직 가정한 부분은 README.md 에 적었다.
+"""
+import argparse
+import csv
+import json
+import math
+import pathlib
+import re
+import sys
+import time
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = pathlib.Path(__file__).resolve().parent
+DATA = HERE / "values"  # 흡음률·가구·모델별·스피커 표와 pyroomacoustics 값 (이 폴더에 같이 둠)
+
+BANDS = ["125Hz", "250Hz", "500Hz", "1000Hz", "2000Hz", "4000Hz"]
+MID = (2, 3)  # 500Hz, 1kHz
+EAR = 1.2
+CELL = 0.25
+BLOCKED = 0.25  # 가려진 직접음 계수 (-6dB, 팀 문서 범위 0.1~0.25)
+OCCUPANCY = {"occ_empty": 0.0, "occ_weekday": 0.5, "occ_peak": 1.0}
+OCCUPANCY_NAMES = {"occ_empty": "빈 매장", "occ_weekday": "평일", "occ_peak": "주말 피크"}
+DEFAULT_MATERIAL = {"floor": "floor_tile", "wall": "wall_paint", "ceiling": "ceiling_gypsum"}  # 가정
+# 좌석이 있는 종류: (좌석 흡음 키, 좌석 수가 없을 때의 값). 테이블 세트의 의자는 목재로 가정
+SEATING = {
+    "seat_single": ("absorb_seat_wood", 1), "table_2": ("absorb_seat_wood", 2),
+    "table_4": ("absorb_seat_wood", 4), "armchair": ("absorb_seat_fabric", 1),
+    "bar_stool": ("absorb_seat_wood", 1), "sofa": ("absorb_sofa_fabric", None),
+}
+# 상판: top_size 가 없을 때 쓰는 크기(m). None 이면 박스의 가로·세로가 곧 상판
+TABLE_TOPS = {"table_2": (0.7, 0.7), "table_4": (1.2, 0.8), "bar_table": None}
+# 겉넓이로 흡음하는 종류: (흡음 키, 드러난 면)
+SOLIDS = {
+    "counter": ("absorb_counter", "top_sides"), "showcase": ("absorb_showcase", "top_sides"),
+    "shelf": ("absorb_shelf", "top_sides"), "partition": ("absorb_partition", "top_sides"),
+    "column": ("absorb_column", "sides"),
+}
+NO_EFFECT = ("pendant_light", "plant", "speaker")  # 흡음·가림에 넣지 않음
+OCCLUDERS = set(SEATING) | set(TABLE_TOPS) | set(SOLIDS)
+RT_LIMIT = {"meeting": 0.7, "long_work": 0.8, "date": 0.8, "takeout": 1.0, "dessert": 1.0, None: 1.0}
+SPREAD_LIMIT = 6.0  # 좌석 음압의 최대·최소 차이(dB)
+DEFAULT_POWER_W = 0.001  # power_w 가 없을 때. 예시 매장 좌석 56~61dB (목표 음량은 가정)
+GAIN_RANGE = (-12.0, 6.0)  # speakers[].gain_db 범위. 벗어난 값은 C1 이 막기로 함 (out_of_range)
+SEAT_WIDTH = 0.6  # 좌석 수를 모르는 소파: 폭 0.6m당 1석
+MID_WALL_DISTANCE = 0.5
+
+
+class Tables:
+    """흡음률·가구 흡음량·스피커 사양을 초안 CSV 에서 읽는다."""
+
+    def __init__(self, data=DATA):
+        def rows(name):
+            with open(data / name, encoding="utf-8-sig", newline="") as f:
+                return list(csv.DictReader(f))
+
+        def bands(row):
+            return np.array([float(row[b]) for b in BANDS])
+
+        self.material = {r["키"]: bands(r) for r in rows("흡음률_대응표_초안.csv")}
+        self.item = {r["id"]: bands(r) for r in rows("가구_사람_흡음량_초안.csv")}
+        self.speaker = {r["id"]: r for r in rows("스피커_사양표.csv")}
+        db = json.loads((data / "pyroomacoustics" / "materials.json").read_text(encoding="utf-8"))
+        flat = {k: v for group in db["absorption"].values() for k, v in group.items()}
+        self.wooden_door = np.array(flat["wooden_door"]["coeffs"][:6])
+        self.db = {k: np.array(v["coeffs"][:6]) for k, v in flat.items()}
+        self.model = {r["model"]: r for r in rows("모델별_흡음값.csv")}  # 좌석_키, 면_DB키
+
+
+def polygon_area(points):
+    x, y = np.array(points, dtype=float).T
+    return 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+
+class Box:
+    """바닥에 놓인 상자. x, y 는 중심, bottom 은 밑면 높이, rot 은 시계 반대 방향(라디안)."""
+
+    def __init__(self, x, y, bottom, w, d, h, rot=0.0):
+        if min(w, d, h) <= 0:
+            raise ValueError(f"크기는 0보다 커야 함: {w}, {d}, {h}")
+        self.x, self.y, self.bottom, self.w, self.d, self.h, self.rot = x, y, bottom, w, d, h, rot
+
+    def to_local(self, xy):
+        """좌표를 상자 기준(중심 원점, 가로가 x축)으로 바꾼다."""
+        c, s = math.cos(self.rot), math.sin(self.rot)
+        shifted = np.asarray(xy, float) - (self.x, self.y)
+        return shifted @ np.array([[c, -s], [s, c]])
+
+    def to_world(self, local):
+        c, s = math.cos(self.rot), math.sin(self.rot)
+        return np.asarray(local, float) @ np.array([[c, s], [-s, c]]) + (self.x, self.y)
+
+    def corners(self):
+        w, d = self.w / 2, self.d / 2
+        return self.to_world([[-w, -d], [w, -d], [w, d], [-w, d]])
+
+    def contains(self, xy):
+        local = self.to_local(xy)
+        return (np.abs(local[..., 0]) <= self.w / 2) & (np.abs(local[..., 1]) <= self.d / 2)
+
+
+def box_of(obj):
+    """가구: center [x,y,z](상자 중심) + size [w,d,h] + rot_z(도). 기둥: center + size [w,d] + h, 회전 없음."""
+    name = obj.get("id")
+    try:
+        center = [float(v) for v in obj["center"]]
+        size = [float(v) for v in obj["size"]]
+        if obj.get("type") == "column":
+            if len(size) != 2 or len(center) not in (2, 3):
+                raise ValueError("기둥은 size [w, d] 와 h")
+            h = float(obj["h"])
+            bottom = center[2] - h / 2 if len(center) == 3 else 0.0
+            return Box(center[0], center[1], bottom, size[0], size[1], h)
+        if len(center) != 3 or len(size) != 3:
+            raise ValueError("center [x,y,z] 와 size [w,d,h] 가 필요")
+        return Box(center[0], center[1], center[2] - size[2] / 2, *size, math.radians(float(obj.get("rot_z") or 0)))
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"물체 {name} 의 위치·크기를 읽을 수 없음: {error!r}") from error
+
+
+def seat_count(obj):
+    if obj.get("type") not in SEATING:
+        return 0
+    if obj.get("seats") is not None:
+        return int(obj["seats"])
+    fallback = SEATING[obj["type"]][1]
+    if fallback is not None:
+        return fallback
+    box = box_of(obj)
+    return max(1, int(max(box.w, box.d) / SEAT_WIDTH + 1e-9))
+
+
+def seat_points(obj):
+    """좌석 목록이 없을 때: 가구의 긴 변을 따라 좌석 위치를 만든다."""
+    n = seat_count(obj)
+    if n == 0:
+        return []
+    box = box_of(obj)
+    offsets = (np.arange(n) + 0.5) / n - 0.5
+    local = [(o * box.w, 0.0) if box.w >= box.d else (0.0, o * box.d) for o in offsets]
+    return [tuple(float(v) for v in p) for p in box.to_world(local)]
+
+
+def opening_kind(opening):
+    """door / window / glass_front. type 이 없으면 id 앞부분으로 본다."""
+    kind = opening.get("type") or re.sub(r"_\d+$", "", str(opening.get("id", "")))
+    return kind if kind in ("door", "window", "glass_front") else None
+
+
+class Room:
+    def __init__(self, space, candidate, tables):
+        self.tables = tables
+        self.notes = []  # 가정으로 채운 값과 입력에서 이상한 점
+        room = space["room"]
+        self.polygon = [(float(x), float(y)) for x, y in room["polygon"]]
+        self.height = float(room["ceiling_h"])
+        self.floor_area = polygon_area(self.polygon)
+        if self.floor_area <= 0 or self.height <= 0:
+            raise ValueError("바닥 넓이와 천장고는 0보다 커야 함")
+        self.volume = float(room.get("volume_m3") or self.floor_area * self.height)
+        if abs(self.volume / (self.floor_area * self.height) - 1) > 0.05:
+            self.note("volume_m3 가 바닥 넓이 × 천장고와 5% 넘게 다름 (volume_m3 사용)")
+        self.walls = space.get("walls", [])
+        self.openings = list(space.get("openings", []))
+        for key in ("doors", "windows", "glass_fronts"):  # 따로 나눠 적은 경우도 읽는다
+            self.openings += space.get(key, [])
+        self.surfaces = space.get("surfaces", {})
+        self.furniture, self.seats = self.read_candidate(space, candidate)
+        self.columns = [{**c, "type": "column"} for c in space.get("columns", [])]
+        self.boxes = [(o, box_of(o)) for o in self.furniture + self.columns if o.get("type") in OCCLUDERS]
+        closed = zip(self.polygon, self.polygon[1:] + self.polygon[:1])
+        self.perimeter = sum(math.dist(a, b) for a, b in closed)
+        covered = sum(math.dist(w["p1"], w["p2"]) for w in self.walls)
+        self.missing_wall = max(0.0, self.perimeter - covered)
+        wall_area = sum(math.dist(w["p1"], w["p2"]) * self.wall_height(w) for w in self.walls)
+        if self.missing_wall > 0.05 * self.perimeter:
+            self.note(f"벽 길이 합이 둘레보다 {self.missing_wall:.1f}m 짧음 → 남은 면은 기본 벽 재질")
+        else:
+            self.missing_wall = 0.0
+        self.surface_area = 2 * self.floor_area + wall_area + self.missing_wall * self.height
+
+    def note(self, text):
+        if text not in self.notes:
+            self.notes.append(text)
+
+    def read_candidate(self, space, candidate):
+        """후보의 furniture 가 매장의 전체 가구다. 없으면 공간 JSON 의 objects 에서 지운 것을 뺀다."""
+        removed = set(candidate.get("removed_objects", []))
+        if "furniture" in candidate:
+            furniture = list(candidate["furniture"])
+            still = removed & {o.get("id") for o in furniture}
+            if still:
+                self.note(f"removed_objects 에 있는 물체가 furniture 에도 있음: {sorted(still)}")
+        else:
+            furniture = [o for o in space.get("objects", []) if o.get("id") not in removed]
+            self.note("후보에 furniture 가 없어 공간 JSON 의 objects 를 사용")
+        if any(o.get("type") == "column" for o in furniture):
+            self.note("furniture 의 column 은 제외 (기둥은 공간 JSON 의 columns 에서 읽음)")
+            furniture = [o for o in furniture if o.get("type") != "column"]
+        seats = candidate.get("seats")
+        if seats is not None:
+            for seat in seats:
+                if seat.get("seat_type") not in SEATING:
+                    raise ValueError(f"좌석 {seat.get('id')}: 알 수 없는 seat_type '{seat.get('seat_type')}'")
+                if len(seat.get("pos", [])) != 2:
+                    raise ValueError(f"좌석 {seat.get('id')}: pos 는 [x, y]")
+            total = sum(seat_count(o) for o in furniture)
+            if total != len(seats):
+                self.note(f"좌석 목록({len(seats)}석)과 가구의 좌석 수 합({total}석)이 다름")
+        return furniture, seats
+
+    def wall_height(self, wall):
+        return float(wall.get("h") or self.height)
+
+    def material(self, surface, value, where):
+        if value in self.tables.material and value.startswith(surface + "_"):
+            return self.tables.material[value]
+        default = DEFAULT_MATERIAL[surface]
+        self.note(f"{where}: 재질 '{value}' → 기본값 {default} 사용, 확인 필요")
+        return self.tables.material[default]
+
+    def surface_absorption(self):
+        total = self.floor_area * self.material("floor", self.surfaces.get("floor"), "바닥")
+        total = total + self.floor_area * self.material("ceiling", self.surfaces.get("ceiling"), "천장")
+        ids = set()
+        for wall in self.walls:
+            ids.add(wall.get("id"))
+            length = math.dist(wall["p1"], wall["p2"])
+            gross = length * self.wall_height(wall)
+            opened = 0.0
+            for opening in (o for o in self.openings if o.get("wall") == wall.get("id")):
+                if opening_kind(opening) is None:
+                    self.note(f"{opening.get('id')}: 문·창·유리 전면이 아니어서 계산에서 빠짐")
+                    continue
+                w, h = float(opening["w"]), float(opening["h"])
+                if opening.get("offset") is not None:
+                    offset = float(opening["offset"])
+                    if offset - w / 2 < -0.01 or offset + w / 2 > length + 0.01:
+                        self.note(f"{opening.get('id')}: 벽 밖으로 나감 (offset, w 확인)")
+                if float(opening.get("sill") or 0) + h > self.wall_height(wall) + 0.01:
+                    self.note(f"{opening.get('id')}: 벽보다 높음 (sill, h 확인)")
+                opened += w * h
+                total = total + w * h * self.opening_material(opening)
+            if opened > gross + 1e-6:
+                self.note(f"{wall.get('id')}: 문·창 넓이가 벽보다 큼")
+            total = total + max(0.0, gross - opened) * self.material("wall", wall.get("material"), wall.get("id"))
+        for opening in self.openings:
+            if opening.get("wall") not in ids:
+                self.note(f"{opening.get('id')}: 연결된 벽이 없어 계산에서 빠짐")
+        if self.missing_wall:
+            total = total + self.missing_wall * self.height * self.tables.material[DEFAULT_MATERIAL["wall"]]
+        return total
+
+    def opening_material(self, opening):
+        if opening_kind(opening) in ("window", "glass_front") or opening.get("glazed") is True:
+            return self.tables.material["wall_glass"]
+        if opening.get("glazed") is None:
+            self.note(f"{opening.get('id')}: glazed 값이 없어 나무문으로 계산")
+        return self.tables.wooden_door
+
+    def model_row(self, obj):
+        """가구 model 의 흡음값 행. model 이 없거나 표의 종류와 다르면 None (종류별 기본값을 씀)."""
+        model = obj.get("model")
+        if not model:
+            return None
+        row = self.tables.model.get(model)
+        if row is None or row["type"] != obj.get("type"):
+            self.note(f"{obj.get('id')}: {obj.get('type')} 의 모델 '{model}' 흡음값이 없어 종류별 기본값 사용")
+            return None
+        return row
+
+    def seat_key(self, obj):
+        row = self.model_row(obj)
+        return row["좌석_키"] if row and row["좌석_키"] else SEATING[obj["type"]][0]
+
+    def surface_of(self, obj, default_key):
+        """상판·선반의 (흡음 계수, 이름). 모델에 면 값이 없으면 기본 계수."""
+        row = self.model_row(obj)
+        if row and row["면_DB키"]:
+            return self.tables.db[row["면_DB키"]], row["면_DB키"]
+        return self.tables.item[default_key], default_key
+
+    def item_absorption(self):
+        """빈 가구와 기둥의 흡음량."""
+        total = np.zeros(6)
+        floor = self.material("floor", self.surfaces.get("floor"), "바닥")
+        for obj in self.furniture + self.columns:
+            kind = obj.get("type")
+            if kind in NO_EFFECT:
+                continue
+            if kind not in set(SEATING) | set(TABLE_TOPS) | set(SOLIDS) | {"curtain", "rug"}:
+                self.note(f"{obj.get('id')}: 알 수 없는 종류 '{kind}' → 계산에서 제외")
+                continue
+            if kind in SEATING:
+                key = self.seat_key(obj)
+                total = total + seat_count(obj) * self.tables.item[key]
+                self.note(f"{kind}: 좌석 흡음값 {key} 사용")
+            if kind in TABLE_TOPS:
+                size = obj.get("top_size")
+                if not size:
+                    box = box_of(obj)
+                    size = TABLE_TOPS[kind] or (box.w, box.d)
+                    if TABLE_TOPS[kind]:
+                        self.note(f"{kind}: top_size 가 없어 상판 {size[0]}×{size[1]}m 로 가정")
+                total = total + float(size[0]) * float(size[1]) * self.surface_of(obj, "absorb_table")[0]
+            if kind in SOLIDS:
+                key, faces = SOLIDS[kind]
+                box = box_of(obj)
+                sides = 2 * (box.w + box.d) * box.h
+                coefficient, used = self.surface_of(obj, key)
+                total = total + (sides if faces == "sides" else box.w * box.d + sides) * coefficient
+                self.note(f"{kind}: 겉넓이 × {'기본 계수' if used == key else used + ' 계수'} 사용")
+            if kind == "curtain":
+                box = box_of(obj)
+                total = total + max(box.w, box.d) * box.h * self.tables.item["absorb_curtain"]
+            if kind == "rug":  # 러그는 그 넓이만큼 바닥을 대신한다
+                box = box_of(obj)
+                total = total + box.w * box.d * (self.tables.item["absorb_rug"] - floor)
+        return total
+
+    def people_absorption(self, share):
+        if self.seats is not None:  # 좌석의 furniture 로 가구의 model 을 찾는다
+            owners = {o["id"]: o for o in self.furniture if o.get("id") is not None}
+            keys = []
+            for seat in self.seats:
+                owner = owners.get(seat.get("furniture"))
+                if owner is not None and owner.get("type") == seat["seat_type"]:
+                    keys.append(self.seat_key(owner))
+                    continue
+                if any(o.get("model") and o.get("type") in SEATING for o in self.furniture):
+                    self.note(f"좌석 {seat.get('id')}: 같은 종류의 가구와 연결되지 않아 손님 흡음은 좌석 종류 기본값")
+                keys.append(SEATING[seat["seat_type"]][0])
+        else:
+            keys = [self.seat_key(o) for o in self.furniture if o.get("type") in SEATING
+                    for _ in range(seat_count(o))]
+        return sum((share * self.tables.item[k + "_person"] for k in keys), np.zeros(6))
+
+    def seat_positions(self):
+        if self.seats is not None:
+            return [(float(s["pos"][0]), float(s["pos"][1])) for s in self.seats]
+        return [p for o in self.furniture if o.get("type") in SEATING for p in seat_points(o)]
+
+    def absorption(self, share):
+        return self.surface_absorption() + self.item_absorption() + self.people_absorption(share)
+
+    def rt60(self, absorption):
+        mean = np.minimum(absorption / self.surface_area, 0.95)
+        return 0.161 * self.volume / (-self.surface_area * np.log(1 - mean))
+
+
+def blocked_by(source, points, box):
+    """스피커에서 각 점(귀 높이)으로 가는 선분이 상자를 지나는지 (3D, 회전 반영)."""
+    start = np.array([*box.to_local(source[:2]), source[2]])
+    ends = np.column_stack([box.to_local(points[:, :2]), points[:, 2]])
+    low = np.array([-box.w / 2, -box.d / 2, box.bottom])
+    high = np.array([box.w / 2, box.d / 2, box.bottom + box.h])
+    delta = ends - start
+    safe = np.where(np.abs(delta) < 1e-12, 1e-12, delta)
+    a, b = (low - start) / safe, (high - start) / safe
+    enter = np.minimum(a, b).max(axis=1)
+    leave = np.maximum(a, b).min(axis=1)
+    return (leave >= np.maximum(enter, 0.0) + 1e-9) & (enter <= 1.0)
+
+
+def speakers_of(room, candidate, q_mode):
+    speakers = []
+    exposed = room.surfaces.get("ceiling") == "ceiling_exposed"
+    for spk in candidate.get("speakers", []):
+        spec = room.tables.speaker.get(spk.get("model"))
+        if spec is None:
+            raise ValueError(f"스피커 {spk.get('id')}: 사양표에 없는 model '{spk.get('model')}'")
+        mount = spk.get("mount", spec["형태"])
+        if mount != spec["형태"]:
+            room.note(f"{spk.get('id')}: mount '{mount}' 가 사양표 형태 '{spec['형태']}' 와 다름")
+        pos = [float(v) for v in spk["pos"]]
+        if len(pos) == 2:
+            height = (room.height - 0.3 if exposed else room.height) if mount == "ceiling" \
+                else min(2.5, room.height - 0.3)
+            pos.append(height)
+            room.note(f"{spk.get('id')}: 높이를 규칙으로 {height:.2f}m 로 정함")
+        if spk.get("power_w") is None:
+            power = DEFAULT_POWER_W
+            room.note(f"{spk.get('id')}: power_w 가 없어 기본값 {DEFAULT_POWER_W}W 사용")
+        else:
+            power = float(spk["power_w"])
+        if power <= 0:
+            raise ValueError(f"스피커 {spk.get('id')}: power_w 는 0보다 커야 함")
+        gain = 0.0 if spk.get("gain_db") is None else float(spk["gain_db"])  # 누적값
+        if not math.isfinite(gain):
+            raise ValueError(f"스피커 {spk.get('id')}: gain_db 는 숫자여야 함")
+        if not GAIN_RANGE[0] <= gain <= GAIN_RANGE[1]:
+            room.note(f"{spk.get('id')}: gain_db {gain:g} 가 범위 "
+                      f"{GAIN_RANGE[0]:g}~{GAIN_RANGE[1]:+g} 밖 (받은 값으로 계산)")
+        power *= 10 ** (gain / 10)
+        if power > float(spec["연속허용전력_W"]):
+            room.note(f"{spk.get('id')}: power_w 가 연속 허용 전력을 넘음")
+        q = float(spec["Q_팀문서"] if q_mode == "team" else spec["Q_지향각계산"])
+        lw = float(spec["감도_dB_1W_1m"]) + 10 * math.log10(power) + 11 - 10 * math.log10(q)
+        speakers.append({"id": spk.get("id"), "pos": np.array(pos), "q": q, "lw": lw})
+    return speakers
+
+
+def levels(room, speakers, points, absorption, direct_only=False):
+    """각 점의 대표 음압(dB): 500Hz 와 1kHz 의 에너지 평균. direct_only 는 반사음을 뺀 값."""
+    geometry = []
+    for spk in speakers:
+        blocked = np.zeros(len(points), dtype=bool)
+        for _, box in room.boxes:
+            blocked |= blocked_by(spk["pos"], points, box)
+        r2 = np.maximum(((points - spk["pos"]) ** 2).sum(axis=1), 0.25)
+        geometry.append((spk, np.where(blocked, BLOCKED, 1.0), r2))
+    energy = np.zeros(len(points))
+    for band in MID:
+        mean = min(absorption[band] / room.surface_area, 0.95)
+        constant = room.surface_area * mean / (1 - mean)
+        for spk, g, r2 in geometry:
+            reflected = 0.0 if direct_only else 4 / constant
+            energy += 10 ** (spk["lw"] / 10) * (spk["q"] * g / (4 * math.pi * r2) + reflected)
+    return 10 * np.log10(energy / len(MID))
+
+
+def inside(polygon, xs, ys):
+    result = np.zeros(xs.shape, dtype=bool)
+    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+        if y1 == y2:
+            continue
+        crosses = (y1 > ys) != (y2 > ys)
+        result ^= crosses & (xs < (x2 - x1) * (ys - y1) / (y2 - y1) + x1)
+    return result
+
+
+def distance_to_segment(points, a, b):
+    a, b = np.array(a, float), np.array(b, float)
+    ab = b - a
+    t = np.clip((points - a) @ ab / max(ab @ ab, 1e-12), 0, 1)
+    return np.linalg.norm(points - (a + t[:, None] * ab), axis=1)
+
+
+def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="occ_weekday"):
+    candidate_id = candidate.get("candidate_id")
+    if not isinstance(candidate_id, str) or not candidate_id:
+        raise ValueError("배치 후보에 candidate_id 가 없음")
+    room = Room(space, candidate, tables)
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", candidate_id):
+        room.note(f"candidate_id '{candidate_id}' 는 소문자로 적기로 함")
+    base_version = candidate.get("base_version")
+    space_version = space.get("meta", {}).get("version")
+    if base_version is None:
+        room.note("후보에 base_version 이 없어 결과에 null 로 기록")
+    elif type(base_version) is not int:
+        raise ValueError(f"base_version 은 정수여야 함: {base_version!r}")
+    elif space_version is None:
+        room.note("공간 JSON 에 meta.version 이 없어 base_version 을 대조하지 못함")
+    elif base_version != space_version:
+        room.note(f"base_version {base_version} 이 공간 JSON 버전 {space_version} 과 다름: 후보를 확인")
+    revision = candidate.get("revision")  # C1 이 후보를 바꿀 때마다 +1 (공간 스키마 v1.6)
+    if revision is None:
+        room.note("후보에 revision 이 없어 candidate_revision 을 null 로 기록")
+    elif type(revision) is not int or revision < 1:
+        raise ValueError(f"revision 은 1 이상의 정수여야 함: {revision!r}")
+    result = {"candidate_id": candidate_id, "base_version": base_version, "candidate_revision": revision,
+              "q_mode": q_mode, "heatmap_occupancy": occupancy, "rt60": {}, "warnings": []}
+    for name, share in OCCUPANCY.items():
+        rt = room.rt60(room.absorption(share))
+        result["rt60"][name] = {"bands": dict(zip(BANDS, np.round(rt, 2).tolist())),
+                                "mid": round(float(rt[list(MID)].mean()), 2)}
+    limit = RT_LIMIT[purpose]
+    result["rt60_limit"] = limit
+    for name, value in result["rt60"].items():
+        if value["mid"] > limit:
+            result["warnings"].append(
+                {"code": "rt60_over", "occupancy": name, "value": value["mid"], "limit": limit})
+    seats = room.seat_positions()
+    result["seat_count"] = len(seats)
+
+    speakers = speakers_of(room, candidate, q_mode)
+    heatmap = None
+    if not speakers:
+        room.note("스피커가 없어 음압은 계산하지 않음")
+    else:
+        absorption = room.absorption(OCCUPANCY[occupancy])
+        xs0, ys0 = (min(v) for v in zip(*room.polygon))
+        xs1, ys1 = (max(v) for v in zip(*room.polygon))
+        cols, rows = math.ceil((xs1 - xs0) / CELL - 1e-9), math.ceil((ys1 - ys0) / CELL - 1e-9)
+        gx, gy = np.meshgrid(xs0 + (np.arange(cols) + 0.5) * CELL, ys0 + (np.arange(rows) + 0.5) * CELL)
+        flat = np.column_stack([gx.ravel(), gy.ravel()])
+        valid = inside(room.polygon, gx.ravel(), gy.ravel())
+        for obj, box in room.boxes:
+            if obj["type"] == "column":
+                valid &= ~box.contains(flat)
+        points = np.column_stack([flat, np.full(len(flat), EAR)])
+        grid = np.full(len(flat), np.nan)
+        grid[valid] = levels(room, speakers, points[valid], absorption)
+        values = [[None if math.isnan(v) else round(float(v), 1) for v in row]
+                  for row in grid.reshape(rows, cols)]
+        heatmap = {"candidate_id": candidate_id, "base_version": base_version, "candidate_revision": revision,
+                   "unit": "dB", "band": "500-1000Hz", "height": EAR,
+                   "occupancy": occupancy, "origin": [xs0, ys0], "cell": CELL, "cols": cols, "rows": rows,
+                   "min": round(float(np.nanmin(grid)), 1), "max": round(float(np.nanmax(grid)), 1),
+                   "values": values}
+        if seats:
+            at = np.array([(x, y, EAR) for x, y in seats])
+            seat = levels(room, speakers, at, absorption)
+            spread = float(seat.max() - seat.min())
+            result["seats"] = {"min": round(float(seat.min()), 1), "max": round(float(seat.max()), 1),
+                               "mean": round(float(seat.mean()), 1), "std": round(float(seat.std()), 2),
+                               "spread": round(spread, 1),
+                               # 참고 지표: 반사음을 빼면 스피커 위치의 차이가 드러남. 경고에는 쓰지 않음
+                               "direct_spread": round(float(np.ptp(levels(room, speakers, at, absorption, True))), 1)}
+            if result["seats"]["spread"] > SPREAD_LIMIT:  # 기록하는 값(소수 1자리)으로 판단
+                result["warnings"].append(
+                    {"code": "seat_spread_over", "value": result["seats"]["spread"], "limit": SPREAD_LIMIT})
+        result["wall_levels"] = {}
+        for wall in room.walls:
+            near = valid & (distance_to_segment(flat, wall["p1"], wall["p2"]) <= MID_WALL_DISTANCE)
+            if near.any():
+                mean = 10 * np.log10(np.mean(10 ** (grid[near] / 10)))
+                result["wall_levels"][wall.get("id")] = round(float(mean), 1)
+    result["notes"] = room.notes
+    return result, heatmap, room, speakers
+
+
+def describe(warning):
+    """경고를 터미널에 보일 문장으로. 사장님께 보이는 문구는 통합 ID 명세가 정한다."""
+    if warning["code"] == "rt60_over":
+        return (f"울림 시간({OCCUPANCY_NAMES[warning['occupancy']]}) {warning['value']}초 > "
+                f"목표 {warning['limit']}초: 흡음재 필요")
+    return f"좌석 음압 차이 {warning['value']}dB > {warning['limit']}dB: 스피커 위치 조정"
+
+
+def draw(path, heatmap, room, speakers, low, high):
+    scale = 28 / CELL  # 1m 당 픽셀
+    ox, oy = heatmap["origin"]
+    width = int(heatmap["cols"] * CELL * scale) + 40
+    height = int(heatmap["rows"] * CELL * scale) + 80
+    image = Image.new("RGB", (width, height), "white")
+    pen = ImageDraw.Draw(image)
+
+    def at(x, y):  # y 가 위로 가도록 뒤집는다
+        return 20 + (x - ox) * scale, 20 + (oy + heatmap["rows"] * CELL - y) * scale
+
+    stops = np.array([[44, 62, 140], [52, 152, 160], [240, 214, 90], [214, 69, 50]], float)
+
+    def color(v):
+        t = 0.5 if high <= low else min(max((v - low) / (high - low), 0), 1)
+        i = min(int(t * 3), 2)
+        return tuple(int(c) for c in stops[i] + (stops[i + 1] - stops[i]) * (t * 3 - i))
+
+    for r, row in enumerate(heatmap["values"]):
+        for c, v in enumerate(row):
+            if v is not None:
+                x, y = ox + c * CELL, oy + r * CELL
+                pen.rectangle([at(x, y + CELL), at(x + CELL, y)], fill=color(v))
+    pen.polygon([at(*p) for p in room.polygon], outline="black")
+    for _, box in room.boxes:
+        pen.polygon([at(*p) for p in box.corners()], outline=(40, 40, 40))
+    for spk in speakers:
+        px, py = at(spk["pos"][0], spk["pos"][1])
+        pen.ellipse([px - 7, py - 7, px + 7, py + 7], fill="white", outline="black", width=2)
+    base = height - 45
+    for i in range(200):
+        pen.line([(20 + i, base), (20 + i, base + 14)], fill=color(low + (high - low) * i / 199))
+    pen.text((20, base + 18), f"{low:.1f} dB", fill="black")
+    pen.text((170, base + 18), f"{high:.1f} dB", fill="black")
+    pen.text((240, base), f"candidate {heatmap['candidate_id']}  (500-1000Hz, ear {EAR}m)", fill="black")
+    image.save(path)
+
+
+def main(argv=None):
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="카페프리셋 음향 계산")
+    parser.add_argument("space")
+    parser.add_argument("candidates", nargs="+")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--purpose", choices=[k for k in RT_LIMIT if k])
+    parser.add_argument("--q", choices=["team", "cone"], default="team")
+    parser.add_argument("--occupancy", choices=list(OCCUPANCY), default="occ_weekday")
+    args = parser.parse_args(argv)
+
+    def read(path):
+        return json.loads(pathlib.Path(path).read_text(encoding="utf-8-sig"))
+
+    started = time.perf_counter()
+    tables, space = Tables(), read(args.space)
+    done = [analyse(space, read(c), tables, args.purpose, args.q, args.occupancy) for c in args.candidates]
+    names = [d[0]["candidate_id"] for d in done]
+    if len(set(names)) != len(names):
+        raise SystemExit("후보 이름(candidate_id)이 겹침")
+    maps = [d[1] for d in done if d[1]]
+    out = pathlib.Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if maps:  # 색 범위는 후보끼리 같게
+        low, high = min(m["min"] for m in maps), max(m["max"] for m in maps)
+    for result, heatmap, room, speakers in done:
+        name = "".join(ch for ch in result["candidate_id"] if ch.isalnum() or ch in "-_") or "candidate"
+        if heatmap:
+            heatmap["min"], heatmap["max"] = low, high
+            (out / f"heatmap_{name}.json").write_text(json.dumps(heatmap, ensure_ascii=False), encoding="utf-8")
+            draw(out / f"heatmap_{name}.png", heatmap, room, speakers, low, high)
+        (out / f"result_{name}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
+                                                 encoding="utf-8")
+        print(f"== 후보 {result['candidate_id']} (좌석 {result['seat_count']}석, Q={args.q})")
+        print("   울림 시간(500Hz~1kHz):", {k: v["mid"] for k, v in result["rt60"].items()})
+        if "seats" in result:
+            print("   좌석 음압:", result["seats"])
+            print("   벽 가까이 음압(추정):", result["wall_levels"])
+        for warning in result["warnings"]:
+            print("   경고:", describe(warning))
+        for text in result["notes"]:
+            print("   참고:", text)
+    print(f"계산 시간 {time.perf_counter() - started:.2f}초 → {out}")
+
+
+if __name__ == "__main__":
+    main()
