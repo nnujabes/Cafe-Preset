@@ -1,0 +1,5 @@
+﻿id,모델,형태,감도_dB_1W_1m,감도_측정조건,지향각_1-4kHz,연속허용전력_W,임피던스_ohm,재생범위_Hz_-10dB,Q_팀문서,Q_지향각계산,Lw_1W_팀Q,Lw_1W_계산Q,사양서_날짜,파일
+dm5c,Bose DesignMax DM5C,ceiling,87,"반공간, 축 방향, 100Hz-10kHz 평균",130,60,8,65-20000,2,3.46,95.0,92.6,2025-12,원본/스피커사양/Bose_DM5C.pdf
+dm8c,Bose DesignMax DM8C,ceiling,91,"반공간, 축 방향, 100Hz-10kHz 평균",135,150,8,52-20000,2,3.24,99.0,96.9,2026-05,원본/스피커사양/Bose_DM8C.pdf
+dm3se,Bose DesignMax DM3SE,wall,86,"반공간, 축 방향, 100Hz-10kHz 평균",140,30,8,75-20000,4,3.04,91.0,92.2,2024-10,원본/스피커사양/Bose_DM3SE.pdf
+dm5se,Bose DesignMax DM5SE,wall,89,"반공간, 축 방향, 100Hz-10kHz 평균",135,60,8,65-20000,4,3.24,94.0,94.9,2024-10,원본/스피커사양/Bose_DM5SE.pdf

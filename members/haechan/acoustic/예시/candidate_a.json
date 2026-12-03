@@ -1,0 +1,545 @@
+{
+  "candidate_id": "a",
+  "base_version": 2,
+  "revision": 2,
+  "furniture": [
+    {
+      "id": "table_2_0",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        1.2,
+        1.4,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_1",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        1.2,
+        2.8,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_2",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        1.2,
+        4.4,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_3",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        1.2,
+        6.0,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_4",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        4.9,
+        1.4,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_5",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        4.9,
+        2.8,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_6",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        4.9,
+        4.4,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "table_2_7",
+      "type": "table_2",
+      "model": null,
+      "center": [
+        4.9,
+        6.0,
+        0.4
+      ],
+      "size": [
+        1.75,
+        0.7,
+        0.8
+      ],
+      "rot_z": 0,
+      "seats": 2,
+      "top_size": [
+        0.7,
+        0.7
+      ],
+      "top_h": 0.75
+    },
+    {
+      "id": "counter_0",
+      "type": "counter",
+      "model": null,
+      "center": [
+        1.6,
+        7.9,
+        0.5
+      ],
+      "size": [
+        3.0,
+        0.7,
+        1.0
+      ],
+      "rot_z": 0,
+      "seats": 0
+    },
+    {
+      "id": "sofa_0",
+      "type": "sofa",
+      "model": null,
+      "center": [
+        5.7,
+        8.3,
+        0.4
+      ],
+      "size": [
+        1.8,
+        0.8,
+        0.8
+      ],
+      "rot_z": 90,
+      "seats": 2
+    },
+    {
+      "id": "bar_table_0",
+      "type": "bar_table",
+      "model": null,
+      "center": [
+        1.8,
+        0.35,
+        0.525
+      ],
+      "size": [
+        2.4,
+        0.45,
+        1.05
+      ],
+      "rot_z": 0,
+      "seats": 0,
+      "top_size": null,
+      "top_h": null
+    },
+    {
+      "id": "bar_stool_0",
+      "type": "bar_stool",
+      "model": null,
+      "center": [
+        1.0,
+        0.72,
+        0.375
+      ],
+      "size": [
+        0.35,
+        0.35,
+        0.75
+      ],
+      "rot_z": 0,
+      "seats": 1
+    },
+    {
+      "id": "bar_stool_1",
+      "type": "bar_stool",
+      "model": null,
+      "center": [
+        1.8,
+        0.72,
+        0.375
+      ],
+      "size": [
+        0.35,
+        0.35,
+        0.75
+      ],
+      "rot_z": 0,
+      "seats": 1
+    },
+    {
+      "id": "bar_stool_2",
+      "type": "bar_stool",
+      "model": null,
+      "center": [
+        2.6,
+        0.72,
+        0.375
+      ],
+      "size": [
+        0.35,
+        0.35,
+        0.75
+      ],
+      "rot_z": 0,
+      "seats": 1
+    }
+  ],
+  "seats": [
+    {
+      "id": "s_01",
+      "pos": [
+        0.55,
+        1.4
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "table_2_0",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_02",
+      "pos": [
+        1.85,
+        1.4
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "table_2_0",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_03",
+      "pos": [
+        0.55,
+        2.8
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_1",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_04",
+      "pos": [
+        1.85,
+        2.8
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_1",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_05",
+      "pos": [
+        0.55,
+        4.4
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_2",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_06",
+      "pos": [
+        1.85,
+        4.4
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_2",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_07",
+      "pos": [
+        0.55,
+        6.0
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "table_2_3",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_08",
+      "pos": [
+        1.85,
+        6.0
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "table_2_3",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_09",
+      "pos": [
+        4.25,
+        1.4
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "table_2_4",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_10",
+      "pos": [
+        5.55,
+        1.4
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "table_2_4",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_11",
+      "pos": [
+        4.25,
+        2.8
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_5",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_12",
+      "pos": [
+        5.55,
+        2.8
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_5",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_13",
+      "pos": [
+        4.25,
+        4.4
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_6",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_14",
+      "pos": [
+        5.55,
+        4.4
+      ],
+      "zone": "inner",
+      "area_type": "work",
+      "furniture": "table_2_6",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_15",
+      "pos": [
+        4.25,
+        6.0
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "table_2_7",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_16",
+      "pos": [
+        5.55,
+        6.0
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "table_2_7",
+      "seat_type": "table_2"
+    },
+    {
+      "id": "s_17",
+      "pos": [
+        5.7,
+        7.85
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "sofa_0",
+      "seat_type": "sofa"
+    },
+    {
+      "id": "s_18",
+      "pos": [
+        5.7,
+        8.75
+      ],
+      "zone": "inner",
+      "area_type": "quiet",
+      "furniture": "sofa_0",
+      "seat_type": "sofa"
+    },
+    {
+      "id": "s_19",
+      "pos": [
+        1.0,
+        0.72
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "bar_stool_0",
+      "seat_type": "bar_stool"
+    },
+    {
+      "id": "s_20",
+      "pos": [
+        1.8,
+        0.72
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "bar_stool_1",
+      "seat_type": "bar_stool"
+    },
+    {
+      "id": "s_21",
+      "pos": [
+        2.6,
+        0.72
+      ],
+      "zone": "window",
+      "area_type": "window_area",
+      "furniture": "bar_stool_2",
+      "seat_type": "bar_stool"
+    }
+  ],
+  "removed_objects": [],
+  "speakers": [
+    {
+      "id": "speaker_0",
+      "model": "dm5c",
+      "mount": "ceiling",
+      "pos": [
+        3.1,
+        2.4
+      ],
+      "power_w": 0.001,
+      "gain_db": 0
+    },
+    {
+      "id": "speaker_1",
+      "model": "dm5c",
+      "mount": "ceiling",
+      "pos": [
+        3.1,
+        6.8
+      ],
+      "power_w": 0.001,
+      "gain_db": 0
+    }
+  ]
+}
