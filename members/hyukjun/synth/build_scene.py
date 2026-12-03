@@ -131,9 +131,11 @@ def _node_mat(name, base, rough, metal, pattern, scale, mortar, axis, transmissi
 # v1.2 실제 사진 질감 (ambientCG CC0, 1K). 재질 ID → (질감 묶음, 한 장이 덮는 크기 m, 색 입히기)
 TEX_SETS = {"paint": ("Plaster", "PaintedPlaster"), "brick": ("Bricks",), "tile": ("Tiles",), "woodwall": ("Planks",),
             "woodfloor": ("WoodFloor",), "concrete": ("Concrete",), "ceiling": ("OfficeCeiling",)}
-TEX_OF = {"wall_paint": ("paint", 2.0, True), "wall_gypsum": ("paint", 2.0, True), "wall_brick": ("brick", 1.2, False),
+# 이름을 정해 고르는 묶음 (12.03 해찬 리뷰): 데코타일 = 체크·석재무늬 비닐 타일, 석고 = 마감 안 한 석고보드
+TEX_ONLY = {"deco": ("Tiles012", "Tiles013", "Tiles016", "Terrazzo004", "Terrazzo005", "Marble012"), "gypsum": ("Paper001",)}
+TEX_OF = {"wall_paint": ("paint", 2.0, True), "wall_gypsum": ("gypsum", 1.0, "board"), "wall_brick": ("brick", 1.2, False),
           "wall_tile": ("tile", 1.0, False), "wall_wood": ("woodwall", 2.0, False), "floor_tile": ("tile", 1.2, False),
-          "floor_wood": ("woodfloor", 2.0, False), "floor_decotile": ("woodfloor", 2.0, False),
+          "floor_wood": ("woodfloor", 2.0, False), "floor_decotile": ("deco", 1.8, False),
           "floor_concrete": ("concrete", 2.5, False), "ceiling_exposed": ("concrete", 2.5, True),
           "ceiling_gypsum": ("paint", 2.0, True), "ceiling_tex": ("ceiling", 1.2, False), "ceiling_wood": ("woodwall", 2.0, False)}
 RT = random.Random(spec["seed"] * 13 + 7)
@@ -148,8 +150,11 @@ TEX_EXCLUDE = {"PaintedPlaster006", "PaintedPlaster016", "Plaster007", "Bricks06
 
 def tex_files(group):
     import os
-    return sorted(d for d in os.listdir(TEX_DIR) if os.path.isdir(os.path.join(TEX_DIR, d))
-                  and d.startswith(TEX_SETS[group]) and d not in TEX_EXCLUDE)
+    have = [d for d in os.listdir(TEX_DIR) if os.path.isdir(os.path.join(TEX_DIR, d))]
+    if group in TEX_ONLY:
+        return sorted(d for d in have if d in TEX_ONLY[group])
+    named = {d for v in TEX_ONLY.values() for d in v}  # 이름으로 쓰는 것은 접두어 묶음에서 뺌 (Tiles012 등)
+    return sorted(d for d in have if d.startswith(TEX_SETS[group]) and d not in TEX_EXCLUDE and d not in named)
 
 
 def tex_mat(kind, color, axis):
@@ -183,7 +188,38 @@ def tex_mat(kind, color, axis):
     src = col_t.outputs["Color"]
     hs = nt.nodes.new("ShaderNodeHueSaturation")
     nt.links.new(src, hs.inputs["Color"])
-    if tint:  # 회색으로 바꾼 뒤 팔레트 색을 곱함 (페인트·석고·노출 천장)
+    if tint == "board":  # 마감 안 한 석고보드: 회백색 종이 면 + 1.2m 간격 세로 이음매·2.4m 높이 가로 이음매(흰 퍼티)
+        hs.inputs["Saturation"].default_value = 0.0
+        g = RT.uniform(0.70, 0.80)
+        board = nt.nodes.new("ShaderNodeMix")
+        board.data_type = "RGBA"
+        board.blend_type = "MULTIPLY"
+        board.inputs[0].default_value = 1.0
+        nt.links.new(hs.outputs["Color"], board.inputs[6])
+        board.inputs[7].default_value = (g, g * RT.uniform(0.98, 1.0), g * RT.uniform(0.96, 0.99), 1)
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sep.inputs[0])
+        def band(coord, period, half, off):  # 이음매 가까이면 1
+            a = nt.nodes.new("ShaderNodeMath"); a.operation = "ADD"; a.inputs[1].default_value = off
+            nt.links.new(coord, a.inputs[0])
+            w = nt.nodes.new("ShaderNodeMath"); w.operation = "PINGPONG"; w.inputs[1].default_value = period / 2
+            nt.links.new(a.outputs[0], w.inputs[0])  # 0 = 이음매, period/2 = 판 가운데
+            c = nt.nodes.new("ShaderNodeMath"); c.operation = "LESS_THAN"; c.inputs[1].default_value = half
+            nt.links.new(w.outputs[0], c.inputs[0])
+            return c.outputs[0]
+        u = sep.outputs["X" if axis == "xz" else "Y"]
+        vb = band(u, 1.2, 0.06, RT.uniform(0, 1.2))
+        hb = band(sep.outputs["Z"], 2.4, 0.05, 0.0)
+        mx = nt.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"
+        nt.links.new(vb, mx.inputs[0]); nt.links.new(hb, mx.inputs[1])
+        putty = nt.nodes.new("ShaderNodeMix")
+        putty.data_type = "RGBA"
+        pf = nt.nodes.new("ShaderNodeMath"); pf.operation = "MULTIPLY"; pf.inputs[1].default_value = 0.75
+        nt.links.new(mx.outputs[0], pf.inputs[0]); nt.links.new(pf.outputs[0], putty.inputs[0])
+        nt.links.new(board.outputs[2], putty.inputs[6])
+        putty.inputs[7].default_value = (0.86, 0.86, 0.84, 1)
+        src = putty.outputs[2]
+    elif tint:  # 회색으로 바꾼 뒤 팔레트 색을 곱함 (페인트·석고·노출 천장)
         hs.inputs["Saturation"].default_value = 0.0
         hs.inputs["Value"].default_value = 1.35
         mix = nt.nodes.new("ShaderNodeMix")
