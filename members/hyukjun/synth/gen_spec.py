@@ -858,11 +858,11 @@ def make_spec_v2(seed):
             "entrance": {"wall": f"wall_{ent_wall}", "zone": zone}, "legs": [list(map(float, g)) for g in legs],
             "materials": mats, "colors": colors, "walls": walls, "openings": openings, "columns": columns, "objects": objects,
             "fixtures": fixtures, "lights": lights}
-    spec["camera"] = camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c)
+    spec["camera"] = camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c, seed)
     return spec
 
 
-def camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c):
+def camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c, seed):
     """다각형을 벽마다 offs 만큼 줄인 둘레를 입구 안쪽에서 출발해 반시계로 한 바퀴.
     바라볼 "중심" = 지금 있는 팔(직사각형)의 중심 (팔 안쪽 깊이로 섞어서 팔 사이를 부드럽게 넘어감)"""
     n = len(PA)
@@ -885,9 +885,264 @@ def camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c):
         w = w / w.sum(1, keepdims=True)
         return w @ gc[:, 0], w @ gc[:, 1], w @ gm
 
-    frames = _walk(rng, pts, centers)
-    return {"fps": FPS, "hfov_deg": 70.0, "width": 640, "height": 480,
-            "offsets": {f"wall_{i}": float(o) for i, o in enumerate(offs)}, "frames": frames}
+    cam = {"fps": FPS, "hfov_deg": 70.0, "width": 640, "height": 480, "offsets": {f"wall_{i}": float(o) for i, o in enumerate(offs)}}
+    # 막 찍기 여부·습관은 따로 뽑음 (설계도의 다른 값과 clean 카메라는 그대로)
+    m = np.random.default_rng([seed, 777])
+    habits = pick_habits(m)
+    if not habits:
+        cam.update(frames=_walk(rng, pts, centers), style="clean", habits=[])
+        return cam
+    loop = np.array([a + u * s] + [P[(ent_wall + k) % n] for k in range(1, n + 1)] + [a + u * s], float)  # 닫힌 한 바퀴
+    frames, used, events = _walk_messy(seed, loop, centers, habits)
+    cam.update(frames=frames, style="messy", habits=used, events=events)
+    return cam
+
+
+# -------------------------------------------------------------------------------------------------
+# v2 막 찍기 카메라 (12.03): 실제 사장님들처럼 같은 곳 다시 지나기, 빨리 돌기, 바닥 보기 등.
+# 복원 점구름에 벽이 두 줄로 겹치는 경우도 학습 데이터에 넣으려고. 위치는 항상 clean 과 같은 경로 위 (벽·물체에서 0.6m 이상)
+# -------------------------------------------------------------------------------------------------
+MESSY_RATE = 0.3
+HABITS = ["back", "overlap", "pause_pan", "fast_turn", "look_down_up", "shaky", "speed_change"]
+MAX_FRAMES = 750  # 50초
+MESSY_YAW_LIMIT = 58.0  # 초당, 흔들림 포함 최종 (검사 한도 60)
+
+
+def pick_habits(m):
+    """장면의 30%가 막 찍기: 습관 2~3개. short(덜 돌기)는 15% 확률로만 (overlap 과 같이 안 씀)"""
+    if m.random() >= MESSY_RATE:
+        return []
+    k = int(m.integers(2, 4))
+    short = bool(m.random() < 0.15)
+    pool = [h for h in HABITS if not (short and h == "overlap")]
+    picks = [str(h) for h in m.choice(pool, k - short, replace=False)]
+    return (["short"] if short else []) + picks
+
+
+def _smooth_route(pts, step=0.05, k=15):
+    seg = []
+    for a, b in zip(pts[:-1], pts[1:]):
+        nn = max(2, int(np.linalg.norm(b - a) / step))
+        seg.append(np.linspace(a, b, nn, endpoint=False))
+    poly = np.vstack(seg + [pts[-1:]])
+    pad = np.vstack([np.repeat(poly[:1], k, 0), poly, np.repeat(poly[-1:], k, 0)])
+    poly = np.array([pad[i:i + 2 * k + 1].mean(0) for i in range(len(poly))])
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(poly, axis=0), axis=1))]
+    return poly, s
+
+
+def _noise(r, n, amp, corr):
+    x = r.normal(0, 1, n + corr * 4)
+    ker = np.hanning(corr * 2 + 1)
+    y = np.convolve(x, ker / ker.sum(), "same")[corr * 2: corr * 2 + n]
+    return y / (np.abs(y).max() + 1e-9) * amp
+
+
+def _ease(n):
+    return (1 - np.cos(np.linspace(0, np.pi, n))) / 2
+
+
+def _clip_rate(y, lim):
+    """프레임마다 회전 한도(도/프레임, 배열 가능)로 앞뒤 한 번씩 자름 → 모든 프레임 사이가 한도 이하"""
+    y = y.copy()
+    lim = np.broadcast_to(lim, y.shape)
+    for i in range(1, len(y)):
+        y[i] = y[i - 1] + np.clip(y[i] - y[i - 1], -lim[i], lim[i])
+    for i in range(len(y) - 2, -1, -1):
+        y[i] = y[i + 1] + np.clip(y[i] - y[i + 1], -lim[i], lim[i])
+    return y
+
+
+def _walk_messy(seed, loop, center_fn, habits):
+    """프레임 750개를 넘으면 먼저 걷는 속도를 올리고(최대 1.3m/s), 그래도 넘으면 습관을 하나씩 뺌"""
+    habits = list(habits)
+    vscale = 1.0
+    for attempt in range(20):
+        r = np.random.default_rng([seed, 777, attempt])
+        out = _messy_try(r, loop, center_fn, habits, vscale)
+        if out is not None:
+            frames, events = out
+            return frames, habits, events
+        if vscale < 1.6:
+            vscale *= 1.15
+        else:
+            drop = next((h for h in ["pause_pan", "back", "overlap", "speed_change", "look_down_up", "fast_turn", "shaky"] if h in habits), None)
+            if drop is None:
+                break
+            habits.remove(drop)
+            vscale = 1.0
+    raise RuntimeError("messy camera did not fit")
+
+
+def _messy_try(r, loop, center_fn, habits, vscale):
+    has = set(habits)
+    shk = r.uniform(2, 3) if "shaky" in has else 1.0
+    _, s1 = _smooth_route(loop)
+    Lp = s1[-1]  # 한 바퀴
+    pts = np.vstack([loop, loop[1:]]) if "overlap" in has else loop
+    poly, s = _smooth_route(pts)
+    if "short" in has:
+        Lend = Lp * r.uniform(0.6, 0.85)
+    elif "overlap" in has:
+        Lend = Lp * (1 + r.uniform(0.2, 0.4))
+    else:
+        Lend = Lp - 0.3
+    Lend = min(Lend, s[-1])
+    tg = np.gradient(poly, axis=0)
+    tang = np.degrees(np.unwrap(np.arctan2(tg[:, 1], tg[:, 0])))
+    # 기본 속도: clean 처럼 앞으로 걷는 시간이 20~36초가 되게 (나머지 시간은 습관)
+    v0 = float(np.clip(r.uniform(0.4, 0.8) * vscale, Lend / 36, Lend / 20))
+    if v0 > max(1.3, Lp / 40):  # clean 보다 빨라야 맞으면 (긴 방 + 한 번 더 걷기) 습관을 줄임
+        return None
+    # 속도 바꾸기: 3~6m 구간마다 0.5~1.5배
+    marks, mults = [0.0], [1.0]
+    if "speed_change" in has:
+        while marks[-1] < Lend:
+            marks.append(marks[-1] + r.uniform(3, 6))
+            mults.append(r.uniform(0.5, 1.5))
+
+    def mult(x):
+        return mults[int(np.searchsorted(marks, x, side="right")) - 1]
+
+    # 위치에 붙는 사건: 되돌아가기, 멈춰 둘러보기 (서로 3m 이상 떨어지게)
+    ev = []
+
+    def place(kind, k, param):
+        for _ in range(k):
+            for _try in range(30):
+                x = r.uniform(0.15, 0.85) * Lend
+                if all(abs(x - e[0]) > 3.0 for e in ev):
+                    ev.append((x, kind, param()))
+                    break
+
+    if "back" in has:
+        place("back", int(r.integers(1, 3)), lambda: r.uniform(2, 5))
+    if "pause_pan" in has:
+        place("pause_pan", int(r.integers(1, 3)), lambda: (r.uniform(1, 3), r.uniform(60, 120), r.choice([-1, 1])))
+    ev.sort()
+    S, pan, lab = [], [], []
+    cur, ei, back_until = 0.0, 0, -1.0
+    while cur < Lend:
+        if ei < len(ev) and cur >= ev[ei][0]:
+            _, kind, prm = ev[ei]
+            ei += 1
+            if kind == "back":
+                b = min(prm, cur - 0.3)
+                if b >= 1.0:
+                    nb = max(2, int(b / (0.8 * v0) * 1.3 * FPS))
+                    S += list(cur - b * _ease(nb)); pan += [0.0] * nb; lab += ["back"] * nb
+                    back_until = cur
+                    cur -= b
+            else:
+                hold, A, sg = prm
+                # 1~3초 멈춘 뒤 좌우로 A° (가운데 → 한쪽 A/2 → 반대쪽 A/2 → 가운데), 평균 초당 36°로 (흔들림 더해도 60° 이하)
+                nh = int(hold * FPS)
+                offs_ = [0.0]
+                for a0, a1 in [(0, sg * A / 2), (sg * A / 2, -sg * A / 2), (-sg * A / 2, 0)]:
+                    nn = max(2, int(abs(a1 - a0) / 36 * FPS))
+                    offs_ += list(a0 + (a1 - a0) * _ease(nn)[1:])
+                seq = [0.0] * nh + offs_
+                S += [cur] * len(seq); pan += seq; lab += ["pause_pan"] * len(seq)
+            continue
+        cur = min(cur + v0 * mult(cur) / FPS, Lend)
+        S.append(cur); pan.append(0.0)
+        lab.append("back" if cur < back_until else ("overlap" if cur > Lp else "walk"))
+    nf = len(S)
+    if nf > MAX_FRAMES:
+        return None
+    S, pan = np.array(S), np.array(pan)
+    xy = np.c_[np.interp(S, s, poly[:, 0]), np.interp(S, s, poly[:, 1])]
+    yaw_t = np.interp(S, s, tang)
+    base = np.radians(yaw_t + 40)
+    cx, cy, mn = center_fn(xy)
+    to_c = np.arctan2(cy - xy[:, 1], cx - xy[:, 0])
+    dist_c = np.hypot(cx - xy[:, 0], cy - xy[:, 1])
+    wc = np.clip((dist_c - 0.5) / np.maximum(1.0, 0.5 * mn), 0, 1)
+    yaw0 = np.degrees(np.unwrap(np.arctan2(np.sin(base) + wc * np.sin(to_c), np.cos(base) + wc * np.cos(to_c))))
+
+    def movavg(y, k):
+        p = np.r_[np.repeat(y[:1], k), y, np.repeat(y[-1:], k)]
+        return np.convolve(p, np.ones(2 * k + 1) / (2 * k + 1), "valid")
+
+    slow = movavg(yaw0, FPS)
+    target = slow.copy()
+    # 빠르게 돌기: 모서리 1~2곳에서 들어갈 때 방향을 유지하다 모서리 한가운데에서 나갈 때 방향으로 한 번에 (초당 40~55°)
+    fastm = np.zeros(nf, bool)
+    lim = np.full(nf, 25.0 / FPS)
+    if "fast_turn" in has:
+        turn = np.abs(np.gradient(tang, s)) if len(s) > 2 else np.zeros(len(s))
+        cand = []
+        for i in np.argsort(-turn):
+            c = s[i]
+            if c < 2.0 or c > Lend - 2.0 or any(abs(c - c2) < 3.0 for c2, _, _ in cand):
+                continue
+            i0 = int(np.argmax(S >= c - 1.5))
+            later = np.nonzero(S[i0:] >= c + 1.5)[0]
+            if not len(later) or fastm[i0]:
+                continue
+            i1 = i0 + int(later[0])
+            if abs(slow[i1] - slow[i0]) >= 30:  # 보는 방향이 30° 이상 바뀌는 모서리만
+                cand.append((c, i0, i1))
+            if len(cand) >= 6:
+                break
+        k = min(len(cand), int(r.integers(1, 3)))
+        flim = r.uniform(40, 55) / FPS
+        for j in (r.choice(len(cand), k, replace=False) if k else []):
+            _, i0, i1 = cand[j]
+            mid = int(np.argmax(S[i0:i1 + 1] >= cand[j][0])) + i0
+            target[i0:mid] = slow[i0]
+            target[mid:i1 + 1] = slow[i1]
+            lim[i0:i1 + 1] = flim
+            fastm[i0:i1 + 1] = True
+    wf = fastm.astype(float)
+    yaw = _clip_rate(target, lim)
+    yaw = yaw + pan + _noise(r, nf, 8 * shk, 20)
+    yaw = _clip_rate(yaw, MESSY_YAW_LIMIT / FPS)
+    h0 = r.uniform(1.4, 1.6)
+    z = h0 + _noise(r, nf, 0.02 * shk, 4)
+    pitch = -5 + _noise(r, nf, 5 * min(shk, 2.0), 10)
+    tl = int(r.uniform(0.3, 0.7) * nf)  # clean 과 같은 천장 올려다보기 2초
+    up = np.zeros(nf)
+    up[tl:tl + 2 * FPS] = np.sin(np.linspace(0, np.pi, len(up[tl:tl + 2 * FPS]))) * 50
+    pitch = pitch + up
+    look = np.zeros(nf, bool)
+    if "look_down_up" in has:
+        # 1~2초 동안 아래 −35° 또는 위 +25° (0.7초에 걸쳐 내리고 올림)
+        for _ in range(int(r.integers(1, 3))):
+            hold = int(r.uniform(1, 2) * FPS)
+            ramp = int(0.7 * FPS)
+            span = hold + 2 * ramp
+            for _try in range(30):
+                t0 = int(r.uniform(0.1, 0.9) * nf)
+                if t0 + span < nf and not look[max(0, t0 - FPS):t0 + span + FPS].any() and not (up[t0:t0 + span] > 1).any():
+                    break
+            else:
+                continue
+            tgt = -35.0 if r.random() < 0.6 else 25.0
+            w = np.r_[_ease(ramp), np.ones(hold), _ease(ramp)[::-1]]
+            pitch[t0:t0 + span] = pitch[t0:t0 + span] * (1 - w) + tgt * w
+            look[t0:t0 + span] = True
+    roll = _noise(r, nf, 2 * shk, 6)
+    exposure = _noise(r, nf, 0.3, 8)
+    frames = [{"f": i, "pos": [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), round(float(z[i]), 4)],
+               "yaw": round(float(yaw[i]), 3), "pitch": round(float(pitch[i]), 3), "roll": round(float(roll[i]), 3),
+               "exposure": round(float(exposure[i]), 3)} for i in range(nf)]
+    lab = np.array(lab)
+    masks = {"back": lab == "back", "overlap": lab == "overlap", "pause_pan": lab == "pause_pan", "fast_turn": wf > 0.3, "look_down_up": look}
+    events = []
+    for h, mk in masks.items():
+        i = 0
+        while i < nf:
+            if mk[i]:
+                j = i
+                while j + 1 < nf and mk[j + 1]:
+                    j += 1
+                events.append({"habit": h, "f0": i, "f1": j})
+                i = j + 1
+            else:
+                i += 1
+    events.sort(key=lambda e: e["f0"])
+    return frames, events
 
 
 if __name__ == "__main__":

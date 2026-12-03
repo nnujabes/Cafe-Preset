@@ -21,19 +21,38 @@ def rect_overlap(A, B):  # 분리축
     return True
 if "--v2" in sys.argv:
     # v2 (12.03): python check_specs.py --v2 [시작 끝]  (기본 seed 1000~1499)
-    import collections, math
-    a = [int(x) for x in sys.argv[1:] if not x.startswith("--")]
+    import collections, math, json
+    base = None
+    if "--base" in sys.argv:  # 비교할 기준 설계도 (seed → spec JSON 모음)
+        base = json.load(open(sys.argv[sys.argv.index("--base") + 1], encoding="utf-8"))
+    a = [int(x) for i, x in enumerate(sys.argv[1:], 1) if not x.startswith("--") and sys.argv[i - 1] != "--base"]
     seeds = range(a[0], a[1]) if a else range(1000, 1500)
     bad = collections.defaultdict(list); stat = collections.Counter(); maxr = []; mind = []
+    habit_n = collections.Counter(); habit_drop = collections.Counter(); maxr_m = []; nfr_m = []
     def obj_corners(o): return corners(o["center"][0], o["center"][1], o["size"][0], o["size"][1], o["rot_z"])
     for sd in seeds:
         sp = gen_spec.make_spec_v2(sd); poly = np.array(sp["room"]["polygon"], float); cam = sp["camera"]["frames"]
         stat[sp["plan"]] += 1; stat["corner"] += sp["corner"]; stat["entrance_" + sp["entrance"]["zone"]] += 1
         stat["window"] += any(o["type"] == "window" for o in sp["openings"])
         stat["wall_column"] += any(c.get("attached") for c in sp["columns"]); stat["furnished"] += sp["furnished"]
-        # 1) 카메라 회전 (흔들림 포함) 초당 43° 이하
-        y = np.array([f["yaw"] for f in cam]); r = np.abs(np.diff(y)) * 15; maxr.append(r.max())
-        if r.max() > 43.0: bad["yaw rate >43/s"].append((sd, round(r.max(), 1)))
+        # 0) 막 찍기: 비율·습관, 영상 750프레임 이하, clean 은 기준 설계도와 같은지 (--base <json>)
+        messy = sp["camera"].get("style") == "messy"; stat["messy"] += messy
+        for h in sp["camera"].get("habits", []): habit_n[h] += 1
+        if messy:
+            want = gen_spec.pick_habits(np.random.default_rng([sd, 777]))
+            for h in set(want) - set(sp["camera"]["habits"]): habit_drop[h] += 1
+            maxr_m.append(np.abs(np.diff([f["yaw"] for f in cam])).max() * 15); nfr_m.append(len(cam))
+        if len(cam) > 750: bad["video >750 frames"].append((sd, len(cam)))
+        if base is not None:
+            b = base[str(sd)]; a_ = json.loads(json.dumps(sp))
+            for k in ("style", "habits", "events"): a_["camera"].pop(k, None)
+            if messy:
+                a_.pop("camera"); b = {k: v for k, v in b.items() if k != "camera"}
+            if a_ != b: bad["differs from base spec" + (" (non-camera)" if messy else "")].append(sd)
+        # 1) 카메라 회전 (흔들림 포함) clean 초당 43° 이하, messy 60° 이하
+        lim_r = 60.0 if messy else 43.0
+        y = np.array([f["yaw"] for f in cam]); r = np.abs(np.diff(y)) * 15; maxr.append(r.max()) if not messy else None
+        if r.max() > lim_r: bad["yaw rate >43/s (clean) / >60/s (messy)"].append((sd, sp["camera"].get("style"), round(r.max(), 1)))
         # 2) 카메라가 다각형 안, 벽·물체·기둥에서 0.6m 이상
         P = np.array([f["pos"][:2] for f in cam])
         if not gen_spec.in_poly(P, poly).all(): bad["camera outside polygon"].append(sd)
@@ -91,8 +110,13 @@ if "--v2" in sys.argv:
                     if rect_overlap(obj_corners(o), corners(c["center"][0], c["center"][1], c["size"][0], c["size"][1], 0)): bad["sofa-column overlap"].append(sd)
     N = len(seeds)
     print("v2 scenes", N, "|", ", ".join(f"{k} {v} ({v / N:.0%})" for k, v in sorted(stat.items())))
-    print("yaw rate max", round(max(maxr), 1), "p99", round(np.percentile(maxr, 99), 1), "| camera min clearance p1", round(np.percentile(mind, 1), 2), "min", round(min(mind), 2))
-    for k in ["yaw rate >43/s", "camera outside polygon", "camera <0.6m from wall", "camera <0.6m from object/column", "object outside polygon",
+    print("clean yaw rate max", round(max(maxr), 1), "p99", round(np.percentile(maxr, 99), 1), "| camera min clearance p1", round(np.percentile(mind, 1), 2), "min", round(min(mind), 2))
+    if maxr_m:
+        print(f"messy {stat['messy']} ({stat['messy'] / N:.0%}) | yaw rate max {max(maxr_m):.1f} p50 {np.median(maxr_m):.1f} | frames max {max(nfr_m)} mean {np.mean(nfr_m):.0f}")
+        print("habits:", dict(habit_n.most_common()), "| dropped to fit 750 frames:", dict(habit_drop))
+    if base is not None:
+        print("compared with base spec:", len(seeds), "scenes")
+    for k in ["video >750 frames", "differs from base spec", "differs from base spec (non-camera)", "yaw rate >43/s (clean) / >60/s (messy)", "camera outside polygon", "camera <0.6m from wall", "camera <0.6m from object/column", "object outside polygon",
               "object overlap", "opening past wall end", "opening overlap/gap", "wall column on opening", "object within 1.2m in front of entrance",
               "counter/showcase within 0.9m of door", "sofa-column overlap"]:
         v = bad.get(k, [])

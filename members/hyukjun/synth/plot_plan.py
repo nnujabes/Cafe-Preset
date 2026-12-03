@@ -16,6 +16,7 @@ from matplotlib.patches import Polygon as MPoly
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import gen_spec
 
+HABIT_COLOR = {"back": "#ff0000", "overlap": "#0055ff", "pause_pan": "#ffd700", "fast_turn": "#00c853", "look_down_up": "#000000"}
 OBJ_COLOR = {"counter": "#8c564b", "showcase": "#17becf", "table": "#ff7f0e", "chair": "#ffbb78", "sofa": "#9467bd", "storage": "#bcbd22"}
 
 
@@ -61,6 +62,18 @@ def draw(ax, sp):
     fr = sp["camera"]["frames"]
     xs, ys = [f["pos"][0] for f in fr], [f["pos"][1] for f in fr]
     ax.plot(xs, ys, color="#e377c2", lw=1.2, zorder=7)
+    # 막 찍기: 습관 구간을 색으로 (제자리 습관은 점, 오프셋을 조금 줘서 겹친 경로도 보이게)
+    for e in sp["camera"].get("events", []):
+        h, a, b = e["habit"], e["f0"], e["f1"]
+        col_ = HABIT_COLOR[h]
+        if h == "pause_pan":
+            ax.plot(xs[a], ys[a], "*", color=col_, ms=12, mec="k", mew=0.4, zorder=10)
+        elif h == "look_down_up":
+            ax.plot(xs[a:b + 1], ys[a:b + 1], color=col_, lw=5, alpha=0.8, zorder=8, solid_capstyle="round")
+        else:
+            off = {"back": 0.12, "overlap": -0.12, "fast_turn": 0.0}[h]
+            ax.plot([x + off for x in xs[a:b + 1]], [y + off for y in ys[a:b + 1]], color=col_, lw=2.6 if h != "fast_turn" else 4,
+                    alpha=0.9, zorder=9)
     for i in range(0, len(fr), 45):  # 1.5초(45프레임)마다 바라보는 방향
         f = fr[i]
         a = math.radians(f["yaw"])
@@ -79,6 +92,8 @@ def draw(ax, sp):
         tags.append("window")
     if sp.get("furnished"):
         tags.append("furnished")
+    if sp["camera"].get("style") == "messy":
+        tags.append("\nMESSY: " + ",".join(sp["camera"]["habits"]))
     ax.set_title(f"{sp['store_id']}  {sp['room']['w']:.1f}x{sp['room']['d']:.1f}m\n" + " ".join(tags), fontsize=8)
     ax.set_aspect("equal")
     ax.set_xlim(-0.8, sp["room"]["w"] + 0.8)
@@ -118,9 +133,11 @@ if __name__ == "__main__":
             ax.axis("on")
             draw(ax, sp)
         fig.text(0.5, 0.005, "red wall = street | blue = glass front | light blue = window | green = entrance door | brown = inner door | "
-                 "hatched = wall column | grey = room column | pink = camera path (o start, ■ end), arrows = view dir every 3s",
+                 "hatched = wall column | grey = room column | pink = camera path (o start, ■ end), arrows = view dir every 3s\n"
+                 "MESSY habits: red = back (walk back & redo) | blue = overlap (2nd lap) | yellow star = pause & pan | "
+                 "green thick = fast turn | black thick = look down/up | (shaky, speed_change, short: in title)",
                  ha="center", fontsize=8)
-        fig.tight_layout(rect=(0, 0.015, 1, 1))
+        fig.tight_layout(rect=(0, 0.03, 1, 1))
         fig.savefig(sheet, dpi=110)
         plt.close(fig)
     print("plans", len(specs), "->", out, ("sheet " + sheet) if sheet else "")
