@@ -21,6 +21,49 @@ W, D, H = spec["room"]["w"], spec["room"]["d"], spec["room"]["h"]
 T = spec["walls"][0]["thickness"]
 import random
 R = random.Random(spec["seed"])
+V2 = spec.get("version") == "v2"  # v2: 다각형 평면(ㄱ자), 모서리 상가, 벽 기둥
+POLY = spec["room"].get("polygon") or [[0, 0], [W, 0], [W, D], [0, D]]
+
+
+def in_poly(x, y, margin=0.0):
+    """점이 평면 다각형 안이고 벽에서 margin 이상인지"""
+    inside = False
+    n = len(POLY)
+    for i in range(n):
+        (x1, y1), (x2, y2) = POLY[i], POLY[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+        if margin:
+            ax, ay, bx, by = x2 - x1, y2 - y1, x - x1, y - y1
+            t = max(0.0, min(1.0, (ax * bx + ay * by) / (ax * ax + ay * ay)))
+            if math.hypot(bx - ax * t, by - ay * t) < margin:
+                return False
+    return inside
+
+
+def offset_poly(poly, d):
+    """직교 다각형(반시계)을 바깥으로 d 만큼 (변마다 평행 이동 후 이웃 변과 교점)"""
+    n = len(poly)
+    lines = []
+    for i in range(n):
+        (ax, ay), (bx, by) = poly[i], poly[(i + 1) % n]
+        L = math.hypot(bx - ax, by - ay)
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        lines.append((ax + uy * d, ay - ux * d, ux, uy))
+    out = []
+    for i in range(n):
+        px, py, ux, uy = lines[i - 1]
+        qx, qy, vx, vy = lines[i]
+        det = -ux * vy + uy * vx
+        s = (-(qx - px) * vy + (qy - py) * vx) / det
+        out.append((px + s * ux, py + s * uy))
+    return out
+
+
+def ymax_at(x):
+    """x 에서 다각형 안쪽의 y 범위 끝 (ㄱ자 덕트 길이)"""
+    ys = [y1 for (x1, y1), (x2, y2) in zip(POLY, POLY[1:] + POLY[:1]) if y1 == y2 and min(x1, x2) < x < max(x1, x2)]
+    return max(ys) if ys else D
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -200,20 +243,49 @@ def cyl(name, x, y, z0, z1, r, material, verts=24):
     return ob
 
 
+def prism(name, pts, z0, z1, material):
+    """다각형 기둥 (v2 바닥·천장)"""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, y, z0)) for x, y in pts]
+    hi = [bm.verts.new((x, y, z1)) for x, y in pts]
+    bm.faces.new(list(reversed(lo)))
+    bm.faces.new(hi)
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    me.materials.append(material)
+    col.objects.link(ob)
+    return ob
+
+
 # ---------- 바닥·천장·바깥
 cols = spec["colors"]
 mats = spec["materials"]
-box("floor", -T, -T, -0.05, W + T, D + T, 0, surface_mat(mats["floor"], cols["floor"], "xy"))
+if V2:
+    OUTER = offset_poly(POLY, T)
+    prism("floor", OUTER, -0.05, 0, surface_mat(mats["floor"], cols["floor"], "xy"))
+else:
+    box("floor", -T, -T, -0.05, W + T, D + T, 0, surface_mat(mats["floor"], cols["floor"], "xy"))
 ceil_mat = surface_mat(mats["ceiling"], cols["ceiling"] if mats["ceiling"] != "ceiling_exposed" else
                        R.choice([[0.15, 0.15, 0.16], [0.9, 0.9, 0.9], [0.5, 0.5, 0.52]]), "xy")
-box("ceiling", -T, -T, H, W + T, D + T, H + 0.05, ceil_mat)
+if V2:
+    prism("ceiling", OUTER, H, H + 0.05, ceil_mat)
+else:
+    box("ceiling", -T, -T, H, W + T, D + T, H + 0.05, ceil_mat)
 if mats["ceiling"] == "ceiling_exposed":  # 덕트·배관
     duct = mat("duct", base=(0.7, 0.7, 0.72), rough=0.3, metal=0.9)
     for k in range(R.randint(1, 3)):
         x = R.uniform(1, W - 1)
-        cyl_ob = cyl(f"duct_{k}", 0, 0, -D / 2, D / 2, R.uniform(0.12, 0.25), duct)
+        dl = ymax_at(x) if V2 else D  # v2: ㄱ자 잘린 쪽은 덕트를 짧게
+        cyl_ob = cyl(f"duct_{k}", 0, 0, -dl / 2, dl / 2, R.uniform(0.12, 0.25), duct)
         cyl_ob.rotation_euler = Euler((math.radians(90), 0, 0))
-        cyl_ob.location = (x, D / 2, H - 0.35)
+        cyl_ob.location = (x, dl / 2, H - 0.35)
 ground = mat("ground", base=(0.35, 0.35, 0.36), rough=0.9)
 box("outside_ground", -60, -60, -0.06, 60, -T, -0.01, ground)
 box("sidewalk", -60, -3.0, -0.01, 60, -T, 0.0, mat("sidewalk", base=(0.6, 0.58, 0.55), rough=0.9, pattern="tile",
@@ -228,14 +300,47 @@ while x < W + 20:
     box(f"bldg_{k}", x, -18 - R.uniform(0, 3), 0, x + bw, -12, R.uniform(8, 20), bm)
     x += bw + R.uniform(0, 0.5)
     k += 1
+if V2:
+    # 옆·뒤 창 너머가 비지 않게 바닥면을 넓게 (방 바닥보다 낮게)
+    box("ground_all", -60, -60, -0.09, 60, 60 + D, -0.07, ground)
+    if spec.get("corner"):
+        # 모서리 상가: 옆 도로 쪽에도 인도·길 건너 건물·가게 뒤 건물 (옆 유리 밖이 비지 않게)
+        right = any(w["neighbor"] == "street" and w["p1"][0] == W and w["p2"][0] == W for w in spec["walls"][1:])
+        sgn, edge = (1, W + T) if right else (-1, -T)
+        sw = mat("sidewalk", base=(0.6, 0.58, 0.55), rough=0.9, pattern="tile", scale=(0.3, 0.3), mortar=(0.45, 0.45, 0.45))
+        box("sidewalk_side", min(edge, edge + sgn * 2.8), -3.0, -0.01, max(edge, edge + sgn * 2.8), D + 30, 0.0, sw)
+        y = -20.0
+        while y < D + 30:
+            bw = R.uniform(6, 12)
+            c = R.choice([[0.7, 0.68, 0.64], [0.55, 0.5, 0.45], [0.8, 0.8, 0.78], [0.45, 0.47, 0.5]])
+            bmt = node_mat(f"bldg_s{k}", c, 0.8, pattern="tile", scale=(1.5, 1.2), mortar=[v * 0.5 for v in c], axis="yz")
+            x0, x1 = edge + sgn * 12, edge + sgn * (18 + R.uniform(0, 3))
+            box(f"bldg_s{k}", min(x0, x1), y, 0, max(x0, x1), y + bw, R.uniform(8, 20), bmt)
+            y += bw + R.uniform(0, 0.5)
+            k += 1
+        c = R.choice([[0.7, 0.68, 0.64], [0.55, 0.5, 0.45], [0.8, 0.8, 0.78]])
+        bmt = node_mat("bldg_back", c, 0.8, pattern="tile", scale=(1.5, 1.2), mortar=[v * 0.5 for v in c], axis="yz")
+        x0, x1 = (-20, W + T) if right else (-T, W + 20)
+        box("bldg_back", x0, D + T + 0.01, 0, x1, D + 25, H + R.uniform(3, 12), bmt)
 
 # ---------- 벽 (열린 곳은 비우고 나머지를 상자로)
 wall_mats = {}
-for w in spec["walls"]:
+NW = len(spec["walls"])
+
+
+def wdir(i):
+    w = spec["walls"][i % NW]
+    return (Vector((*w["p2"], 0)) - Vector((*w["p1"], 0))).normalized()
+
+
+for wi, w in enumerate(spec["walls"]):
     p1, p2 = Vector((*w["p1"], 0)), Vector((*w["p2"], 0))
     u = (p2 - p1).normalized()
     n_out = Vector((u.y, -u.x, 0))  # 바깥 방향 (방이 왼쪽)
     L = (p2 - p1).length
+    # 벽 끝을 두께만큼 늘려 바깥 모서리를 채움. v2: ㄱ자 안쪽(오목한) 모서리는 늘리면 방 안으로 튀어나와서 늘리지 않음
+    ext0 = T if wdir(wi - 1).cross(u).z > 0 else 0.0
+    ext1 = T if u.cross(wdir(wi + 1)).z > 0 else 0.0
     axis = "xz" if abs(u.x) > 0.5 else "yz"
     m = surface_mat(mats["wall"], cols["wall"], axis)
     ops = sorted([o for o in spec["openings"] if o["wall"] == w["id"] and o["type"] != "door" or
@@ -249,8 +354,8 @@ for w in spec["walls"]:
     def seg(a, b, z0, z1, tag):
         if b - a < 1e-3 or z1 - z0 < 1e-3:
             return
-        q0 = p1 + u * (a - (T if a == 0 else 0))
-        q1 = p1 + u * (b + (T if b == L else 0))
+        q0 = p1 + u * (a - (ext0 if a == 0 else 0))
+        q1 = p1 + u * (b + (ext1 if b == L else 0))
         r0 = q0
         r1 = q1 + n_out * T
         box(f"{w['id']}_{tag}", min(r0.x, r1.x), min(r0.y, r1.y), z0, max(r0.x, r1.x), max(r0.y, r1.y), z1, m)
@@ -267,8 +372,12 @@ for w in spec["walls"]:
             if o["type"] in ("window", "glass_front"):
                 # 유리 + 틀(세로 기둥 약 1.2m 간격)
                 q0, q1 = p1 + u * a + n_out * (T / 2 - 0.01), p1 + u * b + n_out * (T / 2 + 0.01)
-                if o["type"] == "glass_front":
-                    door = next(x for x in spec["openings"] if x["id"] == "door_0")
+                # v2: 모서리 상가는 유리 전면이 두 개, 입구 문은 그중 하나에만 (없는 유리는 한 장)
+                door = next((x for x in spec["openings"] if x["type"] == "door" and x.get("is_entrance") and x["wall"] == w["id"]), None)
+                if o["type"] == "glass_front" and door is None:
+                    box(f"glass_{o['id']}", min(q0.x, q1.x), min(q0.y, q1.y), o["sill"], max(q0.x, q1.x), max(q0.y, q1.y),
+                        o["sill"] + o["h"], GLASS)
+                elif o["type"] == "glass_front":
                     d0, d1 = door["offset"] - door["w"] / 2, door["offset"] + door["w"] / 2
                     for (s0, s1, z0, z1) in [(a, d0, o["sill"], o["sill"] + o["h"]), (d1, b, o["sill"], o["sill"] + o["h"]),
                                              (d0, d1, door["h"], o["sill"] + o["h"])]:
@@ -282,7 +391,8 @@ for w in spec["walls"]:
                         e = p1 + u * s
                         box(f"doorframe_{s:.1f}", e.x - 0.03, e.y - 0.03, 0, e.x + 0.03, e.y + 0.03, door["h"], FRAME)
                     e0, e1 = p1 + u * d0, p1 + u * d1
-                    box("door_head", min(e0.x, e1.x), min(e0.y, e1.y) - 0.03, door["h"], max(e0.x, e1.x), max(e0.y, e1.y) + 0.03,
+                    hp = [e + n_out * s for e in (e0, e1) for s in (-0.03, 0.03)]  # 벽 두께 방향으로만 ±3cm (옆벽 입구도)
+                    box("door_head", min(v.x for v in hp), min(v.y for v in hp), door["h"], max(v.x for v in hp), max(v.y for v in hp),
                         door["h"] + 0.06, FRAME)
                 else:
                     box(f"glass_{o['id']}", min(q0.x, q1.x), min(q0.y, q1.y), o["sill"], max(q0.x, q1.x), max(q0.y, q1.y),
@@ -347,6 +457,12 @@ for w in spec["walls"]:
     n_in = Vector((-u.y, u.x, 0))  # 방 안쪽
     L = (p2 - p1).length
     holes = sorted((o["offset"] - o["w"] / 2 - 0.15, o["offset"] + o["w"] / 2 + 0.15) for o in spec["openings"] if o["wall"] == w["id"])
+    for c in spec["columns"]:  # v2: 벽 기둥 자리는 장식 없이
+        if c.get("attached") and c.get("wall") == w["id"]:
+            s = (Vector((*c["center"], 0)) - p1).dot(u)
+            half = (c["size"][0] if abs(u.x) > 0.5 else c["size"][1]) / 2
+            holes.append((s - half - 0.05, s + half + 0.05))
+    holes.sort()
     solid, s0 = [], 0.0
     for a, b in holes:
         solid.append((s0, a))
@@ -401,13 +517,19 @@ for w in spec["walls"]:
 
 # ---------- 기둥
 colm = surface_mat("wall_paint", cols["wall"], "xz")
+att_mats = {}
 for c in spec["columns"]:
     x, y = c["center"]
-    s = c["size"][0]
-    if c["round"]:
+    s, s2 = c["size"][0], c["size"][1]
+    if c.get("attached"):  # v2 벽 기둥: 벽 재질
+        ax = "xz" if s >= s2 else "yz"
+        if ax not in att_mats:
+            att_mats[ax] = surface_mat(mats["wall"], cols["wall"], ax)
+        box(c["id"], x - s / 2, y - s2 / 2, 0, x + s / 2, y + s2 / 2, H, att_mats[ax])
+    elif c["round"]:
         cyl(c["id"], x, y, 0, H, s / 2, colm, 32)
     else:
-        box(c["id"], x - s / 2, y - s / 2, 0, x + s / 2, y + s / 2, H, colm)
+        box(c["id"], x - s / 2, y - s2 / 2, 0, x + s / 2, y + s2 / 2, H, colm)
 
 
 # ---------- 가구 (여러 상자로 단순 모양)
@@ -491,7 +613,10 @@ for f in spec["fixtures"]:
     elif t == "extinguisher":
         cyl(f["id"], x, y, 0, 0.5, 0.075, red, 16)
     elif t == "exit_sign":
-        box(f["id"], x - 0.2, y - 0.03, z - 0.08, x + 0.2, y + 0.03, z + 0.08, green)
+        if f.get("axis") == "y":  # v2: 옆벽 문 위
+            box(f["id"], x - 0.03, y - 0.2, z - 0.08, x + 0.03, y + 0.2, z + 0.08, green)
+        else:
+            box(f["id"], x - 0.2, y - 0.03, z - 0.08, x + 0.2, y + 0.03, z + 0.08, green)
     elif t == "speaker":
         cyl(f["id"], x, y, H - 0.02, H, 0.1, white)
         cyl(f["id"] + "_g", x, y, H - 0.025, H - 0.02, 0.08, mat("fx_grille", base=(0.3, 0.3, 0.3), rough=0.6))
@@ -503,7 +628,10 @@ for f in spec["fixtures"]:
 
 # 헷갈리는 예: 매입 조명 (감지기와 비슷한 흰 원)
 for k in range(R.randint(2, 6)):
-    cyl(f"downlight_{k}", R.uniform(0.8, W - 0.8), R.uniform(0.8, D - 0.8), H - 0.01, H, 0.06,
+    lx, ly = R.uniform(0.8, W - 0.8), R.uniform(0.8, D - 0.8)
+    while V2 and not in_poly(lx, ly, 0.8):  # v2: 다각형 안에만
+        lx, ly = R.uniform(0.8, W - 0.8), R.uniform(0.8, D - 0.8)
+    cyl(f"downlight_{k}", lx, ly, H - 0.01, H, 0.06,
         mat("fx_lamp", base=(1, 1, 0.95), rough=0.2, emission=(1, 0.95, 0.85)))
 
 
@@ -540,6 +668,8 @@ nx, ny = max(1, int(W / step)), max(1, int(D / step))
 for i in range(nx):
     for j in range(ny):
         x, y = (i + 0.5) * W / nx, (j + 0.5) * D / ny
+        if V2 and not in_poly(x, y, 0.3):  # v2: ㄱ자 잘린 곳에는 조명 없음
+            continue
         if li["kind"] == "downlight":
             light(f"L{i}_{j}", "AREA", (x, y, H - 0.03), 60 * sc, 0.25)
         elif li["kind"] == "pendant":
@@ -548,7 +678,15 @@ for i in range(nx):
             light(f"L{i}_{j}", "POINT", (x, y, H - 0.8), 50 * sc)
         else:
             light(f"L{i}_{j}", "SPOT", (x, y, H - 0.1), 120 * sc, rot=(math.radians(R.uniform(-25, 25)), math.radians(R.uniform(-25, 25)), 0))
-light("fill", "AREA", (W / 2, D / 2, H - 0.05), 40 * sc * W * D / 20, max(W, D))
+if V2 and spec.get("cut"):  # ㄱ자: 앞쪽 띠 + 뒤쪽 팔에 하나씩
+    cw_, cd_ = spec["cut"]["w"], spec["cut"]["d"]
+    bx0, bx1 = (0, W - cw_) if spec["cut"]["side"] == "right" else (cw_, W)
+    fills = [(0, 0, W, D - cd_), (bx0, D - cd_, bx1, D)]
+else:
+    fills = [(0, 0, W, D)]
+for fi, (x0, y0, x1, y1) in enumerate(fills):
+    fw, fd = x1 - x0, y1 - y0
+    light("fill" if fi == 0 else f"fill{fi}", "AREA", ((x0 + x1) / 2, (y0 + y1) / 2, H - 0.05), 40 * sc * fw * fd / 20, max(fw, fd))
 
 world = bpy.data.worlds.new("world")
 scene.world = world

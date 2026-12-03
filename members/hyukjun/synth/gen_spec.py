@@ -309,6 +309,12 @@ def camera_path(rng, spec, offs, door_x):
     sx = float(np.clip(door_x, o3 + 0.3, W - o1 - 0.3)) if W - o1 - o3 > 0.6 else W / 2
     pts = [(sx, o0), (W - o1, o0), (W - o1, D - o2), (o3, D - o2), (o3, o0), (max(o3, sx - 0.3), o0)]
     pts = np.array(pts, float)
+    frames = _walk(rng, pts, lambda xy: (W / 2, D / 2, min(W, D)))
+    return {"fps": FPS, "hfov_deg": 70.0, "width": 640, "height": 480, "offsets": offs, "frames": frames}
+
+
+def _walk(rng, pts, center_fn):
+    """꺾은선 pts를 따라 걷는 프레임들. center_fn(xy) → (중심 x, 중심 y, 그 공간의 짧은 변) — 바라볼 "중심" (v1.1: 방 중심)"""
     # 모서리를 둥글게: 촘촘히 나눈 뒤 이동 평균
     seg = []
     for a, b in zip(pts[:-1], pts[1:]):
@@ -344,10 +350,11 @@ def camera_path(rng, spec, offs, door_x):
 
     # v1: 진행 방향+40°와 방 중심 방향의 중간을 봄 → 옆벽 정면 대신 방 안쪽 (12.02 복원 시험: 흰 벽만 보면 추적이 끊김)
     base = np.radians(yaw + 40)
-    to_c = np.arctan2(D / 2 - xy[:, 1], W / 2 - xy[:, 0])
+    cx, cy, mn = center_fn(xy)
+    to_c = np.arctan2(cy - xy[:, 1], cx - xy[:, 0])
     # v1.1: 경로가 방 중심 가까이 지나면 중심 방향이 확 뒤집힘 → 중심에서 가까울수록 중심 방향 비중을 줄임
-    dist_c = np.hypot(W / 2 - xy[:, 0], D / 2 - xy[:, 1])
-    wc = np.clip((dist_c - 0.5) / max(1.0, 0.5 * min(W, D)), 0, 1)
+    dist_c = np.hypot(cx - xy[:, 0], cy - xy[:, 1])
+    wc = np.clip((dist_c - 0.5) / np.maximum(1.0, 0.5 * mn), 0, 1)
     yaw = np.degrees(np.unwrap(np.arctan2(np.sin(base) + wc * np.sin(to_c), np.cos(base) + wc * np.cos(to_c))))
     # 모퉁이에서 천천히 돌기: 2초 이동 평균 (초당 약 35° 이하)
     k = FPS
@@ -371,15 +378,522 @@ def camera_path(rng, spec, offs, door_x):
     pitch = pitch + up
     roll = smooth_noise(nf, 2, 6)
     exposure = smooth_noise(nf, 0.3, 8)
-    frames = [{"f": i, "pos": [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), round(float(z[i]), 4)],
-               "yaw": round(float(yaw[i]), 3), "pitch": round(float(pitch[i]), 3), "roll": round(float(roll[i]), 3),
-               "exposure": round(float(exposure[i]), 3)} for i in range(nf)]
-    return {"fps": FPS, "hfov_deg": 70.0, "width": 640, "height": 480, "offsets": offs, "frames": frames}
+    return [{"f": i, "pos": [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), round(float(z[i]), 4)],
+             "yaw": round(float(yaw[i]), 3), "pitch": round(float(pitch[i]), 3), "roll": round(float(roll[i]), 3),
+             "exposure": round(float(exposure[i]), 3)} for i in range(nf)]
+
+
+# =====================================================================================================
+# v2 (12.03): 구조 다양화 — ㄱ자 평면, 모서리 상가(옆벽도 도로), 입구 위치, 옆·뒷벽 창, 벽 기둥.  --v2 로만 켬
+# 평면은 축 정렬 다각형(반시계). walls[i] = polygon[i] → polygon[i+1], 방은 벽 진행 방향의 왼쪽
+# =====================================================================================================
+def offset_poly(poly, offs):
+    """직교 다각형의 변 i를 안쪽으로 offs[i]만큼 옮긴 다각형 (음수면 바깥). 꼭짓점 i = 변 i-1, i 의 교점"""
+    poly = np.asarray(poly, float)
+    n = len(poly)
+    lines = []
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        u = (b - a) / np.linalg.norm(b - a)
+        lines.append((a + np.array([-u[1], u[0]]) * offs[i], u))
+    out = []
+    for i in range(n):
+        (p, u), (q, v) = lines[i - 1], lines[i]
+        s = np.linalg.solve(np.array([[u[0], -v[0]], [u[1], -v[1]]]), q - p)[0]
+        out.append(p + s * u)
+    return np.array(out)
+
+
+def inset_ok(poly, ins, minlen=0.6):
+    """안쪽 다각형의 각 변이 원래 변과 같은 방향이고 minlen 이상이면 정상 (팔이 좁아 뒤집히지 않음)"""
+    poly = np.asarray(poly, float)
+    n = len(poly)
+    for i in range(n):
+        u = poly[(i + 1) % n] - poly[i]
+        u = u / np.linalg.norm(u)
+        if np.dot(ins[(i + 1) % n] - ins[i], u) < minlen - 1e-6:
+            return False
+    return True
+
+
+def in_poly(P, poly):
+    P = np.atleast_2d(np.asarray(P, float))
+    poly = np.asarray(poly, float)
+    x, y = P[:, 0], P[:, 1]
+    inside = np.zeros(len(P), bool)
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+        if y1 == y2:
+            continue
+        cond = (y1 > y) != (y2 > y)
+        inside ^= cond & (x < x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+    return inside
+
+
+def dist_boundary(P, poly):
+    P = np.atleast_2d(np.asarray(P, float))
+    poly = np.asarray(poly, float)
+    d = np.full(len(P), np.inf)
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        ab = b - a
+        t = np.clip((P - a) @ ab / (ab @ ab), 0, 1)
+        d = np.minimum(d, np.linalg.norm(P - (a + t[:, None] * ab), axis=1))
+    return d
+
+
+def rect_in_poly(r, poly, tol=1e-6):
+    """축 정렬 사각형이 직교 다각형 안(경계 포함)에 있는지: 네 꼭짓점이 안이고, 다각형 꼭짓점이 사각형 속으로 파고들지 않음"""
+    x0, y0, x1, y1 = r
+    C = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    if not (in_poly(C, poly) | (dist_boundary(C, poly) < tol)).all():
+        return False
+    return not any(x0 + tol < vx < x1 - tol and y0 + tol < vy < y1 - tol for vx, vy in np.asarray(poly, float))
+
+
+def box_dist(a, b):
+    """축 정렬 사각형(선분 포함) 사이 거리"""
+    dx = max(0.0, a[0] - b[2], b[0] - a[2])
+    dy = max(0.0, a[1] - b[3], b[1] - a[3])
+    return math.hypot(dx, dy)
+
+
+def make_spec_v2(seed):
+    rng = np.random.default_rng(seed)
+    split = "train" if seed < 10000 else ("val" if seed < 20000 else "test")
+    Wmax = 12 if split == "test" else 10
+    W = float(np.round(rng.uniform(4, Wmax), 2))
+    D = float(np.round(rng.uniform(6, 20), 2))
+    H = float(np.round(rng.uniform(2.7, 4.0), 2))
+    T = 0.2
+    mats = {
+        "floor": pick(rng, ["floor_decotile", "floor_tile", "floor_wood", "floor_epoxy", "floor_concrete"], [30, 25, 20, 15, 10]),
+        "wall": pick(rng, ["wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"], [45, 15, 15, 10, 10]),
+        "ceiling": pick(rng, ["ceiling_exposed", "ceiling_gypsum", "ceiling_tex", "ceiling_wood"], [30, 35, 25, 10]),
+    }
+    palette = [[0.92, 0.91, 0.88], [0.85, 0.80, 0.72], [0.62, 0.64, 0.66], [0.25, 0.28, 0.30], [0.55, 0.62, 0.55], [0.80, 0.70, 0.60]]
+    colors = {k: palette[rng.integers(len(palette))] for k in ("wall", "floor", "ceiling")}
+
+    # ---- 평면: 직사각형 65% / ㄱ자 35% (뒤쪽 왼·오른 모서리를 잘라냄, 앞벽은 곧게)
+    plan = "L" if rng.random() < 0.35 else "rect"
+    corner = bool(rng.random() < 0.25)
+    street_side = pick(rng, ["right", "left"], [50, 50]) if corner else None
+    cut = None
+    if plan == "L":
+        while W * 0.7 < 3.0:  # 남는 팔 3m 이상이 되게 (폭 4.29m 미만이면 다시 뽑음)
+            W = float(np.round(rng.uniform(4, Wmax), 2))
+        # 모서리 상가는 도로 쪽 옆벽을 곧게 두고 반대쪽을 자름
+        side = ("left" if street_side == "right" else "right") if corner else pick(rng, ["right", "left"], [50, 50])
+        cw = float(np.round(rng.uniform(0.3 * W, min(0.5 * W, W - 3.0)), 2))
+        cd = float(np.round(rng.uniform(0.3 * D, min(0.5 * D, D - 3.0)), 2))
+        cut = {"side": side, "w": cw, "d": cd}
+        if side == "right":
+            poly = [(0, 0), (W, 0), (W, D - cd), (W - cw, D - cd), (W - cw, D), (0, D)]
+            legs = [(0, 0, W, D - cd), (0, 0, W - cw, D)]
+        else:
+            poly = [(0, 0), (W, 0), (W, D), (cw, D), (cw, D - cd), (0, D - cd)]
+            legs = [(0, 0, W, D - cd), (cw, 0, W, D)]
+    else:
+        poly = [(0, 0), (W, 0), (W, D), (0, D)]
+        legs = [(0, 0, W, D)]
+    poly = [[round(float(x), 2), round(float(y), 2)] for x, y in poly]
+    PA = np.array(poly, float)
+    n = len(poly)
+    side_i = (1 if street_side == "right" else n - 1) if corner else None
+    walls = [{"id": f"wall_{i}", "p1": list(poly[i]), "p2": list(poly[(i + 1) % n]), "h": H, "thickness": T,
+              "neighbor": "street" if i in (0, side_i) else "unit"} for i in range(n)]
+    street = [i for i in range(n) if walls[i]["neighbor"] == "street"]
+    nonst = [i for i in range(n) if i not in street]
+
+    def wgeo(i):
+        a, b = np.array(walls[i]["p1"], float), np.array(walls[i]["p2"], float)
+        L = float(np.linalg.norm(b - a))
+        u = (b - a) / L
+        return a, u, np.array([-u[1], u[0]]), L
+
+    def wrect(i, s0, s1, d0, d1):
+        """벽 i 를 따라 s0~s1, 안쪽으로 d0~d1 인 축 정렬 사각형"""
+        a, u, nin, _ = wgeo(i)
+        P = [a + u * s + nin * d for s in (s0, s1) for d in (d0, d1)]
+        return (min(p[0] for p in P), min(p[1] for p in P), max(p[0] for p in P), max(p[1] for p in P))
+
+    def wang(i):
+        u = wgeo(i)[1]
+        return int(round(math.degrees(math.atan2(u[1], u[0])))) % 360
+
+    def from_front(i, dist):
+        """옆벽 i 에서 앞 모서리(y=0)부터 dist 떨어진 곳의 offset"""
+        return dist if i == 1 else wgeo(i)[3] - dist
+
+    def widx(o):
+        return int(o["wall"].split("_")[1])
+
+    # ---- 유리 전면·입구
+    openings = []
+    used = {i: [] for i in range(n)}
+    gh = float(np.round(min(rng.uniform(2.2, 3.0), H - 0.15), 2))
+    gsill = float(np.round(rng.uniform(0.0, 0.3), 2))
+    dw = float(np.round(rng.uniform(0.9, 1.8), 2))
+    double = bool(rng.random() < 0.3 and dw >= 1.4)
+    dh = float(np.round(min(rng.uniform(2.1, 2.4), gh - 0.05), 2))
+    ent_wall, ent_c, zone = 0, None, None
+    side_glass = None
+    if corner:
+        Ls = wgeo(side_i)[3]
+        g_end = float(np.round(Ls * rng.uniform(0.4, 0.8), 2))  # 앞 모서리에서 옆 유리 끝까지
+        sgw = round(g_end - 0.1, 2)
+        side_glass = (round(from_front(side_i, 0.1 + sgw / 2), 3), sgw)
+        if rng.random() < 0.4:  # 옆 도로벽 앞쪽(앞벽에서 1~3m)에 입구
+            lo, hi = max(1.0, dw / 2 + 0.5), min(3.0, g_end - dw / 2 - 0.1)
+            if lo <= hi:
+                ent_wall, ent_c, zone = side_i, round(from_front(side_i, float(np.round(rng.uniform(lo, hi), 2))), 3), "side"
+    if ent_wall == 0:  # 앞벽 왼쪽·가운데·오른쪽 고르게, 모서리에서 0.5m 이상
+        a, b = dw / 2 + 0.5, W - dw / 2 - 0.5
+        z = int(rng.integers(3))
+        lo, hi = max(a, W * z / 3), min(b, W * (z + 1) / 3)
+        ent_c = float(np.round(rng.uniform(lo, hi), 2)) if lo <= hi else float(np.round(np.clip(W * (z + 0.5) / 3, a, b), 2))
+        zone = ["left", "center", "right"][z]
+    gw = float(np.round(W * rng.uniform(0.5, 1.0) - 0.2, 2))
+    gw = min(max(gw, 1.6, dw + 0.4 if ent_wall == 0 else 0.0), round(W - 0.2, 2))
+    lo, hi = gw / 2 + 0.1, W - gw / 2 - 0.1
+    if ent_wall == 0:
+        lo, hi = max(lo, ent_c + dw / 2 + 0.1 - gw / 2), min(hi, ent_c - dw / 2 - 0.1 + gw / 2)
+    gx = float(np.round(rng.uniform(lo, hi), 2)) if hi > lo else round((lo + hi) / 2, 3)
+    openings.append({"id": "glass_front_0", "type": "glass_front", "wall": "wall_0", "offset": gx, "w": gw,
+                     "h": round(gh - gsill, 2), "sill": gsill})
+    used[0].append((gx, gw))
+    if side_glass:
+        openings.append({"id": "glass_front_1", "type": "glass_front", "wall": f"wall_{side_i}", "offset": side_glass[0],
+                         "w": side_glass[1], "h": round(gh - gsill, 2), "sill": gsill})
+        used[side_i].append(side_glass)
+    openings.append({"id": "door_0", "type": "door", "wall": f"wall_{ent_wall}", "offset": ent_c, "w": dw, "h": dh, "sill": 0.0,
+                     "is_entrance": True, "glazed": True, "double": double})
+
+    # ---- 안쪽 문 0~2개 (도로가 아닌 벽), 창: 장면의 50%에 1~2개 (도로가 아닌 벽, ㄱ자 안쪽 벽 포함)
+    def back_w(i):
+        return 3.0 if wgeo(i)[1][0] < -0.5 else 1.0  # 뒤쪽을 보는 벽(v1.1의 wall_2 60%)
+
+    def free_slot(i, w, margin, gap):
+        L = wgeo(i)[3]
+        if L < w + 2 * margin:
+            return None
+        for _ in range(30):
+            c = float(np.round(rng.uniform(w / 2 + margin, L - w / 2 - margin), 2))
+            if all(abs(c - c2) >= (w + w2) / 2 + gap for c2, w2 in used[i]):
+                used[i].append((c, w))
+                return c
+        return None
+
+    bw = np.array([back_w(i) for i in nonst])
+    for _ in range(int(rng.choice([0, 1, 2], p=[0.3, 0.5, 0.2]))):
+        i = nonst[rng.choice(len(nonst), p=bw / bw.sum())]
+        w = float(np.round(rng.uniform(0.8, 0.9), 2))
+        c = free_slot(i, w, 0.6, 0.4)
+        if c is not None:
+            openings.append({"id": f"door_{len([o for o in openings if o['type'] == 'door'])}", "type": "door", "wall": f"wall_{i}",
+                             "offset": c, "w": w, "h": 2.1, "sill": 0.0, "is_entrance": False, "glazed": False, "double": False})
+    if rng.random() < 0.5:
+        for _ in range(int(rng.integers(1, 3))):
+            for _try in range(5):
+                i = nonst[int(rng.integers(len(nonst)))]
+                w = float(np.round(rng.uniform(0.8, 2.0), 2))
+                c = free_slot(i, w, 0.3, 0.3)
+                if c is not None:
+                    sill = float(np.round(rng.uniform(0.9, 1.2), 2))
+                    hh = float(np.round(min(rng.uniform(1.0, 1.5), H - sill - 0.25), 2))
+                    openings.append({"id": f"window_{len([o for o in openings if o['type'] == 'window'])}", "type": "window",
+                                     "wall": f"wall_{i}", "offset": c, "w": w, "h": hh, "sill": sill})
+                    break
+
+    door_clear = wrect(ent_wall, ent_c - dw / 2 - 0.3, ent_c + dw / 2 + 0.3, 0, 1.2)
+    op_rects = [wrect(widx(o), o["offset"] - o["w"] / 2, o["offset"] + o["w"] / 2, 0, 0.3) for o in openings]
+
+    # ---- 벽 기둥 40%: 1~3개, 벽 따라 0.3~0.6m, 튀어나옴 0.2~0.4m, 천장까지. 개구부 앞을 막지 않게
+    columns, att_rects = [], []
+    if rng.random() < 0.4:
+        for _ in range(int(rng.integers(1, 4))):
+            for _try in range(30):
+                i = int(rng.integers(n))
+                L = wgeo(i)[3]
+                along = float(np.round(rng.uniform(0.3, 0.6), 2))
+                prot = float(np.round(rng.uniform(0.2, 0.4), 2))
+                c = float(np.round(rng.uniform(along / 2, L - along / 2), 2))
+                r = wrect(i, c - along / 2, c + along / 2, 0, prot)
+                if any(overlap(r, q, 0.1) for q in op_rects) or overlap(r, door_clear) or any(overlap(r, q, 0.3) for q in att_rects):
+                    continue
+                columns.append({"id": f"column_{len(columns)}", "center": [round((r[0] + r[2]) / 2, 3), round((r[1] + r[3]) / 2, 3)],
+                                "size": [round(r[2] - r[0], 3), round(r[3] - r[1], 3)], "h": H, "round": False,
+                                "attached": True, "wall": f"wall_{i}"})
+                att_rects.append(r)
+                break
+
+    furnished = bool(rng.random() < 0.5)
+    has_counter = furnished or rng.random() < 0.5
+
+    # ---- 카메라 경로 간격(벽에서) 1.2~1.5m. ㄱ자는 좁은 팔에서도 경로가 뒤집히지 않게 줄임 (팔 3m → 1.2m)
+    base_off = float(np.round(rng.uniform(1.2, 1.5), 2))
+    if plan == "L":
+        base_off = min(base_off, math.floor((min(W - cut["w"], D - cut["d"]) - 0.6) / 2 * 100) / 100)
+    offs = [base_off] * n
+    # 창가 바 테이블: 의자가 앞벽에서 0.9m까지 → 경로를 앞벽에서 1.5m 이상으로 (카메라와 0.6m)
+    bar = furnished and rng.random() < 0.4
+    if bar:
+        offs[0] = max(base_off, 1.5)
+        if not inset_ok(PA, offset_poly(PA, offs)):
+            offs[0], bar = base_off, False
+
+    objects, cnt, counters = [], {}, []
+
+    def add(typ, model, cx, cy, size, rot, z0=0.0):
+        k = cnt.get(typ, 0)
+        cnt[typ] = k + 1
+        objects.append({"id": f"{typ}_{k}", "type": typ, "model": model, "center": [round(float(cx), 3), round(float(cy), 3), round(z0 + size[2] / 2, 3)],
+                        "size": [round(s, 3) for s in size], "rot_z": int(rot)})
+        return objects[-1]
+
+    # ---- 카운터(+쇼케이스): 도로가 아닌 벽, 앞벽에서 2m 이상, 문 앞·벽 기둥 피함. 카운터 벽은 경로를 카운터 앞으로
+    counter_wall = None
+    if has_counter:
+        cand = [i for i in nonst if wgeo(i)[3] >= 3.5]
+        if cand:
+            cwt = np.array([back_w(i) for i in cand])
+            i = cand[rng.choice(len(cand), p=cwt / cwt.sum())]
+            a0, u, nin, L = wgeo(i)
+            clen = float(np.round(min(rng.uniform(2.0, 5.0), L - 2.0), 2))
+            gap = 1.0
+            model = pick(rng, ["counter_wood_1", "counter_stone_1"], [50, 50])
+            show = rng.random() < 0.6 and L - clen > 3.4
+            lo, hi = clen / 2 + 0.6, L - clen / 2 - (1.9 if show else 0.6)
+            trial = list(offs)
+            trial[i] = gap + 0.7 + 0.7
+            doors_i = [(o["offset"], o["w"]) for o in openings if o["type"] == "door" and widx(o) == i]
+            if clen >= 1.5 and lo <= hi and inset_ok(PA, offset_poly(PA, trial)):
+                for _ in range(20):
+                    c = float(np.round(rng.uniform(lo, hi), 2))
+                    s0, s1 = c - clen / 2, c + clen / 2 + (1.3 if show else 0.0)
+                    zone_r = wrect(i, s0, s1, 0, gap + 0.7)  # 카운터 + 뒤 작업 공간
+                    if zone_r[1] < 2.0 - 1e-9 or overlap(zone_r, door_clear, 0.9) or any(overlap(zone_r, q) for q in att_rects):
+                        continue
+                    if any(abs((s0 + s1) / 2 - dc) < (s1 - s0 + dwi) / 2 + 0.3 for dc, dwi in doors_i):
+                        continue
+                    p = a0 + u * c + nin * (gap + 0.35)
+                    add("counter", model, p[0], p[1], [clen, 0.7, 1.0], wang(i))
+                    if show:
+                        q = a0 + u * (c + clen / 2 + 0.7) + nin * (gap + 0.35)
+                        add("showcase", "showcase_glass_1", q[0], q[1], [1.2, 0.7, 1.3], wang(i))
+                    counters.append(zone_r)
+                    offs, counter_wall = trial, i
+                    break
+
+    P = offset_poly(PA, offs)
+    assert inset_ok(PA, P), f"seed {seed}: camera path polygon degenerate"
+    P_edges = [(min(P[k][0], P[(k + 1) % n][0]), min(P[k][1], P[(k + 1) % n][1]),
+                max(P[k][0], P[(k + 1) % n][0]), max(P[k][1], P[(k + 1) % n][1])) for k in range(n)]
+
+    def inner_ok(r, margin=0.7):
+        """카메라 경로 안쪽이고 경로에서 margin 이상 (모퉁이를 둥글게 돌아도 0.6m 이상 남게 0.7)"""
+        return rect_in_poly(r, P) and all(box_dist(r, e) >= margin for e in P_edges)
+
+    # ---- 방 안 기둥: 경로 안쪽에만
+    pxmin, pymin = P.min(0)
+    pxmax, pymax = P.max(0)
+    ncol = int(rng.choice([0, 1, 2, 3], p=[0.4, 0.35, 0.2, 0.05]))
+    room_cols = []
+    for _ in range(ncol):
+        s = float(np.round(rng.uniform(0.4, 0.8), 2))
+        for _try in range(30):
+            if pxmax - pxmin < s + 1.4 or pymax - pymin < s + 1.4:
+                break
+            cx = float(np.round(rng.uniform(pxmin + 0.7 + s / 2, pxmax - 0.7 - s / 2), 2))
+            cy = float(np.round(rng.uniform(pymin + 0.7 + s / 2, pymax - 0.7 - s / 2), 2))
+            r = rect(cx, cy, s, s, 0)
+            if inner_ok(r) and all(not overlap(r, q, 1.5) for q in room_cols) and all(not overlap(r, q, 0.9) for q in counters):
+                columns.append({"id": f"column_{len(columns)}", "center": [cx, cy], "size": [s, s], "h": H,
+                                "round": bool(rng.random() < 0.2), "attached": False})
+                room_cols.append(r)
+                break
+
+    blocked = room_cols + att_rects + counters
+
+    def free(r, pad=0.45):
+        return all(not overlap(r, b, pad) for b in blocked) and not overlap(r, door_clear, 0.0)
+
+    if furnished:
+        chair_m = pick(rng, ["chair_wood_1", "chair_metal_1"], [50, 50])
+        if bar:  # 창가 바 테이블: 앞 유리 안쪽, 문 앞 제외
+            ivs = [(gx - gw / 2 + 0.1, gx + gw / 2 - 0.1)]
+            if ent_wall == 0:
+                ivs = [(gx - gw / 2 + 0.1, ent_c - dw / 2 - 0.4), (ent_c + dw / 2 + 0.4, gx + gw / 2 - 0.1)]
+            for x0, x1 in ivs:
+                for k in range(int(max(0.0, x1 - x0) // 1.6)):
+                    cx = x0 + 0.8 + k * 1.6
+                    r = (cx - 0.8, 0.025, cx + 0.8, 0.9)  # 테이블 + 의자
+                    if free(r, 0.0):
+                        add("table", "table_bar_1", cx, 0.25, [1.6, 0.45, 1.05], 0)
+                        blocked.append(r)
+                        for sx in (cx - 0.4, cx + 0.4):
+                            add("chair", "chair_stool_1", sx, 0.7, [0.4, 0.4, 0.75], 0)
+        if rng.random() < 0.5:  # 옆벽 벤치: 앞 모서리 쪽부터
+            i = [1, n - 1][int(rng.integers(2))]
+            a0, u, nin, L = wgeo(i)
+            far = 2 if i == 1 else n - 2
+            blen = float(np.round(min(2.0 * int(rng.integers(1, 3)), L - offs[0] - offs[far] - 1.0), 2))
+            if blen >= 1.5:
+                c = from_front(i, offs[0] + 0.5 + blen / 2)
+                r = wrect(i, c - blen / 2, c + blen / 2, 0, 0.5)
+                ok = all(not (widx(o) == i and abs(o["offset"] - c) < (blen + o["w"]) / 2) for o in openings)
+                if ok and free(r, 0.0):
+                    p = a0 + u * c + nin * 0.25
+                    add("sofa", "sofa_bench_1", p[0], p[1], [blen, 0.5, 0.45], wang(i))
+                    blocked.append(r)
+        # 안쪽 격자 테이블 세트: 의자·소파까지 포함한 자리가 경로 안쪽에 들어가야 함
+        sets = [("table", "table_square_1", [0.7, 0.7, 0.72], 2), ("table", "table_rect_1", [1.2, 0.7, 0.72], 4),
+                ("table", "table_round_1", [0.6, 0.6, 0.72], 2)]
+        cell_w, cell_d = 2.2, 2.7
+        x0, y0, x1, y1 = pxmin + 0.7, pymin + 0.7, pxmax - 0.7, pymax - 0.7
+        nx, ny = int(max(0.0, x1 - x0) // cell_w), int(max(0.0, y1 - y0) // cell_d)
+        for gi in range(nx):
+            for gj in range(ny):
+                if rng.random() < 0.15:
+                    continue
+                _, model, size, nch = sets[rng.integers(len(sets))]
+                cx = x0 + (gi + 0.5) * cell_w + rng.uniform(-0.15, 0.15)
+                cy = y0 + (gj + 0.5) * cell_d + rng.uniform(-0.15, 0.15)
+                rot = int(rng.choice([0, 90]))
+                sofa = rng.random() < 0.12
+                parts = [("table", model, cx, cy, size, rot)]
+                if sofa:
+                    sm = pick(rng, ["sofa_fabric_1", "sofa_leather_1"], [50, 50])
+                    oy = size[1] / 2 + 0.5
+                    sx, sy = (cx, cy - oy) if rot == 0 else (cx - oy, cy)
+                    parts.append(("sofa", sm, sx, sy, [1.6 if sm == "sofa_fabric_1" else 1.8, 0.85 if sm == "sofa_fabric_1" else 0.9, 0.8], rot))
+                else:
+                    oy = size[1] / 2 + 0.3
+                    per = 1 if nch == 2 else 2
+                    for sgn in (-1, 1):
+                        for k in range(per):
+                            ox = 0 if per == 1 else (k - 0.5) * 0.6
+                            if rot == 0:
+                                px, py, cr = cx + ox, cy + sgn * oy, (0 if sgn < 0 else 180)
+                            else:
+                                px, py, cr = cx + sgn * oy, cy + ox, (270 if sgn < 0 else 90)
+                            parts.append(("chair", chair_m, px, py, [0.45, 0.5, 0.8], cr))
+                rs = [rect(p[2], p[3], p[4][0], p[4][1], p[5]) for p in parts]
+                foot = (min(q[0] for q in rs), min(q[1] for q in rs), max(q[2] for q in rs), max(q[3] for q in rs))
+                if not inner_ok(foot) or not free(foot):
+                    continue
+                for p in parts:
+                    add(*p)
+                blocked.append(foot)
+        if rng.random() < 0.4:  # 수납장: 도로가 아닌 벽 한쪽 끝
+            m = pick(rng, ["storage_shelf_1", "storage_cabinet_1"], [50, 50])
+            sz = [1.0, 0.35, 1.8] if m == "storage_shelf_1" else [1.2, 0.45, 0.9]
+            cand = [i for i in nonst if wgeo(i)[3] >= sz[0] + 1.0]
+            if cand:
+                i = cand[int(rng.integers(len(cand)))]
+                a0, u, nin, L = wgeo(i)
+                c = 0.3 + sz[0] / 2 if rng.random() < 0.5 else L - 0.3 - sz[0] / 2
+                r = wrect(i, c - sz[0] / 2, c + sz[0] / 2, 0.05, 0.05 + sz[1])
+                ok = all(not (widx(o) == i and abs(o["offset"] - c) < (sz[0] + o["w"]) / 2 + 0.2) for o in openings)
+                if ok and free(r, 0.1) and not overlap(r, door_clear, 0.6):  # 입구에서 0.9m 이상
+                    p = a0 + u * c + nin * (0.05 + sz[1] / 2)
+                    add("storage", m, p[0], p[1], sz, wang(i))
+
+    # ---- 부착물 (다각형 안에만)
+    fixtures = []
+
+    def fx(typ, x, y, z, axis=None):
+        k = len([f for f in fixtures if f["type"] == typ])
+        fixtures.append({"id": f"{typ}_{k}", "type": typ, "pos": [round(float(x), 3), round(float(y), 3), round(float(z), 3)]})
+        if axis:
+            fixtures[-1]["axis"] = axis
+
+    def rand_in(margin):
+        for _ in range(200):
+            p = np.array([rng.uniform(0, W), rng.uniform(0, D)])
+            if in_poly(p, PA)[0] and dist_boundary(p, PA)[0] >= margin:
+                return p
+        return P.mean(0)
+
+    sp = rng.uniform(2.0, 3.0)
+    for x in np.arange(sp / 2, W, sp):
+        for y in np.arange(sp / 2, D, sp):
+            if in_poly((x, y), PA)[0] and dist_boundary((x, y), PA)[0] >= 0.2:
+                fx("sprinkler", x, y, H - 0.05)
+    area = W * D - (cut["w"] * cut["d"] if cut else 0)
+    for _ in range(max(1, int(area / rng.uniform(30, 50)))):
+        p = rand_in(1.0)
+        fx("detector", p[0], p[1], H - 0.02)
+    a0, u, nin, L = wgeo(ent_wall)
+    p = a0 + u * min(ent_c + dw / 2 + 0.4, L - 0.2) + nin * 0.15
+    fx("extinguisher", p[0], p[1], 0.25)
+    if counters and rng.random() < 0.5:
+        c = next(o for o in objects if o["type"] == "counter")
+        a1, u1, n1, _ = wgeo(counter_wall)
+        p = np.array(c["center"][:2]) - n1 * 0.6 + u1 * (c["size"][0] / 2 - 0.3)  # 카운터 뒤 작업 공간
+        fx("extinguisher", p[0], p[1], 0.25)
+    p = a0 + u * ent_c + nin * 0.05
+    fx("exit_sign", p[0], p[1], min(dh + 0.2, H - 0.2), "x" if abs(u[0]) > 0.5 else "y")
+    for o in openings:
+        if o["type"] == "door" and not o["is_entrance"] and rng.random() < 0.5:
+            a1, u1, n1, _ = wgeo(widx(o))
+            p = a1 + u1 * o["offset"] + n1 * 0.05
+            fx("exit_sign", p[0], p[1], 2.35, "x" if abs(u1[0]) > 0.5 else "y")
+    for _ in range(int(rng.integers(2, 5))):
+        p = rand_in(1.0)
+        fx("speaker", p[0], p[1], H - 0.02)
+    for _ in range(int(rng.integers(1, 3))):
+        p = rand_in(1.2)
+        fx("aircon", p[0], p[1], H - 0.05)
+    for _ in range(int(rng.integers(1, 4))):
+        p = rand_in(0.8)
+        fx("vent", p[0], p[1], H - 0.01)
+
+    lights = {"kind": pick(rng, ["downlight", "pendant", "rail"], [50, 30, 20]), "kelvin": int(rng.uniform(2700, 5000)),
+              "scale": float(np.round(rng.uniform(0.5, 1.5), 2)),
+              "sky": pick(rng, ["day", "cloudy", "evening"], [50, 30, 20])}
+
+    spec = {"store_id": f"synth_{seed:05d}", "seed": int(seed), "split": split, "version": "v2", "plan": plan, "corner": corner,
+            "furnished": furnished, "room": {"w": W, "d": D, "h": H, "polygon": poly}, "cut": cut,
+            "entrance": {"wall": f"wall_{ent_wall}", "zone": zone}, "legs": [list(map(float, g)) for g in legs],
+            "materials": mats, "colors": colors, "walls": walls, "openings": openings, "columns": columns, "objects": objects,
+            "fixtures": fixtures, "lights": lights}
+    spec["camera"] = camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c)
+    return spec
+
+
+def camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c):
+    """다각형을 벽마다 offs 만큼 줄인 둘레를 입구 안쪽에서 출발해 반시계로 한 바퀴.
+    바라볼 "중심" = 지금 있는 팔(직사각형)의 중심 (팔 안쪽 깊이로 섞어서 팔 사이를 부드럽게 넘어감)"""
+    n = len(PA)
+    P = offset_poly(PA, offs)
+    a, b = P[ent_wall], P[(ent_wall + 1) % n]
+    L = float(np.linalg.norm(b - a))
+    u = (b - a) / L
+    wa, wb = PA[ent_wall], PA[(ent_wall + 1) % n]
+    door = wa + (wb - wa) / np.linalg.norm(wb - wa) * ent_c
+    s = float(np.clip(np.dot(door - a, u), 0.3, L - 0.3)) if L > 0.6 else L / 2
+    pts = np.array([a + u * s] + [P[(ent_wall + k) % n] for k in range(1, n + 1)] + [a + u * max(0.0, s - 0.3)], float)
+    G = np.array(legs, float)
+    gc = np.c_[(G[:, 0] + G[:, 2]) / 2, (G[:, 1] + G[:, 3]) / 2]
+    gm = np.minimum(G[:, 2] - G[:, 0], G[:, 3] - G[:, 1])
+
+    def centers(xy):
+        x, y = xy[:, :1], xy[:, 1:]
+        dep = np.minimum.reduce([x - G[:, 0], G[:, 2] - x, y - G[:, 1], G[:, 3] - y])
+        w = np.clip(dep, 0, 1) + 1e-6
+        w = w / w.sum(1, keepdims=True)
+        return w @ gc[:, 0], w @ gc[:, 1], w @ gm
+
+    frames = _walk(rng, pts, centers)
+    return {"fps": FPS, "hfov_deg": 70.0, "width": 640, "height": 480,
+            "offsets": {f"wall_{i}": float(o) for i, o in enumerate(offs)}, "frames": frames}
 
 
 if __name__ == "__main__":
-    seed, out = int(sys.argv[1]), sys.argv[2]
-    spec = make_spec(seed)
+    args = [x for x in sys.argv[1:] if not x.startswith("--")]
+    seed, out = int(args[0]), args[1]
+    spec = make_spec_v2(seed) if "--v2" in sys.argv else make_spec(seed)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(spec, f, ensure_ascii=False)
     print(spec["store_id"], spec["room"], "objects", len(spec["objects"]), "frames", len(spec["camera"]["frames"]))
