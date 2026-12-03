@@ -205,6 +205,13 @@ def mat(key, **kw):
 
 
 GLASS = node_mat("glass", (0.9, 0.95, 0.95), 0.03, transmission=1.0)
+if V2:
+    # v2 (12.03): EEVEE Next는 레이트레이싱이 꺼져 있으면 투과 유리 너머로 하늘(월드)만 그려서 바깥 인도·건물이 안 보임
+    # (v1.1도 같음, v1.1은 그대로 둠). v2는 반투명(알파) 유리로 바깥이 보이게
+    _gb = GLASS.node_tree.nodes["Principled BSDF"]
+    _gb.inputs["Transmission Weight"].default_value = 0.0
+    _gb.inputs["Alpha"].default_value = 0.12
+    GLASS.surface_render_method = "BLENDED"
 FRAME = node_mat("frame", (0.08, 0.08, 0.09), 0.4, metal=0.8)
 
 
