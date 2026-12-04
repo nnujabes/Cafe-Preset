@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "space.schema.json",
-  "title": "공간 JSON v1.6 (ID 명세 v1.5)",
+  "title": "공간 JSON v1.7 (ID 명세 v1.5)",
   "type": "object",
   "properties": {
     "meta": {
@@ -32,6 +32,11 @@
             "synthetic",
             "none"
           ]
+        },
+        "scale_k": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.2
         },
         "created": {
           "type": "string"
@@ -727,6 +732,17 @@
     "building": {
       "type": "object",
       "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "use": {
           "anyOf": [
             {

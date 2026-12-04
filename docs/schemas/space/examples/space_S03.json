@@ -7,7 +7,7 @@
     "scale_method": "area",
     "created": "2026-12-04T10:00:00",
     "id_spec": "integrated_v1.5",
-    "schema": "space_json_v1.6 (12.01)"
+    "schema": "space_json_v1.7 (12.04)"
   },
   "room": {
     "polygon": [
