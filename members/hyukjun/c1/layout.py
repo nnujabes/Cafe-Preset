@@ -1,0 +1,390 @@
+"""C1 배치 후보 a·b·c 만들기.
+
+5cm 격자 위에서 가구를 하나씩 놓는다.
+- 벽·기둥·카운터·쇼케이스와 겹치지 않음, 입구 앞·카운터 앞·다른 문 앞은 비움
+- 가구 사이 통로 AISLE(0.9m) 이상
+- 하나 놓을 때마다 "입구에서 모든 자리까지 통로로 갈 수 있는지" 확인 (못 가면 그 자리는 버림)
+"""
+import copy
+import math
+
+import numpy as np
+import shapely
+from scipy import ndimage
+from shapely.geometry import Polygon, box
+
+import zones as Z
+from spec import (AISLE, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, PENDANT_DROP,
+                  RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
+                  SPEAKER_WALL, STYLE_LETTER, TOP)
+
+LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
+
+
+# ---------------------------------------------------------------- 격자
+class Grid:
+    def __init__(self, space, geoms, extra=()):
+        self.room = Z.room_poly(space)
+        x0, y0, x1, y1 = self.room.bounds
+        x0, y0, x1, y1 = x0 - 2 * CELL, y0 - 2 * CELL, x1 + 2 * CELL, y1 + 2 * CELL  # 바깥 테두리 = 벽
+        self.x0, self.y0 = x0, y0
+        self.nx, self.ny = math.ceil((x1 - x0) / CELL), math.ceil((y1 - y0) / CELL)
+        xs = x0 + (np.arange(self.nx) + 0.5) * CELL
+        ys = y0 + (np.arange(self.ny) + 0.5) * CELL
+        self.X, self.Y = np.meshgrid(xs, ys)  # (ny, nx)
+        self.inside = shapely.contains_xy(self.room, self.X, self.Y)
+        solid = [Z.column_poly(c) for c in space["columns"]] + [Z.obj_poly(o) for o in space["objects"] if o["type"] in FIXED]
+        self.solid = self.raster(solid + list(extra))  # 기둥·고정 물체·점유 지도의 모르는 물체
+        keep = geoms["entrance"] + geoms["counter"]
+        walls = {w["id"]: w for w in space["walls"]}
+        for o in space["openings"]:  # 주 출입구가 아닌 문 앞
+            if o.get("type") == "door" and not o.get("is_entrance"):
+                keep.append(Z.wall_band(walls[o["wall"]], DOOR_FRONT, o["offset"] - o["w"] / 2 - 0.1, o["offset"] + o["w"] / 2 + 0.1))
+        self.keep = self.raster(keep)
+        self.entrance = self.raster(geoms["entrance"]) & self.inside
+        self.hard = ~self.inside | self.solid | self.keep
+        self.wall_dist = ndimage.distance_transform_edt(self.inside) * CELL  # 방 경계까지 (칸 중심 기준)
+
+    def raster(self, geoms):
+        m = np.zeros(self.X.shape, bool)
+        for g in geoms:
+            m |= shapely.contains_xy(g.buffer(CELL * 0.5), self.X, self.Y)
+        return m
+
+    def ij(self, x, y):
+        return int((y - self.y0) / CELL), int((x - self.x0) / CELL)
+
+    def xy(self, j, i):
+        return float(self.x0 + (i + 0.5) * CELL), float(self.y0 + (j + 0.5) * CELL)
+
+
+def grow(mask, hw, hd, cval):
+    """mask 를 가로 ±hw, 세로 ±hd (m) 만큼 넓힘 → 이 안에 중심을 두면 겹침."""
+    kx, ky = math.ceil(hw / CELL), math.ceil(hd / CELL)
+    return ndimage.maximum_filter(mask.astype(np.uint8), size=(2 * ky + 1, 2 * kx + 1), mode="constant", cval=cval) > 0
+
+
+# ---------------------------------------------------------------- 좌석
+def seat_points(f):
+    """가구 하나의 좌석 위치 (가구 사양표: 테이블 세트는 의자 포함 박스)."""
+    t, (x, y, _), (w, d, _) = f["type"], f["center"], f["size"]
+    if t == "table_2":
+        local = [(-(w / 2 - 0.25), 0), (w / 2 - 0.25, 0)]
+    elif t == "table_4":
+        local = [(sx * w / 4, sy * (d / 2 - 0.25)) for sy in (-1, 1) for sx in (-1, 1)]
+    elif t == "sofa":
+        local = [(-w / 4, 0), (w / 4, 0)]
+    elif t in SEATS:
+        local = [(0, 0)]
+    else:
+        return []
+    a = math.radians(f.get("rot_z") or 0)
+    c, s = math.cos(a), math.sin(a)
+    return [(round(x + c * u - s * v, 3), round(y + s * u + c * v, 3)) for u, v in local]
+
+
+def area_type(f, zone):
+    """좌석 구역 유형 (ID 명세 1.7). 임시 규칙: 창가 → window_area, 4인 → group, 소파·암체어 → quiet,
+    입구·카운터 앞 → takeout, 나머지 → work."""
+    if zone == "window":
+        return "window_area"
+    if f["type"] == "table_4":
+        return "group"
+    if f["type"] in ("sofa", "armchair"):
+        return "quiet"
+    if zone in ("entrance", "counter"):
+        return "takeout"
+    return "work"
+
+
+# ---------------------------------------------------------------- 배치
+class Planner:
+    def __init__(self, space, geoms, style_letter, obstacles=()):
+        self.space, self.g, self.letter = space, Grid(space, geoms, obstacles), style_letter
+        self.furn = np.zeros(self.g.X.shape, bool)
+        self.items = []   # 놓은 가구 (JSON 형태)
+        self.seats = []   # (x, y)
+        self.counter = {}
+        for o in space["objects"]:  # 지운 번호는 다시 안 씀 → 기존 최대 번호 다음부터
+            t, n = o["id"].rsplit("_", 1)
+            if n.isdigit():
+                self.counter[t] = max(self.counter.get(t, 0), int(n) + 1)
+
+    def new_id(self, t):
+        n = self.counter.get(t, 0)
+        self.counter[t] = n + 1
+        return f"{t}_{n}"
+
+    def make(self, t, x, y, rot, size=None):
+        w, d, h = size or SIZE[t]
+        H = self.space["room"]["ceiling_h"]
+        z = H - PENDANT_DROP - h / 2 if t == "pendant_light" else h / 2
+        f = {"id": self.new_id(t), "type": t, "model": DEFAULT_MODEL[self.letter].get(t),
+             "center": [round(x, 3), round(y, 3), round(z, 3)], "size": [round(w, 3), round(d, 3), h],
+             "rot_z": rot, "seats": SEATS.get(t, 0), "color": None}
+        if t in TOP:
+            f["top_size"], f["top_h"] = list(TOP[t][0]), TOP[t][1]
+        if t == "bar_table":
+            f["top_size"], f["top_h"] = [round(w, 3), round(d, 3)], BAR_TOP_H
+        return f
+
+    # ---- 통로 확인
+    def reachable(self, seats, furn, r):
+        g = self.g
+        free = g.inside & ~g.solid & ~furn
+        walk = ndimage.distance_transform_edt(free) * CELL - CELL / 2 >= r - 1e-9
+        lab, _ = ndimage.label(walk)
+        start = np.unique(lab[walk & g.entrance])
+        start = start[start > 0]
+        if len(start) == 0:
+            return False
+        ok = np.isin(lab, start)
+        k = math.ceil(REACH / CELL)
+        for x, y in seats:
+            j, i = g.ij(x, y)
+            win = ok[max(0, j - k):j + k + 1, max(0, i - k):i + k + 1]
+            if not win.any():
+                return False
+        return True
+
+    def min_aisle(self):
+        if not self.seats:
+            return None
+        lo, hi = 0.0, 1.5
+        if not self.reachable(self.seats, self.furn, 0.05):
+            return 0.0
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if self.reachable(self.seats, self.furn, mid) else (lo, mid)
+        return round(math.floor((2 * lo + CELL) / 0.05 + 1e-6) * 0.05, 2)  # 칸 크기만큼 보정
+
+    # ---- 자리 찾기
+    def candidates(self, fw, fd, gap, wall=False, region=None):
+        """놓을 수 있는 중심 칸 목록을 점수 순서로."""
+        g = self.g
+        ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow(self.furn, fw / 2 + gap, fd / 2 + gap, 0)
+        if region is not None:
+            ok &= region
+        if wall:  # 벽에 붙임: 짧은 변 쪽 거리 = 경계까지 거리
+            ok &= g.wall_dist - min(fw, fd) / 2 < CELL * 2 + 1e-6
+        js, is_ = np.nonzero(ok)
+        if len(js) == 0:
+            return []
+        busy = ~g.inside | g.solid | self.furn
+        near = (ndimage.distance_transform_edt(~busy) * CELL)[js, is_]
+        score = near - 0.001 * g.Y[js, is_]  # 가까이 붙여 촘촘하게, 같으면 안쪽(뒤)부터
+        order = np.argsort(score)
+        return [(int(js[o]), int(is_[o])) for o in order]
+
+    def try_place(self, t, wall=False, gap=AISLE, tries=40):
+        w, d, _ = SIZE[t]
+        opts = []
+        for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
+            if wall and fw < fd:  # 벽에 붙일 땐 긴 변이 벽을 따라
+                continue
+            for c in self.candidates(fw, fd, gap, wall)[:tries]:
+                opts.append((c, rot, fw, fd))
+        if wall:
+            more = []
+            for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
+                if fw >= fd:
+                    continue
+                for c in self.candidates(fw, fd, gap, wall)[:tries]:
+                    more.append((c, rot, fw, fd))
+            opts += more
+        for (j, i), rot, fw, fd in opts:
+            x, y = self.g.xy(j, i)
+            f = self.make(t, x, y, rot)
+            if self.accept(f, fw, fd):
+                return f
+            self.counter[t] -= 1  # 번호 되돌림
+        return None
+
+    def accept(self, f, fw, fd, extra=(), center=None):
+        x, y = center or (f["center"][0], f["center"][1])  # 묶음(바 테이블 + 스툴)은 묶음 중심
+        poly = box(x - fw / 2, y - fd / 2, x + fw / 2, y + fd / 2)
+        if not self.g.room.buffer(1e-6).contains(poly):
+            return False
+        m = self.g.raster([poly])
+        furn = self.furn | m
+        seats = self.seats + seat_points(f) + [p for e in extra for p in seat_points(e)]
+        if not self.reachable(seats, furn, AISLE / 2):
+            return False
+        self.furn = furn
+        self.items.append(f)
+        self.seats = seats
+        for e in extra:
+            self.items.append(e)
+        return True
+
+    def try_bar(self):
+        """유리 전면 벽에 바 테이블 + 바 스툴 (축과 나란한 벽만)."""
+        walls = {w["id"]: w for w in self.space["walls"]}
+        glass = sorted({o["wall"] for o in self.space["openings"] if o.get("type") == "glass_front"})
+        for wid in glass:
+            wl = walls[wid]
+            u, n, L = Z.wall_axes(wl)
+            if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
+                continue
+            horiz = abs(u[0]) > 0.5
+            band = self.g.raster([Z.wall_band(wl, 1.2)])
+            for length in (3.0, 2.4, 1.8, 1.2):
+                depth = 0.5 + 0.45  # 바 테이블 0.5 + 스툴 줄 0.45
+                fw, fd = (length, depth) if horiz else (depth, length)
+                for j, i in self.candidates(fw, fd, AISLE, wall=True, region=band)[:30]:
+                    cx, cy = self.g.xy(j, i)
+                    # 바 테이블은 벽 쪽, 스툴은 안쪽
+                    tx, ty = cx - n[0] * (depth / 2 - 0.25), cy - n[1] * (depth / 2 - 0.25)
+                    rot = 0 if horiz else 90
+                    bt = self.make("bar_table", tx, ty, rot, size=(length, 0.5, 1.05))
+                    k = int(length / 0.6)
+                    stools = []
+                    for s in range(k):
+                        off = (s + 0.5) * length / k - length / 2
+                        if horiz:
+                            sx, sy = tx + off, ty + n[1] * 0.48
+                        else:
+                            sx, sy = tx + n[0] * 0.48, ty + off
+                        stools.append(self.make("bar_stool", sx, sy, 0))
+                    if self.accept(bt, fw, fd, extra=stools, center=(cx, cy)):
+                        return [bt] + stools
+                    self.counter["bar_table"] -= 1
+                    self.counter["bar_stool"] -= k
+        return None
+
+
+PATTERNS = {  # 후보 a: 머무는 방식별
+    "long_work": ["bar", "bar", "table_2w", "table_2w", "table_2"],
+    "meeting": ["table_4", "table_4", "table_2w"],
+    "date": ["table_2w", "sofa_w", "table_2"],
+    "takeout": ["bar", "bar", "seat_single_w"],
+    "dessert": ["table_2", "armchair", "table_2w"],
+    None: ["bar", "table_2w", "table_4", "table_2"],
+}
+PATTERN_B = ["bar", "bar", "table_4", "table_2w", "table_4", "table_2"]
+PATTERN_C = ["sofa_w", "armchair", "armchair", "table_2w", "sofa_w", "table_2"]
+KIND = {"bar": None, "table_2w": ("table_2", True), "table_2": ("table_2", False), "table_4": ("table_4", False),
+        "sofa_w": ("sofa", True), "armchair": ("armchair", False), "seat_single_w": ("seat_single", True)}
+KIND_SEATS = {"bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
+
+
+def fill(p, pattern, target):
+    """패턴을 돌려 가며 놓기. 남은 좌석보다 큰 종류는 건너뜀, 더 못 놓는 종류는 뺌.
+    한 바퀴 동안 아무것도 시도하지 못하면(남은 좌석보다 큰 종류만 남음) 멈춤."""
+    alive = list(dict.fromkeys(pattern + ["table_2w", "seat_single_w"]))
+    k, idle = 0, 0
+    while alive and len(p.seats) < target and idle <= len(pattern) + len(alive):
+        kind = pattern[k % len(pattern)] if k < 4 * len(pattern) else alive[k % len(alive)]
+        k += 1
+        if kind not in alive:
+            idle += 1
+            continue
+        left = target - len(p.seats)
+        if KIND_SEATS[kind] > left + (1 if kind == "bar" else 0) and kind != "seat_single_w":
+            if left <= 1 and "seat_single_w" in alive:
+                kind = "seat_single_w"
+            elif left <= 2 and "table_2w" in alive and kind != "table_2w":
+                kind = "table_2w"
+            else:
+                idle += 1
+                continue
+        idle = 0
+        if kind == "bar":
+            done = p.try_bar()
+        else:
+            t, wall = KIND[kind]
+            done = p.try_place(t, wall=wall)
+        if not done and kind in alive:
+            alive.remove(kind)
+
+
+def decorate(p, plants, pendants):
+    for _ in range(plants):
+        if not p.try_place("plant", wall=True, gap=0.3, tries=20):
+            break
+    if pendants:
+        for f in [f for f in p.items if f["type"] in ("table_2", "table_4", "bar_table")]:
+            pl = p.make("pendant_light", f["center"][0], f["center"][1], 0)
+            p.items.append(pl)
+
+
+def speakers(space):
+    """기존 스피커는 그대로(높이는 규칙대로), 없으면 임시로 30㎡당 천장형 1대 (자동 배치는 음향 몫)."""
+    H = space["room"]["ceiling_h"]
+    exposed = space["surfaces"].get("ceiling") == "ceiling_exposed"
+    hc = H - 0.3 if exposed else H
+    out, new = [], []
+    for fx in space.get("fixtures", []):
+        if fx["type"] != "speaker":
+            continue
+        ceiling = fx["pos"][2] >= H - 0.6
+        z = hc if ceiling else min(2.5, H - 0.3)
+        out.append({"id": fx["id"], "model": SPEAKER_CEILING if ceiling else SPEAKER_WALL, "mount": "ceiling" if ceiling else "wall",
+                    "pos": [fx["pos"][0], fx["pos"][1], round(z, 3)], "power_w": SPEAKER_POWER_W, "gain_db": 0})
+    if not out:
+        room = Z.room_poly(space)
+        n = max(1, round(room.area / SPEAKER_AREA))
+        x0, y0, x1, y1 = room.bounds
+        cols = max(1, round(math.sqrt(n * (x1 - x0) / (y1 - y0))))
+        rows = math.ceil(n / cols)
+        k = 0
+        for r in range(rows):
+            for c in range(cols):
+                pt = (x0 + (c + 0.5) * (x1 - x0) / cols, y0 + (r + 0.5) * (y1 - y0) / rows)
+                if k < n and room.contains(shapely.geometry.Point(pt)):
+                    sid = f"speaker_{k}"
+                    out.append({"id": sid, "model": SPEAKER_CEILING, "mount": "ceiling", "pos": [round(pt[0], 2), round(pt[1], 2), round(hc, 3)],
+                                "power_w": SPEAKER_POWER_W, "gain_db": 0})
+                    new.append(sid)
+                    k += 1
+    return out, new
+
+
+def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=()):
+    letter = STYLE_LETTER[style]
+    p = Planner(space, geoms, letter, obstacles)
+    fill(p, pattern, target)
+    decorate(p, plants, pendants)
+    fixed = []
+    for o in space["objects"]:
+        if o["type"] in FIXED:
+            fixed.append({k: o[k] for k in ("id", "type", "model", "center", "size", "rot_z")} | {"seats": 0, "color": o.get("color")})
+    removed = [o["id"] for o in space["objects"] if o["type"] not in FIXED]
+    furniture = fixed + p.items
+    seats = []
+    for f in p.items:
+        for pt in seat_points(f):
+            zone = Z.zone_of(pt, zones_list)
+            seats.append({"id": f"s_{len(seats) + 1:02d}", "pos": [pt[0], pt[1]], "zone": zone,
+                          "area_type": area_type(f, zone), "furniture": f["id"], "seat_type": f["type"]})
+    spk, new_spk = speakers(space)
+    return {
+        "candidate_id": cid, "store_id": space["meta"]["store_id"], "base_version": space["meta"]["version"], "revision": 1,
+        "style": style, "furniture": furniture, "seats": seats, "speakers": spk,
+        "changed_objects": [f["id"] for f in p.items] + new_spk, "removed_objects": removed,
+        "metrics": {"seats": len(seats), "min_aisle_m": p.min_aisle()},
+    }, p
+
+
+def make_candidates(space, req, obstacles=()):
+    """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모)."""
+    space = copy.deepcopy(space)
+    geoms = Z.zone_geoms(space)
+    space["zones"] = Z.zones_json(geoms)
+    area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
+    want = req.get("seats") or round(area / AREA_PER_SEAT)
+    stay = (req.get("purpose") or {}).get("stay")
+    style = req.get("style") or "recommend"
+    styles = RECOMMEND_STYLES if style == "recommend" else [style] * 3
+    plan = [
+        ("a", PATTERNS.get(stay, PATTERNS[None]), round(want * (0.6 if stay == "takeout" else 1.0)), 0, False),
+        ("b", PATTERN_B, want, 0, False),
+        ("c", PATTERN_C, round(want * 0.8), 3, True),
+    ]
+    out, notes = [], []
+    for (cid, pattern, target, plants, pendants), st in zip(plan, styles):
+        cand, p = candidate(space, space["zones"], geoms, cid, st, pattern, target, plants, pendants, obstacles)
+        if cand["metrics"]["seats"] < target:
+            notes.append(f"후보 {cid}: 목표 {target}석 중 {cand['metrics']['seats']}석만 놓음 (자리 부족)")
+        out.append(cand)
+    return space, out, notes
