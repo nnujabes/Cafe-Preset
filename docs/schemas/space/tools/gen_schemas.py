@@ -16,7 +16,8 @@ AREA_TYPES = ["work", "window_area", "group", "quiet", "takeout"]
 COLORS = ["white", "light_beige", "oak", "walnut", "cement_gray", "black", "sage_green", "olive",
           "terracotta", "burgundy", "mustard", "navy"]
 STYLES = ["nordic", "industrial", "vintage"]
-WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain"]
+WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain",
+            "area_unknown"]  # v1.7: 주소로 전용면적을 못 찾음 (이름·문구는 통합 ID 명세, 병수)
 REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_object", "blocked_by_column", "no_space",
            "out_of_zone", "fixed_object", "not_resizable", "material_not_allowed", "same_model", "out_of_range",
            "no_zone_seats", "no_speaker"]
@@ -43,15 +44,17 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.6 (ID 명세 v1.5)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.7 (ID 명세 v1.5)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
                "source": {"enum": ["video", "synthetic", "manual"]},
                "recon": {"type": "string"},
                "scale_method": {"enum": ["area", "wall_length", "synthetic", "none"]},  # none: v1.3, 전용면적 없음
+               "scale_k": {"type": "number", "minimum": 0.5, "maximum": 1.2},  # v1.7 선택: 전용면적 × k = 실제 바닥
                "created": {"type": "string"},
-               "id_spec": {"type": "string"}, "schema": {"type": "string"}}),
+               "id_spec": {"type": "string"}, "schema": {"type": "string"}},
+              required=["store_id", "version", "source", "recon", "scale_method", "created", "id_spec", "schema"]),
   "room": obj({"polygon": POLY, "area_m2": POS, "ceiling_h": POS, "ceiling_h_conf": CONF, "volume_m3": POS,
                "surfaces_area": obj({k: NONNEG for k in ("floor", "ceiling", "wall", "glass")}),
                "above": {"enum": ["residential", "commercial", "none", "unknown"]}}),
@@ -83,8 +86,10 @@ space = {
       "id": {"type": "string", "pattern": "^[a-z_]+_[0-9]+$"}, "type": {"enum": FIXTURES}, "pos": XYZ,
       "views": {"type": "integer", "minimum": 0}, "visible": {"type": "integer", "minimum": 0}, "conf": nul(CONF)})},
   "zones": {"type": "array", "items": obj({"id": {"enum": ZONES}, "polygon": POLY})},
-  "building": obj({"use": nul({"type": "string"}), "floor": nul({"type": "integer"}),
-                   "area_registered_m2": nul(POS), "violation": nul({"type": "boolean"})}),
+  "building": obj({"address": nul({"type": "string", "minLength": 1}),  # v1.7 선택: 사장님 입력 주소
+                   "use": nul({"type": "string"}), "floor": nul({"type": "integer"}),
+                   "area_registered_m2": nul(POS), "violation": nul({"type": "boolean"})},
+                  required=["use", "floor", "area_registered_m2", "violation"]),
   # v1.1: 사장님 입력 (점검 결과 형식 v0.1). 선택 필드. unknown = 사장님이 모른다고 답함, null = 아직 안 받음
   "user_input": obj({"toilet": nul({"enum": ["in_unit", "shared", "none", "unknown"]}),
                      "kitchen_partition": nul({"enum": ["yes", "no", "planned", "unknown"]}),

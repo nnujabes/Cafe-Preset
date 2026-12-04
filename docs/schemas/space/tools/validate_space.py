@@ -86,8 +86,9 @@ def check_space(s, name):
     q = s["quality"]; reg = s["building"]["area_registered_m2"]
     sm = s["meta"]["scale_method"]
     if sm == "area" and reg is None: err(f"[{name}] scale_method=area인데 전용면적(area_registered_m2)이 없음")
-    if sm == "area" and reg and abs(reg - r["area_m2"]) > 0.01 * reg:
-        err(f"[{name}] scale_method=area인데 area_m2 ≠ area_registered_m2")
+    k = s["meta"].get("scale_k", 1.0)  # v1.7: area_m2 = 전용면적 × scale_k
+    if sm == "area" and reg and abs(reg * k - r["area_m2"]) > 0.01 * reg * k:
+        err(f"[{name}] scale_method=area인데 area_m2 ≠ area_registered_m2 × scale_k")
     if sm == "none":
         if reg is not None: err(f"[{name}] 전용면적이 있으면 scale_method는 area")
         if q["area_check_ratio"] is not None or "area_mismatch" in q["warnings"]:
@@ -95,6 +96,8 @@ def check_space(s, name):
     if q["area_check_ratio"] is not None:
         bad = not (0.7 <= q["area_check_ratio"] <= 1.3)
         if bad != ("area_mismatch" in q["warnings"]): err(f"[{name}] area_check_ratio와 area_mismatch 경고가 맞지 않음")
+    if "area_unknown" in q["warnings"] and sm != "none":  # v1.7
+        err(f"[{name}] area_unknown(전용면적 못 찾음)이면 scale_method는 none")
 
 def zone_of(pt, s):
     Z = {z["id"]: z["polygon"] for z in s["zones"]}
