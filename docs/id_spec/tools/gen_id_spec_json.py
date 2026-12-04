@@ -74,19 +74,47 @@ for line in s114.splitlines():
     if m: rv[m.group(1)] = pairs(m.group(2))
 J["requirement_values"] = rv
 J["reject_kinds"] = pairs(re.search(r"^- (`demolish`.*)$", section("1.15 "), re.M).group(1).replace(" (V1.3에서 추가)", ""))
-# v1.7: 요구사항 단계 되묻기 고정 질문·선택지 (2.4), 이동 거리 (2.3)
+# v1.7: 요구사항 단계 되묻기 고정 질문·선택지 (2.4), 이동 거리 (2.3). v1.9: seats·다시 묻기·규칙
+s24 = section("2.4 ")
+line = lambda s, label: re.search(r"^- " + re.escape(label) + r": (.*)$", s, re.M).group(1).strip()
 J["purpose_clarify"] = {"order": [], "fields": {}}
-for r in tables(section("2.4 "))[0][1:]:
+for r in tables(s24)[0][1:]:
     f = code(r[1])[0]; J["purpose_clarify"]["order"].append(f)
     J["purpose_clarify"]["fields"][f] = {"question": r[2], "options": [x.strip() for x in r[3].split(",")]}
-mv = re.search(r'"조금" ([\d.]+), "많이" ([\d.]+)', section("2.3 "))
+J["purpose_clarify"]["fields"]["seats"]["question_retry"] = line(s24, "`seats` 다시 묻기 (`question_retry`)")
+J["purpose_clarify"]["fields"]["seats"]["rules"] = line(s24, "`seats` 답 규칙")
+J["purpose_clarify"]["rules"] = line(s24, "되묻기 규칙")
+s23 = section("2.3 ")
+mv = re.search(r'"조금" ([\d.]+), "많이" ([\d.]+)', s23)
 J["move_offsets_m"] = {"조금": float(mv.group(1)), "많이": float(mv.group(2))}
+rows23 = {r[0]: r[1] for r in tables(s23)[0][1:]}
+k = next(x for x in rows23 if "`move_numeric`" in x)
+J["move_numeric"] = {"unit": "m", "step": 0.1, "rule": rows23[k]}
+k = next(x for x in rows23 if "`move_default`" in x)
+J["move_default"] = {"value": float(re.search(r"`move_default` ([\d.]+)", k).group(1)), "rule": rows23[k]}
+# v1.9: 머무는 방식 단서 (2.5), 용어 설명 답 (2.6), 점검 설명 문장 틀 (2.7)
+s25 = section("2.5 ")
+J["stay_rules"] = {r[0]: code(r[1])[0] for r in tables(s25)[0][1:]}
+J["stay_rules"]["note"] = line(s25, "단서 규칙")
+s26 = section("2.6 "); t26 = tables(s26)
+J["answer_topics"] = {"_rule": line(s26, "답 규칙")}
+J["answer_topics"].update({code(r[0])[0]: r[1] for r in t26[0][1:]})
+J["missing_ko"] = {code(r[0])[0]: r[1] for r in t26[1][1:]}
 s31 = section("3.1 "); J["forbidden"] = [x.strip() for x in s31.strip().splitlines()[0].split(":", 1)[1].split(",")]
 J["fixed_sentences"] = {r[0]: r[1] for r in tables(section("3.2 "))[0][1:]}
+s27 = section("2.7 "); t27 = tables(s27); fs = J["fixed_sentences"]
+et = {"_rule": line(s27, "틀 규칙")}
+for r in t27[0][1:]:
+    et[{"영업 신고 (상태 무관)": "영업 신고"}.get(r[0], r[0])] = r[1]
+et["parking"] = " " + fs["부설주차장 안내"]
+et["guide"] = {r[0]: r[1] for r in t27[1][1:]}
+J["explain_templates"] = {k: et[k] for k in ("_rule", "확인됨", "확인 필요", "parking", "guide", "영업 신고")}
 rs = {}
-for line in section("3.3 ").splitlines():
-    m = re.match(r"- .*\(`([a-z_]+)`\): (.*)", line)
+for ln in section("3.3 ").splitlines():
+    m = re.match(r"- .*\(`([a-z_]+)`\): (.*)", ln)
     if m: rs[m.group(1)] = [x.strip() for x in m.group(2).split(" / ")]
+t33 = tables(section("3.3 "))
+if t33: rs["fixed_object"] = {code(r[0])[0]: r[1] for r in t33[0][1:]}  # v1.9 물체별 한 문장
 J["reject_sentences"] = rs
 s34 = section("3.4 ")
 J["confirm_question"] = {"format": re.search(r'"(\{위치\}[^"]+)"', s34).group(1), "conf_below": 0.5, "views_below": 3}
