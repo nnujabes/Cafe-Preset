@@ -1,8 +1,8 @@
-# 카페프리셋 통합 ID 명세 v1.7
+# 카페프리셋 통합 ID 명세 v1.8
 
 - 팀 기준 문서 7종 중 1번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
-- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
-- 참조 문서: `space_json_v1.6 (12.01)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.3 (12.01)
+- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
+- 참조 문서: `space_json_v1.7 (12.04)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.3 (12.01)
 - 이 문서가 정하는 것: 이름 목록, A.X 입출력, 사장님께 보이는 문구. 구조·기본값·범위는 각 스키마가 기준입니다 (K29).
 
 ## 0. 원칙
@@ -10,7 +10,7 @@
 | 바뀌는 것 | 고치는 문서 |
 | --- | --- |
 | 이름, A.X 입출력, 문구 | 이 문서 |
-| 공간 JSON·배치 후보·실행 결과 구조·기본값 | 공간 스키마 (`space_json_v1.6 (12.01)`) |
+| 공간 JSON·배치 후보·실행 결과 구조·기본값 | 공간 스키마 (`space_json_v1.7 (12.04)`) |
 | 음향 기본값, 흡음률, 스피커 사양 | 음향 스키마 (`음향VL_schema v4.1 (12.01)`) |
 | 모델별 크기·좌석 수·상판 | 가구 사양표 (공간) |
 | 점검 결과 JSON | 점검 결과 형식 (v0.3) |
@@ -105,7 +105,7 @@
 | `inner` | 안쪽 |
 | `column_side` | 기둥 옆 |
 
-- 목록에 없는 곳(예: "쇼케이스 옆")은 가장 가까운 위치로 바꿉니다. 겹칠 때 순서는 `space_json_v1.6 (12.01)` 참조.
+- 목록에 없는 곳(예: "쇼케이스 옆")은 가장 가까운 위치로 바꿉니다. 겹칠 때 순서는 `space_json_v1.7 (12.04)` 참조.
 
 ### 1.7 구역 유형 (5)
 
@@ -129,7 +129,7 @@
 
 - 부착물 (6): `sprinkler` 스프링클러, `detector` 감지기, `extinguisher` 소화기, `exit_sign` 비상구 표지, `aircon` 에어컨, `vent` 환기구. A.X는 보지 않습니다.
 - 스피커: 물체 종류 `speaker`, 인스턴스 `speaker_{n}`(인식한 것과 새로 놓는 것 같은 ID). 제품 모델 `dm5c`, `dm8c`, `dm3se`, `dm5se`는 음향 스키마 참조.
-- VL 결과 `fixtures`는 `speaker` 포함 7종입니다.
+- VL 결과 `fixtures`는 부착물 6종 + `speaker`, 모두 7종입니다.
 
 ### 1.10 수정 명령 (11)
 
@@ -147,7 +147,7 @@
 | `set_material` | 재질 변경 | `target`(floor·wall·ceiling), `value`(재질 ID) |
 | `set_zone_target` | 구역 음악 크기 | `zone`(구역 유형 ID), `level`: quieter / louder |
 
-- C1이 11종 모두 처리합니다 (K30). 실행 결과 구조는 `space_json_v1.6 (12.01)` 참조.
+- C1이 11종 모두 처리합니다 (K30). 실행 결과 구조는 `space_json_v1.7 (12.04)` 참조.
 
 ### 1.11 실패 사유 (14)
 
@@ -171,18 +171,19 @@
 - 좌석 증감이 모자라면 실패가 아니라 부분 성공: "자리가 부족해서 ○석만 늘렸어요."
 - 구역 음악 `out_of_range` 문구 2개는 공간·음향이 확인했습니다.
 
-### 1.12 경고 코드 (공간 6 + 음향 2)
+### 1.12 경고 코드 (공간 7 + 음향 2)
 
 | 코드 | 문구 (앱이 표시) |
 | --- | --- |
 | `glass_sparse` | 유리 부분이 잘 찍히지 않았어요. 유리 쪽을 한 번 더 촬영해 주세요. |
-| `ceiling_uncertain` | 천장 높이를 정확히 재지 못했어요. 천장이 보이게 다시 찍거나 높이를 입력해 주세요. |
-| `area_mismatch` | 복원한 면적이 입력하신 면적과 차이가 커요. 전용면적으로 입력하셨는지 확인해 주세요. |
+| `ceiling_uncertain` | 천장 높이를 정확히 재지 못했어요. 천장이 보이게 한 번 더 찍어 주세요. |
+| `area_mismatch` | 복원한 면적이 건축물대장 면적과 차이가 커요. 주소(동·호수)가 맞는지 확인해 주세요. |
 | `occluded_wall` | 가구에 가려 보이지 않는 벽이 있어요. 가려진 쪽을 더 찍어 주시면 정확해져요. |
 | `low_coverage` | 덜 찍힌 곳이 있어요. 표시된 부분을 조금 더 촬영해 주세요. |
 | `entrance_uncertain` | 출입구를 확실히 찾지 못했어요. 이 문이 출입구가 맞나요? |
+| `area_unknown` | 주소로 면적을 찾지 못했어요. 동·호수를 확인해 주세요. 지금은 영상 크기 그대로 보여 드려요. |
 
-- 위 6개는 공간 `quality.warnings`의 코드입니다.
+- 위 7개는 공간 `quality.warnings`의 코드입니다 (`space_json_v1.7 (12.04)`). 입력이 영상 + 주소로 바뀌어 면적은 건축물대장 전용면적 기준이고, 높이 직접 입력은 없습니다 (v1.8).
 
 음향 요약 `warnings` (`음향VL_schema v4.1 (12.01)`, 코드와 숫자로 옴). 앱이 `{ }` 자리에 값을 넣어 표시합니다.
 
@@ -214,11 +215,12 @@
 
 - purpose.customer 주 손님: `office_worker` 직장인, `student` 학생, `local` 동네 주민, `tourist` 관광객, `family` 가족 손님
 - purpose.stay 머무는 방식: `long_work` 오래 앉아 작업, `takeout` 테이크아웃, `meeting` 미팅, `date` 데이트, `dessert` 디저트 즐기기
-- purpose.menu 메뉴 (배열): `coffee` 커피, `dessert` 디저트, `bakery` 베이커리, `brunch` 브런치, `alcohol` 주류
+- purpose.menu 메뉴 (배열): `coffee` 커피, `dessert` 디저트류(케이크·쿠키 등), `bakery` 베이커리, `brunch` 브런치, `alcohol` 주류
 - purpose.peak 붐비는 시간대 (배열): `morning` 아침, `lunch` 점심, `afternoon` 오후, `evening` 저녁
 - purpose.price 가격대: `low` 저가, `mid` 중가, `premium` 프리미엄
 - purpose.extras 추가 요소 (배열): `roasting` 로스팅, `photo_zone` 포토존, `large_table` 큰 테이블, `pet` 반려동물 동반
 - music_importance 음악 중요도: `low` 낮음, `mid` 보통, `high` 높음
+- `stay`가 `dessert`(디저트 즐기기)이면 `menu`에도 `dessert`를 넣습니다 (v1.8).
 
 ### 1.15 거절 종류
 
@@ -345,3 +347,4 @@ A.X 출력, 실패·경고·확인 문구 모두: 가능합니다, 불가능합�
 | v1.5 | 2026-11-30 | 참조 버전 갱신 (`space_json_v1.5`, `음향VL_schema v3`, 점검 결과 형식 v0.2), 음향 값 행은 음향 스키마 참조, 좌석 수는 가구 사양표 참조, 좌석 증감 2석은 C1이 적용, 테이블 크기 조절 `out_of_range` 문구, 후보 이름 A안~C안 = `candidate_id` a~c, 2장 14~16번 확정 반영 |
 | v1.6 | 2026-12-01 | 음향 경고 코드 2개(`rt60_over`, `seat_spread_over`)와 문구, 참조 버전 갱신 (`space_json_v1.6`, `음향VL_schema v4`, 점검 결과 형식 v0.3), 프로그램용 `cafepreset_id_spec.json` 추가. 정정(12.01): 참조 가구 사양표 v1.0, json `seats` 0·`fixtures` 7종(`speaker` 포함), 시트 변경이력 v1.5 기록 원래대로 |
 | v1.7 | 2026-12-03 | 요구사항 단계 되묻기 규칙(2.4, 고정 질문·선택지), 이동 거리 "조금" 0.3·"많이" 1.0, 영업 신고 답에 조문 포함(상태 문장은 넣지 않음, 12.03 병수 결정), 참조 버전 갱신 (`음향VL_schema v4.1`, 점검 결과 형식 v0.3), json `purpose_clarify`·`move_offsets_m` 추가 |
+| v1.8 | 2026-12-05 | 앱·공간 문구: 공간 경고 `area_mismatch`·`ceiling_uncertain` 문구 수정(주소·건축물대장 기준, 높이 입력 없음), `area_unknown` 추가(공간 7개), 부착물·스피커 `fixtures` 7종 문장 정리, 메뉴 `dessert` 이름 "디저트류(케이크·쿠키 등)"와 `stay`=`dessert`이면 `menu`에도 `dessert`, 참조 `space_json_v1.7 (12.04)` |
