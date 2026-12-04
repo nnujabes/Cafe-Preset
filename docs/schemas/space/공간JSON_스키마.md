@@ -18,6 +18,7 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
+| v1.7 (12.04) | 문장만: 4장 이동 거리 0.5·1.5m → 0.3·1.0m (ID 명세 v1.7, 이슈 #29). 형식 그대로 |
 | v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 경고 코드 `area_unknown` 추가 (문구는 통합 ID 명세 요청). 인식 결과 `column` → `columns[]` |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
 | v1.6 (12.01) | 배치 후보 `revision`, 실행 결과 `new_revision` 선택 필드. 히트맵·음향 요약·점검 결과는 `candidate_revision`으로 어느 후보 상태로 계산했는지 적음 (점검 결과 형식 v0.2 정할 것 4번) |
@@ -160,7 +161,7 @@ docs/schemas/space/
 - 이번 버전은 A.X가 실행 결과를 설명하지 않음. **앱이 `failed[].message`와 `notices[]`를 그대로 화면에 띄움**
 - `set_zone_target`: C1이 구역 좌석 중심에서 가장 가까운 스피커 1대를 골라 배치 후보 `speakers[].gain_db`에 ±3을 더함 (음향은 `power_w × 10^(gain_db/10)`로 계산). 좌석이 없으면 `no_zone_seats`, 매장에 스피커가 하나도 없으면 `no_speaker`, −12 ~ +6을 넘으면 `out_of_range`. `applied`에 `speaker_id`, `gain_db` `[전, 후]`
 - **문구는 이 문서에 적지 않음.** C1은 `reason` 코드를 정하고, `message`·`notices` 문장은 통합 ID 명세(나중에는 `cafepreset_id_spec.json`)에서 읽어 넣음
-- A.X 입출력 값(이동 조금 0.5m·많이 1.5m, 배율 0.5·0.8·1.2·1.5, 좌석 증감 기본 2석)도 통합 ID 명세 기준
+- A.X 입출력 값(이동 조금 0.3m·많이 1.0m(ID 명세 v1.7 `move_offsets_m`), 배율 0.5·0.8·1.2·1.5, 좌석 증감 기본 2석)도 통합 ID 명세 기준
 
 ## 5. A.X에 넘기는 문장 (공간이 만드는 함수)
 
