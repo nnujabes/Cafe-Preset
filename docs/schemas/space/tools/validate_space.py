@@ -96,6 +96,8 @@ def check_space(s, name):
     if q["area_check_ratio"] is not None:
         bad = not (0.7 <= q["area_check_ratio"] <= 1.3)
         if bad != ("area_mismatch" in q["warnings"]): err(f"[{name}] area_check_ratio와 area_mismatch 경고가 맞지 않음")
+    if "area_unknown" in q["warnings"] and sm != "none":  # v1.7
+        err(f"[{name}] area_unknown(전용면적 못 찾음)이면 scale_method는 none")
 
 def zone_of(pt, s):
     Z = {z["id"]: z["polygon"] for z in s["zones"]}

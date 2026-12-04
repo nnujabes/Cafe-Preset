@@ -56,4 +56,4 @@
 | 12.02 | 3 | v1.0 | 문장만: 모델별 흡음값 상태 (PR #26 반영). 표 값은 그대로 | 혁준 |
 | 12.03 | 1 | v1.7 | 요구사항 단계 되묻기 규칙(2.4: customer→stay→price, 고정 질문·선택지), 이동 "조금" 0.3·"많이" 1.0, 영업 신고 답에 조문 포함, 참조 음향 v4.1, json `purpose_clarify`·`move_offsets_m` 추가, v1.6 정정(json `fixtures` 7종·`seats` 0, 참조 가구 사양표 v1.0) | 병수 |
 | 12.03 | 5 | v0.3 | 형식 그대로, 참조 문장만: ID 명세 v1.7, 음향 v4.1 (이슈 #29) | 병수 |
-| 12.04 | 2 | v1.7 | 입력 = 영상 + 주소, 건축물대장 조회(병수), `area` = 전용면적 × `scale_k`, 선택 필드 `building.address`·`meta.scale_k`, `column` 인식 → `columns[]` | 혁준 |
+| 12.04 | 2 | v1.7 | 입력 = 영상 + 주소, 건축물대장 조회(병수), `area` = 전용면적 × `scale_k`, 선택 필드 `building.address`·`meta.scale_k`, `column` 인식 → `columns[]`, 경고 `area_unknown` | 혁준 |

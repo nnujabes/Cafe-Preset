@@ -18,7 +18,7 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
-| v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 인식 결과 `column` → `columns[]` |
+| v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 경고 코드 `area_unknown` 추가 (문구는 통합 ID 명세 요청). 인식 결과 `column` → `columns[]` |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
 | v1.6 (12.01) | 배치 후보 `revision`, 실행 결과 `new_revision` 선택 필드. 히트맵·음향 요약·점검 결과는 `candidate_revision`으로 어느 후보 상태로 계산했는지 적음 (점검 결과 형식 v0.2 정할 것 4번) |
 | v1.5 (11.30) | (문장 보완: 벽 재질에서 문은 모두 뺌, VL 전 공간 JSON은 전체 형식에 `surfaces` 값만 `null` — PR #10 해찬 의견) VL에 주는 파일에 공간 JSON(`walls`·`openings`로 점 지도를 벽에 맞춤, 유리는 `openings`로 뺌) 추가, `transforms.json`은 매장마다 한 파일·키프레임 목록 |
@@ -93,7 +93,7 @@ docs/schemas/space/
 - `surfaces_area.glass` = 유리 전면 + 창 (유리문은 유리 전면 안이면 포함)
 - `surfaces_area.wall` = 벽 전체 − 유리 − 나무문 (`glazed: false`)
 - `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2` × `meta.scale_k` (v1.7. 전용면적은 벽 중심선 기준이라 실제 바닥보다 큼 → `scale_k`는 실사 라이다 면적 ÷ 전용면적으로 정함, 처음 0.9)
-- 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`: 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
+- 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`, `quality.warnings`에 `area_unknown` (v1.7): 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
 
 **인식 결과 → 종류 ID 변환** (값은 샘플로 확인 예정)
 | 인식 | 종류 | 규칙 |
@@ -189,7 +189,7 @@ docs/schemas/space/
 
 ## 5-2. 경고 코드 문구
 
-- 공간은 `quality.warnings`에 코드 6개만 넣음 (`glass_sparse`, `ceiling_uncertain`, `area_mismatch`, `occluded_wall`, `low_coverage`, `entrance_uncertain`)
+- 공간은 `quality.warnings`에 코드 7개만 넣음 (`glass_sparse`, `ceiling_uncertain`, `area_mismatch`, `occluded_wall`, `low_coverage`, `entrance_uncertain`, `area_unknown`(v1.7, 주소로 전용면적을 못 찾음))
 - 문구는 **통합 ID 명세 기준** (병수 작성·관리), 앱이 띄움. `entrance_uncertain`은 예/아니요 질문
 
 ## 6. VL에 주는 파일 (실제 매장)
@@ -216,7 +216,7 @@ docs/schemas/space/
 | 물체 | ID가 종류로 시작, 중복 없음, z = 상자 중심, 방 안 |
 | 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` |
 | 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
-| 품질 | `scale_method` area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치 |
+| 품질 | `scale_method` area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
 | 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙 |
 
 ## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)

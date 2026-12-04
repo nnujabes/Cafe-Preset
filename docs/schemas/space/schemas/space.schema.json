@@ -898,7 +898,8 @@
               "area_mismatch",
               "occluded_wall",
               "low_coverage",
-              "entrance_uncertain"
+              "entrance_uncertain",
+              "area_unknown"
             ]
           },
           "uniqueItems": true

@@ -16,7 +16,8 @@ AREA_TYPES = ["work", "window_area", "group", "quiet", "takeout"]
 COLORS = ["white", "light_beige", "oak", "walnut", "cement_gray", "black", "sage_green", "olive",
           "terracotta", "burgundy", "mustard", "navy"]
 STYLES = ["nordic", "industrial", "vintage"]
-WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain"]
+WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain",
+            "area_unknown"]  # v1.7: 주소로 전용면적을 못 찾음 (이름·문구는 통합 ID 명세, 병수)
 REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_object", "blocked_by_column", "no_space",
            "out_of_zone", "fixed_object", "not_resizable", "material_not_allowed", "same_model", "out_of_range",
            "no_zone_seats", "no_speaker"]
