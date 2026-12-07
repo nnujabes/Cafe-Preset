@@ -17,7 +17,7 @@
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.8 (12.07)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.2 (12.07)` |
-| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.3 (12.01) |
+| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.4 (12.07) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | 없음 |
 
@@ -63,3 +63,4 @@
 | 12.07 | 1 | v1.10 | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (14 + other). 옛 값 `floor_epoxy`는 `floor_concrete`로 읽음, json `legacy_ids` 추가. 같이 고칠 곳: 공간 스키마(혁준), 음향 값·VL 라벨·앱 선택지(해찬) (이슈 #43) | 병수 |
 | 12.07 | 4 | v4.2 | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (이슈 #43): ④ `floor` 목록에서 에폭시 뺌, 흡음률은 콘크리트 값 하나, 옛 값은 콘크리트로 읽음 | 해찬 |
 | 12.07 | 2 | v1.8 | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10·음향 v4.2와 같게, 이슈 #43): `surfaces.floor` 4종 + `other`, 옛 값은 콘크리트로 읽음. 검사 도구 `column_side` 여러 개 버그 고침 | 혁준 |
+| 12.07 | 5 | v0.4 | JSON 모양 그대로(`version`만 `checkup_v0.4`). 점검 설명 문장은 A.X 대신 연결 모듈이 ID 명세 2.7 틀로 만듦(5장), 점검 로직 v1 판정 규칙(4.4: 주차·간판 항상 확인 필요, 숫자 기준은 조문 확인 뒤, `risk` 안 씀, 건축물 용도 규칙), `listing_summary`는 점검이 만듦(4.5), `building`은 주소로 건축물대장 조회·`violation` 항상 `null`, 참조 ID 명세 v1.10·공간 v1.8·음향 v4.2 | 병수 |

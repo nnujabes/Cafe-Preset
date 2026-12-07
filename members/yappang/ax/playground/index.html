@@ -137,7 +137,7 @@ async function bsend(m,pick){bq={address:m,dong:$("#bdo").value.trim(),ho:$("#bh
   try{const r=await (await fetch("/api/building",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(bq)})).json();bshow(r,Date.now()-t0)}
   catch(e){const d=document.createElement("div");d.className="a chg";d.textContent="조회 실패: "+e;$("#chat").appendChild(d)}
   finally{$("#send").disabled=false;$("#send").textContent="보내기"}}
-function listingOf(b){if(!b.area_registered_m2)return null;const f=b.floor;return `전용 ${Math.round(b.area_registered_m2)}㎡`+(f<0?`, 지하 ${-f}층`:f>1?`, ${f}층`:"")+", 일반 벽면"}
+
 function bshow(r,ms){window.lastB=r.building;const b=r.building,c=r.candidates||{},d=document.createElement("div");d.className="a";const nv=x=>x==null?"<i>없음(null)</i>":esc(x);
   const rows=[["주소",nv(b.address)],["주용도",nv(b.use)],["층",b.floor==null?nv(null):(b.floor<0?"지하 "+(-b.floor)+"층":b.floor+"층")],["전용면적",b.area_registered_m2==null?nv(null):esc(b.area_registered_m2)+"㎡"],["위반건축물",nv(b.violation)]];
   let h=`<div class="meta">건축물대장 · 공간 JSON building 값</div><table class="rt">${rows.map(x=>`<tr><th>${x[0]}</th><td>${x[1]}</td></tr>`).join("")}</table>`;
@@ -148,7 +148,8 @@ function bshow(r,ms){window.lastB=r.building;const b=r.building,c=r.candidates||
     const fl=x=>x.floor==null?"층 모름":(x.floor<0?"지하"+(-x.floor)+"층":x.floor+"층"),g={};c.units.forEach(x=>{(g[fl(x)]=g[fl(x)]||[]).push(x)});
     const ks=Object.keys(g).sort((a,b)=>(g[a][0].floor??999)-(g[b][0].floor??999)),dn=new Set(c.units.map(x=>x.dongNm||"")).size>1;
     h+=`<div class="meta">호실 ${c.units.length}개 · ${ks.length}개 층 (누르면 그 호수로 다시)</div><div class="units">${ks.map(k=>`<div class="ufl"><span class="ufk">${esc(k)}</span>${g[k].map(x=>`<button class="opt bu" data-h="${esc(x.hoNm||"")}" data-d="${esc(x.dongNm||"")}">${esc((dn&&x.dongNm?x.dongNm+" ":"")+(x.hoNm||""))}</button>`).join("")}</div>`).join("")}</div>`}
-  const ls=listingOf(b);if(ls)h+=`<div class="flag"><button class="ghost bx">점검 설명에 쓰기: "${esc(ls)}"</button></div>`;
+  const ls=r.listing;  // 매물 문장은 서버가 점검 로직 listing_summary로 만듦 (12.07)
+  if(ls)h+=`<div class="flag"><button class="ghost bx">점검 설명에 쓰기: "${esc(ls)}"</button></div>`;
   h+=`<details><summary>대장 원본 보기</summary><pre>${esc(JSON.stringify(r.detail,null,1))}</pre></details><div class="meta">${ms} ms</div>`;
   d.innerHTML=h;
   d.querySelectorAll(".bp").forEach(x=>x.onclick=()=>bsend(bq.address,+x.dataset.i));
