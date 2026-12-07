@@ -34,6 +34,9 @@ def draw(ax, sp):
         (ax_, ay), (bx, by) = w["p1"], w["p2"]
         ax.plot([ax_, bx], [ay, by], color="#d62728" if w["neighbor"] == "street" else "#333", lw=3 if w["neighbor"] == "street" else 2.2,
                 solid_capstyle="projecting", zorder=3)
+    for w in sp.get("inner_walls", []):  # v2.1 가벽 (보라)
+        (ax_, ay), (bx, by) = w["p1"], w["p2"]
+        ax.plot([ax_, bx], [ay, by], color="#7b2cbf", lw=3.2 if w["h"] >= sp["room"]["h"] else 2.0, solid_capstyle="butt", zorder=3)
     for o in sp["openings"]:
         w = walls[o["wall"]]
         (x1, y1), (x2, y2) = w["p1"], w["p2"]
@@ -105,6 +108,7 @@ def draw(ax, sp):
 def load(arg, v2):
     if arg.endswith(".json"):
         return json.load(open(arg, encoding="utf-8"))
+    gen_spec.USE_PARTITIONS = "--partitions" in sys.argv
     return gen_spec.make_spec_v2(int(arg)) if v2 else gen_spec.make_spec(int(arg))
 
 

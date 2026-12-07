@@ -27,6 +27,7 @@ Q = P[inside]
 dshell = np.min(np.abs(np.stack([Q[:, 0], W - Q[:, 0], Q[:, 1], D - Q[:, 1], Q[:, 2], H - Q[:, 2]], 1)), 1)
 # 가구·기둥 박스 근처 점은 따로 (박스 표면 10cm 안)
 boxes = [(o["center"], o["size"], o["rot_z"]) for o in spec["objects"]] + [([c["center"][0], c["center"][1], H / 2], [c["size"][0], c["size"][1], H], 0) for c in spec["columns"]]
+boxes += [([(w["p1"][0] + w["p2"][0]) / 2, (w["p1"][1] + w["p2"][1]) / 2, w["h"] / 2], [abs(w["p2"][0] - w["p1"][0]) + w["thickness"], abs(w["p2"][1] - w["p1"][1]) + w["thickness"], w["h"]], 0) for w in spec.get("inner_walls", [])]  # v2.1 가벽 (12.07)
 near_obj = np.zeros(len(Q), bool)
 for (cx, cy, cz), (sx, sy, sz), rz in boxes:
     a = np.radians(rz); c, si = np.cos(a), np.sin(a); dx, dy = Q[:, 0] - cx, Q[:, 1] - cy

@@ -559,6 +559,18 @@ for wi, w in enumerate(spec["walls"]):
                 cyl(f"{o['id']}_handle", h.x - n_out.x * 0.0, h.y, 1.0, 1.02, 0.02, FRAME)
 
 
+# ---------- v2.1 가벽 (방 안에 따로 선 벽, 바깥 벽과 같은 재질)
+for w in spec.get("inner_walls", []):
+    (ax, ay), (bx, by) = w["p1"], w["p2"]
+    t2 = w["thickness"] / 2
+    along_x = abs(bx - ax) > abs(by - ay)
+    m = surface_mat(mats["wall"], cols["wall"], "xz" if along_x else "yz")
+    if along_x:
+        box(w["id"], min(ax, bx), ay - t2, 0, max(ax, bx), ay + t2, w["h"], m)
+    else:
+        box(w["id"], ax - t2, min(ay, by), 0, ax + t2, max(ay, by), w["h"], m)
+
+
 # ---------- v1: 벽 장식 (걸레받이, 액자·포스터, 메뉴판, 선반, 시계, 콘센트). 정답 라벨에는 넣지 않음
 RD = random.Random(spec["seed"] * 7 + 1)
 

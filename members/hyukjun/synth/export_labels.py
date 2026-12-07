@@ -46,6 +46,11 @@ def layout_lines(spec):
         (ax, ay), (bx, by) = w["p1"], w["p2"]
         out.append(f"wall_{i}=Wall({f(ax)},{f(ay)},0.00,{f(bx)},{f(by)},0.00,{f(w['h'])},{f(w['thickness'])})")
         wid[w["id"]] = (i, w)
+    for k, w in enumerate(spec.get("inner_walls", [])):  # v2.1 가벽: 바깥 벽 다음 번호
+        i = len(spec["walls"]) + k
+        (ax, ay), (bx, by) = w["p1"], w["p2"]
+        out.append(f"wall_{i}=Wall({f(ax)},{f(ay)},0.00,{f(bx)},{f(by)},0.00,{f(w['h'])},{f(w['thickness'])})")
+        wid[w["id"]] = (i, w)
     nd = nw = 0
     for o in split_glass(spec["openings"]):
         i, w = wid[o["wall"]]
