@@ -22,6 +22,7 @@ JUSO_URL = "https://business.juso.go.kr/addrlink/addrLinkApi.do"
 BLD_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/"
 CAFE = re.compile(r"휴게음식점|일반음식점|제과점|근린생활시설")  # 일반건축물 한 층에 용도가 여럿일 때 고르는 기준
 NOT_SHOP = re.compile(r"주차|관리실|방재실|기계실|전기|발전기|계단|화장실|창고")  # 용도가 근린생활시설이어도 매장이 아닌 곳
+MAX_PAGES = 100  # 한 호출에서 받는 쪽 수 안전 상한 (50개씩 = 5,000행). 큰 단지는 1,000행이 넘음 (도래울로 85: 1,204행)
 VIOLATION_NOTE = "위반건축물 여부는 건축물대장 API에서 제공하지 않음 → null"
 
 def load_env(path=os.path.join(ROOT, ".env")):
@@ -99,10 +100,12 @@ class Client:
         j = (body.get("results") or {}) if isinstance(body, dict) else {}; c = j.get("common") or {}
         if c.get("errorCode") != "0": raise RuntimeError(f"주소 검색 오류 {c.get('errorCode')} {c.get('errorMessage')}")
         return j.get("juso") or []
-    def bld(self, op, lot, extra=None, rows=50, max_pages=20):
+    def bld(self, op, lot, extra=None, rows=50, max_pages=None, info=None):
+        """totalCount만큼 끝까지 받음 (안전 상한 MAX_PAGES쪽). info(dict)를 주면 {"total": 전체, "got": 받은 수}를 채움 → 받은 수 < 전체면 일부만 받은 것"""
+        max_pages = max_pages or MAX_PAGES
         k = self.env.get("BLD_API_KEY")
         if not k: raise RuntimeError(".env에 BLD_API_KEY 없음")
-        out = []
+        out = []; total = 0
         for page in range(1, max_pages + 1):
             p = {**lot, **(extra or {}), "numOfRows": rows, "pageNo": page, "_type": "json"}
             try: body = self._get(BLD_URL + op, p, {"serviceKey": k}, ok=_bld_ok)
@@ -113,8 +116,9 @@ class Client:
             if not isinstance(r, dict) or not isinstance(r.get("header"), dict): raise RuntimeError(f"{op} 오류 응답 형식 {str(body)[:80]}")
             if r["header"].get("resultCode") not in ("00", "0"): raise RuntimeError(f"{op} 오류 {r['header']}")
             it = (r["body"].get("items") or {}); it = it.get("item", []) if isinstance(it, dict) else []
-            it = it if isinstance(it, list) else [it]; out += it
-            if len(out) >= int(r["body"].get("totalCount") or 0) or not it: break
+            it = it if isinstance(it, list) else [it]; out += it; total = int(r["body"].get("totalCount") or 0)
+            if len(out) >= total or not it: break
+        if info is not None: info.update(total=max(total, len(out)), got=len(out))
         return out
 
 def lot_of(j):
@@ -136,6 +140,7 @@ def lookup(address, dong=None, ho=None, floor=None, client=None, pick=0):
     pick: 주소 검색 결과가 여럿일 때 쓸 번호 (화면에서 고름)"""
     c = client or Client(); notes = []; cand = {"addresses": [], "dongs": [], "units": []}; det = {}
     base, d = split_detail(address)
+    ho_raw = re.sub(r"^제\s*|\s*호$", "", _s(ho) or "") or None  # 공백은 그대로 ("강남역 2구역")
     dong = _norm_dong(dong) or d.get("dong"); ho = _norm_ho(ho) or d.get("ho"); floor = floor if floor is not None else d.get("floor")
     b = {"address": address.strip() or None, "use": None, "floor": floor, "area_registered_m2": None, "violation": None}
     out = lambda: {"building": b, "notes": notes + [VIOLATION_NOTE], "candidates": cand, "detail": det}
@@ -179,26 +184,27 @@ def lookup(address, dong=None, ho=None, floor=None, client=None, pick=0):
     kind = _s(t.get("regstrGbCdNm")) or ""
     if kind == "집합":
         tn = _norm_dong(tdong)
-        try: units = c.bld("getBrExposInfo", lot)  # 12.07 실측: 이 호출은 dongNm 조건을 무시하고 모든 동을 줌 → 동은 아래에서 걸러 씀
-        except Exception as e: notes.append(f"{e} → 호 목록 없이 동·호로 바로 면적을 조회함"); units = []
-        units = [u for u in units if not tn or _norm_dong(u.get("dongNm")) == tn]
-        cand["units"] = sorted({(_s(u.get("dongNm")) or "", _s(u.get("hoNm")) or "", _floor_of(u)) for u in units}, key=lambda x: (x[2] if x[2] is not None else 999, x[1]))
-        cand["units"] = [{"dongNm": a or None, "hoNm": h or None, "floor": f} for a, h, f in cand["units"]]
-        if not ho:
+        if not ho:  # 호수를 모를 때만 호 목록을 받음 (후보 보여 주기). getBrExposInfo는 dongNm 조건을 무시하고 단지 전체를 순서 없이 줌 → 동은 걸러 씀
+            inf = {}
+            try: units = c.bld("getBrExposInfo", lot, info=inf)
+            except Exception as e: notes.append(str(e)); units = []
+            if inf and inf["got"] < inf["total"]: notes.append(f"호실 목록 일부만 받음 ({inf['got']}/{inf['total']})")
+            units = [u for u in units if not tn or _norm_dong(u.get("dongNm")) == tn]
+            cand["units"] = sorted({(_s(u.get("dongNm")) or "", _s(u.get("hoNm")) or "", _floor_of(u)) for u in units}, key=lambda x: (x[2] if x[2] is not None else 999, x[1]))
+            cand["units"] = [{"dongNm": a or None, "hoNm": h or None, "floor": f} for a, h, f in cand["units"]]
             notes.append(f"집합건축물인데 호수를 몰라 전용면적을 정하지 않음 (호실 {len(units)}개)"); return out()
-        same = [x for x in units if _norm_ho(x.get("hoNm")) == ho]
-        if not same and units: notes.append(f"전유부에 '{ho}호'가 없음"); return out()
-        if not tn and len({_norm_dong(x.get("dongNm")) for x in same}) > 1:  # 동을 모르는데 같은 호가 여러 동에 있음 → 합산·대표 동 고르기 금지
-            notes.append(f"'{ho}호'가 여러 동에 있음 → 동을 정하지 않아 면적을 정하지 않음 (동: {', '.join(sorted({_s(x.get('dongNm')) or '' for x in same}))})"); return out()
-        u = same[0] if same else None
-        f = {"hoNm": _s(u.get("hoNm")) if u else ho}
-        if tdong: f["dongNm"] = tdong  # 호 목록 호출이 실패해도 표제부에서 고른 동 이름은 꼭 넣음
-        elif u and _s(u.get("dongNm")): f["dongNm"] = _s(u.get("dongNm"))
-        try: rows = c.bld("getBrExposPubuseAreaInfo", lot, f)
+        # 호수를 알면 호 목록 없이 표제부에서 고른 동·호로 전유공용면적을 바로 부름 (큰 단지는 호 목록이 1,000행을 넘어 호실이 빠졌음, 12.08)
+        rows = []
+        try:
+            for nm in dict.fromkeys(x for x in (ho_raw, ho) if x):  # 원문 호 이름(공백 포함) 먼저, 없으면 공백 뺀 이름
+                f = {"hoNm": nm}
+                if tdong: f["dongNm"] = tdong
+                rows = [r for r in c.bld("getBrExposPubuseAreaInfo", lot, f) if (not tn or _norm_dong(r.get("dongNm")) == tn) and _norm_ho(r.get("hoNm")) == ho]  # 다른 동·호가 섞여 와도 이 동·호만 남김
+                if rows: break
         except Exception as e: notes.append(str(e)); return out()
-        rows = [r for r in rows if (not tn or _norm_dong(r.get("dongNm")) == tn) and _norm_ho(r.get("hoNm")) == ho]  # 다른 동·호가 섞여 와도 이 동·호만 남김
-        if not tn and len({_norm_dong(r.get("dongNm")) for r in rows}) > 1:
-            notes.append(f"'{ho}호'가 여러 동에 있음 → 동을 정하지 않아 면적을 정하지 않음"); return out()
+        if not rows: notes.append(f"전유공용면적에 '{ho}호'가 없음" + (f" ({tdong})" if tdong else "")); return out()
+        if not tn and len({_norm_dong(r.get("dongNm")) for r in rows}) > 1:  # 동을 모르는데 같은 호가 여러 동에 있음 → 합산·대표 동 고르기 금지
+            notes.append(f"'{ho}호'가 여러 동에 있음 → 동을 정하지 않아 면적을 정하지 않음 (동: {', '.join(sorted({_s(r.get('dongNm')) or '' for r in rows}))})"); return out()
         own = [r for r in rows if "전유" in (r.get("exposPubuseGbCdNm") or "")]
         det["expos"] = [{k: r.get(k) for k in ("dongNm", "hoNm", "flrGbCdNm", "flrNo", "exposPubuseGbCdNm", "mainPurpsCdNm", "etcPurps", "area")} for r in rows]
         if not own: notes.append("전유공용면적에 전유 면적이 없음"); return out()
