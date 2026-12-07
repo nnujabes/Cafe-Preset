@@ -66,6 +66,13 @@ class RoomAcoustics(unittest.TestCase):
         # 텍스는 석고 텍스로 본다 (12.01 팀 합의)
         self.assertAlmostEqual(self.rt500(plain_room(ceiling="ceiling_tex")), 2.50, delta=0.02)
 
+    def test_old_epoxy_is_read_as_concrete(self):
+        # 12.07 이슈 #43: 에폭시는 콘크리트로 합침. 옛 값이 들어와도 같은 결과, 기본값 안내 없음
+        self.assertNotIn("floor_epoxy", TABLES.material)
+        old, new = run(plain_room(floor="floor_epoxy"), layout())[0], run(plain_room(floor="floor_concrete"), layout())[0]
+        self.assertEqual(old["rt60"], new["rt60"])
+        self.assertNotIn("floor_epoxy", " ".join(old["notes"]))
+
     def test_unknown_material_uses_default_and_says_so(self):
         result = run(plain_room(floor=None, wall="other", ceiling="decotile"), layout())[0]
         text = " ".join(result["notes"])

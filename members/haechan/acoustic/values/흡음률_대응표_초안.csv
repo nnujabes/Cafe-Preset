@@ -1,7 +1,6 @@
 ﻿키,면,재질,pyroomacoustics_키,대응수준,125Hz,250Hz,500Hz,1000Hz,2000Hz,4000Hz,대안_키,대안_500Hz,DB_설명,DMS_분류,메모
 floor_tile,바닥,타일,ceramic_tiles,직접,0.01,0.01,0.01,0.02,0.02,0.02,,,Ceramic tiles with a smooth surface,Tile; Ceramic,
 floor_decotile,바닥,데코타일,linoleum_on_concrete,근사,0.02,0.03,0.03,0.03,0.03,0.02,,,"Linoleum, asphalt, rubber, or cork tile on concrete",,DMS에 해당 분류 없음
-floor_epoxy,바닥,에폭시,marble_floor,근사,0.01,0.01,0.01,0.02,0.02,0.02,unpainted_concrete,0.02,Marble floor,,DB와 DMS 모두 에폭시 없음. 매끈한 경질 바닥으로 대체
 floor_wood,바닥,나무,audience_floor,근사,0.09,0.06,0.05,0.05,0.05,0.04,stage_floor,0.06,"Audience floor, 2 layers, 33 mm on sleepers over concrete",Wood,DB 값은 장선 위 2겹 마루
 floor_concrete,바닥,콘크리트,concrete_floor,직접,0.01,0.03,0.05,0.02,0.02,0.02,,,Concrete floor,Concrete,
 wall_paint,벽,페인트,hard_surface,근사,0.02,0.02,0.03,0.03,0.04,0.05,smooth_brickwork_flush_pointing,0.02,"Walls, hard surfaces average (brick walls, plaster, hard floors, etc.)",Paint/plaster/enamel,DMS는 페인트와 석고를 한 분류로 묶음

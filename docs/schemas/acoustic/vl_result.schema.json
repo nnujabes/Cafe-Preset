@@ -42,7 +42,6 @@
           "enum": [
             "floor_tile",
             "floor_decotile",
-            "floor_epoxy",
             "floor_wood",
             "floor_concrete",
             "other",
