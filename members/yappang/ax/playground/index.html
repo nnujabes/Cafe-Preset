@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>A.X 플레이그라운드 (시험용)</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--line:#dde1e6;--ink:#1f2328;--sub:#5b6470;--acc:#2f6feb;--warn:#b35900;--ok:#1a7f37}
+*{box-sizing:border-box}body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{padding:10px 16px;background:#24292f;color:#fff;display:flex;gap:12px;align-items:center}
+header b{font-size:15px}.tag{background:#d1242f;padding:2px 8px;border-radius:10px;font-size:12px}#hl{margin-left:auto;font-size:12px}
+main{display:grid;grid-template-columns:360px 1fr 340px;gap:12px;padding:12px;height:calc(100vh - 44px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
+label{display:block;font-weight:bold;margin:10px 0 4px}select,input,textarea{width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+textarea{font-family:Consolas,monospace;font-size:12px}.row{display:flex;gap:6px}.row>*{flex:1}
+.tasks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tasks button{padding:8px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
+.tasks button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#chat{display:flex;flex-direction:column;gap:10px}.u{align-self:flex-end;background:#dbeafe;padding:8px 12px;border-radius:10px;max-width:75%}
+.a{align-self:flex-start;background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:10px;max-width:90%}
+.ans{background:#f0f6ff;border-left:3px solid var(--acc);padding:6px 10px;border-radius:4px}.again{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
+.a pre{margin:4px 0;white-space:pre-wrap;word-break:break-all;font-size:12px}.meta{font-size:12px;color:var(--sub)}
+.chg{color:var(--warn);font-weight:bold}.okc{color:var(--ok)}details{font-size:12px;color:var(--sub)}
+#right{display:grid;grid-template-rows:1fr auto;gap:8px;min-height:0}#inbox{display:flex;gap:6px}#inbox textarea{height:60px}
+#inbox button{width:110px;background:var(--acc);color:#fff;border:0;border-radius:6px;cursor:pointer}.small{font-size:12px;color:var(--sub)}
+button.ghost{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px;cursor:pointer}
+.txt{white-space:pre-wrap;line-height:1.5}.rej{color:#8a1c1c}.opt{margin:4px 4px 0 0;padding:5px 10px;border:1px solid var(--acc);color:var(--acc);background:#fff;border-radius:14px;cursor:pointer}
+.opt:hover{background:var(--acc);color:#fff}table.rt{border-collapse:collapse;margin:4px 0}.rt th{text-align:left;padding:2px 10px 2px 0;color:var(--sub);font-weight:normal;white-space:nowrap}.rt td{padding:2px 0}
+#exs{display:flex;flex-direction:column;gap:8px}.etabs{display:flex;flex-wrap:wrap;gap:4px}.etabs button{padding:4px 8px;border:1px solid var(--line);background:#fff;border-radius:12px;cursor:pointer;font-size:12px}
+.etabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}.ex{border:1px solid var(--line);border-radius:6px;padding:6px 8px}.ex .et{cursor:pointer;line-height:1.4}.ex .et:hover{color:var(--acc)}
+.ex.off{opacity:.45}.lv{font-size:11px;padding:0 6px;border-radius:8px;margin-right:4px}.lv.e{background:#e6f4ea;color:var(--ok)}.lv.h{background:#fff1e0;color:var(--warn)}.ex details{margin-top:4px}
+.units{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px}.ufl{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:2px 0;border-bottom:1px dashed var(--line)}.ufk{width:58px;font-size:12px;color:var(--sub);flex:none}.ufl .opt{margin:2px;padding:3px 8px}
+ul.ops{margin:4px 0;padding-left:18px}.flag{margin-top:6px}.fbox textarea{margin:4px 0;font-family:inherit;font-size:12px}.a.flagged{border-color:var(--warn)}
+</style></head><body>
+<header><b>A.X 플레이그라운드</b><span class="tag">시험용 · 서비스 아님</span><span class="small" style="color:#ccc" id="mlabel">안전장치 포함</span><span id="hl">연결 확인 중…</span></header>
+<main>
+<section class="card">
+  <div class="tasks" id="tasks">
+    <button data-t="requirements">요구사항</button><button data-t="modify">배치 수정</button>
+    <button data-t="explain">점검 설명</button><button data-t="explain_style">후보 설명</button><button data-t="building">건축물대장</button><button data-t="checkup">점검</button>
+  </div>
+  <div id="form"></div>
+  <label>시스템 입력 <span class="small">(자동으로 만들어짐 · 직접 고쳐도 됨)</span></label>
+  <textarea id="sys" rows="9"></textarea>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="reset">대화 초기화</button><button class="ghost" id="rebuild">입력 다시 만들기</button></div>
+  <p class="small">되묻기 선택지 버튼을 누르면 그 말로 바로 답합니다. 답마다 "이상함 표시"로 메모를 남길 수 있습니다 (data\AX4Light\demo\playground_flags.jsonl).<br>작업·매장을 바꾸면 대화가 초기화됩니다. 건축물대장 탭은 주소를 보내면 대장을 조회하고, 결과를 점검 설명의 매물 줄로 보낼 수 있습니다. 대화 기록은 data\AX4Light\demo\playground_log.jsonl에 남습니다 (git 제외).</p>
+</section>
+<section id="right"><div class="card" id="chat"></div>
+  <div id="inbox"><textarea id="msg" placeholder="사장님 말을 입력하세요 (Ctrl+Enter로 보내기)"></textarea><button id="send">보내기</button></div></section>
+<section class="card" id="exs"><b>참고 예시</b><div class="small">명세 v1.9를 보고 새로 쓴 문장입니다 (평가셋 아님). 누르면 입력창에 채워지고, 고친 뒤 보내면 됩니다. 요구사항 예시는 대화를 새로 시작합니다.</div>
+  <div class="etabs" id="etabs"></div><div id="elist"></div></section>
+</main>
+<script>
+let P=null,task="modify",history=[];const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function opt(arr,f){return arr.map((x,i)=>`<option value="${i}">${esc(f(x))}</option>`).join("")}
+function form(){
+  const F=$("#form");
+  if(task==="requirements") F.innerHTML=`<label>공간 줄</label><select id="sp">${opt(P.spaces,x=>x)}</select><input id="spx" placeholder="직접 입력하면 이 값을 씀">`;
+  if(task==="modify") F.innerHTML=`<label>매장</label><select id="st">${opt(P.stores,x=>x.name)}</select><label>선택한 물체</label><select id="sel"></select><div class="small" id="objs"></div>`;
+  if(task==="explain") F.innerHTML=`<label>확인 항목</label><select id="ci">${opt(P.check_items,x=>x.name+" "+x.statute)}</select><label>상태</label><select id="cs"><option>확인 필요</option><option>확인됨</option></select><label>매물</label><select id="li">${opt(P.listings,x=>x)}</select>`;
+  if(task==="building") F.innerHTML=`<p class="small">아래 입력창에 주소를 넣고 보내면 건축물대장을 조회합니다 (A.X 호출 없음, 키는 서버에서만 씀).</p><label>층 <span class="small">(지하는 -1)</span></label><input id="bfl" placeholder="예: 1"><label>호수</label><input id="bho" placeholder="예: 101호 (집합건축물)"><label>동</label><input id="bdo" placeholder="예: 101동 (여러 동일 때)">`;
+  if(task==="checkup"){const B=P.checkup_base,b=B.building,u=B.user_input,so=(id,vals,v)=>`<select id="${id}">${vals.map(x=>`<option value="${x[0]}"${x[0]===(v??"")?" selected":""}>${x[1]}</option>`).join("")}</select>`;
+    F.innerHTML=`<p class="small">팀 예시 매장 S03(공간 JSON + 후보 a)에 아래 값을 덮어써서 점검 로직 v1을 돌립니다 (A.X 호출 없음). 아래 입력창에 아무 말이나 넣고 보내면 됩니다.</p>
+    <b class="small">건축물대장</b> <button class="ghost" id="cbld" type="button">건축물대장 탭 결과 가져오기</button><div class="small" id="cfrom">가져온 주소: 없음 (S03 예시 값)</div><label>용도</label><input id="cuse" value="${esc(b.use??"")}" placeholder="비우면 모름(null)"><label>층 (지하는 -1)</label><input id="cfl" value="${b.floor??""}"><label>전용면적 ㎡</label><input id="car" value="${b.area_registered_m2??""}">
+    <b class="small">사장님 입력</b><label>화장실</label>${so("ct",[["","아직 안 받음(null)"],["in_unit","매장 안"],["shared","건물 공용"],["none","없음"],["unknown","모름"]],u.toilet)}
+    <label>조리 공간 구획</label>${so("ck",[["","아직 안 받음(null)"],["yes","있음"],["no","없음"],["planned","만들 예정"],["unknown","모름"]],u.kitchen_partition)}
+    <label>물</label>${so("cw",[["","아직 안 받음(null)"],["public","상수도"],["other","그 외"],["unknown","모름"]],u.water_supply)}
+    <label>출입구 문턱·계단</label>${so("ce",[["","아직 안 받음(null)"],["none","없음"],["yes","있음"],["unknown","모름"]],u.entrance_step)}
+    <label>시·군·구</label><input id="cdi" value="${esc(u.district??"")}">
+    <b class="small">공간·후보</b><label>위층</label>${so("cab",[["residential","주거"],["commercial","상가"],["none","없음"],["unknown","모름"]],B.above)}
+    <label>후보 a 가장 좁은 통로 m</label><input id="caa" value="${B.aisle_a}"><label>후보 b 가장 좁은 통로 m <span class="small">(비우면 후보 b 없음)</span></label><input id="cab2" value="0.9">`;
+    $("#cbld").onclick=()=>{if(!window.lastB)return alert("건축물대장 탭에서 먼저 조회하세요");$("#cuse").value=lastB.use??"";$("#cfl").value=lastB.floor??"";$("#car").value=lastB.area_registered_m2??"";$("#cdi").value=districtOf(lastB.address)??"";$("#cfrom").textContent="가져온 주소: "+(lastB.address||"없음")}}
+  if(task==="explain_style") F.innerHTML=`<label>예시</label><select id="ss">${opt(P.style_samples,x=>x.candidate+" "+x.style+" "+x.score+"점")}</select><p class="small">값은 아래 시스템 입력에서 직접 고치세요.</p>`;
+  F.querySelectorAll("select,input").forEach(e=>e.onchange=()=>{build();reset()});
+  if(task==="modify"){$("#st").onchange=()=>{fillSel();build();reset();exList()};fillSel()}
+  build(); $("#msg").value = task.startsWith("explain") ? "이 결과를 사장님께 설명해 줘" : "";
+  if(P.examples)exList();
+}
+function fillSel(){const s=P.stores[$("#st").value];$("#sel").innerHTML=`<option value="">없음</option>`+s.objects.map(o=>`<option value="${o[0]}">${esc(o[0]+"("+o[1]+")")}</option>`).join("");
+  $("#objs").innerHTML="물체: "+s.objects.map(o=>`${o[0]}(${o[1]})`).join(", ");$("#sel").onchange=()=>{build();reset()}}
+function build(){let t="";
+  if(task==="requirements") t=`TASK=requirements\n공간: ${$("#spx").value.trim()||P.spaces[$("#sp").value]}`;
+  if(task==="modify"){const s=P.stores[$("#st").value];t=`TASK=modify\n현재: style=${s.style}, seats=${s.seats}\n물체: ${s.objects.map(o=>`${o[0]}(${o[1]})`).join(", ")}\n선택한 물체: ${$("#sel").value||"없음"}\n방향 기준: 입구에서 매장 안을 바라본 방향`}
+  if(task==="explain"){const c=P.check_items[$("#ci").value];t=`TASK=explain\n확인 항목: ${c.name}\n상태: ${$("#cs").value}\n근거: ${c.statute}\n매물: ${P.listings[$("#li").value]}`}
+  if(task==="building") t="TASK=building (건축물대장 조회, A.X 호출 없음)";
+  if(task==="checkup") t="TASK=checkup (점검 로직 v1, A.X 호출 없음)";
+  if(task==="explain_style"){const x=P.style_samples[$("#ss").value];t=`TASK=explain_style\n후보: ${x.candidate}\n스타일: ${x.style}\n목적 적합도: ${x.score}점\n근거: ${x.evidence}\n다른 후보: ${x.others}`}
+  $("#sys").value=t}
+function reset(){history=[];$("#chat").innerHTML=`<div class="small">대화를 시작하세요. (${task})</div>`}
+const L=()=>P.labels;
+function objName(id){const m=$("#sys").value.match(new RegExp(id.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\(([^)]*)\\)"));return m?`${id}(${m[1]})`:id}
+const SURF={floor:"바닥",wall:"벽",ceiling:"천장"},LIGHT={brighter:"더 밝게",dimmer:"더 어둡게",warmer:"더 따뜻하게",cooler:"더 차갑게(하얗게)"};
+function opText(o){const l=L(),t=o.target;
+  switch(o.op){
+    case"move":{const p=[];if(o.dx)p.push((o.dx>0?"오른쪽 ":"왼쪽 ")+Math.abs(o.dx)+"m");if(o.dy)p.push((o.dy>0?"안쪽 ":"입구 쪽 ")+Math.abs(o.dy)+"m");return `이동: ${objName(t)} → ${p.join(", ")||"제자리"}`}
+    case"remove":return `치우기: ${objName(t)}`;
+    case"resize":return `크기: ${objName(t)} × ${o.scale}`;
+    case"replace":return `모델 교체: ${objName(t)} → ${o.with}`;
+    case"add":return `추가: ${l.furniture[o.type]||o.type} ${o.count}개 (${l.near[o.near]||o.near})`;
+    case"set_color":return `색: ${SURF[t]||objName(t)} → ${l.colors[o.value]||o.value}`;
+    case"set_material":return `재질: ${SURF[t]||t} → ${l.surface[o.value]||o.value}`;
+    case"set_light":return `조명: ${LIGHT[o.level]||o.level}`;
+    case"set_style":return o.value?`스타일: ${l.styles[o.value]||o.value}`:`분위기: ${(o.mods||[]).map(m=>l.mods[m]||m).join(", ")}`;
+    case"set_seats":return `좌석: ${o.delta>0?"+":""}${o.delta}`;
+    case"set_zone_target":return `구역 음악: ${l.area_types[o.zone]||o.zone} ${o.level==="louder"?"크게":"작게"}`;
+    default:return `${o.op} ${JSON.stringify(o)}`}}
+function reqTable(j){const l=L(),rv=l.rv,p=j.purpose||{},v=(k,x)=>x==null?"<i>없음</i>":esc((rv["purpose."+k]||{})[x]||x),arr=(k,xs)=>(xs||[]).length?xs.map(x=>esc((rv["purpose."+k]||{})[x]||x)).join(", "):"<i>없음</i>";
+  const N={customer:"손님",stay:"머무는 방식",menu:"메뉴",peak:"붐비는 때",price:"가격대",seats:"좌석"};
+  const rows=[["손님",v("customer",p.customer)],["머무는 방식",v("stay",p.stay)],["메뉴",arr("menu",p.menu)],["붐비는 때",arr("peak",p.peak)],["가격대",v("price",p.price)],["추가",arr("extras",p.extras)],
+   ["스타일",esc(l.styles[j.style]||j.style)],["분위기",(j.mods||[]).map(m=>esc(l.mods[m]||m)).join(", ")||"<i>없음</i>"],["좌석",j.seats??"<i>없음</i>"],["구역",(j.area_types||[]).map(a=>esc(l.area_types[a]||a)).join(", ")||"<i>없음</i>"],
+   ["로스팅",j.roasting==null?"<i>없음</i>":(j.roasting?"함":"안 함")],["음악 중요도",j.music_importance?esc(rv.music_importance[j.music_importance]||j.music_importance):"<i>없음</i>"],["예산",j.budget_krw?Number(j.budget_krw).toLocaleString()+"원":"<i>없음</i>"],
+   ["빠진 항목",(j.missing||[]).map(m=>N[m]||m).join(", ")||"없음"]];
+  return `<div class="meta">요구사항 정리</div><table class="rt">${rows.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("")}</table>`}
+function pretty(f){
+  if(typeof f==="string")return `<div class="txt">${esc(f)}</div>`;
+  if(f.intent==="clarify"){const ops=(f.options||[]).map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("");
+    return `<div class="txt">${esc(f.question||"(질문 없음)")}</div><div>${ops}</div><div class="meta">되묻기 · 항목 ${esc(f.field)} · 대상 ${f.target?esc(objName(f.target)):"없음"}</div>`}
+  if(f.intent==="answer"){const tp=(L().topics||{})[f.topic]||f.topic;let again="";
+    const lc=lastClarify();  // 명세: 설명 뒤에는 앱이 직전 되묻기를 다시 보여 줌 (대화 기록에는 넣지 않음, 학습 데이터와 같게)
+    if(lc&&!["next","next_complete","out_of_scope"].includes(f.topic))again=`<div class="again"><div class="meta">다시 묻기 (화면에만 표시)</div><div class="txt">${esc(lc.question)}</div><div>${(lc.options||[]).map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`;
+    return `<div class="txt ans">${esc(f.text||"")}</div><div class="meta">용어 설명 · 주제 ${esc(tp)}</div>${again}`}
+  if(f.intent==="reject")return `<div class="txt rej">${esc(f.reason||"(이유 없음)")}</div><div class="meta">거절</div>`;
+  if(f.intent==="modify")return `<ul class="ops">${(f.ops||[]).map(o=>`<li>${esc(opText(o))}</li>`).join("")}</ul><div class="meta">배치 수정</div>`;
+  if(f.intent==="requirements")return reqTable(f);
+  return `<pre>${esc(JSON.stringify(f,null,1))}</pre>`}
+function lastClarify(){for(let i=history.length-2;i>=0;i--){const m=history[i];if(m.role!=="assistant")continue;try{const j=JSON.parse(m.content);if(j.intent==="clarify")return j;if(j.intent!=="answer")return null}catch(e){return null}}return null}
+function show(r){const d=document.createElement("div");d.className="a";
+  d.innerHTML=pretty(r.final)+`<details><summary>JSON 보기</summary><pre>${esc(typeof r.final==="string"?r.final:JSON.stringify(r.final,null,1))}</pre>${r.changed?`<div class="meta">모델 원문</div><pre>${esc(r.raw)}</pre>`:""}</details>`+
+   `<div class="meta">${r.ms} ms · ${r.gen_tokens??"-"}토큰 · ${r.gen_tps}토큰/초 · ${r.changed?'<span class="chg">안전장치가 고침</span>':'<span class="okc">원문 그대로</span>'} · <span class="small">${r.turn_id}</span></div>`+
+   (r.notes.length?`<div class="meta chg">${r.notes.map(esc).join(" / ")}</div>`:"")+
+   `<div class="flag"><button class="ghost fb">이상함 표시</button><div class="fbox" hidden><textarea class="fm" rows="2" placeholder="무엇이 이상한지"></textarea><textarea class="fe" rows="2" placeholder="기대한 답 (예: 메뉴를 물어봐야 함)"></textarea><button class="ghost fs">저장</button></div></div>`;
+  d.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{$("#msg").value=b.dataset.o;send()});
+  d.querySelector(".fb").onclick=()=>{d.querySelector(".fbox").hidden=false};
+  d.querySelector(".fs").onclick=async()=>{await fetch("/api/flag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turn_id:r.turn_id,memo:d.querySelector(".fm").value,expected:d.querySelector(".fe").value})});
+    d.querySelector(".flag").innerHTML='<span class="chg">이상함으로 표시됨 (메모 저장)</span>';d.classList.add("flagged")};
+  $("#chat").appendChild(d);d.scrollIntoView()}
+let bq=null;
+async function bsend(m,pick){bq={address:m,dong:$("#bdo").value.trim(),ho:$("#bho").value.trim(),floor:$("#bfl").value.trim(),pick:pick||0};
+  const u=document.createElement("div");u.className="u";u.textContent=m+[bq.dong&&" / "+bq.dong,bq.floor&&" / "+bq.floor+"층",bq.ho&&" / "+bq.ho].filter(Boolean).join("");$("#chat").appendChild(u);
+  $("#send").disabled=true;$("#send").textContent="조회 중…";const t0=Date.now();
+  try{const r=await (await fetch("/api/building",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(bq)})).json();bshow(r,Date.now()-t0)}
+  catch(e){const d=document.createElement("div");d.className="a chg";d.textContent="조회 실패: "+e;$("#chat").appendChild(d)}
+  finally{$("#send").disabled=false;$("#send").textContent="보내기"}}
+function listingOf(b){if(!b.area_registered_m2)return null;const f=b.floor;return `전용 ${Math.round(b.area_registered_m2)}㎡`+(f<0?`, 지하 ${-f}층`:f>1?`, ${f}층`:"")+", 일반 벽면"}
+function bshow(r,ms){window.lastB=r.building;const b=r.building,c=r.candidates||{},d=document.createElement("div");d.className="a";const nv=x=>x==null?"<i>없음(null)</i>":esc(x);
+  const rows=[["주소",nv(b.address)],["주용도",nv(b.use)],["층",b.floor==null?nv(null):(b.floor<0?"지하 "+(-b.floor)+"층":b.floor+"층")],["전용면적",b.area_registered_m2==null?nv(null):esc(b.area_registered_m2)+"㎡"],["위반건축물",nv(b.violation)]];
+  let h=`<div class="meta">건축물대장 · 공간 JSON building 값</div><table class="rt">${rows.map(x=>`<tr><th>${x[0]}</th><td>${x[1]}</td></tr>`).join("")}</table>`;
+  if((r.notes||[]).length)h+=`<div class="meta chg">${r.notes.map(esc).join("<br>")}</div>`;
+  if((c.addresses||[]).length>1)h+=`<div class="meta">주소 후보 (누르면 그 주소로 다시)</div><div>${c.addresses.map((x,i)=>`<button class="opt bp" data-i="${i}">${esc(x.roadAddr+(x.bdNm?" "+x.bdNm:""))}</button>`).join("")}</div>`;
+  if((c.dongs||[]).length>1)h+=`<div class="meta">동 (누르면 그 동으로 다시)</div><div>${c.dongs.map(x=>`<button class="opt bd" data-d="${esc(x.dongNm||"")}">${esc((x.dongNm||"(이름 없음)")+" · "+(x.use||"")+" · "+(x.kind||""))}</button>`).join("")}</div>`;
+  if((c.units||[]).length){  // 12.07: 40개 제한 없이 층별 줄로 모두 보여 줌 (큰 단지 호실 누락처럼 보이던 문제)
+    const fl=x=>x.floor==null?"층 모름":(x.floor<0?"지하"+(-x.floor)+"층":x.floor+"층"),g={};c.units.forEach(x=>{(g[fl(x)]=g[fl(x)]||[]).push(x)});
+    const ks=Object.keys(g).sort((a,b)=>(g[a][0].floor??999)-(g[b][0].floor??999)),dn=new Set(c.units.map(x=>x.dongNm||"")).size>1;
+    h+=`<div class="meta">호실 ${c.units.length}개 · ${ks.length}개 층 (누르면 그 호수로 다시)</div><div class="units">${ks.map(k=>`<div class="ufl"><span class="ufk">${esc(k)}</span>${g[k].map(x=>`<button class="opt bu" data-h="${esc(x.hoNm||"")}" data-d="${esc(x.dongNm||"")}">${esc((dn&&x.dongNm?x.dongNm+" ":"")+(x.hoNm||""))}</button>`).join("")}</div>`).join("")}</div>`}
+  const ls=listingOf(b);if(ls)h+=`<div class="flag"><button class="ghost bx">점검 설명에 쓰기: "${esc(ls)}"</button></div>`;
+  h+=`<details><summary>대장 원본 보기</summary><pre>${esc(JSON.stringify(r.detail,null,1))}</pre></details><div class="meta">${ms} ms</div>`;
+  d.innerHTML=h;
+  d.querySelectorAll(".bp").forEach(x=>x.onclick=()=>bsend(bq.address,+x.dataset.i));
+  d.querySelectorAll(".bd").forEach(x=>x.onclick=()=>{$("#bdo").value=x.dataset.d;bsend(bq.address,bq.pick)});
+  d.querySelectorAll(".bu").forEach(x=>x.onclick=()=>{$("#bho").value=x.dataset.h;if(x.dataset.d)$("#bdo").value=x.dataset.d;bsend(bq.address,bq.pick)});
+  const bx=d.querySelector(".bx");if(bx)bx.onclick=()=>{P.listings.unshift(ls);task="explain";document.querySelectorAll("#tasks button").forEach(e=>e.classList.toggle("on",e.dataset.t===task));form();$("#li").value="0";build();reset()};
+  $("#chat").appendChild(d);d.scrollIntoView()}
+function districtOf(ad){if(!ad)return null;const t=ad.split(/\s+/).slice(1),i=t.findIndex(x=>/(구|군)$/.test(x));if(i>=0)return t.slice(0,i+1).join(" ");return t[0]&&/시$/.test(t[0])?t[0]:null}  // 시·도 뒤에서 구·군까지 (예: "용인시 수지구"), 구가 없으면 시
+async function csend(){const nz=x=>{x=x.trim();return x===""?null:x},num=x=>{x=x.trim();return x===""?null:+x},sel=id=>$(id).value||null;
+  const q={building:{use:nz($("#cuse").value),floor:num($("#cfl").value),area_registered_m2:num($("#car").value)},
+    user_input:{toilet:sel("#ct"),kitchen_partition:sel("#ck"),water_supply:sel("#cw"),entrance_step:sel("#ce"),district:nz($("#cdi").value)},above:$("#cab").value,aisle:{}};
+  if(num($("#caa").value)!=null)q.aisle.a=num($("#caa").value);if(num($("#cab2").value)!=null)q.aisle.b=num($("#cab2").value);
+  try{const r=await (await fetch("/api/checkup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)})).json();if(r.error)throw new Error(r.error);cshow(r)}
+  catch(e){const d=document.createElement("div");d.className="a";d.textContent="오류: "+e.message;$("#chat").appendChild(d)}}
+function cshow(r){const R=r.result,cids=[...new Set(R.items.filter(i=>i.candidate_id).map(i=>i.candidate_id))],d=document.createElement("div");d.className="a";let cur=cids[0]||null;
+  const draw=()=>{const rows=R.items.filter(i=>!i.candidate_id||i.candidate_id===cur).map(i=>`<tr><th>${esc(i.name)}${i.candidate_id?` <span class="small">(후보 ${i.candidate_id} r${i.candidate_revision})</span>`:""}</th><td><b style="color:${i.status==="ok"?"#1a7f37":"#9a6700"}">${i.status_ax}</b> · ${esc(i.reason)}${i.note?`<div class="small">${esc(i.note)}</div>`:""}${i.location?`<div class="small">3D 위치: ${i.location.ids.join(", ")}</div>`:""}${i.display_only?`<div class="small">화면 전용 (점검 설명 없음)</div>`:r.explain[i.id]?`<details><summary class="small">점검 설명 (연결 모듈 문장 틀)</summary><div>${esc(r.explain[i.id])}</div></details>`:""}</td></tr>`).join("");
+    d.innerHTML=`<div class="meta">점검 결과 · 매물: ${esc(R.listing_summary)} · 공간 v${R.base_version}</div>${cids.length?`<div class="etabs">${cids.map(c=>`<button data-c="${c}" class="${c===cur?"on":""}">후보 ${c}</button>`).join("")}</div>`:""}<table class="rt">${rows}</table><details><summary class="small">점검 결과 JSON</summary><pre class="small">${esc(JSON.stringify(R,null,1))}</pre></details>`;
+    d.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{cur=x.dataset.c;draw()})};
+  draw();$("#chat").appendChild(d);d.scrollIntoView({block:"start"})}
+async function send(){const m=$("#msg").value.trim();if(task==="checkup")return csend();if(!m)return;if(task==="building")return bsend(m,0);const u=document.createElement("div");u.className="u";u.textContent=m;$("#chat").appendChild(u);
+  $("#send").disabled=true;$("#send").textContent="생각 중…";
+  try{const res=await fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:$("#sys").value,history,user:m})});
+    const r=await res.json();if(r.error){const e=document.createElement("div");e.className="a chg";e.textContent=r.error+" — "+(r.hint||"");$("#chat").appendChild(e)}else{history=r.history;show(r)}}
+  finally{$("#send").disabled=false;$("#send").textContent="보내기";if(!task.startsWith("explain"))$("#msg").value=""}}
+let etype=null;
+function exList(){const E=(P.examples||{}).types||{},items=E[etype]||[];
+  $("#etabs").innerHTML=Object.keys(E).map(k=>`<button data-k="${esc(k)}" class="${k===etype?"on":""}">${esc(k)} ${E[k].length}</button>`).join("");
+  const objs=task==="modify"?P.stores[$("#st").value].objects.map(o=>o[0]):[];
+  $("#elist").innerHTML=items.map((x,i)=>{const miss=x.select&&task==="modify"&&!objs.includes(x.select);
+    return `<div class="ex${miss?" off":""}"><div class="et" data-i="${i}"><span class="lv ${x.level==="쉬움"?"e":"h"}">${esc(x.level)}</span>${esc(x.text)}</div>
+    <div class="small">${x.task==="modify"?"배치 수정":"요구사항"}${x.when?" · "+esc(x.when):""}${x.select?" · 선택 물체 "+esc(x.select)+(miss?" (이 매장에 없음)":""):""}</div>
+    <details><summary>기대 결과 보기</summary><div class="small">${esc(x.expect)}</div></details></div>`}).join("");
+  $("#elist").querySelectorAll(".et").forEach(d=>d.onclick=()=>useEx(items[d.dataset.i]))}
+function useEx(x){
+  if(x.task!==task){task=x.task;document.querySelectorAll("#tasks button").forEach(b=>b.classList.toggle("on",b.dataset.t===task));form();reset()}
+  else if(etype==="요구사항")reset();  // 12.05: 요구사항 예시는 첫 말이라 대화를 새로 시작 (앞 대화가 섞이지 않게)
+  if(x.select&&task==="modify"&&[...$("#sel").options].some(o=>o.value===x.select)&&$("#sel").value!==x.select){$("#sel").value=x.select;build();reset()}
+  $("#msg").value=x.text;$("#msg").focus();exList()}
+$("#etabs").onclick=e=>{const k=e.target.dataset.k;if(!k)return;etype=k;exList()};
+$("#send").onclick=send;$("#msg").onkeydown=e=>{if(e.key==="Enter"&&e.ctrlKey)send()};$("#reset").onclick=reset;$("#rebuild").onclick=()=>{build();reset()};
+$("#tasks").onclick=e=>{const t=e.target.dataset.t;if(!t)return;task=t;document.querySelectorAll("#tasks button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));form();reset()};
+(async()=>{P=await (await fetch("/api/presets")).json();etype=Object.keys((P.examples||{}).types||{})[0]||null;document.querySelector('[data-t="modify"]').classList.add("on");form();reset();
+  const h=await (await fetch("/api/health")).json();$("#mlabel").textContent=`${h.label} · 명세 ${h.spec} · 안전장치 포함`;$("#hl").innerHTML=h.llama?`A.X 연결됨 (${h.url})`:`<span style="color:#ffb3b3">A.X 연결 안 됨 — llama-server를 먼저 띄우세요</span>`})();
+</script></body></html>
