@@ -174,6 +174,46 @@ class AddressInputAppTest(unittest.TestCase):
         )
         self.assertEqual(missing.status_code, 404)
 
+    def test_upload_page_serves_html(self) -> None:
+        res = self.client.get("/upload")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("매장 영상 올리기", res.text)
+
+    def test_video_upload_runs_pipeline(self) -> None:
+        app_module.app.state.pipeline_delay = 0.0
+        store_id = self._create_store()
+        res = self.client.post(
+            f"/stores/{store_id}/video",
+            files={"file": ("store.mp4", b"\x00" * 2048, "video/mp4")},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["size"], 2048)
+        job = self._wait_for_job(res.json()["job_id"])
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(job["step"], "acoustic")
+
+    def test_video_upload_failure_and_bad_files(self) -> None:
+        app_module.app.state.pipeline_delay = 0.0
+        store_id = self._create_store()
+        res = self.client.post(
+            f"/stores/{store_id}/video",
+            files={"file": ("오류.mp4", b"\x00" * 16, "video/mp4")},
+        )
+        job = self._wait_for_job(res.json()["job_id"])
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["step"], "reconstruct")
+
+        for name, body, ctype in [("menu.pdf", b"x", "application/pdf"), ("empty.mp4", b"", "video/mp4")]:
+            bad = self.client.post(f"/stores/{store_id}/video", files={"file": (name, body, ctype)})
+            self.assertEqual(bad.status_code, 422, name)
+            self.assertEqual(bad.json()["error"]["code"], "bad_input")
+
+        missing = self.client.post(
+            "/stores/missing-store/video",
+            files={"file": ("store.mp4", b"\x00", "video/mp4")},
+        )
+        self.assertEqual(missing.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

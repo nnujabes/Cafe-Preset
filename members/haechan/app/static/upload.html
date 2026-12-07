@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>매장 영상 올리기</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .page {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .steps-nav {
+      display: flex;
+      gap: 16px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      color: #78716c;
+    }
+    .steps-nav li[aria-current="step"] {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .lead {
+      margin: 0 0 24px;
+      font-size: 15px;
+      color: #57534e;
+    }
+    .panel {
+      margin: 0 0 16px;
+      padding: 24px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+    }
+    .panel[hidden] {
+      display: none;
+    }
+    h2 {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .tips {
+      margin: 0 0 16px;
+      padding-left: 20px;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .tips li + li {
+      margin-top: 4px;
+    }
+    .drop {
+      display: block;
+      padding: 32px 16px;
+      text-align: center;
+      background: #ffffff;
+      border: 1px dashed rgba(28, 25, 23, 0.32);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    .drop:hover,
+    .drop.is-over {
+      border-color: #1e3a5f;
+      background: #eef2f7;
+    }
+    .file-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .file-input:focus-visible + .drop {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .drop-main {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .drop-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .file-info {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 16px 0 0;
+      font-size: 14px;
+    }
+    .file-info[hidden] {
+      display: none;
+    }
+    .file-name {
+      font-weight: 600;
+      min-width: 0;
+    }
+    .file-size {
+      color: #57534e;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    button {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 150ms ease-out;
+    }
+    button:hover:not(:disabled) {
+      background: #162c48;
+    }
+    button:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      background: #a8a29e;
+      cursor: not-allowed;
+    }
+    .message {
+      margin: 12px 0 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #991b1b;
+    }
+    .message:empty {
+      display: none;
+    }
+
+    /* 진행 단계 */
+    .stages {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .stage {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      align-items: start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .stage:last-child {
+      border-bottom: none;
+    }
+    .stage-mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      font-size: 13px;
+      font-weight: 600;
+      color: #78716c;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #78716c;
+    }
+    .stage-desc {
+      font-size: 13px;
+      color: #78716c;
+    }
+    .stage-state {
+      font-size: 13px;
+      color: #78716c;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-top: 4px;
+    }
+    .stage.is-active .stage-mark {
+      border-color: #1e3a5f;
+      color: #1e3a5f;
+      box-shadow: inset 0 0 0 1px #1e3a5f;
+    }
+    .stage.is-active .stage-name,
+    .stage.is-active .stage-state {
+      color: #1e3a5f;
+    }
+    .stage.is-active .stage-desc {
+      color: #57534e;
+    }
+    .stage.is-done .stage-mark {
+      background: #1e3a5f;
+      border-color: #1e3a5f;
+      color: #ffffff;
+    }
+    .stage.is-done .stage-name {
+      color: #1c1917;
+    }
+    .stage.is-failed .stage-mark {
+      border-color: #991b1b;
+      color: #991b1b;
+    }
+    .stage.is-failed .stage-name,
+    .stage.is-failed .stage-state {
+      color: #991b1b;
+    }
+    .bar {
+      height: 4px;
+      margin-top: 8px;
+      background: #e7e4dc;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar[hidden] {
+      display: none;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      background: #1e3a5f;
+      transition: width 150ms ease-out;
+    }
+    .result {
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      background: #f6f4ef;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .result[hidden] {
+      display: none;
+    }
+    .result.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .result button {
+      margin-top: 12px;
+    }
+    @media (max-width: 420px) {
+      .panel {
+        padding: 16px;
+      }
+      button {
+        width: 100%;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .drop,
+      button,
+      .bar-fill {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <ol class="steps-nav">
+      <li><span class="step-num">1</span>주소</li>
+      <li><span class="step-num">2</span>재질·부착물</li>
+      <li aria-current="step"><span class="step-num">3</span>영상</li>
+    </ol>
+    <h1>매장 영상 올리기</h1>
+    <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 소리가 퍼지는 모습을 분석해요.</p>
+
+    <section class="panel" id="pick-panel">
+      <h2>찍을 때</h2>
+      <ul class="tips">
+        <li>매장을 천천히 한 바퀴 돌며 찍어 주세요.</li>
+        <li>천장과 바닥이 함께 보이게 찍어 주세요.</li>
+        <li>유리창 쪽은 한 번 더 찍어 주세요.</li>
+      </ul>
+
+      <input class="file-input" type="file" id="file-input" accept="video/*" />
+      <label class="drop" for="file-input" id="drop-zone">
+        <span class="drop-main">영상 파일 고르기</span>
+        <span class="drop-sub">여기로 끌어 놓아도 돼요 · mp4, mov</span>
+      </label>
+      <p class="file-info" id="file-info" hidden>
+        <span class="file-name" id="file-name"></span>
+        <span class="file-size" id="file-size"></span>
+      </p>
+      <p class="message" id="pick-message" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="start-btn" disabled>올리고 분석 시작</button>
+      </div>
+    </section>
+
+    <section class="panel" id="progress-panel" hidden>
+      <h2>진행 상태</h2>
+      <ol class="stages" id="stages"></ol>
+      <div class="result" id="result" role="status" hidden></div>
+    </section>
+  </main>
+
+  <script>
+    const STAGES = [
+      { id: "upload", name: "업로드", desc: "영상을 서버로 보내요" },
+      { id: "vision", name: "영상 분석", desc: "재질과 부착물을 찾아요" },
+      { id: "reconstruct", name: "3D 복원", desc: "매장 공간을 3D로 만들어요" },
+      { id: "acoustic", name: "음향 분석", desc: "소리가 퍼지는 모습을 계산해요" },
+    ];
+    const storeId = new URLSearchParams(location.search).get("store");
+
+    const fileInputEl = document.getElementById("file-input");
+    const dropZoneEl = document.getElementById("drop-zone");
+    const fileInfoEl = document.getElementById("file-info");
+    const fileNameEl = document.getElementById("file-name");
+    const fileSizeEl = document.getElementById("file-size");
+    const pickMessageEl = document.getElementById("pick-message");
+    const startBtnEl = document.getElementById("start-btn");
+    const pickPanelEl = document.getElementById("pick-panel");
+    const progressPanelEl = document.getElementById("progress-panel");
+    const stagesEl = document.getElementById("stages");
+    const resultEl = document.getElementById("result");
+
+    let chosenFile = null;
+    let pollTimerId = null;
+    const stageEls = {};
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024 / 1024).toFixed(1)}GB`;
+      if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+      return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+    }
+
+    function isVideo(file) {
+      return file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+    }
+
+    function chooseFile(file) {
+      pickMessageEl.textContent = "";
+      if (!file) return;
+      if (!isVideo(file)) {
+        chosenFile = null;
+        fileInfoEl.hidden = true;
+        startBtnEl.disabled = true;
+        pickMessageEl.textContent = "영상 파일만 올릴 수 있어요.";
+        return;
+      }
+      chosenFile = file;
+      fileNameEl.textContent = file.name;
+      fileSizeEl.textContent = formatSize(file.size);
+      fileInfoEl.hidden = false;
+      startBtnEl.disabled = false;
+    }
+
+    fileInputEl.addEventListener("change", () => chooseFile(fileInputEl.files[0]));
+    dropZoneEl.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZoneEl.classList.add("is-over");
+    });
+    dropZoneEl.addEventListener("dragleave", () => dropZoneEl.classList.remove("is-over"));
+    dropZoneEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZoneEl.classList.remove("is-over");
+      chooseFile(e.dataTransfer.files[0]);
+    });
+
+    function buildStages() {
+      stagesEl.innerHTML = "";
+      STAGES.forEach((stage, i) => {
+        const li = el("li", "stage");
+        const mark = el("span", "stage-mark", String(i + 1));
+        mark.setAttribute("aria-hidden", "true");
+        const body = el("div");
+        body.append(el("div", "stage-name", stage.name), el("div", "stage-desc", stage.desc));
+        if (stage.id === "upload") {
+          const bar = el("div", "bar");
+          bar.append(el("div", "bar-fill"));
+          body.append(bar);
+        }
+        const state = el("span", "stage-state", "대기");
+        li.append(mark, body, state);
+        stagesEl.append(li);
+        stageEls[stage.id] = { li, mark, state, index: i };
+      });
+    }
+
+    function setStage(id, kind, text) {
+      const s = stageEls[id];
+      s.li.className = kind ? `stage is-${kind}` : "stage";
+      s.mark.textContent = kind === "done" ? "✓" : kind === "failed" ? "!" : String(s.index + 1);
+      s.state.textContent = text;
+    }
+
+    // 지금 단계 앞은 완료, 지금은 진행 중, 뒤는 대기
+    function showServerStep(step, status) {
+      const current = STAGES.findIndex((s) => s.id === step);
+      STAGES.forEach((stage, i) => {
+        if (stage.id === "upload" || i < current || status === "done") {
+          setStage(stage.id, "done", "완료");
+        } else if (i === current) {
+          if (status === "failed") setStage(stage.id, "failed", "실패");
+          else setStage(stage.id, "active", "진행 중");
+        } else {
+          setStage(stage.id, "", "대기");
+        }
+      });
+    }
+
+    function showResult(text, isError) {
+      resultEl.innerHTML = "";
+      resultEl.className = isError ? "result is-error" : "result";
+      resultEl.append(el("p", "", text));
+      resultEl.firstChild.style.margin = "0";
+      if (isError) {
+        const retry = el("button", "", "다시 올리기");
+        retry.type = "button";
+        retry.addEventListener("click", resetToPick);
+        resultEl.append(retry);
+      }
+      resultEl.hidden = false;
+    }
+
+    function resetToPick() {
+      if (pollTimerId !== null) clearInterval(pollTimerId);
+      pollTimerId = null;
+      progressPanelEl.hidden = true;
+      resultEl.hidden = true;
+      pickPanelEl.hidden = false;
+      startBtnEl.disabled = !chosenFile;
+    }
+
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
+        if (!res.ok) throw new Error();
+        const job = await res.json();
+        showServerStep(job.step, job.status);
+        if (job.status === "done") {
+          clearInterval(pollTimerId);
+          pollTimerId = null;
+          showResult("분석이 끝났어요. 결과 화면은 준비 중이에요.", false);
+        } else if (job.status === "failed") {
+          clearInterval(pollTimerId);
+          pollTimerId = null;
+          showResult("분석이 멈췄어요. 영상을 다시 올려 볼까요?", true);
+        }
+      } catch (_err) {
+        clearInterval(pollTimerId);
+        pollTimerId = null;
+        showResult("진행 상태를 확인하지 못했어요. 다시 올려 볼까요?", true);
+      }
+    }
+
+    function upload() {
+      if (!chosenFile) return;
+      if (!storeId) {
+        pickMessageEl.textContent = "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.";
+        return;
+      }
+      startBtnEl.disabled = true;
+      pickPanelEl.hidden = true;
+      progressPanelEl.hidden = false;
+      resultEl.hidden = true;
+      buildStages();
+      setStage("upload", "active", "0%");
+      const fillEl = stageEls.upload.li.querySelector(".bar-fill");
+
+      const form = new FormData();
+      form.append("file", chosenFile);
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/stores/${encodeURIComponent(storeId)}/video`);
+      xhr.upload.addEventListener("progress", (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        fillEl.style.width = `${pct}%`;
+        stageEls.upload.state.textContent = `${pct}%`;
+      });
+      xhr.addEventListener("load", () => {
+        let data = null;
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch (_err) {}
+        if (xhr.status !== 200 || !data) {
+          setStage("upload", "failed", "실패");
+          const detail = data && data.error && data.error.detail;
+          showResult(detail ? `${detail}.` : "업로드에 실패했어요. 다시 올려 볼까요?", true);
+          return;
+        }
+        stageEls.upload.li.querySelector(".bar").hidden = true;
+        showServerStep("vision", "running");
+        pollTimerId = setInterval(() => pollJob(data.job_id), 1000);
+      });
+      xhr.addEventListener("error", () => {
+        setStage("upload", "failed", "실패");
+        showResult("업로드에 실패했어요. 다시 올려 볼까요?", true);
+      });
+      xhr.send(form);
+    }
+
+    startBtnEl.addEventListener("click", upload);
+  </script>
+</body>
+</html>
