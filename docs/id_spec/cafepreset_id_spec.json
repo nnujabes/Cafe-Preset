@@ -1,5 +1,5 @@
 {
- "version": "v1.9",
+ "version": "v1.10",
  "source": "docs/id_spec/cafepreset_id_spec.md",
  "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦",
  "furniture_types": {
@@ -185,7 +185,6 @@
   "floor": {
    "floor_tile": "타일",
    "floor_decotile": "데코타일",
-   "floor_epoxy": "에폭시",
    "floor_wood": "나무",
    "floor_concrete": "콘크리트"
   },
@@ -203,6 +202,9 @@
    "ceiling_gypsum": "석고",
    "ceiling_wood": "목재"
   }
+ },
+ "legacy_ids": {
+  "floor_epoxy": "floor_concrete"
  },
  "colors": {
   "white": "화이트",
