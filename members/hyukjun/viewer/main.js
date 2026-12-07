@@ -1,0 +1,708 @@
+// C5 3D 보기 시험 페이지. 합성 정답 spec(z 위) → three.js(y 위): (x, y, z) → (x, z, -y)
+// 값(스타일·색·조명)은 assets/style_presets.json, 마감 질감은 assets/materials_map.json 에서만 읽음
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildBackOfHouse } from './backhouse.js';
+
+const A = '/assets';
+const SPEC_DIR = '/final/render/v2/spec';
+const SCENES = [
+  { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },
+  { id: 'synth_01111', name: '직사각형 · 카운터 없음 (synth_01111)' },
+  { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
+];
+const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];
+const STYLE_NAME = { spec: '합성 정답', white_minimal: '화이트 미니멀', vintage_industrial: '빈티지 인더스트리얼', modern: '모던' };
+const EYE = 1.5;
+const TEXTILE = new Set(['fabric', 'linen', 'velvet']);
+const MOD_KEYS = ['brighter', 'cozier', 'premium', 'minimal', 'natural', 'quieter', 'livelier'];
+let MODEL_MATS = {};  // 종류 → 스타일 글자 → 쓸 수 있는 재질 (style_presets.json model_materials)
+
+const $ = (id) => document.getElementById(id);
+const P = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
+const status = (t) => { $('status').textContent = t; };
+
+// ---------- 렌더러 ----------
+const canvas = $('c3');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe6ea);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(48, 1, 0.05, 300);  // 세로 48° ≈ 폰 카메라
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, 1, 1);
+gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1, thickness: 1, scale: 1 });
+composer.addPass(gtao);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+// ---------- 불러오기 ----------
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+const texLoader = new THREE.TextureLoader();
+const cache = new Map();
+const once = (key, fn) => { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); };
+const getJSON = (url) => once(url, () => fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }));
+
+function tex(url, srgb, repeat = 1) {
+  return once(`tex:${url}:${repeat}`, () => {
+    const t = texLoader.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat, repeat);
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+
+function loadModel(name) {
+  return once(`glb:${name}`, () => gltfLoader.loadAsync(`${A}/models/${name}.glb`).then((g) => {
+    const root = g.scene;
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+    return { root, size };
+  }));
+}
+
+// 가구 재질 16종 (assets/materials/<이름>/)
+function furnMaterial(name, tint) {
+  return once(`fm:${name}:${tint ?? ''}`, async () => {
+    if (name === 'glass') {
+      return new THREE.MeshPhysicalMaterial({ color: 0xf4fbfb, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.25 });
+    }
+    const meta = await getJSON(`${A}/materials/${name}/material.json`);
+    const has = (m) => meta.maps.includes(m);
+    const d = `${A}/materials/${name}`;
+    const m = new THREE.MeshStandardMaterial({
+      map: tex(`${d}/color.jpg`, true),
+      normalMap: has('normal') ? tex(`${d}/normal.jpg`) : null,
+      roughnessMap: has('roughness') ? tex(`${d}/roughness.jpg`) : null,
+      metalnessMap: has('metalness') ? tex(`${d}/metalness.jpg`) : null,
+      metalness: has('metalness') ? 1 : 0,
+      roughness: 1,
+    });
+    if (name === 'brass') m.color.set(0xd9b87a);
+    if (tint) m.color.set(tint);
+    return m;
+  });
+}
+
+// 마감 재질 (바닥·벽·천장). UV는 m 단위로 만들고 repeat = 1 / 한 장 크기
+async function finishMaterial(id, colorHex, seed, smooth, want) {
+  const map = await getJSON(`${A}/materials_map.json`);
+  const key = map.aliases[id] || id;
+  const ent = map[key];
+  if (!ent || ent.glass) return new THREE.MeshStandardMaterial({ color: colorHex || 0xdddddd, roughness: 0.8 });
+  const f = want && ent.textures.includes(want) ? want : ent.textures[seed % ent.textures.length];
+  const base = `${A}/textures/${f}/${f}_1K-JPG`;
+  const rep = 1 / ent.tile_m;
+  const m = new THREE.MeshStandardMaterial({
+    map: tex(`${base}_Color.jpg`, true, rep),
+    normalMap: tex(`${base}_NormalGL.jpg`, false, rep),
+    roughnessMap: smooth ? null : tex(`${base}_Roughness.jpg`, false, rep),
+    roughness: smooth ? smooth : 1,
+  });
+  if (ent.tint && colorHex) m.color.set(colorHex);
+  m.userData.tex = f;
+  return m;
+}
+
+// ---------- 색·빛 ----------
+function kelvin(k) {  // Tanner Helland 근사
+  const t = k / 100;
+  let r, g, b;
+  r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+  g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  const c = (v) => Math.min(255, Math.max(0, v)) / 255;
+  return new THREE.Color().setRGB(c(r), c(g), c(b), THREE.SRGBColorSpace);
+}
+const srgb = (rgb) => new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+
+// ---------- 평면 계산 ----------
+function signedArea(poly) {
+  let s = 0;
+  for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; s += x1 * y2 - x2 * y1; }
+  return s / 2;
+}
+function inside(poly, x, y) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function wallFrame(spec, w) {
+  const [x1, y1] = w.p1, [x2, y2] = w.p2;
+  const L = Math.hypot(x2 - x1, y2 - y1);
+  const dx = (x2 - x1) / L, dy = (y2 - y1) / L;
+  const ccw = signedArea(spec.room.polygon) > 0;
+  const out = ccw ? [dy, -dx] : [-dy, dx];  // 바깥쪽
+  return { x1, y1, L, dx, dy, out };
+}
+function openingsOf(spec, wid) {
+  return spec.openings.filter((o) => o.wall === wid).map((o) => ({ ...o, a: o.offset - o.w / 2, b: o.offset + o.w / 2, lo: o.sill, hi: o.sill + o.h }));
+}
+
+// ---------- 장면 만들기 ----------
+let world = null;
+let current = { spec: null, style: 'white_minimal' };
+
+function box(len, h, t, mat, uvBase) {
+  const g = new THREE.BoxGeometry(len, h, t);
+  if (uvBase) {  // m 단위 UV (벽면 방향)
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + uvBase[0], p.getY(i) + uvBase[1]);
+  }
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+function placeOnWall(mesh, f, along, z, normalOff) {
+  const x = f.x1 + f.dx * along + f.out[0] * normalOff;
+  const y = f.y1 + f.dy * along + f.out[1] * normalOff;
+  mesh.position.copy(P(x, y, z));
+  mesh.rotation.y = Math.atan2(f.dy, f.dx);
+}
+
+function buildShell(spec, mats, group) {
+  const poly = spec.room.polygon;
+  const H = spec.room.h;
+  const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y)));
+  const fg = new THREE.ShapeGeometry(shape);
+  fg.rotateX(-Math.PI / 2);
+  const floor = new THREE.Mesh(fg, mats.floor);
+  floor.receiveShadow = true;
+  group.add(floor);
+  const ceil = new THREE.Mesh(fg, mats.ceiling);
+  ceil.material.side = THREE.BackSide;
+  ceil.position.y = H;
+  group.add(ceil);
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.5, metalness: 0.6 });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeaf4f6, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.6 });
+
+  for (const w of spec.walls) {
+    const f = wallFrame(spec, w);
+    const t = w.thickness, Hw = w.h;
+    const ops = openingsOf(spec, w.id);
+    const cuts = [...new Set([0, f.L, ...ops.flatMap((o) => [Math.max(0, o.a), Math.min(f.L, o.b)])])].sort((a, b) => a - b);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const s0 = cuts[i], s1 = cuts[i + 1];
+      if (s1 - s0 < 1e-4) continue;
+      const mid = (s0 + s1) / 2;
+      const cov = ops.filter((o) => o.a < mid && mid < o.b);
+      const spans = cov.length ? [[0, Math.min(...cov.map((o) => o.lo))], [Math.max(...cov.map((o) => o.hi)), Hw]] : [[0, Hw]];
+      for (const [z0, z1] of spans) {
+        if (z1 - z0 < 1e-3) continue;
+        const m = box(s1 - s0, z1 - z0, t, mats.wall, [mid, (z0 + z1) / 2]);
+        placeOnWall(m, f, mid, (z0 + z1) / 2, t / 2);
+        group.add(m);
+      }
+    }
+    // 유리·문
+    for (const o of ops) {
+      const a = Math.max(0, o.a), b = Math.min(f.L, o.b), len = b - a, mid = (a + b) / 2, zc = (o.lo + o.hi) / 2;
+      const isDoor = o.type === 'door';
+      const glazed = !isDoor || o.glazed;
+      const pane = box(len - 0.06, o.hi - o.lo - 0.06, 0.012, glazed ? glassMat : doorMat);
+      pane.castShadow = !glazed;
+      placeOnWall(pane, f, mid, zc, isDoor ? 0.06 : t / 2);
+      group.add(pane);
+      const fw = 0.05;
+      for (const [l, h, al, z] of [[len, fw, mid, o.hi - fw / 2], [len, fw, mid, o.lo + fw / 2], [fw, o.hi - o.lo, a + fw / 2, zc], [fw, o.hi - o.lo, b - fw / 2, zc]]) {
+        if (o.lo < 0.01 && z < fw) continue;  // 문 아래 틀 없음
+        const fr = box(l, h, 0.06, frameMat);
+        placeOnWall(fr, f, al, z, isDoor ? 0.06 : t / 2);
+        group.add(fr);
+      }
+    }
+  }
+  // 기둥
+  for (const c of spec.columns) {
+    const m = c.round
+      ? new THREE.Mesh(new THREE.CylinderGeometry(c.size[0] / 2, c.size[0] / 2, c.h, 24), mats.column)
+      : box(c.size[0], c.h, c.size[1], mats.column, [0, c.h / 2]);
+    m.position.copy(P(c.center[0], c.center[1], c.h / 2));
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+  // 노출 천장: 덕트 2줄
+  if (mats.exposed) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const duct = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.9, roughness: 0.35 });
+    for (const k of [0.3, 0.7]) {
+      const len = y1 - y0 - 0.4;
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, len, 20), duct);
+      d.rotation.x = Math.PI / 2;
+      d.position.copy(P(x0 + (x1 - x0) * k, (y0 + y1) / 2, H - 0.35));
+      d.castShadow = true;
+      group.add(d);
+    }
+  }
+  // 바깥 길바닥
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 1 }));
+  street.rotation.x = -Math.PI / 2;
+  street.position.y = -0.02;
+  street.receiveShadow = true;
+  group.add(street);
+}
+
+// 종류·모양
+function kindOf(o) {
+  const m = o.model;
+  if (o.type === 'chair') return m.includes('stool') ? 'bar_stool' : 'seat_single';
+  if (o.type === 'table') return m.includes('bar') ? 'bar_table' : m.includes('rect') ? 'table_4' : 'table_2';
+  if (o.type === 'storage') return 'shelf';
+  return o.type;  // sofa, counter, showcase
+}
+function shapeOf(o, kind, styleKey, preset) {
+  if (o.model === 'table_round_1') return 'B';
+  if (styleKey !== 'spec') return (preset.models[kind] || `${kind}_A`).slice(-1);
+  return /wood|leather|cabinet/.test(o.model) && !o.model.includes('bench') ? 'B' : 'A';
+}
+const FIXED = new Set(['counter', 'showcase', 'plant']);
+
+async function placeModel(name, center, size, rotDeg, override, group) {
+  const { root, size: ns } = await loadModel(name);
+  const obj = root.clone(true);
+  obj.scale.set(size[0] / ns.x, size[2] / ns.y, size[1] / ns.z);
+  obj.rotation.y = THREE.MathUtils.degToRad(rotDeg) + Math.PI;  // 모델 정면 = +z, spec 정면(rot 0) = +y
+  obj.position.copy(P(center[0], center[1], center[2] - size[2] / 2));
+  if (override) obj.traverse((m) => { if (m.isMesh) { const r = override(m.material.name); if (r) m.material = r; } });
+  group.add(obj);
+  return obj;
+}
+
+async function build(spec, styleKey, mods = []) {
+  const presets = await getJSON(`${A}/style_presets.json`);
+  const preset = presets.styles[styleKey];
+  MODEL_MATS = presets.model_materials;
+  const M = mods.map((k) => presets.mods[k]).filter(Boolean);  // 적힌 순서대로 적용
+  const H = spec.room.h;
+  const group = new THREE.Group();
+
+  // 마감
+  let finish;
+  if (styleKey === 'spec') {
+    finish = {
+      floor: { material: spec.materials.floor, color: srgb(spec.colors.floor) },
+      wall: { material: spec.materials.wall, color: srgb(spec.colors.wall) },
+      ceiling: { material: spec.materials.ceiling, color: srgb(spec.colors.ceiling) },
+    };
+  } else {
+    const col = (c) => (c ? presets.colors[c] : null);
+    finish = Object.fromEntries(['floor', 'wall', 'ceiling'].map((k) => [k, { ...preset.finish[k], color: col(preset.finish[k].color) }]));
+  }
+  // mods: 마감 색 밝게 (한 단계 = 흰색 쪽으로 30%)
+  const step = M.reduce((a, m) => a + (m.finish_color_step || 0), 0);
+  for (const k of ['floor', 'wall', 'ceiling']) {
+    if (step && finish[k].color) finish[k].color = new THREE.Color(finish[k].color).lerp(new THREE.Color(0xffffff), Math.min(0.9, 0.3 * step));
+  }
+  const smooth = (f) => (f.material === 'floor_epoxy' || f.look === 'smooth' ? presets.floor_concrete_looks.smooth.roughness : 0);
+  const mats = {
+    floor: await finishMaterial(finish.floor.material, finish.floor.color, spec.seed, smooth(finish.floor), finish.floor.texture),
+    wall: await finishMaterial(finish.wall.material, finish.wall.color, spec.seed, 0, finish.wall.texture),
+    ceiling: await finishMaterial(finish.ceiling.material, finish.ceiling.color, spec.seed, 0, finish.ceiling.texture),
+    column: await finishMaterial('wall_paint', finish.wall.color || 0xeeeeee, 0, 0),
+    exposed: finish.ceiling.material === 'ceiling_exposed',
+  };
+  const letter = preset?.letter;
+  buildShell(spec, mats, group);
+  const steel = await furnMaterial('steel');
+  const bohMats = {
+    wall: mats.wall, steel, glass: await furnMaterial('glass'),
+    black: new THREE.MeshStandardMaterial({ color: 0x1e1e1e, roughness: 0.4, metalness: 0.3 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.3 }),
+    door: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.6 }),
+    cabinet: await furnMaterial(preset ? ({ white: 'oak', metal: 'metal', steel: 'steel' }[preset.counter.body] || 'oak') : 'oak',
+      preset?.counter.body === 'white' ? presets.colors.white : null),
+    top: await furnMaterial(preset ? preset.counter.top : 'birch'),
+  };
+  const extras = buildBackOfHouse(spec, group, bohMats, box);
+
+  // 가구
+  // 가구 색: mods가 고른 색 > 스타일 두 번째 색
+  const prefColor = M.map((m) => m.furniture_colors_prefer?.[0]).filter(Boolean).pop();
+  const tint = preset ? presets.colors[prefColor || preset.furniture_colors[1]] : null;
+  const prefMats = M.flatMap((m) => m.materials_prefer || []);
+  const oneModel = M.some((m) => m.one_model_per_type);
+  const pickMat = (kind, dflt) => {  // mods가 고른 재질 중 이 스타일 모델 ID에 있는 것
+    if (oneModel || !prefMats.length) return dflt;
+    const ok = MODEL_MATS[kind]?.[letter] || [];
+    return prefMats.find((x) => ok.includes(x)) || dflt;
+  };
+  let n = 0;
+  const jobs = spec.objects.map(async (o) => {
+    const kind = kindOf(o);
+    const shape = shapeOf(o, kind, styleKey, preset);
+    const name = FIXED.has(kind) ? kind : `${kind}_${shape}`;
+    let override = null;
+    if (preset && preset.default_model[kind]) {
+      const id = preset.default_model[kind];  // 예: seat_single_wood_n
+      const matName = pickMat(kind, id.slice(kind.length + 1, -(letter.length + 1)));
+      const body = await furnMaterial(matName, TEXTILE.has(matName) ? tint : null);
+      override = (mn) => (mn === 'body' ? body : null);
+    }
+    await placeModel(name, o.center, o.size, o.rot_z, override, group);
+    n++;
+  });
+
+  // 펜던트: 테이블 위 (박스 윗면 = 천장 - 0.6)
+  const pendantKind = preset ? preset.default_model.pendant_light : 'pendant_light_metal_i';
+  const pShape = preset ? preset.models.pendant_light.slice(-1) : 'A';
+  const pMat = preset ? pickMat('pendant_light', pendantKind.split('_').slice(2, -1).join('_')) : 'metal';
+  const pBody = await furnMaterial(pMat);
+  const lightCfg = { ...(preset ? preset.light : { kelvin: spec.lights.kelvin, ambient: 0.8, sun: 0.8, pendant: 0.6 }) };
+  for (const m of M) {
+    const l = m.light || {};
+    if (l.kelvin) lightCfg.kelvin = l.kelvin;
+    if (l.kelvin_add) lightCfg.kelvin += l.kelvin_add;
+    if (l.ambient_mul) { lightCfg.ambient *= l.ambient_mul; lightCfg.sun *= l.ambient_mul; }
+    if (l.pendant_mul) lightCfg.pendant *= l.pendant_mul;
+  }
+  const warm = kelvin(lightCfg.kelvin);
+  const emis = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: warm, emissiveIntensity: 4 });
+  const tables = spec.objects.filter((o) => o.type === 'table');
+  const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+  let pl = 0;
+  for (const t of tables) {
+    const top = H - 0.6;
+    const p = await placeModel(`pendant_light_${pShape}`, [t.center[0], t.center[1], top - 0.2], [0.35, 0.35, 0.4], 0,
+      (mn) => (mn === 'body' ? pBody : mn === 'emissive' ? emis : null), group);
+    p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.6, 6), cord);
+    c.position.copy(P(t.center[0], t.center[1], H - 0.3));
+    group.add(c);
+    if (pl < 8) {
+      const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+      L.position.copy(P(t.center[0], t.center[1], top - 0.45));
+      group.add(L);
+      pl++;
+    }
+  }
+
+  // 식물: 방 모서리 중 비어 있는 곳
+  let nPlant = preset ? preset.decor.plant : 0;
+  for (const m of M) {
+    if (m.add?.plant) nPlant += m.add.plant;
+    if (m.remove?.plant === 'all_but_1') nPlant = Math.min(nPlant, 1);
+  }
+  const poly = spec.room.polygon;
+  let placed = 0;
+  for (const [x, y] of poly) {
+    if (placed >= nPlant) break;
+    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+    const v = Math.hypot(cx - x, cy - y);
+    const px = x + ((cx - x) / v) * 0.6, py = y + ((cy - y) / v) * 0.6;
+    if (!inside(poly, px, py) || py < 1.0) continue;  // 입구 벽 쪽은 비움
+    if (spec.objects.some((o) => Math.hypot(o.center[0] - px, o.center[1] - py) < 1.0)) continue;
+    await placeModel('plant', [px, py, 0.6], [0.5, 0.5, 1.2], 0, null, group);
+    placed++;
+  }
+  await Promise.all(jobs);
+
+  // 빛
+  scene.environmentIntensity = 0.45 * lightCfg.ambient;
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7f74, 0.6 * lightCfg.ambient);
+  group.add(hemi);
+  const streetWall = spec.walls.find((w) => w.neighbor === 'street') || spec.walls[0];
+  const f = wallFrame(spec, streetWall);
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  const ctr = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const sun = new THREE.DirectionalLight(styleKey === 'spec' && spec.lights.sky !== 'day' ? 0xffc890 : 0xfff3e0, 3.0 * lightCfg.sun);
+  sun.position.copy(P(ctr[0] + f.out[0] * 12 + 4, ctr[1] + f.out[1] * 12, 9));
+  sun.target.position.copy(P(ctr[0], ctr[1], 0));
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  const sc = sun.shadow.camera;
+  sc.left = sc.bottom = -span * 0.75; sc.right = sc.top = span * 0.75; sc.near = 1; sc.far = 60;
+  group.add(sun, sun.target);
+  // 천장 다운라이트: 2.5m 격자, 빛은 6개까지
+  const dl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: warm, emissiveIntensity: 2.5 });
+  const disc = new THREE.CircleGeometry(0.07, 16);
+  disc.rotateX(Math.PI / 2);
+  const spots = [];
+  for (let x = Math.min(...xs) + 1.25; x < Math.max(...xs); x += 2.5)
+    for (let y = Math.min(...ys) + 1.25; y < Math.max(...ys); y += 2.5) if (inside(poly, x, y)) spots.push([x, y]);
+  spots.forEach(([x, y], i) => {
+    const d = new THREE.Mesh(disc, dl);
+    d.position.copy(P(x, y, H - 0.005));
+    group.add(d);
+    if (i % Math.max(1, Math.ceil(spots.length / 6)) === 0) {
+      const L = new THREE.PointLight(warm, 10 * lightCfg.ambient, 9, 2);
+      L.position.copy(P(x, y, H - 0.3));
+      group.add(L);
+    }
+  });
+
+  return { group, ctr, span, n, finish, mats, lightCfg, tint, mods, extras };
+}
+
+// ---------- 카메라·뷰 ----------
+let walk = null;  // {x, y, yaw}
+function overview() {
+  const s = current.spec, H = s.room.h;
+  const { ctr, span } = world;
+  walk = null;
+  controls.minDistance = 1; controls.maxDistance = 60; controls.enableZoom = true;
+  camera.position.copy(P(ctr[0] + span * 0.35, ctr[1] - span * 0.75, H + span * 0.9));
+  controls.target.copy(P(ctr[0], ctr[1], 0.5));
+  controls.update();
+  drawPlan();
+}
+function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
+  walk = { x, y, yaw };
+  controls.minDistance = 0.01; controls.maxDistance = 0.3; controls.enableZoom = false;
+  camera.position.copy(P(x, y, EYE));
+  controls.target.copy(P(x + Math.cos(yaw) * 0.1, y + Math.sin(yaw) * 0.1, EYE - 0.01));
+  controls.update();
+  drawPlan();
+}
+function viewsOf(spec) {
+  const v = [{ name: '전체 (위에서)', go: overview }];
+  const ent = spec.openings.find((o) => o.is_entrance);
+  if (ent) {
+    const w = spec.walls.find((x) => x.id === ent.wall), f = wallFrame(spec, w);
+    const x = f.x1 + f.dx * ent.offset - f.out[0] * 1.0, y = f.y1 + f.dy * ent.offset - f.out[1] * 1.0;
+    v.push({ name: '입구에서', go: () => goTo(x, y, Math.atan2(-f.out[1], -f.out[0])) });
+  }
+  const cnt = spec.objects.find((o) => o.type === 'counter');
+  if (cnt) {
+    const r = THREE.MathUtils.degToRad(cnt.rot_z);
+    const fx = -Math.sin(r), fy = Math.cos(r);  // 카운터 정면 방향
+    const x = cnt.center[0] + fx * 2.2, y = cnt.center[1] + fy * 2.2;
+    if (inside(spec.room.polygon, x, y)) v.push({ name: '카운터 앞', go: () => goTo(x, y, Math.atan2(-fy, -fx)) });
+  }
+  const { ctr } = world;
+  if (inside(spec.room.polygon, ctr[0], ctr[1])) v.push({ name: '가운데에서 안쪽', go: () => goTo(ctr[0], ctr[1], Math.PI / 2) });
+  const ys = spec.room.polygon.map((p) => p[1]);
+  const far = Math.max(...ys) - 1.2;
+  const fx = spec.room.polygon.filter((p) => p[1] > far - 1).map((p) => p[0]);
+  const xf = fx.length ? (Math.min(...fx) + Math.max(...fx)) / 2 : ctr[0];
+  if (inside(spec.room.polygon, xf, far)) v.push({ name: '안쪽에서 입구 보기', go: () => goTo(xf, far, -Math.PI / 2) });
+  return v;
+}
+
+// ---------- 평면도 ----------
+const plan = $('plan');
+const pctx = plan.getContext('2d');
+let pt = null;  // spec → canvas
+function drawPlan() {
+  const s = current.spec;
+  if (!s) return;
+  const poly = s.room.polygon;
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const W = plan.width, Hc = plan.height, m = 48;
+  const k = Math.min((W - 2 * m) / (x1 - x0), (Hc - 2 * m) / (y1 - y0));
+  const ox = (W - k * (x1 - x0)) / 2, oy = (Hc - k * (y1 - y0)) / 2;
+  pt = { k, f: (x, y) => [ox + (x - x0) * k, Hc - oy - (y - y0) * k], inv: (cx, cy) => [(cx - ox) / k + x0, (Hc - oy - cy) / k + y0] };
+  const c = pctx;
+  c.clearRect(0, 0, W, Hc);
+  c.fillStyle = '#f4efe8';
+  c.beginPath(); poly.forEach(([x, y], i) => (i ? c.lineTo(...pt.f(x, y)) : c.moveTo(...pt.f(x, y)))); c.closePath(); c.fill();
+  // 벽
+  c.lineCap = 'butt';
+  for (const w of s.walls) {
+    const f = wallFrame(s, w);
+    c.strokeStyle = '#2a2622'; c.lineWidth = Math.max(3, w.thickness * k);
+    c.beginPath(); c.moveTo(...pt.f(...w.p1)); c.lineTo(...pt.f(...w.p2)); c.stroke();
+    for (const o of openingsOf(s, w.id)) {
+      const A1 = [f.x1 + f.dx * o.a, f.y1 + f.dy * o.a], B1 = [f.x1 + f.dx * o.b, f.y1 + f.dy * o.b];
+      c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(3, w.thickness * k) + 1;
+      c.beginPath(); c.moveTo(...pt.f(...A1)); c.lineTo(...pt.f(...B1)); c.stroke();
+      c.strokeStyle = o.type === 'door' ? (o.is_entrance ? '#9c7a54' : '#8a8178') : '#7fb2c4';
+      c.lineWidth = 2;
+      c.beginPath(); c.moveTo(...pt.f(...A1)); c.lineTo(...pt.f(...B1)); c.stroke();
+      if (o.type === 'door') {  // 문 열리는 호
+        const r = o.w * k, [hx, hy] = pt.f(...A1);
+        const ang = Math.atan2(-f.dy, f.dx), inn = Math.atan2(f.out[1], -f.out[0]);
+        c.lineWidth = 1; c.beginPath(); c.arc(hx, hy, r, Math.min(ang, inn), Math.max(ang, inn)); c.stroke();
+      }
+    }
+  }
+  // 기둥
+  c.fillStyle = '#8a8178';
+  for (const col of s.columns) {
+    const [cx, cy] = pt.f(...col.center);
+    c.fillRect(cx - (col.size[0] * k) / 2, cy - (col.size[1] * k) / 2, col.size[0] * k, col.size[1] * k);
+  }
+  // 가구
+  for (const o of s.objects) {
+    const [cx, cy] = pt.f(o.center[0], o.center[1]);
+    c.save(); c.translate(cx, cy); c.rotate(-THREE.MathUtils.degToRad(o.rot_z));
+    c.fillStyle = { counter: '#c9b79f', showcase: '#b9d2dc', sofa: '#d8c3b0', storage: '#cfc6bb' }[o.type] || (o.type === 'table' ? '#e3d6c6' : '#ffffff');
+    c.strokeStyle = '#6b6157'; c.lineWidth = 1;
+    const w = o.size[0] * k, d = o.size[1] * k;
+    if (o.model === 'table_round_1') { c.beginPath(); c.arc(0, 0, w / 2, 0, 7); c.fill(); c.stroke(); } else { c.fillRect(-w / 2, -d / 2, w, d); c.strokeRect(-w / 2, -d / 2, w, d); }
+    c.restore();
+  }
+  // 카운터 뒤 꾸밈 (가벽·장비)
+  for (const e of world?.extras || []) {
+    if (!e.pts) continue;
+    c.beginPath(); e.pts.forEach((q, i) => (i ? c.lineTo(...pt.f(...q)) : c.moveTo(...pt.f(...q)))); c.closePath();
+    c.fillStyle = e.color; c.fill();
+  }
+  // 치수
+  c.fillStyle = '#2a2622'; c.font = '22px Malgun Gothic, sans-serif'; c.textAlign = 'center';
+  const [ax, ay] = pt.f((x0 + x1) / 2, y0); c.fillText(`${(x1 - x0).toFixed(2)} m`, ax, ay + 42);
+  c.save(); const [bx, by] = pt.f(x1, (y0 + y1) / 2); c.translate(bx + 30, by); c.rotate(-Math.PI / 2); c.fillText(`${(y1 - y0).toFixed(2)} m`, 0, 0); c.restore();
+  c.fillStyle = '#8a8178'; c.font = '18px Malgun Gothic, sans-serif'; c.fillText('주 출입구 벽 (y=0)', ax, ay + 20);
+  // 카메라
+  const cp = camera.position;
+  const sx = cp.x, sy = -cp.z;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const [qx, qy] = pt.f(sx, sy);
+  if (qx > 0 && qx < W && qy > 0 && qy < Hc) {
+    const yaw = Math.atan2(-dir.z, dir.x);
+    c.fillStyle = 'rgba(156,122,84,.25)';
+    c.beginPath(); c.moveTo(qx, qy); c.arc(qx, qy, 40, -yaw - 0.55, -yaw + 0.55); c.closePath(); c.fill();
+    c.fillStyle = '#9c7a54'; c.beginPath(); c.arc(qx, qy, 6, 0, 7); c.fill();
+  }
+}
+plan.addEventListener('click', (e) => {
+  if (!pt) return;
+  const r = plan.getBoundingClientRect();
+  const [x, y] = pt.inv(((e.clientX - r.left) / r.width) * plan.width, ((e.clientY - r.top) / r.height) * plan.height);
+  if (!inside(current.spec.room.polygon, x, y)) return;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const yaw = walk ? Math.atan2(-dir.z, dir.x) : Math.atan2(world.ctr[1] - y, world.ctr[0] - x);
+  goTo(x, y, yaw);
+  [...$('views').children].forEach((li) => li.classList.remove('on'));
+});
+
+// ---------- 화면 ----------
+function renderInfo(spec, b) {
+  const room = spec.room;
+  const area = Math.abs(signedArea(room.polygon));
+  const rows = [
+    ['평면', spec.plan === 'L' ? 'ㄱ자' : '직사각형'],
+    ['크기', `${room.w} × ${room.d} m, 천장 ${room.h} m`],
+    ['면적', `${area.toFixed(1)} ㎡`],
+    ['바닥 · 벽 · 천장', `${b.finish.floor.material.replace('floor_', '')} · ${b.finish.wall.material.replace('wall_', '')} · ${b.finish.ceiling.material.replace('ceiling_', '')}`],
+    ['가구', `${spec.objects.length}개`],
+    ['조명', `${b.lightCfg.kelvin}K · 환경 ${b.lightCfg.ambient.toFixed(2)} · 펜던트 ${b.lightCfg.pendant.toFixed(2)}`],
+  ];
+  $('info').innerHTML = '<div class="label">현장 정보</div>' + rows.map(([a, v]) => `<div class="row"><span>${a}</span><span>${v}</span></div>`).join('');
+}
+
+async function load(id, styleKey, mods = current.mods || []) {
+  status('불러오는 중…');
+  const t0 = performance.now();
+  const spec = await getJSON(`${SPEC_DIR}/${id}.json`);
+  const keepView = current.spec && current.spec.store_id === id ? (walk ? { ...walk } : 'over') : null;
+  current = { spec, style: styleKey, mods };
+  const b = await build(spec, styleKey, styleKey === 'spec' ? [] : mods);
+  if (world) {
+    scene.remove(world.group);
+    world.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose?.(); });
+  }
+  world = b;
+  scene.add(b.group);
+  applyToggles();
+  renderInfo(spec, b);
+  const views = viewsOf(spec);
+  $('views').innerHTML = '';
+  views.forEach((v, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${v.name}`;
+    li.onclick = () => { [...$('views').children].forEach((x) => x.classList.remove('on')); li.classList.add('on'); v.go(); };
+    $('views').appendChild(li);
+  });
+  if (keepView && keepView !== 'over') goTo(keepView.x, keepView.y, keepView.yaw);
+  else if (keepView === 'over') drawPlan();
+  else { overview(); $('views').children[0].classList.add('on'); }
+  let tris = 0;
+  b.group.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  window.__ready = true;
+  document.title = 'READY';
+  status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
+}
+
+function applyToggles() {
+  gtao.enabled = $('ao').checked;
+  renderer.shadowMap.enabled = $('shadow').checked;
+  scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+}
+$('ao').onchange = applyToggles;
+$('shadow').onchange = applyToggles;
+
+// 시작
+SCENES.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; $('scene').appendChild(o); });
+STYLE_KEYS.forEach((k) => {
+  const b = document.createElement('button');
+  b.textContent = STYLE_NAME[k]; b.dataset.k = k;
+  b.onclick = () => { [...$('styles').children].forEach((x) => x.classList.toggle('on', x === b)); load($('scene').value, k); };
+  $('styles').appendChild(b);
+});
+MOD_KEYS.forEach((k) => {
+  const l = document.createElement('label');
+  l.className = 'chk';
+  l.innerHTML = `<input type="checkbox" value="${k}"> ${k}`;
+  l.querySelector('input').onchange = () => load($('scene').value, current.style, [...$('mods').querySelectorAll('input:checked')].map((x) => x.value));
+  $('mods').appendChild(l);
+});
+const params = new URLSearchParams(location.search);
+const startMods = (params.get('mods') || '').split(',').filter(Boolean);
+startMods.forEach((k) => { const i = $('mods').querySelector(`input[value="${k}"]`); if (i) i.checked = true; });
+if (params.get('ao') === '0') $('ao').checked = false;
+const startScene = params.get('scene') || SCENES[0].id;
+const startStyle = params.get('style') || 'white_minimal';
+$('scene').value = startScene;
+[...$('styles').children].forEach((x) => x.classList.toggle('on', x.dataset.k === startStyle));
+$('scene').onchange = () => load($('scene').value, current.style);
+resize();
+load(startScene, startStyle, startMods).then(() => {
+  const v = Number(params.get('view') || 0);
+  if (v > 1) $('views').children[v - 1]?.click();
+}).catch((e) => { console.error(e); status('오류: ' + e.message); });
+
+let frames = 0, last = performance.now();
+renderer.setAnimationLoop(() => {
+  controls.update();
+  composer.render();
+  frames++;
+  const now = performance.now();
+  if (now - last > 1000) {
+    $('hud').textContent = `${STYLE_NAME[current.style]} · ${frames} fps` + (walk ? ' · 눈높이 1.5m' : '');
+    frames = 0; last = now;
+    if (walk || true) drawPlan();
+  }
+});
+window.__viewer = { THREE, scene, camera, controls, goTo, overview, load };
