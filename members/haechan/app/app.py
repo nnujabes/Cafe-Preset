@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parents[2]
 STATIC_DIR = BASE_DIR / "static"
 EXAMPLE_SPACE_PATH = REPO_ROOT / "docs" / "schemas" / "space" / "examples" / "space_S03.json"
+ID_SPEC_PATH = REPO_ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json"
 
 # 남의 모듈은 import 만 (고치지 않음)
 for _sub in ("members/yappang/bld", "members/yappang/checkup"):
@@ -38,7 +39,7 @@ PAGES = {
     "/upload": "upload.html",
     "/details": "details.html",
     "/checkup": "checkup.html",
-    "/material": "material.html",  # 혁준 답 기다림 (API 8장 10번), 흐름에서는 뺌
+    "/material": "material.html",  # 재질·부착물 확인·수정 (분석 뒤)
 }
 
 # API 5.2 영상 분석 단계
@@ -56,14 +57,20 @@ USER_INPUT_VALUES: dict[str, tuple[str, ...] | None] = {
     "district": None,
 }
 
-# ID 명세 v1.10 §1.4 마감 재질, §1.9 부착물 (옛 값 floor_epoxy 는 floor_concrete 로 읽음)
-SURFACE_MATERIALS: dict[str, tuple[str, ...]] = {
-    "floor": ("floor_tile", "floor_decotile", "floor_wood", "floor_concrete"),
-    "wall": ("wall_paint", "wall_gypsum", "wall_brick", "wall_tile", "wall_glass", "wall_wood"),
-    "ceiling": ("ceiling_exposed", "ceiling_tex", "ceiling_gypsum", "ceiling_wood"),
-}
-LEGACY_MATERIALS = {"floor_epoxy": "floor_concrete"}
-FIXTURES = ("sprinkler", "detector", "extinguisher", "exit_sign", "aircon", "vent")
+# 재질·부착물 선택지는 ID 명세 json 그대로 (v1.10: 바닥 4종, 에폭시는 legacy_ids 로 콘크리트)
+ID_SPEC = json.loads(ID_SPEC_PATH.read_text(encoding="utf-8"))
+SURFACE_NAMES: dict[str, dict[str, str]] = ID_SPEC["surface_materials"]
+FIXTURE_NAMES: dict[str, str] = ID_SPEC["fixtures"]  # 부착물 6종 + speaker
+LEGACY_MATERIALS: dict[str, str] = ID_SPEC["legacy_ids"]
+OTHER_MATERIAL = "other"  # 목록 밖 재질 (공간 스키마 surfaces·walls[].material 에 허용)
+SURFACE_MATERIALS: dict[str, tuple[str, ...]] = {k: tuple(v) for k, v in SURFACE_NAMES.items()}
+FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
+
+# 사장님이 고쳤는지 표시: 공간 스키마 v1.9 (12.08 예정)에서 칸 이름이 정해지면 여기만 바꿈.
+# 그때까지는 공간 JSON 에 넣지 않고 앱 안(store["space_edits"])에만 적음.
+EDIT_SOURCE_KEY = "source"
+SOURCE_VL = "vl"
+SOURCE_USER = "user"
 
 KEY_NAMES = ("JUSO_API_KEY", "BLD_API_KEY")
 
@@ -105,9 +112,16 @@ class StoreInputRequest(BaseModel):
     user_input: dict[str, Any] | None = None
 
 
-class StoreMaterialsRequest(BaseModel):
-    surfaces: dict[str, str | None]
-    fixtures: list[str] = []
+class FixtureEdits(BaseModel):
+    remove: list[str] = []  # 없는데 잘못 찾은 것 (fixtures[].id)
+    add: list[str] = []  # 놓친 것 (부착물 종류)
+
+
+class SurfaceEditRequest(BaseModel):
+    floor: str | None = None
+    ceiling: str | None = None
+    walls: dict[str, str] = {}  # walls[].id → 재질
+    fixtures: FixtureEdits = FixtureEdits()
 
 
 @app.exception_handler(ApiError)
@@ -257,10 +271,10 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "address": None,
             "building": None,
             "user_input": {key: None for key in USER_INPUT_VALUES},
-            "materials": None,
             "video": None,
             "analyze_job_id": None,
             "space": None,
+            "space_edits": {},
         }
     return {"store_id": store_id}
 
@@ -295,28 +309,6 @@ def put_store_input(store_id: str, payload: StoreInputRequest) -> dict[str, Any]
     return {"address": address, "job_id": job_id, "user_input": merged}
 
 
-@app.put("/stores/{store_id}/materials")
-def put_store_materials(store_id: str, payload: StoreMaterialsRequest) -> dict[str, Any]:
-    if set(payload.surfaces) != set(SURFACE_MATERIALS):
-        raise ApiError(422, "bad_input", "바닥, 벽, 천장을 모두 보내 주세요")
-    surfaces: dict[str, str | None] = {}
-    for surface, value in payload.surfaces.items():
-        value = LEGACY_MATERIALS.get(value, value) if value else None
-        if value is not None and value not in SURFACE_MATERIALS[surface]:
-            raise ApiError(422, "bad_input", f"{surface} 재질 값이 목록에 없어요: {value}")
-        surfaces[surface] = value
-    fixtures: list[str] = []
-    for fixture in payload.fixtures:
-        if fixture not in FIXTURES:
-            raise ApiError(422, "bad_input", f"부착물 값이 목록에 없어요: {fixture}")
-        if fixture not in fixtures:
-            fixtures.append(fixture)
-    materials = {"surfaces": surfaces, "fixtures": fixtures}
-    with _lock:
-        _get_store(store_id)["materials"] = materials
-    return materials
-
-
 # ---------- 영상·분석 ----------
 
 @app.post("/stores/{store_id}/video")
@@ -343,6 +335,7 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["video"] = {"filename": filename, "size": size}
         store["state"] = "uploaded"
         store["space"] = None
+        store["space_edits"] = {}
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -369,6 +362,112 @@ def get_store_space(store_id: str) -> dict[str, Any]:
         if store["space"] is None:
             raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
         return store["space"]
+
+
+# ---------- 재질·부착물 확인·수정 (혁준 12.07: VL 결과를 보여 주고 틀린 것만 고침) ----------
+
+def _material_value(surface: str, value: str) -> str:
+    value = LEGACY_MATERIALS.get(value, value)
+    if value != OTHER_MATERIAL and value not in SURFACE_MATERIALS[surface]:
+        raise ApiError(422, "bad_input", f"{surface} 재질 값이 목록에 없어요: {value}")
+    return value
+
+
+def _surfaces_view(store: dict[str, Any]) -> dict[str, Any]:
+    space = store["space"]
+    edits = store["space_edits"]
+
+    def src(path: str) -> str:
+        return edits.get(path, SOURCE_VL)
+
+    surfaces = space.get("surfaces") or {}
+    return {
+        "floor": {"value": surfaces.get("floor"), "conf": surfaces.get("floor_conf"), EDIT_SOURCE_KEY: src("surfaces.floor")},
+        "ceiling": {"value": surfaces.get("ceiling"), "conf": surfaces.get("ceiling_conf"), EDIT_SOURCE_KEY: src("surfaces.ceiling")},
+        "walls": [
+            {"id": w["id"], "value": w.get("material"), "conf": w.get("conf"), "neighbor": w.get("neighbor"),
+             EDIT_SOURCE_KEY: src(f"walls.{w['id']}.material")}
+            for w in space.get("walls", [])
+        ],
+        "fixtures": [
+            {"id": f["id"], "type": f["type"], "conf": f.get("conf"), "views": f.get("views"), "visible": f.get("visible"),
+             EDIT_SOURCE_KEY: src(f"fixtures.{f['id']}")}
+            for f in space.get("fixtures", [])
+        ],
+        "removed_fixtures": sorted(k.split(".", 1)[1] for k, v in edits.items() if k.startswith("fixtures.") and v == "removed"),
+        "options": {
+            "floor": SURFACE_NAMES["floor"],
+            "wall": SURFACE_NAMES["wall"],
+            "ceiling": SURFACE_NAMES["ceiling"],
+            "fixtures": FIXTURE_NAMES,
+            "other": OTHER_MATERIAL,
+        },
+    }
+
+
+def _space_ready_store(store_id: str) -> dict[str, Any]:
+    store = _get_store(store_id)
+    if store["space"] is None:
+        raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+    return store
+
+
+@app.get("/stores/{store_id}/space/surfaces")
+def get_space_surfaces(store_id: str) -> dict[str, Any]:
+    with _lock:
+        return _surfaces_view(_space_ready_store(store_id))
+
+
+@app.put("/stores/{store_id}/space/surfaces")
+def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, Any]:
+    """틀린 것만 보냄. 고친 값은 공간 JSON 같은 칸을 덮어씀 (주소는 임시, API 8장 '정할 것')."""
+    with _lock:
+        store = _space_ready_store(store_id)
+        space = copy.deepcopy(store["space"])
+        edits = dict(store["space_edits"])
+
+        for surface in ("floor", "ceiling"):
+            value = getattr(payload, surface)
+            if value is not None:
+                value = _material_value(surface, value)
+                if space["surfaces"].get(surface) != value:
+                    space["surfaces"][surface] = value
+                    edits[f"surfaces.{surface}"] = SOURCE_USER
+
+        walls = {w["id"]: w for w in space.get("walls", [])}
+        for wall_id, value in payload.walls.items():
+            if wall_id not in walls:
+                raise ApiError(422, "bad_input", f"없는 벽이에요: {wall_id}")
+            value = _material_value("wall", value)
+            if walls[wall_id].get("material") != value:
+                walls[wall_id]["material"] = value
+                edits[f"walls.{wall_id}.material"] = SOURCE_USER
+
+        fixtures = space.get("fixtures", [])
+        ids = {f["id"] for f in fixtures}
+        for fixture_id in payload.fixtures.remove:
+            if fixture_id not in ids:
+                raise ApiError(422, "bad_input", f"없는 부착물이에요: {fixture_id}")
+        for fixture_type in payload.fixtures.add:
+            if fixture_type not in FIXTURE_NAMES:
+                raise ApiError(422, "bad_input", f"부착물 값이 목록에 없어요: {fixture_type}")
+        fixtures = [f for f in fixtures if f["id"] not in payload.fixtures.remove]
+        for fixture_id in payload.fixtures.remove:
+            edits[f"fixtures.{fixture_id}"] = "removed"
+        for fixture_type in payload.fixtures.add:
+            n = 0
+            while f"{fixture_type}_{n}" in ids:
+                n += 1
+            new_id = f"{fixture_type}_{n}"
+            ids.add(new_id)
+            # 위치는 모름 (pos·views·visible·conf 를 어떻게 둘지는 공간 스키마 v1.9 에서 정함)
+            fixtures.append({"id": new_id, "type": fixture_type, "pos": None, "views": None, "visible": None, "conf": None})
+            edits[f"fixtures.{new_id}"] = SOURCE_USER
+        space["fixtures"] = fixtures
+
+        store["space"] = space
+        store["space_edits"] = edits
+        return _surfaces_view(store)
 
 
 # ---------- 점검 ----------

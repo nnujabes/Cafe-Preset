@@ -60,7 +60,7 @@ class PagesTest(AppTestBase):
             "/upload": "매장 영상 올리기",
             "/details": "매장 정보 입력",
             "/checkup": "허가 판단이 아닌 사전 점검이에요",
-            "/material": "매장 마감 재질 선택",
+            "/material": "재질·부착물 확인",
         }
         for path, text in expect.items():
             res = self.client.get(path)
@@ -230,28 +230,63 @@ class CheckupTest(AppTestBase):
         self.assertEqual(res.json()["error"]["code"], "not_ready")
 
 
-class MaterialTest(AppTestBase):
-    def test_save_materials(self) -> None:
-        store_id = self._create_store()
-        res = self.client.put(
-            f"/stores/{store_id}/materials",
-            json={"surfaces": {"floor": "floor_epoxy", "wall": "wall_brick", "ceiling": None}, "fixtures": ["aircon", "vent", "aircon"]},
-        )
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(
-            res.json(),
-            {"surfaces": {"floor": "floor_concrete", "wall": "wall_brick", "ceiling": None}, "fixtures": ["aircon", "vent"]},
-        )
+class SurfaceEditTest(AppTestBase):
+    def test_view_shows_vl_result_and_json_options(self) -> None:
+        store_id = self._analyzed_store()
+        view = self.client.get(f"/stores/{store_id}/space/surfaces").json()
+        self.assertEqual(view["floor"], {"value": "floor_decotile", "conf": 0.77, "source": "vl"})
+        self.assertEqual([w["id"] for w in view["walls"]], ["wall_0", "wall_1", "wall_2", "wall_3"])
+        self.assertEqual(list(view["options"]["floor"]), ["floor_tile", "floor_decotile", "floor_wood", "floor_concrete"])
+        self.assertNotIn("floor_epoxy", view["options"]["floor"])
+        self.assertIn("speaker", view["options"]["fixtures"])
 
-    def test_save_materials_rejects_bad_values(self) -> None:
-        store_id = self._create_store()
+    def test_edit_only_wrong_values(self) -> None:
+        store_id = self._analyzed_store()
+        res = self.client.put(
+            f"/stores/{store_id}/space/surfaces",
+            json={
+                "floor": "floor_epoxy",
+                "ceiling": "ceiling_exposed",  # 같은 값 → 고친 것 아님
+                "walls": {"wall_2": "wall_wood"},
+                "fixtures": {"remove": ["detector_0"], "add": ["extinguisher", "sprinkler"]},
+            },
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        view = res.json()
+        self.assertEqual(view["floor"], {"value": "floor_concrete", "conf": 0.77, "source": "user"})
+        self.assertEqual(view["ceiling"]["source"], "vl")
+        walls = {w["id"]: w for w in view["walls"]}
+        self.assertEqual((walls["wall_2"]["value"], walls["wall_2"]["source"]), ("wall_wood", "user"))
+        self.assertEqual(walls["wall_0"]["source"], "vl")
+        fixtures = {f["id"]: f for f in view["fixtures"]}
+        self.assertNotIn("detector_0", fixtures)
+        self.assertEqual(fixtures["sprinkler_1"]["source"], "user")
+        self.assertEqual(fixtures["extinguisher_0"]["type"], "extinguisher")
+        self.assertEqual(view["removed_fixtures"], ["detector_0"])
+
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual(space["surfaces"]["floor"], "floor_concrete")
+        self.assertEqual(space["walls"][2]["material"], "wall_wood")
+        self.assertNotIn("source", space["surfaces"])  # v1.9 전에는 공간 JSON 에 표시 칸을 넣지 않음
+
+    def test_edit_rejects_bad_values(self) -> None:
+        store_id = self._analyzed_store()
         for body in (
-            {"surfaces": {"floor": "wall_paint", "wall": None, "ceiling": None}},
-            {"surfaces": {"floor": None, "wall": None}},
-            {"surfaces": {"floor": None, "wall": None, "ceiling": None}, "fixtures": ["speaker"]},
+            {"floor": "wall_paint"},
+            {"walls": {"wall_9": "wall_paint"}},
+            {"walls": {"wall_0": "floor_wood"}},
+            {"fixtures": {"remove": ["nope_0"]}},
+            {"fixtures": {"add": ["chair"]}},
         ):
-            res = self.client.put(f"/stores/{store_id}/materials", json=body)
+            res = self.client.put(f"/stores/{store_id}/space/surfaces", json=body)
             self.assertEqual(res.status_code, 422, body)
+        res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "other"})
+        self.assertEqual(res.json()["floor"]["value"], "other")
+
+    def test_edit_needs_analysis(self) -> None:
+        store_id = self._create_store()
+        self.assertEqual(self.client.get(f"/stores/{store_id}/space/surfaces").status_code, 409)
+        self.assertEqual(self.client.put(f"/stores/{store_id}/space/surfaces", json={}).status_code, 409)
 
 
 if __name__ == "__main__":

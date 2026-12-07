@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>마감 재질 선택</title>
+  <title>재질·부착물 확인</title>
   <style>
     * {
       box-sizing: border-box;
@@ -20,19 +20,20 @@
       overflow-wrap: anywhere;
     }
     .page {
-      max-width: 880px;
+      max-width: 720px;
       margin: 0 auto;
     }
-    .steps {
+    .steps-nav {
       display: flex;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 4px 16px;
       margin: 0 0 16px;
       padding: 0;
       list-style: none;
       font-size: 14px;
       color: #78716c;
     }
-    .steps li[aria-current="step"] {
+    .steps-nav li[aria-current="step"] {
       color: #1e3a5f;
       font-weight: 600;
     }
@@ -45,7 +46,6 @@
       font-size: 20px;
       font-weight: 700;
       letter-spacing: -0.015em;
-      text-wrap: balance;
     }
     .lead {
       margin: 0 0 24px;
@@ -54,52 +54,113 @@
     }
     .panel {
       margin: 0 0 16px;
-      padding: 24px;
+      padding: 8px 24px;
       background: #fcfbf8;
       border: 1px solid rgba(28, 25, 23, 0.1);
       border-radius: 16px;
     }
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 16px;
+    .panel[hidden] {
+      display: none;
     }
     h2 {
-      margin: 0;
+      margin: 16px 0 4px;
       font-size: 16px;
       font-weight: 700;
     }
-    .panel-picked {
-      font-size: 14px;
-      color: #57534e;
-    }
-    .panel-picked.is-set {
-      color: #1e3a5f;
-      font-weight: 600;
-    }
-    fieldset {
+    .rows {
       margin: 0;
       padding: 0;
-      border: none;
-      min-width: 0;
+      list-style: none;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    .grid {
+    .row {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      grid-template-columns: 48px 1fr auto;
+      align-items: center;
       gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .row:last-child {
+      border-bottom: none;
+    }
+    .swatch {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      border: 1px solid rgba(28, 25, 23, 0.08);
+      background: #efece4;
+    }
+    .row-title {
+      font-size: 13px;
+      color: #78716c;
+    }
+    .row-value {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .row-meta {
+      font-size: 13px;
+      color: #57534e;
+      font-variant-numeric: tabular-nums;
+    }
+    .row-meta.is-low {
+      color: #92400e;
+      font-weight: 600;
+    }
+    .tag {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: #eef2f7;
+      color: #1e3a5f;
+      font-size: 12px;
+      font-weight: 600;
+      vertical-align: 2px;
+    }
+    select {
+      width: 176px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #1c1917;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
+      border-radius: 8px;
+    }
+    select:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .fx-row {
+      grid-template-columns: 1fr auto;
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: #1e3a5f;
+    }
+    .fx-row.is-removed .row-value {
+      color: #78716c;
+      text-decoration: line-through;
+    }
+    .add-title {
+      margin: 16px 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
     }
     .option {
       position: relative;
@@ -110,52 +171,77 @@
       width: 1px;
       height: 1px;
     }
-    .card {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      padding: 8px;
+    .chip {
+      display: inline-block;
+      padding: 8px 12px;
+      font-size: 14px;
       background: #ffffff;
       border: 1px solid rgba(28, 25, 23, 0.16);
-      border-radius: 12px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
     }
-    .card:hover {
+    .chip:hover {
       border-color: rgba(28, 25, 23, 0.4);
     }
-    .option input:focus-visible + .card {
+    .option input:focus-visible + .chip {
       outline: 2px solid #1e3a5f;
       outline-offset: 2px;
     }
-    .option input:checked + .card {
+    .option input:checked + .chip {
       border-color: #1e3a5f;
-      box-shadow: inset 0 0 0 1px #1e3a5f;
-    }
-    .swatch {
-      height: 72px;
-      border-radius: 8px;
-      border: 1px solid rgba(28, 25, 23, 0.08);
-      margin-bottom: 8px;
-    }
-    .card-name {
-      font-size: 15px;
+      background: #eef2f7;
+      color: #1e3a5f;
       font-weight: 600;
     }
-    .card-desc {
-      font-size: 13px;
-      color: #57534e;
-      line-height: 1.5;
+    .message {
+      margin: 0;
+      padding: 16px 0;
+      font-size: 15px;
     }
-    .card-unknown .swatch {
+    .message.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .actions {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      background: #f6f4ef;
-      border-style: dashed;
-      border-color: rgba(28, 25, 23, 0.24);
-      font-size: 13px;
-      color: #78716c;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .status {
+      margin: 0;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .status.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    button {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 150ms ease-out;
+    }
+    button:hover:not(:disabled) {
+      background: #162c48;
+    }
+    button:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      background: #a8a29e;
+      cursor: not-allowed;
     }
 
     /* 견본 질감 (CSS) */
@@ -220,97 +306,29 @@
       background-size: 6px 6px, 36px 36px, 36px 36px;
     }
 
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .chip {
-      display: inline-block;
-      padding: 8px 12px;
-      font-size: 14px;
-      background: #ffffff;
-      border: 1px solid rgba(28, 25, 23, 0.16);
-      border-radius: 8px;
-      cursor: pointer;
-      transition: border-color 150ms ease-out, background-color 150ms ease-out;
-    }
-    .chip:hover {
-      border-color: rgba(28, 25, 23, 0.4);
-    }
-    .option input:focus-visible + .chip {
-      outline: 2px solid #1e3a5f;
-      outline-offset: 2px;
-    }
-    .option input:checked + .chip {
-      border-color: #1e3a5f;
-      background: #eef2f7;
-      color: #1e3a5f;
-      font-weight: 600;
-    }
-    .help {
-      margin: 12px 0 0;
-      font-size: 13px;
-      color: #78716c;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-top: 24px;
-    }
-    .status {
-      margin: 0;
-      font-size: 14px;
-      color: #57534e;
-    }
-    .status.is-error {
-      color: #991b1b;
-      font-weight: 600;
-    }
-    .status.is-done {
-      color: #1e3a5f;
-      font-weight: 600;
-    }
-    button {
-      padding: 12px 16px;
-      font-family: inherit;
-      font-size: 15px;
-      font-weight: 600;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: #1e3a5f;
-      color: #ffffff;
-      cursor: pointer;
-      transition: background-color 150ms ease-out;
-    }
-    button:hover:not(:disabled) {
-      background: #162c48;
-    }
-    button:focus-visible {
-      outline: 2px solid #1e3a5f;
-      outline-offset: 2px;
-    }
-    button:disabled {
-      background: #a8a29e;
-      cursor: not-allowed;
-    }
     @media (max-width: 420px) {
       .panel {
-        padding: 16px;
+        padding: 4px 16px;
       }
-      .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      .row {
+        grid-template-columns: 40px 1fr;
+      }
+      .row.fx-row {
+        grid-template-columns: 1fr auto;
+      }
+      .row select {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+      .swatch {
+        width: 40px;
+        height: 40px;
       }
       button {
         width: 100%;
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .card,
       .chip,
       button {
         transition: none;
@@ -320,217 +338,254 @@
 </head>
 <body>
   <main class="page">
-    <ol class="steps">
+    <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
-      <li aria-current="step"><span class="step-num">2</span>재질·부착물</li>
-      <li><span class="step-num">3</span>영상</li>
+      <li><span class="step-num">2</span>영상</li>
+      <li><span class="step-num">3</span>매장 정보</li>
+      <li aria-current="step"><span class="step-num">4</span>재질 확인</li>
+      <li><span class="step-num">5</span>점검</li>
     </ol>
-    <h1>매장 마감 재질 선택</h1>
-    <p class="lead">바닥, 벽, 천장에서 가장 넓은 재질을 하나씩 골라 주세요. 모르면 "잘 모르겠어요"를 고르세요. 영상에서 찾아볼게요.</p>
+    <h1>재질·부착물 확인</h1>
+    <p class="lead">영상에서 찾은 결과예요. 틀린 것만 고쳐 주세요.</p>
 
-    <form id="material-form">
-      <section class="panel" data-surface="floor">
-        <div class="panel-head">
-          <h2 id="floor-title">바닥</h2>
-          <span class="panel-picked" data-picked-for="floor">아직 안 골랐어요</span>
-        </div>
-        <fieldset class="grid" aria-labelledby="floor-title" data-group="floor"></fieldset>
-      </section>
+    <p class="message" id="message">불러오고 있어요</p>
 
-      <section class="panel" data-surface="wall">
-        <div class="panel-head">
-          <h2 id="wall-title">벽</h2>
-          <span class="panel-picked" data-picked-for="wall">아직 안 골랐어요</span>
-        </div>
-        <fieldset class="grid" aria-labelledby="wall-title" data-group="wall"></fieldset>
-      </section>
-
-      <section class="panel" data-surface="ceiling">
-        <div class="panel-head">
-          <h2 id="ceiling-title">천장</h2>
-          <span class="panel-picked" data-picked-for="ceiling">아직 안 골랐어요</span>
-        </div>
-        <fieldset class="grid" aria-labelledby="ceiling-title" data-group="ceiling"></fieldset>
-      </section>
-
+    <form id="edit-form" hidden>
       <section class="panel">
-        <div class="panel-head">
-          <h2 id="fixture-title">매장에 있는 부착물</h2>
-          <span class="panel-picked" id="fixture-count">0개 선택</span>
-        </div>
-        <fieldset class="chips" aria-labelledby="fixture-title" id="fixture-group"></fieldset>
-        <p class="help">있는 것만 골라 주세요. 위치는 영상에서 찾아요.</p>
+        <h2>바닥·천장</h2>
+        <ul class="rows" id="surface-rows"></ul>
+      </section>
+      <section class="panel">
+        <h2>벽</h2>
+        <ul class="rows" id="wall-rows"></ul>
+      </section>
+      <section class="panel">
+        <h2>부착물</h2>
+        <ul class="rows" id="fixture-rows"></ul>
+        <p class="add-title" id="add-title">놓친 것이 있으면 골라 주세요</p>
+        <div class="chips" id="add-chips" role="group" aria-labelledby="add-title"></div>
       </section>
 
       <div class="actions">
-        <p id="status-text" class="status" role="status">세 곳을 모두 고르면 다음으로 넘어가요.</p>
-        <button id="submit-btn" type="submit" disabled>다음: 영상 올리기</button>
+        <p class="status" id="status-text" role="status">고친 것 없음</p>
+        <button type="submit" id="submit-btn">확인 끝, 점검 보기</button>
       </div>
     </form>
   </main>
 
   <script>
-    // ID 명세 v1.10 §1.4 마감 재질, §1.9 부착물
-    const MATERIALS = {
-      floor: [
-        { id: "floor_tile", name: "타일", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-tile" },
-        { id: "floor_decotile", name: "데코타일", desc: "얇은 바닥재, 발소리가 조금 줄어요", sw: "sw-decotile" },
-        { id: "floor_wood", name: "나무", desc: "발소리가 부드럽게 들려요", sw: "sw-wood" },
-        { id: "floor_concrete", name: "콘크리트", desc: "에폭시 포함, 소리를 잘 튕겨요", sw: "sw-concrete" },
-      ],
-      wall: [
-        { id: "wall_paint", name: "페인트", desc: "매끈해서 소리를 잘 튕겨요", sw: "sw-paint" },
-        { id: "wall_gypsum", name: "석고", desc: "낮은 소리를 조금 흡수해요", sw: "sw-gypsum" },
-        { id: "wall_brick", name: "벽돌", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-brick" },
-        { id: "wall_tile", name: "타일", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-tile" },
-        { id: "wall_glass", name: "유리", desc: "통유리 벽, 소리를 잘 튕겨요", sw: "sw-glass" },
-        { id: "wall_wood", name: "목재", desc: "울림이 조금 부드러워져요", sw: "sw-wood" },
-      ],
-      ceiling: [
-        { id: "ceiling_exposed", name: "노출", desc: "배관이 보이는 천장, 울림이 길어요", sw: "sw-exposed" },
-        { id: "ceiling_tex", name: "텍스", desc: "구멍 난 천장판, 소리를 잘 흡수해요", sw: "sw-tex" },
-        { id: "ceiling_gypsum", name: "석고", desc: "평평한 천장, 소리를 잘 튕겨요", sw: "sw-gypsum" },
-        { id: "ceiling_wood", name: "목재", desc: "울림이 조금 부드러워져요", sw: "sw-wood" },
-      ],
-    };
-    const FIXTURES = [
-      { id: "sprinkler", name: "스프링클러" },
-      { id: "detector", name: "감지기" },
-      { id: "extinguisher", name: "소화기" },
-      { id: "exit_sign", name: "비상구 표지" },
-      { id: "aircon", name: "에어컨" },
-      { id: "vent", name: "환기구" },
-    ];
-    const UNKNOWN = "unknown";
-    const SURFACES = ["floor", "wall", "ceiling"];
-
-    const formEl = document.getElementById("material-form");
-    const submitBtnEl = document.getElementById("submit-btn");
-    const statusTextEl = document.getElementById("status-text");
-    const fixtureGroupEl = document.getElementById("fixture-group");
-    const fixtureCountEl = document.getElementById("fixture-count");
     const storeId = new URLSearchParams(location.search).get("store");
+    const SWATCH = {
+      floor_tile: "sw-tile", floor_decotile: "sw-decotile", floor_wood: "sw-wood", floor_concrete: "sw-concrete",
+      wall_paint: "sw-paint", wall_gypsum: "sw-gypsum", wall_brick: "sw-brick", wall_tile: "sw-tile", wall_glass: "sw-glass", wall_wood: "sw-wood",
+      ceiling_exposed: "sw-exposed", ceiling_tex: "sw-tex", ceiling_gypsum: "sw-gypsum", ceiling_wood: "sw-wood",
+    };
+    const NEIGHBOR = { street: "길 쪽", unit: "옆 매장 쪽", corridor: "복도 쪽" };
+    const LOW_CONF = 0.5; // 이보다 낮으면 "확인해 주세요" (API 문서 확인 질문 기준과 같음)
+    const OTHER_LABEL = "목록에 없음";
+
+    const messageEl = document.getElementById("message");
+    const formEl = document.getElementById("edit-form");
+    const surfaceRowsEl = document.getElementById("surface-rows");
+    const wallRowsEl = document.getElementById("wall-rows");
+    const fixtureRowsEl = document.getElementById("fixture-rows");
+    const addChipsEl = document.getElementById("add-chips");
+    const statusTextEl = document.getElementById("status-text");
+    const submitBtnEl = document.getElementById("submit-btn");
+
+    let view = null;
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
-      if (text !== undefined) node.textContent = text;
+      if (text !== undefined && text !== null) node.textContent = text;
       return node;
     }
 
-    function buildCard(surface, item) {
-      const wrap = el("div", "option");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = surface;
-      input.id = `${surface}-${item.id}`;
-      input.value = item.id;
-
-      const label = el("label", item.id === UNKNOWN ? "card card-unknown" : "card");
-      label.htmlFor = input.id;
-      const swatch = el("span", `swatch ${item.sw || ""}`, item.id === UNKNOWN ? "영상에서 찾기" : undefined);
-      swatch.setAttribute("aria-hidden", "true");
-      label.append(swatch, el("span", "card-name", item.name), el("span", "card-desc", item.desc));
-      wrap.append(input, label);
-      return wrap;
+    function nameOf(options, value) {
+      if (value === null || value === undefined) return "못 찾음";
+      if (value === view.options.other) return OTHER_LABEL;
+      return options[value] || value;
     }
 
-    for (const surface of SURFACES) {
-      const group = document.querySelector(`[data-group="${surface}"]`);
-      for (const item of MATERIALS[surface]) {
-        group.appendChild(buildCard(surface, item));
+    function pct(conf) {
+      return conf === null || conf === undefined ? null : Math.round(conf * 100);
+    }
+
+    // 한 줄 = 견본 · 이름(고쳤으면 표시) · 바꾸기 목록
+    function materialRow({ key, title, value, conf, source, options }) {
+      const li = el("li", "row");
+      const sw = el("span", `swatch ${SWATCH[value] || ""}`);
+      sw.setAttribute("aria-hidden", "true");
+      const body = el("div");
+      body.append(el("div", "row-title", title));
+      const valueEl = el("div", "row-value", nameOf(options, value));
+      if (source === "user") valueEl.append(el("span", "tag", "고침"));
+      body.append(valueEl);
+      const p = pct(conf);
+      if (source !== "user" && p !== null) {
+        const meta = el("div", conf < LOW_CONF ? "row-meta is-low" : "row-meta",
+          conf < LOW_CONF ? `사진 ${p}%에서 이 재질 · 확인해 주세요` : `사진 ${p}%에서 이 재질`);
+        body.append(meta);
       }
-      group.appendChild(buildCard(surface, { id: UNKNOWN, name: "잘 모르겠어요", desc: "영상을 보고 정할게요" }));
-    }
-
-    for (const fx of FIXTURES) {
-      const wrap = el("span", "option");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.name = "fixtures";
-      input.id = `fx-${fx.id}`;
-      input.value = fx.id;
-      const label = el("label", "chip", fx.name);
-      label.htmlFor = input.id;
-      wrap.append(input, label);
-      fixtureGroupEl.appendChild(wrap);
-    }
-
-    function nameOf(surface, id) {
-      if (id === UNKNOWN) return "잘 모르겠어요";
-      const found = MATERIALS[surface].find((m) => m.id === id);
-      return found ? found.name : id;
-    }
-
-    function readForm() {
-      const data = new FormData(formEl);
-      const surfaces = {};
-      for (const s of SURFACES) {
-        surfaces[s] = data.get(s);
+      const select = document.createElement("select");
+      select.name = key;
+      select.setAttribute("aria-label", `${title} 재질 바꾸기`);
+      select.append(new Option("맞아요", ""));
+      for (const [id, name] of Object.entries(options)) {
+        if (id !== value) select.append(new Option(`${name}(으)로 바꾸기`, id));
       }
-      return { surfaces, fixtures: data.getAll("fixtures") };
+      if (value !== view.options.other) select.append(new Option(`${OTHER_LABEL}`, view.options.other));
+      select.addEventListener("change", () => {
+        sw.className = `swatch ${SWATCH[select.value || value] || ""}`;
+        refreshStatus();
+      });
+      li.append(sw, body, select);
+      return li;
     }
 
-    function setStatus(text, kind) {
-      statusTextEl.textContent = text;
-      statusTextEl.className = kind ? `status is-${kind}` : "status";
+    function fixtureRow(fx) {
+      const li = el("li", "row fx-row");
+      const body = el("div");
+      const valueEl = el("div", "row-value", view.options.fixtures[fx.type] || fx.type);
+      if (fx.source === "user") valueEl.append(el("span", "tag", "더함"));
+      body.append(valueEl);
+      if (fx.source !== "user" && fx.visible) {
+        const low = fx.conf !== null && fx.conf < LOW_CONF;
+        body.append(el("div", low ? "row-meta is-low" : "row-meta",
+          `보인 사진 ${fx.visible}장 중 ${fx.views}장에서 찾음${low ? " · 확인해 주세요" : ""}`));
+      }
+      const label = el("label", "toggle");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = true;
+      box.name = "keep";
+      box.value = fx.id;
+      box.addEventListener("change", () => {
+        li.classList.toggle("is-removed", !box.checked);
+        refreshStatus();
+      });
+      label.append(box, "있어요");
+      li.append(body, label);
+      return li;
     }
 
-    function refresh() {
-      const { surfaces, fixtures } = readForm();
-      let missing = 0;
-      for (const s of SURFACES) {
-        const picked = document.querySelector(`[data-picked-for="${s}"]`);
-        if (surfaces[s]) {
-          picked.textContent = nameOf(s, surfaces[s]);
-          picked.classList.add("is-set");
-        } else {
-          picked.textContent = "아직 안 골랐어요";
-          picked.classList.remove("is-set");
-          missing += 1;
+    function render() {
+      surfaceRowsEl.replaceChildren(
+        materialRow({ key: "floor", title: "바닥", value: view.floor.value, conf: view.floor.conf, source: view.floor.source, options: view.options.floor }),
+        materialRow({ key: "ceiling", title: "천장", value: view.ceiling.value, conf: view.ceiling.conf, source: view.ceiling.source, options: view.options.ceiling })
+      );
+      wallRowsEl.replaceChildren(
+        ...view.walls.map((w, i) =>
+          materialRow({
+            key: `wall:${w.id}`,
+            title: [`벽 ${i + 1}`, NEIGHBOR[w.neighbor]].filter(Boolean).join(" · "),
+            value: w.value, conf: w.conf, source: w.source, options: view.options.wall,
+          })
+        )
+      );
+      fixtureRowsEl.replaceChildren(...view.fixtures.map(fixtureRow));
+      if (view.fixtures.length === 0) fixtureRowsEl.append(el("li", "row fx-row", "찾은 부착물이 없어요."));
+      addChipsEl.replaceChildren(
+        ...Object.entries(view.options.fixtures).map(([id, name]) => {
+          const wrap = el("span", "option");
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.name = "add";
+          input.id = `add-${id}`;
+          input.value = id;
+          const label = el("label", "chip", name);
+          label.htmlFor = input.id;
+          input.addEventListener("change", refreshStatus);
+          wrap.append(input, label);
+          return wrap;
+        })
+      );
+      refreshStatus();
+    }
+
+    function collectEdits() {
+      const body = { walls: {}, fixtures: { remove: [], add: [] } };
+      let count = 0;
+      for (const select of formEl.querySelectorAll("select")) {
+        if (!select.value) continue;
+        count += 1;
+        if (select.name.startsWith("wall:")) body.walls[select.name.slice(5)] = select.value;
+        else body[select.name] = select.value;
+      }
+      for (const box of formEl.querySelectorAll('input[name="keep"]')) {
+        if (!box.checked) {
+          body.fixtures.remove.push(box.value);
+          count += 1;
         }
       }
-      fixtureCountEl.textContent = `${fixtures.length}개 선택`;
-      submitBtnEl.disabled = missing > 0;
-      setStatus(missing > 0 ? `${missing}곳 남았어요.` : "모두 골랐어요.");
+      for (const box of formEl.querySelectorAll('input[name="add"]:checked')) {
+        body.fixtures.add.push(box.value);
+        count += 1;
+      }
+      return { body, count };
     }
 
-    formEl.addEventListener("change", refresh);
+    function setStatus(text, isError) {
+      statusTextEl.textContent = text;
+      statusTextEl.className = isError ? "status is-error" : "status";
+    }
+
+    function refreshStatus() {
+      const { count } = collectEdits();
+      setStatus(count === 0 ? "고친 것 없음" : `고친 것 ${count}개`);
+      submitBtnEl.textContent = count === 0 ? "확인 끝, 점검 보기" : "고친 것 저장하고 점검 보기";
+    }
 
     formEl.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const { surfaces, fixtures } = readForm();
-      const body = { fixtures, surfaces: {} };
-      for (const s of SURFACES) {
-        body.surfaces[s] = surfaces[s] === UNKNOWN ? null : surfaces[s];
-      }
-
-      if (!storeId) {
-        setStatus("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", "error");
+      const { body, count } = collectEdits();
+      const next = `/checkup?store=${encodeURIComponent(storeId)}`;
+      if (count === 0) {
+        location.href = next;
         return;
       }
-
       submitBtnEl.disabled = true;
-      setStatus("저장하고 있어요");
       try {
-        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/materials`, {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/space/surfaces`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
-        if (!res.ok) {
-          const err = await res.json().catch(() => null);
-          throw new Error((err && err.error && err.error.detail) || "저장에 실패했어요");
-        }
-        setStatus("저장했어요. 영상 올리기로 넘어가요.", "done");
-        location.href = `/upload?store=${encodeURIComponent(storeId)}`;
-      } catch (err) {
-        setStatus(`${err.message}. 다시 해 볼까요?`, "error");
+        if (!res.ok) throw new Error();
+        location.href = next;
+      } catch (_err) {
+        setStatus("저장하지 못했어요. 다시 해 볼까요?", true);
         submitBtnEl.disabled = false;
       }
     });
 
-    refresh();
+    async function load() {
+      if (!storeId) {
+        messageEl.textContent = "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.";
+        messageEl.className = "message is-error";
+        return;
+      }
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/space/surfaces`);
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          const code = data && data.error && data.error.code;
+          messageEl.textContent = code === "not_ready" ? "영상 분석이 끝나면 확인할 수 있어요." : "결과를 불러오지 못했어요.";
+          messageEl.className = "message is-error";
+          return;
+        }
+        view = data;
+        messageEl.hidden = true;
+        formEl.hidden = false;
+        render();
+      } catch (_err) {
+        messageEl.textContent = "결과를 불러오지 못했어요.";
+        messageEl.className = "message is-error";
+      }
+    }
+
+    load();
   </script>
 </body>
 </html>

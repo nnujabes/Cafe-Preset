@@ -25,7 +25,8 @@
     }
     .steps-nav {
       display: flex;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 4px 16px;
       margin: 0 0 16px;
       padding: 0;
       list-style: none;
@@ -244,7 +245,8 @@
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
       <li aria-current="step"><span class="step-num">3</span>매장 정보</li>
-      <li><span class="step-num">4</span>점검</li>
+      <li><span class="step-num">4</span>재질 확인</li>
+      <li><span class="step-num">5</span>점검</li>
     </ol>
     <h1>매장 정보 입력</h1>
     <p class="lead">점검에 쓰는 질문이에요. 모르면 "모름"을 고르세요.</p>
@@ -260,7 +262,7 @@
         <p class="status" id="status-text"></p>
         <div class="buttons">
           <button type="submit" id="save-btn" class="secondary">저장</button>
-          <a class="link-btn" id="checkup-link" href="#" aria-disabled="true">점검 보기</a>
+          <a class="link-btn" id="checkup-link" href="#" aria-disabled="true">다음: 재질 확인</a>
         </div>
       </div>
     </form>
@@ -299,7 +301,7 @@
     if (storeId) {
       const q = `?store=${encodeURIComponent(storeId)}`;
       uploadLinkEl.href = `/upload${q}`;
-      checkupLinkEl.href = `/checkup${q}`;
+      checkupLinkEl.href = `/material${q}`;
     }
 
     function el(tag, className, text) {
@@ -381,7 +383,7 @@
       analysisReady = state === "space_ready";
       refreshCheckupLink();
       if (saved && !analysisReady && state === "analyzing") {
-        setStatus("저장했어요. 분석이 끝나면 점검을 볼 수 있어요.", "done");
+        setStatus("저장했어요. 분석이 끝나면 다음으로 넘어가요.", "done");
       } else if (saved && analysisReady) {
         setStatus("저장했어요.", "done");
       }

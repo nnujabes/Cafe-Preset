@@ -25,7 +25,8 @@
     }
     .steps-nav {
       display: flex;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 4px 16px;
       margin: 0 0 16px;
       padding: 0;
       list-style: none;
@@ -169,7 +170,8 @@
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
       <li><span class="step-num">3</span>매장 정보</li>
-      <li aria-current="step"><span class="step-num">4</span>점검</li>
+      <li><span class="step-num">4</span>재질 확인</li>
+      <li aria-current="step"><span class="step-num">5</span>점검</li>
     </ol>
     <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
     <h1>사전 점검 목록</h1>
@@ -185,7 +187,7 @@
       <ul class="items" id="screen-items"></ul>
     </section>
 
-    <a class="back" id="back-link" href="#">매장 정보 고치기</a>
+    <p><a class="back" id="back-link" href="#">매장 정보 고치기</a> · <a class="back" id="material-link" href="#">재질 다시 보기</a></p>
   </main>
 
   <script>
@@ -200,6 +202,7 @@
 
     if (storeId) {
       backLinkEl.href = `/details?store=${encodeURIComponent(storeId)}`;
+      document.getElementById("material-link").href = `/material?store=${encodeURIComponent(storeId)}`;
     }
 
     function el(tag, className, text) {
