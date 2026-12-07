@@ -17,7 +17,8 @@ brass는 ambientCG에 황동이 없어서 금색 금속(`Metal048A`)을 쓰고, 
 
 ## 가구 모델 (21개 중 18개 원본 받음, 맞추기 전)
 
-원본은 `D:\cafe-presetssets\modelsaw\<자리>\` (폴더마다 `source.json`, Sketchfab 것은 `license.txt`도). zip 원본은 `raw\_zips\`.
+원본은 `D:\cafe-preset\assets\models\raw\<자리>\` (폴더마다 `source.json`, Sketchfab 것은 `license.txt`도). zip 원본은 `raw\_zips\`.
+aw\<자리>\` (폴더마다 `source.json`, Sketchfab 것은 `license.txt`도). zip 원본은 `raw\_zips\`.
 라이선스는 넓게 봐요 (비상업 학교 프로젝트, 12.07 혁준). CC BY는 발표 마지막 장에 출처를 넣어요.
 
 | 자리 | 원본 | 출처 | 맞출 것 |

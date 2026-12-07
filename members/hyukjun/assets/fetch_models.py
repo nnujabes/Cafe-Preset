@@ -10,14 +10,14 @@ UA = {"User-Agent": "asset-fetch"}
 
 # 자리 -> Poly Haven ID
 PICK = {
-    "seat_single_A_ph": "painted_wooden_chair_01",  # 예비 (Sketchfab 것으로 바꿈),
+    "seat_single_A_ph": "painted_wooden_chair_01",  # 예비 (Sketchfab 것으로 바꿈)
     "armchair_A": "modern_arm_chair_01",
     "armchair_B": "ArmChair_01",
     "sofa_B": "sofa_02",
     "bar_stool_A": "metal_stool_01",
     "bar_stool_B": "bar_chair_round_01",
     "table_2_B": "round_wooden_table_01",
-    "table_A_ph": "wooden_table_02",  # 예비,
+    "table_A_ph": "wooden_table_02",  # 예비
     "table_4_B": "painted_wooden_table",
     "shelf_A": "steel_frame_shelves_01",
     "shelf_B": "vintage_cabinet_01",
