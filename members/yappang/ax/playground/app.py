@@ -55,6 +55,7 @@ class H(BaseHTTPRequestHandler):
             r = BLD.lookup(q.get("address", ""), q.get("dong") or None, q.get("ho") or None, fl, pick=int(q.get("pick") or 0))
             os.makedirs(os.path.dirname(BLD_LOG), exist_ok=True)
             with open(BLD_LOG, "a", encoding="utf-8") as f: f.write(json.dumps({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "q": q, "building": r["building"], "notes": r["notes"]}, ensure_ascii=False) + "\n")
+            r["listing"] = CK.listing_summary({"building": r["building"]}) if (r["building"] or {}).get("area_registered_m2") else None  # 12.07: 매물 문장은 점검 로직과 같은 함수 (공간이 없으니 벽면은 "일반 벽면")
             return self._send(200, r)
         if self.path == "/api/checkup":  # 12.07 점검 탭: S03 예시에 화면 입력값을 덮어써서 점검 로직 v1을 돌림 (A.X 호출 없음)
             sp = copy.deepcopy(CK_SPACE); sp["building"].update(q.get("building") or {}); sp["user_input"].update(q.get("user_input") or {})
