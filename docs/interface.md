@@ -13,7 +13,7 @@
 
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
-| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.7 (12.03) |
+| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.8 (12.05) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.7 (12.04)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.1 (12.01)` |
@@ -58,3 +58,4 @@
 | 12.03 | 5 | v0.3 | 형식 그대로, 참조 문장만: ID 명세 v1.7, 음향 v4.1 (이슈 #29) | 병수 |
 | 12.04 | 2 | v1.7 | 입력 = 영상 + 주소, 건축물대장 조회(병수), `area` = 전용면적 × `scale_k`, 선택 필드 `building.address`·`meta.scale_k`, `column` 인식 → `columns[]`, 경고 `area_unknown` | 혁준 |
 | 12.04 | 2 | v1.7 | 문장만: 이동 거리 0.3·1.0m (ID 명세 v1.7, 이슈 #29) | 혁준 |
+| 12.05 | 1 | v1.8 | 앱·공간 문구: 공간 경고 `area_mismatch`·`ceiling_uncertain` 문구 수정(주소·건축물대장 기준), `area_unknown` 추가(공간 7개), 메뉴 `dessert` 이름 "디저트류(케이크·쿠키 등)"·`stay`=`dessert`면 `menu`에도, `fixtures` 7종 문장 정리, 참조 공간 v1.7. 형식 그대로 | 병수 |

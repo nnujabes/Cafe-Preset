@@ -1,5 +1,5 @@
 {
- "version": "v1.7",
+ "version": "v1.8",
  "source": "docs/id_spec/cafepreset_id_spec.md",
  "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦",
  "furniture_types": {
@@ -334,11 +334,12 @@
  },
  "warnings_space": {
   "glass_sparse": "유리 부분이 잘 찍히지 않았어요. 유리 쪽을 한 번 더 촬영해 주세요.",
-  "ceiling_uncertain": "천장 높이를 정확히 재지 못했어요. 천장이 보이게 다시 찍거나 높이를 입력해 주세요.",
-  "area_mismatch": "복원한 면적이 입력하신 면적과 차이가 커요. 전용면적으로 입력하셨는지 확인해 주세요.",
+  "ceiling_uncertain": "천장 높이를 정확히 재지 못했어요. 천장이 보이게 한 번 더 찍어 주세요.",
+  "area_mismatch": "복원한 면적이 건축물대장 면적과 차이가 커요. 주소(동·호수)가 맞는지 확인해 주세요.",
   "occluded_wall": "가구에 가려 보이지 않는 벽이 있어요. 가려진 쪽을 더 찍어 주시면 정확해져요.",
   "low_coverage": "덜 찍힌 곳이 있어요. 표시된 부분을 조금 더 촬영해 주세요.",
-  "entrance_uncertain": "출입구를 확실히 찾지 못했어요. 이 문이 출입구가 맞나요?"
+  "entrance_uncertain": "출입구를 확실히 찾지 못했어요. 이 문이 출입구가 맞나요?",
+  "area_unknown": "주소로 면적을 찾지 못했어요. 동·호수를 확인해 주세요. 지금은 영상 크기 그대로 보여 드려요."
  },
  "warnings_acoustic": {
   "rt60_over": {
@@ -413,7 +414,7 @@
   },
   "purpose.menu": {
    "coffee": "커피",
-   "dessert": "디저트",
+   "dessert": "디저트류(케이크·쿠키 등)",
    "bakery": "베이커리",
    "brunch": "브런치",
    "alcohol": "주류"
