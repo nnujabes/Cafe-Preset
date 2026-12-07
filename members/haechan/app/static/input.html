@@ -4,44 +4,54 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>매장 주소 입력</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+  />
   <style>
     * {
       box-sizing: border-box;
     }
     body {
       margin: 0;
-      padding: 20px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-      background: #f6f7f9;
-      color: #1f2937;
-      line-height: 1.5;
+      padding: 32px 16px;
+      font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     .container {
       max-width: 520px;
       margin: 0 auto;
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      padding: 20px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+      padding: 24px;
     }
     .notice-top {
       margin: 0 0 16px;
-      padding: 10px 12px;
-      background: #f3f4f6;
+      padding: 8px 12px;
+      background: #efece4;
       border-radius: 8px;
       font-size: 14px;
-      color: #374151;
+      color: #57534e;
     }
     h1 {
-      margin: 0 0 12px;
+      margin: 0 0 16px;
       font-size: 20px;
       font-weight: 700;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
     }
     label {
       display: block;
       margin-bottom: 8px;
       font-size: 14px;
       font-weight: 600;
+      color: #1c1917;
     }
     .input-row {
       display: flex;
@@ -50,51 +60,67 @@
     input[type="text"] {
       flex: 1;
       min-width: 0;
-      padding: 11px 12px;
+      padding: 12px;
+      font-family: inherit;
       font-size: 15px;
-      border: 1px solid #d1d5db;
+      color: #1c1917;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
       border-radius: 8px;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    input[type="text"]::placeholder {
+      color: #78716c;
     }
     input[type="text"]:focus {
-      outline: 2px solid #2563eb;
+      outline: 2px solid #1e3a5f;
       outline-offset: -1px;
-      border-color: #2563eb;
+      border-color: #1e3a5f;
     }
     button {
-      padding: 11px 16px;
+      padding: 12px 16px;
+      font-family: inherit;
       font-size: 15px;
       font-weight: 600;
-      border: none;
+      border: 1px solid transparent;
       border-radius: 8px;
-      background: #2563eb;
+      background: #1e3a5f;
       color: #ffffff;
       cursor: pointer;
       white-space: nowrap;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+    button:hover:not(:disabled) {
+      background: #162c48;
+    }
+    button:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
     }
     button:disabled {
-      background: #9ca3af;
+      background: #a8a29e;
       cursor: not-allowed;
     }
     .secondary-btn {
-      background: #ffffff;
-      color: #1f2937;
-      border: 1px solid #d1d5db;
+      background: #fcfbf8;
+      color: #1c1917;
+      border-color: rgba(28, 25, 23, 0.16);
     }
     .secondary-btn:hover:not(:disabled) {
-      background: #f3f4f6;
+      background: #efece4;
     }
     .status {
-      margin-top: 16px;
+      margin: 16px 0 0;
       font-size: 14px;
-      color: #2563eb;
+      color: #1e3a5f;
       font-weight: 600;
     }
     .result-box {
-      margin-top: 18px;
+      margin-top: 20px;
       padding: 16px;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      background: #fafafa;
+      border: 1px solid rgba(28, 25, 23, 0.08);
+      border-radius: 8px;
+      background: #f6f4ef;
     }
     .result-box[hidden],
     .status[hidden] {
@@ -108,33 +134,45 @@
     .info-list li {
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px solid #eeeeee;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.08);
       font-size: 15px;
     }
     .info-list li:last-child {
       border-bottom: none;
     }
     .info-label {
-      color: #6b7280;
+      color: #57534e;
     }
     .info-value {
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       text-align: right;
+      color: #1c1917;
+    }
+    .info-row-primary .info-label {
+      color: #1c1917;
+      font-weight: 600;
+    }
+    .info-row-primary .info-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1e3a5f;
     }
     .notes-list {
       margin: 12px 0 0;
-      padding-left: 18px;
+      padding-left: 20px;
       font-size: 14px;
-      color: #374151;
+      color: #57534e;
     }
     .notes-list li {
       margin-top: 4px;
     }
     .note-highlight {
       font-weight: 700;
-      color: #b45309;
+      color: #92400e;
     }
     .unit-buttons {
       display: flex;
@@ -142,11 +180,37 @@
       gap: 8px;
       margin-top: 12px;
     }
-    .error-text {
-      margin: 0 0 12px;
-      color: #b91c1c;
+    .not-found-text {
+      margin: 0;
       font-weight: 600;
       font-size: 15px;
+      color: #1c1917;
+    }
+    .error-text {
+      margin: 0 0 12px;
+      color: #991b1b;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .next-link {
+      display: block;
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      transition: background-color 150ms ease-out;
+    }
+    .next-link:hover {
+      background: #162c48;
+    }
+    .next-link:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
     }
     @media (max-width: 420px) {
       .input-row {
@@ -224,27 +288,41 @@
       return ul;
     }
 
+    function appendNextLink() {
+      if (!storeId) {
+        return;
+      }
+      const a = document.createElement("a");
+      a.className = "next-link";
+      a.href = `/material?store=${encodeURIComponent(storeId)}`;
+      a.textContent = "다음: 재질 고르기";
+      resultBoxEl.appendChild(a);
+    }
+
     function renderBuildingResult(result) {
       const building = result.building;
       const ul = document.createElement("ul");
       ul.className = "info-list";
 
       const rows = [
-        ["용도", building.use],
-        ["층", `${building.floor}층`],
-        ["전용면적(대장)", `${building.area_registered_m2}㎡`],
-        ["위반건축물 여부", building.violation ? "있음" : "없음"],
+        { label: "용도", value: building.use, primary: false },
+        { label: "층", value: `${building.floor}층`, primary: false },
+        { label: "전용면적(대장)", value: `${building.area_registered_m2}㎡`, primary: true },
+        { label: "위반건축물 여부", value: building.violation ? "있음" : "없음", primary: false },
       ];
 
-      for (const [label, value] of rows) {
+      for (const row of rows) {
         const li = document.createElement("li");
+        if (row.primary) {
+          li.className = "info-row-primary";
+        }
         const labelSpan = document.createElement("span");
         labelSpan.className = "info-label";
-        labelSpan.textContent = label;
+        labelSpan.textContent = row.label;
 
         const valueSpan = document.createElement("span");
         valueSpan.className = "info-value";
-        valueSpan.textContent = value;
+        valueSpan.textContent = row.value;
 
         li.appendChild(labelSpan);
         li.appendChild(valueSpan);
@@ -256,6 +334,7 @@
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
+      appendNextLink();
       resultBoxEl.hidden = false;
     }
 
@@ -285,15 +364,15 @@
 
     function renderNotFoundResult(result) {
       const p = document.createElement("p");
-      p.textContent = "자동으로 못 찾았어요. 영상 그대로 크기를 보여 드릴게요";
-      p.style.margin = "0";
-      p.style.fontWeight = "600";
+      p.className = "not-found-text";
+      p.textContent = "자동으로 찾지 못했어요. 영상 그대로 크기를 보여 드릴게요.";
       resultBoxEl.appendChild(p);
 
       const notesEl = createNotesElement(result.notes);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
+      appendNextLink();
       resultBoxEl.hidden = false;
     }
 
@@ -305,7 +384,7 @@
 
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
-      retryBtn.textContent = "다시";
+      retryBtn.textContent = "다시 조회";
       retryBtn.addEventListener("click", () => {
         startLookup();
       });
