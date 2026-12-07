@@ -131,6 +131,49 @@ class AddressInputAppTest(unittest.TestCase):
         self.assertEqual(job_res.status_code, 404)
         self.assertEqual(job_res.json()["error"]["code"], "not_found")
 
+    def test_material_page_serves_html(self) -> None:
+        res = self.client.get("/material")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("매장 마감 재질 선택", res.text)
+        self.assertIn("floor_concrete", res.text)
+        self.assertNotIn("floor_epoxy", res.text)
+
+    def test_save_materials(self) -> None:
+        store_id = self._create_store()
+        res = self.client.put(
+            f"/stores/{store_id}/materials",
+            json={
+                "surfaces": {"floor": "floor_epoxy", "wall": "wall_brick", "ceiling": None},
+                "fixtures": ["aircon", "vent", "aircon"],
+            },
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            res.json(),
+            {
+                "surfaces": {"floor": "floor_concrete", "wall": "wall_brick", "ceiling": None},
+                "fixtures": ["aircon", "vent"],
+            },
+        )
+
+    def test_save_materials_rejects_bad_values(self) -> None:
+        store_id = self._create_store()
+        bad_bodies = [
+            {"surfaces": {"floor": "wall_paint", "wall": None, "ceiling": None}},
+            {"surfaces": {"floor": None, "wall": None}},
+            {"surfaces": {"floor": None, "wall": None, "ceiling": None}, "fixtures": ["speaker"]},
+        ]
+        for body in bad_bodies:
+            res = self.client.put(f"/stores/{store_id}/materials", json=body)
+            self.assertEqual(res.status_code, 422, body)
+            self.assertEqual(res.json()["error"]["code"], "bad_input")
+
+        missing = self.client.put(
+            "/stores/missing-store/materials",
+            json={"surfaces": {"floor": None, "wall": None, "ceiling": None}},
+        )
+        self.assertEqual(missing.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

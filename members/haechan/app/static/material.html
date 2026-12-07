@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>마감 재질 선택</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .page {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    .steps {
+      display: flex;
+      gap: 16px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      color: #78716c;
+    }
+    .steps li[aria-current="step"] {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+    }
+    .lead {
+      margin: 0 0 24px;
+      font-size: 15px;
+      color: #57534e;
+    }
+    .panel {
+      margin: 0 0 16px;
+      padding: 24px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .panel-picked {
+      font-size: 14px;
+      color: #57534e;
+    }
+    .panel-picked.is-set {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    fieldset {
+      margin: 0;
+      padding: 0;
+      border: none;
+      min-width: 0;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      gap: 12px;
+    }
+    .option {
+      position: relative;
+    }
+    .option input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 8px;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .card:hover {
+      border-color: rgba(28, 25, 23, 0.4);
+    }
+    .option input:focus-visible + .card {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .option input:checked + .card {
+      border-color: #1e3a5f;
+      box-shadow: inset 0 0 0 1px #1e3a5f;
+    }
+    .swatch {
+      height: 72px;
+      border-radius: 8px;
+      border: 1px solid rgba(28, 25, 23, 0.08);
+      margin-bottom: 8px;
+    }
+    .card-name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #57534e;
+      line-height: 1.5;
+    }
+    .card-unknown .swatch {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f6f4ef;
+      border-style: dashed;
+      border-color: rgba(28, 25, 23, 0.24);
+      font-size: 13px;
+      color: #78716c;
+    }
+
+    /* 견본 질감 (CSS) */
+    .sw-tile {
+      background-color: #e7e4dc;
+      background-image:
+        linear-gradient(to right, rgba(87, 83, 78, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .sw-decotile {
+      background-color: #c9b79c;
+      background-image:
+        linear-gradient(to right, rgba(87, 63, 38, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 63, 38, 0.22) 1px, transparent 1px);
+      background-size: 48px 16px;
+    }
+    .sw-wood {
+      background-color: #b68b5e;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(76, 46, 20, 0.2) 0 1px, transparent 1px 16px),
+        linear-gradient(180deg, rgba(255, 245, 230, 0.12), rgba(60, 34, 12, 0.1));
+    }
+    .sw-concrete {
+      background-color: #b4b1aa;
+      background-image:
+        radial-gradient(circle at 22% 34%, rgba(45, 45, 42, 0.16) 1px, transparent 1.5px),
+        radial-gradient(circle at 74% 68%, rgba(255, 255, 255, 0.24) 1px, transparent 1.5px);
+      background-size: 20px 20px, 28px 28px;
+    }
+    .sw-paint {
+      background-color: #efebe2;
+    }
+    .sw-gypsum {
+      background-color: #e9e6df;
+      background-image: linear-gradient(to right, transparent 49.5%, rgba(87, 83, 78, 0.16) 49.5% 50.5%, transparent 50.5%);
+    }
+    .sw-brick {
+      background-color: #a65d44;
+      background-image:
+        linear-gradient(to bottom, rgba(240, 234, 222, 0.7) 2px, transparent 2px),
+        linear-gradient(to right, rgba(240, 234, 222, 0.7) 2px, transparent 2px);
+      background-size: 36px 14px, 36px 28px;
+    }
+    .sw-glass {
+      background-color: #cfd9db;
+      background-image: linear-gradient(120deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.04) 68%);
+    }
+    .sw-exposed {
+      background-color: #8f8d88;
+      background-image:
+        linear-gradient(to bottom, transparent 30%, rgba(40, 40, 38, 0.5) 30% 38%, transparent 38%),
+        radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.14) 1px, transparent 1.5px);
+      background-size: 100% 100%, 18px 18px;
+    }
+    .sw-tex {
+      background-color: #f1efe9;
+      background-image:
+        radial-gradient(circle, rgba(87, 83, 78, 0.28) 0.8px, transparent 1.2px),
+        linear-gradient(to right, rgba(87, 83, 78, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.22) 1px, transparent 1px);
+      background-size: 6px 6px, 36px 36px, 36px 36px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-block;
+      padding: 8px 12px;
+      font-size: 14px;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    .chip:hover {
+      border-color: rgba(28, 25, 23, 0.4);
+    }
+    .option input:focus-visible + .chip {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .option input:checked + .chip {
+      border-color: #1e3a5f;
+      background: #eef2f7;
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .help {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: #78716c;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .status {
+      margin: 0;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .status.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .status.is-done {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    button {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 150ms ease-out;
+    }
+    button:hover:not(:disabled) {
+      background: #162c48;
+    }
+    button:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      background: #a8a29e;
+      cursor: not-allowed;
+    }
+    @media (max-width: 420px) {
+      .panel {
+        padding: 16px;
+      }
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      button {
+        width: 100%;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card,
+      .chip,
+      button {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <ol class="steps">
+      <li><span class="step-num">1</span>주소</li>
+      <li aria-current="step"><span class="step-num">2</span>재질·부착물</li>
+      <li><span class="step-num">3</span>영상</li>
+    </ol>
+    <h1>매장 마감 재질 선택</h1>
+    <p class="lead">바닥, 벽, 천장에서 가장 넓은 재질을 하나씩 골라 주세요. 모르면 "잘 모르겠어요"를 고르세요. 영상에서 찾아볼게요.</p>
+
+    <form id="material-form">
+      <section class="panel" data-surface="floor">
+        <div class="panel-head">
+          <h2 id="floor-title">바닥</h2>
+          <span class="panel-picked" data-picked-for="floor">아직 안 골랐어요</span>
+        </div>
+        <fieldset class="grid" aria-labelledby="floor-title" data-group="floor"></fieldset>
+      </section>
+
+      <section class="panel" data-surface="wall">
+        <div class="panel-head">
+          <h2 id="wall-title">벽</h2>
+          <span class="panel-picked" data-picked-for="wall">아직 안 골랐어요</span>
+        </div>
+        <fieldset class="grid" aria-labelledby="wall-title" data-group="wall"></fieldset>
+      </section>
+
+      <section class="panel" data-surface="ceiling">
+        <div class="panel-head">
+          <h2 id="ceiling-title">천장</h2>
+          <span class="panel-picked" data-picked-for="ceiling">아직 안 골랐어요</span>
+        </div>
+        <fieldset class="grid" aria-labelledby="ceiling-title" data-group="ceiling"></fieldset>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 id="fixture-title">매장에 있는 부착물</h2>
+          <span class="panel-picked" id="fixture-count">0개 선택</span>
+        </div>
+        <fieldset class="chips" aria-labelledby="fixture-title" id="fixture-group"></fieldset>
+        <p class="help">있는 것만 골라 주세요. 위치는 영상에서 찾아요.</p>
+      </section>
+
+      <div class="actions">
+        <p id="status-text" class="status" role="status">세 곳을 모두 고르면 다음으로 넘어가요.</p>
+        <button id="submit-btn" type="submit" disabled>다음: 영상 올리기</button>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    // ID 명세 v1.10 §1.4 마감 재질, §1.9 부착물
+    const MATERIALS = {
+      floor: [
+        { id: "floor_tile", name: "타일", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-tile" },
+        { id: "floor_decotile", name: "데코타일", desc: "얇은 바닥재, 발소리가 조금 줄어요", sw: "sw-decotile" },
+        { id: "floor_wood", name: "나무", desc: "발소리가 부드럽게 들려요", sw: "sw-wood" },
+        { id: "floor_concrete", name: "콘크리트", desc: "에폭시 포함, 소리를 잘 튕겨요", sw: "sw-concrete" },
+      ],
+      wall: [
+        { id: "wall_paint", name: "페인트", desc: "매끈해서 소리를 잘 튕겨요", sw: "sw-paint" },
+        { id: "wall_gypsum", name: "석고", desc: "낮은 소리를 조금 흡수해요", sw: "sw-gypsum" },
+        { id: "wall_brick", name: "벽돌", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-brick" },
+        { id: "wall_tile", name: "타일", desc: "단단해서 소리를 잘 튕겨요", sw: "sw-tile" },
+        { id: "wall_glass", name: "유리", desc: "통유리 벽, 소리를 잘 튕겨요", sw: "sw-glass" },
+        { id: "wall_wood", name: "목재", desc: "울림이 조금 부드러워져요", sw: "sw-wood" },
+      ],
+      ceiling: [
+        { id: "ceiling_exposed", name: "노출", desc: "배관이 보이는 천장, 울림이 길어요", sw: "sw-exposed" },
+        { id: "ceiling_tex", name: "텍스", desc: "구멍 난 천장판, 소리를 잘 흡수해요", sw: "sw-tex" },
+        { id: "ceiling_gypsum", name: "석고", desc: "평평한 천장, 소리를 잘 튕겨요", sw: "sw-gypsum" },
+        { id: "ceiling_wood", name: "목재", desc: "울림이 조금 부드러워져요", sw: "sw-wood" },
+      ],
+    };
+    const FIXTURES = [
+      { id: "sprinkler", name: "스프링클러" },
+      { id: "detector", name: "감지기" },
+      { id: "extinguisher", name: "소화기" },
+      { id: "exit_sign", name: "비상구 표지" },
+      { id: "aircon", name: "에어컨" },
+      { id: "vent", name: "환기구" },
+    ];
+    const UNKNOWN = "unknown";
+    const SURFACES = ["floor", "wall", "ceiling"];
+
+    const formEl = document.getElementById("material-form");
+    const submitBtnEl = document.getElementById("submit-btn");
+    const statusTextEl = document.getElementById("status-text");
+    const fixtureGroupEl = document.getElementById("fixture-group");
+    const fixtureCountEl = document.getElementById("fixture-count");
+    const storeId = new URLSearchParams(location.search).get("store");
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function buildCard(surface, item) {
+      const wrap = el("div", "option");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = surface;
+      input.id = `${surface}-${item.id}`;
+      input.value = item.id;
+
+      const label = el("label", item.id === UNKNOWN ? "card card-unknown" : "card");
+      label.htmlFor = input.id;
+      const swatch = el("span", `swatch ${item.sw || ""}`, item.id === UNKNOWN ? "영상에서 찾기" : undefined);
+      swatch.setAttribute("aria-hidden", "true");
+      label.append(swatch, el("span", "card-name", item.name), el("span", "card-desc", item.desc));
+      wrap.append(input, label);
+      return wrap;
+    }
+
+    for (const surface of SURFACES) {
+      const group = document.querySelector(`[data-group="${surface}"]`);
+      for (const item of MATERIALS[surface]) {
+        group.appendChild(buildCard(surface, item));
+      }
+      group.appendChild(buildCard(surface, { id: UNKNOWN, name: "잘 모르겠어요", desc: "영상을 보고 정할게요" }));
+    }
+
+    for (const fx of FIXTURES) {
+      const wrap = el("span", "option");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = "fixtures";
+      input.id = `fx-${fx.id}`;
+      input.value = fx.id;
+      const label = el("label", "chip", fx.name);
+      label.htmlFor = input.id;
+      wrap.append(input, label);
+      fixtureGroupEl.appendChild(wrap);
+    }
+
+    function nameOf(surface, id) {
+      if (id === UNKNOWN) return "잘 모르겠어요";
+      const found = MATERIALS[surface].find((m) => m.id === id);
+      return found ? found.name : id;
+    }
+
+    function readForm() {
+      const data = new FormData(formEl);
+      const surfaces = {};
+      for (const s of SURFACES) {
+        surfaces[s] = data.get(s);
+      }
+      return { surfaces, fixtures: data.getAll("fixtures") };
+    }
+
+    function setStatus(text, kind) {
+      statusTextEl.textContent = text;
+      statusTextEl.className = kind ? `status is-${kind}` : "status";
+    }
+
+    function refresh() {
+      const { surfaces, fixtures } = readForm();
+      let missing = 0;
+      for (const s of SURFACES) {
+        const picked = document.querySelector(`[data-picked-for="${s}"]`);
+        if (surfaces[s]) {
+          picked.textContent = nameOf(s, surfaces[s]);
+          picked.classList.add("is-set");
+        } else {
+          picked.textContent = "아직 안 골랐어요";
+          picked.classList.remove("is-set");
+          missing += 1;
+        }
+      }
+      fixtureCountEl.textContent = `${fixtures.length}개 선택`;
+      submitBtnEl.disabled = missing > 0;
+      setStatus(missing > 0 ? `${missing}곳 남았어요.` : "모두 골랐어요.");
+    }
+
+    formEl.addEventListener("change", refresh);
+
+    formEl.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const { surfaces, fixtures } = readForm();
+      const body = { fixtures, surfaces: {} };
+      for (const s of SURFACES) {
+        body.surfaces[s] = surfaces[s] === UNKNOWN ? null : surfaces[s];
+      }
+
+      if (!storeId) {
+        setStatus("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", "error");
+        return;
+      }
+
+      submitBtnEl.disabled = true;
+      setStatus("저장하고 있어요");
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/materials`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error((err && err.error && err.error.detail) || "저장에 실패했어요");
+        }
+        setStatus("저장했어요. 영상 올리기 화면은 준비 중이에요.", "done");
+      } catch (err) {
+        setStatus(`${err.message}. 다시 해 볼까요?`, "error");
+        submitBtnEl.disabled = false;
+      }
+    });
+
+    refresh();
+  </script>
+</body>
+</html>

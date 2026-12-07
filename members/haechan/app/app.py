@@ -1,4 +1,4 @@
-"""주소 입력 화면용 FastAPI 앱."""
+"""주소 입력·재질 선택 화면용 FastAPI 앱."""
 
 from pathlib import Path
 import threading
@@ -13,6 +13,16 @@ import lookup_mock
 
 BASE_DIR = Path(__file__).resolve().parent
 INPUT_HTML_PATH = BASE_DIR / "static" / "input.html"
+MATERIAL_HTML_PATH = BASE_DIR / "static" / "material.html"
+
+# ID 명세 v1.10 §1.4 마감 재질, §1.9 부착물 (옛 값 floor_epoxy 는 floor_concrete 로 읽음)
+SURFACE_MATERIALS: dict[str, tuple[str, ...]] = {
+    "floor": ("floor_tile", "floor_decotile", "floor_wood", "floor_concrete"),
+    "wall": ("wall_paint", "wall_gypsum", "wall_brick", "wall_tile", "wall_glass", "wall_wood"),
+    "ceiling": ("ceiling_exposed", "ceiling_tex", "ceiling_gypsum", "ceiling_wood"),
+}
+LEGACY_MATERIALS = {"floor_epoxy": "floor_concrete"}
+FIXTURES = ("sprinkler", "detector", "extinguisher", "exit_sign", "aircon", "vent")
 
 app = FastAPI(title="Cafe-Preset Address Input")
 app.state.lookup_delay = 1.5
@@ -40,6 +50,11 @@ class StoreCreateRequest(BaseModel):
 class StoreInputRequest(BaseModel):
     address: str
     user_input: dict[str, Any] | None = None
+
+
+class StoreMaterialsRequest(BaseModel):
+    surfaces: dict[str, str | None]
+    fixtures: list[str] = []
 
 
 @app.exception_handler(ApiError)
@@ -86,6 +101,11 @@ def read_index() -> FileResponse:
     return FileResponse(INPUT_HTML_PATH)
 
 
+@app.get("/material")
+def read_material() -> FileResponse:
+    return FileResponse(MATERIAL_HTML_PATH)
+
+
 @app.post("/stores")
 def create_store(payload: StoreCreateRequest) -> dict[str, str]:
     global _store_seq
@@ -101,6 +121,7 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "name": name,
             "address": None,
             "user_input": None,
+            "materials": None,
         }
     return {"store_id": store_id}
 
@@ -138,6 +159,34 @@ def put_store_input(store_id: str, payload: StoreInputRequest) -> dict[str, str]
     worker.start()
 
     return {"address": address, "job_id": job_id}
+
+
+@app.put("/stores/{store_id}/materials")
+def put_store_materials(store_id: str, payload: StoreMaterialsRequest) -> dict[str, Any]:
+    if set(payload.surfaces) != set(SURFACE_MATERIALS):
+        raise ApiError(422, "bad_input", "바닥, 벽, 천장을 모두 보내 주세요")
+
+    surfaces: dict[str, str | None] = {}
+    for surface, value in payload.surfaces.items():
+        value = LEGACY_MATERIALS.get(value, value) if value else None
+        if value is not None and value not in SURFACE_MATERIALS[surface]:
+            raise ApiError(422, "bad_input", f"{surface} 재질 값이 목록에 없어요: {value}")
+        surfaces[surface] = value
+
+    fixtures: list[str] = []
+    for fixture in payload.fixtures:
+        if fixture not in FIXTURES:
+            raise ApiError(422, "bad_input", f"부착물 값이 목록에 없어요: {fixture}")
+        if fixture not in fixtures:
+            fixtures.append(fixture)
+
+    materials = {"surfaces": surfaces, "fixtures": fixtures}
+    with _lock:
+        store = _stores.get(store_id)
+        if store is None:
+            raise ApiError(404, "not_found", "매장을 찾을 수 없어요")
+        store["materials"] = materials
+    return materials
 
 
 @app.get("/jobs/{job_id}")
