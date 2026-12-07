@@ -1,0 +1,24 @@
+{
+  "model": "Qwen/Qwen3-VL-4B-Instruct",
+  "quant": "4bit",
+  "rank": 16,
+  "lr": 0.0001,
+  "accum": 16,
+  "epochs": 2.0,
+  "train_rows": 2444,
+  "updates": 306,
+  "pixels": [
+    200704,
+    1003520
+  ],
+  "bundles": [
+    "m3_dms_v1",
+    "m3_fixtures_v2",
+    "m3_fixtures_lvis_v1"
+  ],
+  "targets": ".*language_model.*\\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)",
+  "seed": 1,
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "torch": "2.14.1+cu130",
+  "valid_rows": 60
+}
