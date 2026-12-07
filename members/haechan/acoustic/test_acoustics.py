@@ -407,5 +407,87 @@ class SoundLevels(unittest.TestCase):
                 self.assertFalse([t for t in result["notes"] if "알 수 없는" in t or "다름" in t or "벽 밖" in t])
 
 
+def seated(space=None):
+    """좌석이 한쪽에 몰린 후보 (자동 배치가 좌석 쪽으로 가야 함)."""
+    tables = [item("table_4", x, y, 1.6, 1.6, 0.75, n=i, seats=4) for i, (x, y) in
+              enumerate([(1.5, 1.5), (4.5, 1.5), (1.5, 4.0), (4.5, 4.0)])]
+    return layout(*tables, speakers=[speaker(n=0), speaker(n=1, pos=(5.0, 9.0, 3.0))])
+
+
+class AutoSpeakers(unittest.TestCase):
+    def place(self, space=None, candidate=None, **kw):
+        return ac.place_speakers(space or plain_room(), candidate or seated(), TABLES, **kw)
+
+    def test_count_rule(self):
+        self.assertEqual(ac.speaker_count(10, 3.0), 1)
+        self.assertEqual(ac.speaker_count(20, 3.0), 2)  # 최소 2대
+        self.assertEqual(ac.speaker_count(82.8, 3.3), 5)  # 간격 4.2m
+        self.assertEqual(ac.speaker_count(1000, 3.0), ac.PLACE_MAX)
+        self.assertLess(ac.speaker_count(200, 5.0), ac.speaker_count(200, 3.0))  # 높으면 적게
+
+    def test_shape_matches_candidate_speakers(self):
+        placed, report = self.place()
+        self.assertEqual(len(placed), report["count"])
+        self.assertEqual([s["id"] for s in placed], [f"speaker_{i}" for i in range(len(placed))])
+        for spk in placed:
+            self.assertEqual(set(spk), {"id", "model", "mount", "pos", "power_w", "gain_db"})
+            self.assertEqual((spk["model"], spk["mount"], spk["gain_db"]), ("dm5c", "ceiling", 0))
+            self.assertEqual(len(spk["pos"]), 3)
+            self.assertGreater(spk["power_w"], 0)
+        self.assertEqual(len({s["power_w"] for s in placed}), 1)
+
+    def test_positions_keep_distance(self):
+        space = plain_room(columns=[{"id": "column_0", "center": [3.1, 4.9], "size": [0.6, 0.6], "h": 3.2}])
+        placed, _ = self.place(space)
+        for spk in placed:
+            x, y, z = spk["pos"]
+            self.assertTrue(ac.PLACE_WALL_GAP - 1e-6 <= x <= 6.2 - ac.PLACE_WALL_GAP + 1e-6)
+            self.assertTrue(ac.PLACE_WALL_GAP - 1e-6 <= y <= 9.8 - ac.PLACE_WALL_GAP + 1e-6)
+            self.assertFalse(abs(x - 3.1) < 0.3 + ac.PLACE_COLUMN_GAP and abs(y - 4.9) < 0.3 + ac.PLACE_COLUMN_GAP)
+            self.assertAlmostEqual(z, 3.2 - 0.3)  # 노출 천장
+        for a in placed:
+            for b in placed:
+                if a is not b:
+                    self.assertGreaterEqual(math.dist(a["pos"], b["pos"]), ac.PLACE_SPACING - 1e-6)
+        placed, _ = self.place(plain_room(ceiling="ceiling_gypsum"))
+        self.assertTrue(all(s["pos"][2] == 3.2 for s in placed))
+
+    def test_hits_target_and_improves(self):
+        candidate = seated()
+        placed, report = self.place(candidate=candidate, target=62.0)
+        result, _ = run(plain_room(), {**candidate, "speakers": placed})[:2]
+        self.assertAlmostEqual(10 * math.log10(np.mean(10 ** (np.array([result["seats"]["mean"]]) / 10))),
+                               62.0, delta=0.5)
+        self.assertLessEqual(report["direct_spread_end"], report["direct_spread_start"])
+        before = run(plain_room(), candidate)[0]["seats"]["direct_spread"]
+        self.assertLess(result["seats"]["direct_spread"], before)
+        self.assertTrue(all(s["pos"][1] < 6.5 for s in placed))  # 좌석이 있는 앞쪽으로
+
+    def test_same_input_same_result(self):
+        self.assertEqual(self.place(), self.place())
+
+    def test_no_seats_uses_floor(self):
+        placed, report = self.place(candidate=layout())
+        self.assertEqual(report["fit"], "floor")
+        self.assertEqual(len(placed), ac.speaker_count(6.2 * 9.8, 3.2))
+
+    def test_tall_room_uses_bigger_model(self):
+        space = plain_room(ceiling="ceiling_gypsum")
+        space["room"]["ceiling_h"] = 4.5
+        placed, _ = self.place(space)
+        self.assertEqual(placed[0]["model"], "dm8c")
+
+    def test_command_line_place(self):
+        examples = HERE / "예시"
+        with tempfile.TemporaryDirectory() as folder:
+            ac.main([str(examples / "space_example.json"), str(examples / "candidate_a.json"), "--out", folder,
+                     "--place"])
+            out = pathlib.Path(folder)
+            auto = json.loads((out / "candidate_a_auto.json").read_text(encoding="utf-8"))
+            result = json.loads((out / "result_a.json").read_text(encoding="utf-8"))
+            self.assertTrue(auto["speakers"])
+            self.assertAlmostEqual(result["seats"]["mean"], ac.TARGET_DB, delta=0.5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

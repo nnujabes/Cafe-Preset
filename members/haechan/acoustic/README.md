@@ -13,6 +13,7 @@ python -I test_acoustics.py
 | `--purpose` | meeting, long_work, date, takeout, dessert (울림 시간 목표) | 1.0초 |
 | `--q` | team (천장 2, 벽 4), cone (지향각으로 계산) | team (팀 결정 전) |
 | `--occupancy` | 히트맵의 손님 상태: occ_empty, occ_weekday, occ_peak | occ_weekday |
+| `--place` | 스피커 자동 배치 후 계산. 후보의 `speakers[]` 를 바꾸고 `candidate_<id>_auto.json` 으로 저장 (규칙은 `docs/schemas/acoustic/values.md` 1-1, 코드에서는 `place_speakers()`) | 끔 |
 
 출력(음향VL_schema v4.1): 후보마다 `result_*.json`, `heatmap_*.json`, `heatmap_*.png`. 결과에 `candidate_revision` 을 적고, `warnings` 는 코드와 숫자입니다. 색 범위는 함께 실행한 후보끼리 같습니다. 형식은 `데이터/팀공유/schemas/`.
 
@@ -64,7 +65,7 @@ python -I test_acoustics.py
 
 ## 아직 없는 것
 
-- 스피커 자동 배치 (12.07), 대화 쾌적도 점수 (식이 정해지지 않음), 이웃 소음 경고 (기준 없음)
+- 대화 쾌적도 점수 (식이 정해지지 않음), 이웃 소음 경고 (기준 없음)
 - pyroomacoustics 비교 (12.14), 공기 흡음
 - 구역 음악 크기: 스피커 선택은 C1이 하고, 바뀐 `gain_db`(3dB 단위, −12~+6)를 받아 다시 계산함
 
