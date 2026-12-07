@@ -90,31 +90,31 @@ class TestFake(unittest.TestCase):
         self.assertEqual(B.split_detail("서울특별시 마포구 동교동 190-1")[1], {})
 
 def big_complex():
-    """도래울로 85처럼 큰 단지: 15개 동 × 80호(16층 × 5) 전유 1,200행 + 213동 1301~1304호 공용 4행 = 1,204행, 여러 동이 섞인 순서"""
+    """1,000행이 넘는 큰 단지 (가짜): 15개 동 × 80호(16층 × 5) 전유 1,200행 + 105동 1201~1204호 공용 4행 = 1,204행, 여러 동이 섞인 순서"""
     import random
-    ex = [(f"{n}동", f"{fl}{k:02d}", fl, "전유", "아파트", 84.99) for n in range(201, 216) for fl in range(1, 17) for k in range(1, 6)]
-    ex += [("213동", f"13{k:02d}", 0, "공용", "아파트", 30.0) for k in range(1, 5)]
+    ex = [(f"{n}동", f"{fl}{k:02d}", fl, "전유", "아파트", 84.99) for n in range(101, 116) for fl in range(1, 17) for k in range(1, 6)]
+    ex += [("105동", f"12{k:02d}", 0, "공용", "아파트", 30.0) for k in range(1, 5)]
     random.Random(7).shuffle(ex); return ex
-BIG_TITLES = [{"dongNm": f"{n}동", "regstrGbCdNm": "집합", "mainAtchGbCd": "0", "mainPurpsCdNm": "공동주택", "grndFlrCnt": 16, "ugrndFlrCnt": 1, "totArea": 9000 + n} for n in range(201, 216)]
+BIG_TITLES = [{"dongNm": f"{n}동", "regstrGbCdNm": "집합", "mainAtchGbCd": "0", "mainPurpsCdNm": "공동주택", "grndFlrCnt": 16, "ugrndFlrCnt": 1, "totArea": 9000 + n} for n in range(101, 116)]
 
 class TestBigComplex(unittest.TestCase):
     """1,000행이 넘는 단지 (12.08 버그: bld()가 50개 × 20쪽에서 멈춰 호실이 빠짐)"""
-    def test_ho_known(self):  # 213동 1301호 → 호 목록 없이 바로 면적
+    def test_ho_known(self):  # 105동 1201호 → 호 목록 없이 바로 면적
         ex = big_complex(); self.assertEqual(len(ex), 1204)
-        r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="213동", ho="1301호"); b = r["building"]
-        self.assertEqual((b["area_registered_m2"], b["use"], b["floor"]), (84.99, "아파트", 13))
-        self.assertEqual({x["dongNm"] for x in r["detail"]["expos"]}, {"213동"})
+        r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="105동", ho="1201호"); b = r["building"]
+        self.assertEqual((b["area_registered_m2"], b["use"], b["floor"]), (84.99, "아파트", 12))
+        self.assertEqual({x["dongNm"] for x in r["detail"]["expos"]}, {"105동"})
         self.assertNotIn("getBrExposInfo", [c[0] for c in f.calls])
-    def test_no_ho_lists_all_units(self):  # 호수 없이 → 213동 80개 호실이 빠짐없이 (25쪽까지 받음)
-        ex = big_complex(); r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="213동")
+    def test_no_ho_lists_all_units(self):  # 호수 없이 → 105동 80개 호실이 빠짐없이 (25쪽까지 받음)
+        ex = big_complex(); r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="105동")
         got = {u["hoNm"] for u in r["candidates"]["units"]}
         self.assertEqual(got, {f"{fl}{k:02d}" for fl in range(1, 17) for k in range(1, 6)})
-        self.assertEqual({u["dongNm"] for u in r["candidates"]["units"]}, {"213동"})
+        self.assertEqual({u["dongNm"] for u in r["candidates"]["units"]}, {"105동"})
         self.assertEqual([c[0] for c in f.calls].count("getBrExposInfo"), 25)  # 1,204행 ÷ 50 = 25쪽 (예전 상한 20쪽이면 빠짐)
         self.assertFalse(any("일부만" in n for n in r["notes"]))
     def test_page_cap_note(self):  # 안전 상한에 걸려 다 못 받으면 notes에 받은 수/전체
         old = B.MAX_PAGES; B.MAX_PAGES = 5
-        try: r, _ = look(ROAD, Fake(expos=big_complex(), titles=BIG_TITLES), dong="213동")
+        try: r, _ = look(ROAD, Fake(expos=big_complex(), titles=BIG_TITLES), dong="105동")
         finally: B.MAX_PAGES = old
         self.assertIn("호실 목록 일부만 받음 (250/1204)", r["notes"])
 
