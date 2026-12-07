@@ -1,0 +1,161 @@
+{
+ "_note": "마감 재질 ID -> 질감 폴더(assets/textures/<ID>/<ID>_1K-JPG_*.jpg), 한 장이 덮는 크기 m, 색을 곱할지. 합성 생성기 build_scene.py TEX_OF·TEX_EXCLUDE와 같은 규칙 (12.07)",
+ "aliases": {
+  "floor_epoxy": "floor_concrete"
+ },
+ "smooth": {
+  "floor_concrete": {
+   "roughness": 0.2
+  }
+ },
+ "wall_paint": {
+  "textures": [
+   "PaintedPlaster017",
+   "Plaster001",
+   "Plaster002",
+   "Plaster003",
+   "Plaster004"
+  ],
+  "tile_m": 2.0,
+  "tint": true
+ },
+ "wall_gypsum": {
+  "textures": [
+   "Paper001"
+  ],
+  "tile_m": 1.0,
+  "tint": true
+ },
+ "wall_brick": {
+  "textures": [
+   "Bricks059",
+   "Bricks071",
+   "Bricks074",
+   "Bricks085",
+   "Bricks086",
+   "Bricks090",
+   "Bricks094",
+   "Bricks097",
+   "Bricks101",
+   "Bricks105"
+  ],
+  "tile_m": 1.2,
+  "tint": false
+ },
+ "wall_tile": {
+  "textures": [
+   "Tiles107",
+   "Tiles133A",
+   "Tiles138",
+   "Tiles139",
+   "Tiles140",
+   "Tiles141"
+  ],
+  "tile_m": 1.0,
+  "tint": false
+ },
+ "wall_wood": {
+  "textures": [
+   "Planks023A",
+   "Planks037A",
+   "Planks040"
+  ],
+  "tile_m": 2.0,
+  "tint": false
+ },
+ "floor_tile": {
+  "textures": [
+   "Tiles107",
+   "Tiles133A",
+   "Tiles138",
+   "Tiles139",
+   "Tiles140",
+   "Tiles141"
+  ],
+  "tile_m": 1.2,
+  "tint": false
+ },
+ "floor_wood": {
+  "textures": [
+   "WoodFloor039",
+   "WoodFloor040",
+   "WoodFloor041",
+   "WoodFloor043",
+   "WoodFloor044",
+   "WoodFloor061",
+   "WoodFloor062",
+   "WoodFloor064"
+  ],
+  "tile_m": 2.0,
+  "tint": false
+ },
+ "floor_decotile": {
+  "textures": [
+   "Marble012",
+   "Terrazzo004",
+   "Terrazzo005",
+   "Tiles012",
+   "Tiles013",
+   "Tiles016"
+  ],
+  "tile_m": 1.8,
+  "tint": false
+ },
+ "floor_concrete": {
+  "textures": [
+   "Concrete030",
+   "Concrete031",
+   "Concrete032",
+   "Concrete034",
+   "Concrete036"
+  ],
+  "tile_m": 2.5,
+  "tint": false
+ },
+ "ceiling_exposed": {
+  "textures": [
+   "Concrete030",
+   "Concrete031",
+   "Concrete032",
+   "Concrete034",
+   "Concrete036"
+  ],
+  "tile_m": 2.5,
+  "tint": true
+ },
+ "ceiling_gypsum": {
+  "textures": [
+   "PaintedPlaster017",
+   "Plaster001",
+   "Plaster002",
+   "Plaster003",
+   "Plaster004"
+  ],
+  "tile_m": 2.0,
+  "tint": true
+ },
+ "ceiling_tex": {
+  "textures": [
+   "OfficeCeiling001",
+   "OfficeCeiling002",
+   "OfficeCeiling003",
+   "OfficeCeiling005",
+   "OfficeCeiling006"
+  ],
+  "tile_m": 1.2,
+  "tint": false
+ },
+ "ceiling_wood": {
+  "textures": [
+   "Planks023A",
+   "Planks037A",
+   "Planks040"
+  ],
+  "tile_m": 2.0,
+  "tint": false
+ },
+ "wall_glass": {
+  "textures": [],
+  "glass": true
+ }
+}

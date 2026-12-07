@@ -330,6 +330,35 @@ def make(name, px=1024):
     return tri_count(o)
 
 
+# ---------- 소품 (실제 크기 그대로, 원점·면 수·크기만) ----------
+DECOR_RAW = f"{RAW}/decor"
+
+
+def fit_decor(aid, px=1024, limit=20000):
+    reset()
+    bpy.ops.import_scene.gltf(filepath=glob.glob(f"{DECOR_RAW}/{aid}/*.gltf")[0])
+    o = join_all()
+    v = world_verts([o])
+    mn, mx = v.min(0), v.max(0)
+    o.data.transform(Matrix.Translation((-(mn[0] + mx[0]) / 2, -(mn[1] + mx[1]) / 2, -mn[2])))
+    decimate(o, limit)
+    shrink_images(px)
+    os.makedirs(f"{OUT}/decor", exist_ok=True)
+    export(o, f"decor/{aid}")
+    return tri_count(o)
+
+
+if __name__ == "__main__" and "decor" in sys.argv:
+    os.makedirs(f"{OUT}/previews/decor", exist_ok=True)
+    for aid in sorted(os.listdir(DECOR_RAW)):
+        for px in (1024, 512, 256):
+            tris = fit_decor(aid, px)
+            kb = os.path.getsize(f"{OUT}/decor/{aid}.glb") / 1024
+            if kb <= 2048:
+                break
+        print(f"FIT decor/{aid} tris={tris} kb={kb:.0f}", flush=True)
+    sys.exit(0)
+
 if __name__ == "__main__":
     os.makedirs(f"{OUT}/previews", exist_ok=True)
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
