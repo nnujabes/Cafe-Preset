@@ -22,6 +22,7 @@ ap.add_argument("--real-mats", action="store_true", help="v1.2: 재질 비율을
 ap.add_argument("--textures", help="v1.2: 실제 사진 질감 폴더 (예: D:/cafe-preset/assets/textures). 없으면 v1.1 절차적 재질")
 ap.add_argument("--min-free-gb", type=float, default=5.0, help="남은 디스크가 이보다 작으면 멈춤")
 ap.add_argument("--v2", action="store_true", help="v2 설계도 (ㄱ자·모서리 상가·창·벽 기둥)")
+ap.add_argument("--partitions", action="store_true", help="v2.1: 방 안 가벽 1~2개 (--v2 와 함께)")
 ap.add_argument("--timing", default="timing.csv", help="시간 기록 파일 이름 (두 개 동시에 돌릴 때 따로)")
 a = ap.parse_args()
 import shutil
@@ -48,8 +49,12 @@ with open(log_csv, "a", newline="", encoding="utf-8") as fcsv:
             continue  # 이미 만든 장면은 건너뜀 (다시 시작해도 이어서)
         spec_p, vid_p = root / "spec" / f"{sid}.json", root / "video" / f"{sid}.mp4"
         t0 = time.time()
-        subprocess.run([sys.executable, str(HERE / "gen_spec.py"), str(seed), str(spec_p)] + (["--v2"] if a.v2 else []) + (["--real-mats"] if a.real_mats else []), check=True)
+        subprocess.run([sys.executable, str(HERE / "gen_spec.py"), str(seed), str(spec_p)] + (["--v2"] if a.v2 else []) + (["--real-mats"] if a.real_mats else []) + (["--partitions"] if a.partitions else []), check=True)
         t1 = time.time()
+        if a.partitions and not json.load(open(spec_p, encoding="utf-8")).get("inner_walls"):
+            spec_p.unlink()  # 가벽 장면만 모을 때: 방이 좁아 가벽을 못 놓은 seed는 건너뜀
+            print(f"{sid} 가벽 없음 → 건너뜀", flush=True)
+            continue
         with open(root / "logs" / f"{sid}.log", "w", encoding="utf-8") as lf:
             r = subprocess.run([a.blender, "-b", "--factory-startup", "-P", str(HERE / "build_scene.py"), "--", str(spec_p), str(vid_p)] + (["--textures", a.textures, "--tex-ratio", str(a.tex_ratio)] if a.textures else []),
                                stdout=lf, stderr=subprocess.STDOUT)

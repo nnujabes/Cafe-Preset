@@ -36,6 +36,8 @@ REAL_MAT_WEIGHTS = {
     "ceiling": [23, 131, 61, 67],      # exposed, gypsum, tex, wood
 }
 USE_REAL_MATS = False
+# v2.1 --partitions (12.07): 방 안에 따로 선 가벽 1~2개 (카메라가 양쪽 면·끝을 다 보게 경로 안쪽에만). 정답 라벨에 Wall로 들어감
+USE_PARTITIONS = False
 
 
 def make_spec(seed):
@@ -728,7 +730,34 @@ def make_spec_v2(seed):
                 room_cols.append(r)
                 break
 
-    blocked = room_cols + att_rects + counters
+    # ---- v2.1 가벽: 경로 안쪽, 길이 1.5~3.5m, 두께 0.12m, 70%는 천장까지·30%는 2.1~2.4m. 기둥·카운터와 떨어지게
+    inner_walls, part_rects = [], []
+    if USE_PARTITIONS:
+        pr = np.random.default_rng([seed, 555])
+        for _ in range(int(pr.choice([1, 2], p=[0.6, 0.4]))):
+            for _try in range(60):
+                along_x = bool(pr.random() < 0.5)
+                span = (pxmax - pxmin) if along_x else (pymax - pymin)
+                Lw = float(np.round(min(pr.uniform(1.5, 3.5), span - 1.6), 2))
+                if Lw < 1.2:
+                    break
+                tw = 0.12
+                hx, hy = (Lw / 2, tw) if along_x else (tw, Lw / 2)
+                xlo, xhi, ylo, yhi = pxmin + 0.8 + hx, pxmax - 0.8 - hx, pymin + 0.8 + hy, pymax - 0.8 - hy
+                if xhi <= xlo or yhi <= ylo:  # 경로 안쪽이 좁으면 이 방향은 못 놓음
+                    continue
+                cx = float(np.round(pr.uniform(xlo, xhi), 2))
+                cy = float(np.round(pr.uniform(ylo, yhi), 2))
+                r = rect(cx, cy, Lw if along_x else tw, tw if along_x else Lw, 0)
+                if not inner_ok(r, 0.8) or any(overlap(r, q, 1.2) for q in room_cols + part_rects) or any(overlap(r, q, 1.0) for q in counters):
+                    continue
+                hw = H if pr.random() < 0.7 else float(np.round(min(pr.uniform(2.1, 2.4), H - 0.2), 2))
+                p1, p2 = ([cx - Lw / 2, cy], [cx + Lw / 2, cy]) if along_x else ([cx, cy - Lw / 2], [cx, cy + Lw / 2])
+                inner_walls.append({"id": f"inner_wall_{len(inner_walls)}", "p1": [round(v, 3) for v in p1], "p2": [round(v, 3) for v in p2],
+                                    "h": hw, "thickness": tw, "neighbor": "inner"})
+                part_rects.append(r)
+                break
+    blocked = room_cols + att_rects + counters + part_rects
 
     def free(r, pad=0.45):
         return all(not overlap(r, b, pad) for b in blocked) and not overlap(r, door_clear, 0.0)
@@ -873,6 +902,9 @@ def make_spec_v2(seed):
             "entrance": {"wall": f"wall_{ent_wall}", "zone": zone}, "legs": [list(map(float, g)) for g in legs],
             "materials": mats, "colors": colors, "walls": walls, "openings": openings, "columns": columns, "objects": objects,
             "fixtures": fixtures, "lights": lights}
+    if USE_PARTITIONS:
+        spec["inner_walls"] = inner_walls
+        spec["version"] = "v2.1"
     spec["camera"] = camera_path_v2(rng, PA, offs, legs, ent_wall, ent_c, seed)
     return spec
 
@@ -1164,6 +1196,7 @@ if __name__ == "__main__":
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
     seed, out = int(args[0]), args[1]
     USE_REAL_MATS = "--real-mats" in sys.argv
+    USE_PARTITIONS = "--partitions" in sys.argv
     spec = make_spec_v2(seed) if "--v2" in sys.argv else make_spec(seed)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(spec, f, ensure_ascii=False)
