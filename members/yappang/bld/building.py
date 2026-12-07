@@ -22,7 +22,7 @@ JUSO_URL = "https://business.juso.go.kr/addrlink/addrLinkApi.do"
 BLD_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/"
 CAFE = re.compile(r"휴게음식점|일반음식점|제과점|근린생활시설")  # 일반건축물 한 층에 용도가 여럿일 때 고르는 기준
 NOT_SHOP = re.compile(r"주차|관리실|방재실|기계실|전기|발전기|계단|화장실|창고")  # 용도가 근린생활시설이어도 매장이 아닌 곳
-MAX_PAGES = 100  # 한 호출에서 받는 쪽 수 안전 상한 (50개씩 = 5,000행). 큰 단지는 1,000행이 넘음 (도래울로 85: 1,204행)
+MAX_PAGES = 100  # 한 호출에서 받는 쪽 수 안전 상한 (50개씩 = 5,000행). 큰 단지는 1,000행이 넘음 (예: 1,204행 단지)
 VIOLATION_NOTE = "위반건축물 여부는 건축물대장 API에서 제공하지 않음 → null"
 
 def load_env(path=os.path.join(ROOT, ".env")):
@@ -162,7 +162,7 @@ def lookup(address, dong=None, ho=None, floor=None, client=None, pick=0):
     if not js: notes.append("주소 검색 결과 없음"); return out()
     if len(js) > 1: notes.append(f"주소 검색 결과 {len(js)}건 중 {pick + 1}번째를 씀")
     j = js[min(pick, len(js) - 1)]; lot = lot_of(j); det["juso"] = {k: j.get(k) for k in ("roadAddr", "jibunAddr", "bdNm", "admCd", "mtYn", "lnbrMnnm", "lnbrSlno")}; det["lot"] = lot
-    b["address"] = " ".join(x for x in [j.get("roadAddr"), (dong + "동") if dong else None, (str(abs(floor)) + "층" if floor and floor > 0 else f"지하{abs(floor)}층" if floor else None), (ho + "호") if ho else None] if x)
+    b["address"] = " ".join(x for x in [j.get("roadAddr"), (dong + "동") if dong else None, (str(abs(floor)) + "층" if floor and floor > 0 else f"지하{abs(floor)}층" if floor else None), (ho + "호" if re.search(r"\d$", ho) else ho) if ho else None] if x)
     try: titles = c.bld("getBrTitleInfo", lot)
     except Exception as e: notes.append(str(e)); return out()
     if not titles: notes.append("표제부 없음"); return out()
