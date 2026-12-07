@@ -1,12 +1,12 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.7** (`space_json_v1.7 (12.04)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.8** (`space_json_v1.8 (12.07)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
 - **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_integrated.xlsx`, 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
 - 통합 ID 명세에서 이 문서를 참조할 때는 `space_json_v1 (11.30)`로 적음
-- 음향이 정하는 값(흡음 키, 스피커 모델, `power_w` 기본값, 구역 음악 한 단계 dB)은 **음향 스키마 `음향VL_schema v4.1 (12.01)`** 기준. 이 문서는 구조만 정함
-- 이름이 바뀌면 `tools/gen_schemas.py`의 값 목록만 고치고 다시 실행 (지금 값 목록 = 통합 ID 명세 v1.5)
+- 음향이 정하는 값(흡음 키, 스피커 모델, `power_w` 기본값, 구역 음악 한 단계 dB)은 **음향 스키마 `음향VL_schema v4.2 (12.07)`** 기준. 이 문서는 구조만 정함
+- 이름이 바뀌면 `tools/gen_schemas.py`의 값 목록만 고치고 다시 실행 (지금 값 목록 = 통합 ID 명세 v1.10)
 
 **버전 규칙**
 | 바뀌는 것 | 버전 | 할 일 |
@@ -18,6 +18,7 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
+| v1.8 (12.07) | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10, 음향 v4.2, 이슈 #43): `surfaces.floor` 값 4종 + `other`. 옛 값 `floor_epoxy`는 받는 쪽(3D·음향·점검)이 `floor_concrete`로 읽음. 검사 도구: 같은 id 구역이 여러 개(기둥 2개 이상의 `column_side`)일 때 마지막 것만 보던 버그 고침. 참조 문장 ID 명세 v1.10·음향 v4.2 |
 | v1.7 (12.04) | 문장만: 4장 이동 거리 0.5·1.5m → 0.3·1.0m (ID 명세 v1.7, 이슈 #29). 형식 그대로 |
 | v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 경고 코드 `area_unknown` 추가 (문구는 통합 ID 명세 요청). 인식 결과 `column` → `columns[]` |
 | v1.1 (11.30) | `user_input` 선택 필드 추가 (점검 결과 형식 v0.1, 병수). `building`은 이번 버전 사장님 입력 |
@@ -67,7 +68,7 @@ docs/schemas/space/
 
 | 필드 | 만드는 곳 | 내용 |
 | --- | --- | --- |
-| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`(복원 + 인식 모델, 예: `mast3r_slam+spatiallm_ft1`), `scale_method`(area·synthetic·none. `wall_length`는 v1.7부터 안 씀), `scale_k`(v1.7, 선택: 전용면적 → 실제 바닥 비율, 없으면 1), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.7 (12.04)`) |
+| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`(복원 + 인식 모델, 예: `mast3r_slam+spatiallm_ft1`), `scale_method`(area·synthetic·none. `wall_length`는 v1.7부터 안 씀), `scale_k`(v1.7, 선택: 전용면적 → 실제 바닥 비율, 없으면 1), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.8 (12.07)`) |
 | `room` | 공간 | `polygon`(벽 안쪽, 시계 반대), `area_m2`, `ceiling_h`(노출 천장은 슬래브까지), `ceiling_h_conf`, `volume_m3`, `surfaces_area`{floor, ceiling, wall, glass}, `above` |
 | `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`, `conf` |
 | `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
