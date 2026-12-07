@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>매장 정보 입력</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .page {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .steps-nav {
+      display: flex;
+      gap: 16px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      color: #78716c;
+    }
+    .steps-nav li[aria-current="step"] {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .lead {
+      margin: 0 0 16px;
+      font-size: 15px;
+      color: #57534e;
+    }
+    .analysis {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 16px;
+      padding: 8px 12px;
+      background: #efece4;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .analysis strong {
+      color: #1c1917;
+      font-weight: 600;
+    }
+    .analysis a {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .panel {
+      padding: 8px 24px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+    }
+    fieldset {
+      margin: 0;
+      padding: 16px 0;
+      border: none;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+      min-width: 0;
+    }
+    fieldset:last-child {
+      border-bottom: none;
+    }
+    legend,
+    .q-label {
+      display: block;
+      padding: 0;
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .option {
+      position: relative;
+    }
+    .option input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .chip {
+      display: inline-block;
+      padding: 8px 12px;
+      font-size: 14px;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    .chip:hover {
+      border-color: rgba(28, 25, 23, 0.4);
+    }
+    .option input:focus-visible + .chip {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .option input:checked + .chip {
+      border-color: #1e3a5f;
+      background: #eef2f7;
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    input[type="text"] {
+      width: 100%;
+      max-width: 280px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 15px;
+      color: #1c1917;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
+      border-radius: 8px;
+    }
+    input[type="text"]::placeholder {
+      color: #78716c;
+    }
+    input[type="text"]:focus {
+      outline: 2px solid #1e3a5f;
+      outline-offset: -1px;
+      border-color: #1e3a5f;
+    }
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .status {
+      margin: 0;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .status.is-done {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .status.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .buttons {
+      display: flex;
+      gap: 8px;
+    }
+    button,
+    .link-btn {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 150ms ease-out;
+    }
+    button:hover:not(:disabled),
+    .link-btn:hover {
+      background: #162c48;
+    }
+    button:focus-visible,
+    .link-btn:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      background: #a8a29e;
+      cursor: not-allowed;
+    }
+    .secondary {
+      background: #fcfbf8;
+      color: #1c1917;
+      border-color: rgba(28, 25, 23, 0.16);
+    }
+    .secondary:hover:not(:disabled) {
+      background: #efece4;
+    }
+    .link-btn[aria-disabled="true"] {
+      background: #a8a29e;
+      pointer-events: none;
+    }
+    @media (max-width: 420px) {
+      .panel {
+        padding: 4px 16px;
+      }
+      .buttons {
+        width: 100%;
+        flex-direction: column;
+      }
+      button,
+      .link-btn {
+        width: 100%;
+        text-align: center;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chip,
+      button,
+      .link-btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <ol class="steps-nav">
+      <li><span class="step-num">1</span>주소</li>
+      <li><span class="step-num">2</span>영상</li>
+      <li aria-current="step"><span class="step-num">3</span>매장 정보</li>
+      <li><span class="step-num">4</span>점검</li>
+    </ol>
+    <h1>매장 정보 입력</h1>
+    <p class="lead">점검에 쓰는 질문이에요. 모르면 "모름"을 고르세요.</p>
+
+    <p class="analysis" id="analysis" role="status">
+      <span>영상 분석: <strong id="analysis-state">확인 중</strong></span>
+      <a id="upload-link" href="#">진행 보기</a>
+    </p>
+
+    <form id="details-form">
+      <div class="panel" id="questions"></div>
+      <div class="actions">
+        <p class="status" id="status-text"></p>
+        <div class="buttons">
+          <button type="submit" id="save-btn" class="secondary">저장</button>
+          <a class="link-btn" id="checkup-link" href="#" aria-disabled="true">점검 보기</a>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    // 점검 결과 형식 v0.4 2.3 질문 문구·값 (문구는 그대로 씀)
+    const QUESTIONS = [
+      { key: "toilet", q: "화장실은 어디에 있나요?", options: [["in_unit", "매장 안"], ["shared", "건물 공용"], ["none", "없음"], ["unknown", "모름"]] },
+      { key: "kitchen_partition", q: "조리하는 공간이 따로 나뉘어 있나요?", options: [["yes", "있음"], ["no", "없음"], ["planned", "만들 예정"], ["unknown", "모름"]] },
+      { key: "water_supply", q: "물은 상수도로 쓰시나요?", options: [["public", "상수도"], ["other", "그 외"], ["unknown", "모름"]] },
+      { key: "entrance_step", q: "출입구에 문턱이나 계단이 있나요?", options: [["none", "없음"], ["yes", "있음"], ["unknown", "모름"]] },
+      { key: "district", q: "매장이 있는 시·군·구를 알려 주세요.", text: true, placeholder: "예: 마포구" },
+    ];
+    const STATE_TEXT = {
+      created: "영상 전",
+      uploaded: "영상 올림",
+      analyzing: "진행 중",
+      space_ready: "끝남",
+      failed: "멈춤",
+    };
+    const storeId = new URLSearchParams(location.search).get("store");
+
+    const formEl = document.getElementById("details-form");
+    const questionsEl = document.getElementById("questions");
+    const statusTextEl = document.getElementById("status-text");
+    const saveBtnEl = document.getElementById("save-btn");
+    const checkupLinkEl = document.getElementById("checkup-link");
+    const analysisStateEl = document.getElementById("analysis-state");
+    const uploadLinkEl = document.getElementById("upload-link");
+
+    let saved = false;
+    let analysisReady = false;
+    let storeTimerId = null;
+
+    if (storeId) {
+      const q = `?store=${encodeURIComponent(storeId)}`;
+      uploadLinkEl.href = `/upload${q}`;
+      checkupLinkEl.href = `/checkup${q}`;
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    for (const item of QUESTIONS) {
+      if (item.text) {
+        const wrap = el("fieldset");
+        const label = el("label", "q-label", item.q);
+        label.htmlFor = `q-${item.key}`;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.id = `q-${item.key}`;
+        input.name = item.key;
+        input.placeholder = item.placeholder;
+        input.autocomplete = "address-level2";
+        wrap.append(label, input);
+        questionsEl.append(wrap);
+        continue;
+      }
+      const fs = el("fieldset");
+      fs.append(el("legend", "", item.q));
+      const choices = el("div", "choices");
+      for (const [value, text] of item.options) {
+        const option = el("span", "option");
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = item.key;
+        input.id = `q-${item.key}-${value}`;
+        input.value = value;
+        const label = el("label", "chip", text);
+        label.htmlFor = input.id;
+        option.append(input, label);
+        choices.append(option);
+      }
+      fs.append(choices);
+      questionsEl.append(fs);
+    }
+
+    function setStatus(text, kind) {
+      statusTextEl.textContent = text;
+      statusTextEl.className = kind ? `status is-${kind}` : "status";
+    }
+
+    function readAnswers() {
+      const data = new FormData(formEl);
+      const answers = {};
+      for (const item of QUESTIONS) {
+        const value = data.get(item.key);
+        if (value !== null && String(value).trim() !== "") answers[item.key] = String(value).trim();
+      }
+      return answers;
+    }
+
+    function fillAnswers(userInput) {
+      for (const item of QUESTIONS) {
+        const value = userInput ? userInput[item.key] : null;
+        if (value === null || value === undefined) continue;
+        if (item.text) {
+          document.getElementById(`q-${item.key}`).value = value;
+        } else {
+          const input = document.getElementById(`q-${item.key}-${value}`);
+          if (input) input.checked = true;
+        }
+      }
+    }
+
+    function refreshCheckupLink() {
+      const ready = saved && analysisReady;
+      checkupLinkEl.setAttribute("aria-disabled", ready ? "false" : "true");
+    }
+
+    function showAnalysis(state) {
+      analysisStateEl.textContent = STATE_TEXT[state] || state;
+      analysisReady = state === "space_ready";
+      refreshCheckupLink();
+      if (saved && !analysisReady && state === "analyzing") {
+        setStatus("저장했어요. 분석이 끝나면 점검을 볼 수 있어요.", "done");
+      } else if (saved && analysisReady) {
+        setStatus("저장했어요.", "done");
+      }
+      if (state !== "analyzing" && storeTimerId !== null) {
+        clearInterval(storeTimerId);
+        storeTimerId = null;
+      }
+    }
+
+    async function loadStore(first) {
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}`);
+        if (!res.ok) throw new Error();
+        const store = await res.json();
+        if (first) {
+          fillAnswers(store.user_input);
+          saved = Object.values(store.user_input || {}).some((v) => v !== null);
+        }
+        showAnalysis(store.state);
+        if (first && store.state === "analyzing") {
+          storeTimerId = setInterval(() => loadStore(false), 2000);
+        }
+      } catch (_err) {
+        analysisStateEl.textContent = "확인 못 함";
+      }
+    }
+
+    formEl.addEventListener("change", () => {
+      if (saved) {
+        saved = false;
+        refreshCheckupLink();
+        setStatus("바꾼 내용을 저장해 주세요.");
+      }
+    });
+
+    formEl.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!storeId) {
+        setStatus("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", "error");
+        return;
+      }
+      const answers = readAnswers();
+      if (Object.keys(answers).length === 0) {
+        setStatus("하나 이상 답해 주세요.", "error");
+        return;
+      }
+      saveBtnEl.disabled = true;
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/input`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_input: answers }),
+        });
+        if (!res.ok) throw new Error();
+        saved = true;
+        setStatus("저장했어요.", "done");
+        await loadStore(false);
+      } catch (_err) {
+        setStatus("저장하지 못했어요. 다시 해 볼까요?", "error");
+      } finally {
+        saveBtnEl.disabled = false;
+      }
+    });
+
+    if (storeId) {
+      loadStore(true);
+    } else {
+      analysisStateEl.textContent = "매장 정보 없음";
+    }
+  </script>
+</body>
+</html>

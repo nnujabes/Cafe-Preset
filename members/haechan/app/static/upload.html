@@ -275,6 +275,41 @@
     .result button {
       margin-top: 12px;
     }
+    .next-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .next-row[hidden] {
+      display: none;
+    }
+    .next-hint {
+      margin: 0;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .next-link {
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 150ms ease-out;
+    }
+    .next-link:hover {
+      background: #162c48;
+    }
+    .next-link:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
     @media (max-width: 420px) {
       .panel {
         padding: 16px;
@@ -296,11 +331,12 @@
   <main class="page">
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
-      <li><span class="step-num">2</span>재질·부착물</li>
-      <li aria-current="step"><span class="step-num">3</span>영상</li>
+      <li aria-current="step"><span class="step-num">2</span>영상</li>
+      <li><span class="step-num">3</span>매장 정보</li>
+      <li><span class="step-num">4</span>점검</li>
     </ol>
     <h1>매장 영상 올리기</h1>
-    <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 소리가 퍼지는 모습을 분석해요.</p>
+    <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 재질과 부착물을 찾아요.</p>
 
     <section class="panel" id="pick-panel">
       <h2>찍을 때</h2>
@@ -313,7 +349,7 @@
       <input class="file-input" type="file" id="file-input" accept="video/*" />
       <label class="drop" for="file-input" id="drop-zone">
         <span class="drop-main">영상 파일 고르기</span>
-        <span class="drop-sub">여기로 끌어 놓아도 돼요 · mp4, mov</span>
+        <span class="drop-sub">여기로 끌어 놓아도 돼요 · mp4, mov · 500MB까지</span>
       </label>
       <p class="file-info" id="file-info" hidden>
         <span class="file-name" id="file-name"></span>
@@ -329,15 +365,20 @@
       <h2>진행 상태</h2>
       <ol class="stages" id="stages"></ol>
       <div class="result" id="result" role="status" hidden></div>
+      <div class="next-row" id="next-row" hidden>
+        <p class="next-hint" id="next-hint">기다리는 동안 매장 정보를 입력할 수 있어요.</p>
+        <a class="next-link" id="details-link" href="#">매장 정보 입력</a>
+      </div>
     </section>
   </main>
 
   <script>
+    // 화면 단계 ↔ API 5.2 영상 분석 단계(step)
     const STAGES = [
-      { id: "upload", name: "업로드", desc: "영상을 서버로 보내요" },
-      { id: "vision", name: "영상 분석", desc: "재질과 부착물을 찾아요" },
-      { id: "reconstruct", name: "3D 복원", desc: "매장 공간을 3D로 만들어요" },
-      { id: "acoustic", name: "음향 분석", desc: "소리가 퍼지는 모습을 계산해요" },
+      { id: "upload", name: "업로드", desc: "영상을 서버로 보내요", steps: [] },
+      { id: "space", name: "3D 복원", desc: "영상 품질을 보고 매장 공간을 3D로 만들어요", steps: ["quality", "recon", "detect"] },
+      { id: "vl", name: "재질·부착물 찾기", desc: "바닥·벽·천장 재질과 소방 설비를 찾아요", steps: ["vl"] },
+      { id: "merge", name: "공간 정리", desc: "찾은 것을 하나로 모아요", steps: ["merge"] },
     ];
     const storeId = new URLSearchParams(location.search).get("store");
 
@@ -352,10 +393,17 @@
     const progressPanelEl = document.getElementById("progress-panel");
     const stagesEl = document.getElementById("stages");
     const resultEl = document.getElementById("result");
+    const nextRowEl = document.getElementById("next-row");
+    const nextHintEl = document.getElementById("next-hint");
+    const detailsLinkEl = document.getElementById("details-link");
 
     let chosenFile = null;
     let pollTimerId = null;
     const stageEls = {};
+
+    if (storeId) {
+      detailsLinkEl.href = `/details?store=${encodeURIComponent(storeId)}`;
+    }
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -430,26 +478,30 @@
       s.state.textContent = text;
     }
 
-    // 지금 단계 앞은 완료, 지금은 진행 중, 뒤는 대기
+    // 서버 step → 화면 단계. 앞은 완료, 지금은 진행 중(또는 실패), 뒤는 대기
     function showServerStep(step, status) {
-      const current = STAGES.findIndex((s) => s.id === step);
+      const current = STAGES.findIndex((s) => s.steps.includes(step));
       STAGES.forEach((stage, i) => {
         if (stage.id === "upload" || i < current || status === "done") {
           setStage(stage.id, "done", "완료");
         } else if (i === current) {
           if (status === "failed") setStage(stage.id, "failed", "실패");
+          else if (status === "queued") setStage(stage.id, "active", "차례 기다림");
           else setStage(stage.id, "active", "진행 중");
         } else {
           setStage(stage.id, "", "대기");
         }
       });
+      const bar = stageEls.upload.li.querySelector(".bar");
+      if (bar) bar.hidden = true;
     }
 
     function showResult(text, isError) {
       resultEl.innerHTML = "";
       resultEl.className = isError ? "result is-error" : "result";
-      resultEl.append(el("p", "", text));
-      resultEl.firstChild.style.margin = "0";
+      const p = el("p", "", text);
+      p.style.margin = "0";
+      resultEl.append(p);
       if (isError) {
         const retry = el("button", "", "다시 올리기");
         retry.type = "button";
@@ -459,13 +511,25 @@
       resultEl.hidden = false;
     }
 
+    function showProgressPanel() {
+      pickPanelEl.hidden = true;
+      progressPanelEl.hidden = false;
+      resultEl.hidden = true;
+      buildStages();
+    }
+
     function resetToPick() {
-      if (pollTimerId !== null) clearInterval(pollTimerId);
-      pollTimerId = null;
+      stopPolling();
       progressPanelEl.hidden = true;
+      nextRowEl.hidden = true;
       resultEl.hidden = true;
       pickPanelEl.hidden = false;
       startBtnEl.disabled = !chosenFile;
+    }
+
+    function stopPolling() {
+      if (pollTimerId !== null) clearInterval(pollTimerId);
+      pollTimerId = null;
     }
 
     async function pollJob(jobId) {
@@ -475,19 +539,36 @@
         const job = await res.json();
         showServerStep(job.step, job.status);
         if (job.status === "done") {
-          clearInterval(pollTimerId);
-          pollTimerId = null;
-          showResult("분석이 끝났어요. 결과 화면은 준비 중이에요.", false);
+          stopPolling();
+          showResult("분석이 끝났어요.", false);
+          nextHintEl.textContent = "매장 정보를 입력하면 점검 목록을 볼 수 있어요.";
+          nextRowEl.hidden = false;
         } else if (job.status === "failed") {
-          clearInterval(pollTimerId);
-          pollTimerId = null;
+          stopPolling();
+          nextRowEl.hidden = true;
           showResult("분석이 멈췄어요. 영상을 다시 올려 볼까요?", true);
         }
       } catch (_err) {
-        clearInterval(pollTimerId);
-        pollTimerId = null;
+        stopPolling();
         showResult("진행 상태를 확인하지 못했어요. 다시 올려 볼까요?", true);
       }
+    }
+
+    function watchJob(jobId) {
+      nextHintEl.textContent = "기다리는 동안 매장 정보를 입력할 수 있어요.";
+      nextRowEl.hidden = false;
+      pollJob(jobId);
+      pollTimerId = setInterval(() => pollJob(jobId), 1000);
+    }
+
+    async function startAnalyze() {
+      const res = await fetch(`/stores/${encodeURIComponent(storeId)}/analyze`, { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        const detail = data && data.error && data.error.detail;
+        throw new Error(detail || "분석을 시작하지 못했어요");
+      }
+      watchJob(data.job_id);
     }
 
     function upload() {
@@ -497,10 +578,7 @@
         return;
       }
       startBtnEl.disabled = true;
-      pickPanelEl.hidden = true;
-      progressPanelEl.hidden = false;
-      resultEl.hidden = true;
-      buildStages();
+      showProgressPanel();
       setStage("upload", "active", "0%");
       const fillEl = stageEls.upload.li.querySelector(".bar-fill");
 
@@ -514,7 +592,7 @@
         fillEl.style.width = `${pct}%`;
         stageEls.upload.state.textContent = `${pct}%`;
       });
-      xhr.addEventListener("load", () => {
+      xhr.addEventListener("load", async () => {
         let data = null;
         try {
           data = JSON.parse(xhr.responseText);
@@ -525,9 +603,12 @@
           showResult(detail ? `${detail}.` : "업로드에 실패했어요. 다시 올려 볼까요?", true);
           return;
         }
-        stageEls.upload.li.querySelector(".bar").hidden = true;
-        showServerStep("vision", "running");
-        pollTimerId = setInterval(() => pollJob(data.job_id), 1000);
+        setStage("upload", "done", "완료");
+        try {
+          await startAnalyze();
+        } catch (err) {
+          showResult(`${err.message}.`, true);
+        }
       });
       xhr.addEventListener("error", () => {
         setStage("upload", "failed", "실패");
@@ -536,7 +617,22 @@
       xhr.send(form);
     }
 
+    // 매장 정보 화면에서 돌아와도 진행 중인 분석을 이어서 보여 줌
+    async function resume() {
+      if (!storeId) return;
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}`);
+        if (!res.ok) return;
+        const store = await res.json();
+        if (store.analyze_job_id && store.state !== "failed") {
+          showProgressPanel();
+          watchJob(store.analyze_job_id);
+        }
+      } catch (_err) {}
+    }
+
     startBtnEl.addEventListener("click", upload);
+    resume();
   </script>
 </body>
 </html>

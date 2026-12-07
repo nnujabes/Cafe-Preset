@@ -188,6 +188,19 @@
       font-weight: 600;
       font-size: 15px;
     }
+    .choice-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .choice-title + .unit-buttons {
+      margin-bottom: 12px;
+    }
+    .source-note {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: #78716c;
+    }
     .next-link {
       display: block;
       margin-top: 16px;
@@ -273,10 +286,15 @@
       }
       const ul = document.createElement("ul");
       ul.className = "notes-list";
-      for (const note of notes) {
+      // 위반건축물 문장은 대장 API에 항목이 없다는 개발용 메모라 숨김 (violation 은 항상 null)
+      const shown = notes.filter((note) => !note.startsWith("위반건축물 여부는"));
+      if (shown.length === 0) {
+        return null;
+      }
+      for (const note of shown) {
         const li = document.createElement("li");
         li.textContent = note;
-        if (note.includes("층 전체 면적")) {
+        if (note.startsWith("일반건축물")) {
           li.className = "note-highlight";
         }
         ul.appendChild(li);
@@ -290,8 +308,8 @@
       }
       const a = document.createElement("a");
       a.className = "next-link";
-      a.href = `/material?store=${encodeURIComponent(storeId)}`;
-      a.textContent = "다음: 재질 고르기";
+      a.href = `/upload?store=${encodeURIComponent(storeId)}`;
+      a.textContent = "다음: 영상 올리기";
       resultBoxEl.appendChild(a);
     }
 
@@ -302,9 +320,8 @@
 
       const rows = [
         { label: "용도", value: building.use, primary: false },
-        { label: "층", value: `${building.floor}층`, primary: false },
+        { label: "층", value: formatFloor(building.floor), primary: false },
         { label: "전용면적(대장)", value: `${building.area_registered_m2}㎡`, primary: true },
-        { label: "위반건축물 여부", value: building.violation ? "있음" : "없음", primary: false },
       ];
 
       for (const row of rows) {
@@ -318,7 +335,7 @@
 
         const valueSpan = document.createElement("span");
         valueSpan.className = "info-value";
-        valueSpan.textContent = row.value;
+        valueSpan.textContent = row.value || "모름";
 
         li.appendChild(labelSpan);
         li.appendChild(valueSpan);
@@ -330,32 +347,79 @@
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
-      appendNextLink();
       resultBoxEl.hidden = false;
     }
 
+    function formatFloor(floor) {
+      if (floor === null || floor === undefined) return null;
+      return floor < 0 ? `지하 ${Math.abs(floor)}층` : `${floor}층`;
+    }
+
+    function hoLabel(hoNm) {
+      return /\d$/.test(hoNm) ? `${hoNm}호` : hoNm;
+    }
+
+    function addChoiceButtons(title, choices) {
+      const label = document.createElement("p");
+      label.className = "choice-title";
+      label.textContent = title;
+      const wrap = document.createElement("div");
+      wrap.className = "unit-buttons";
+      for (const choice of choices) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary-btn";
+        btn.textContent = choice.text;
+        btn.addEventListener("click", () => startLookup(choice.lookup));
+        wrap.appendChild(btn);
+      }
+      resultBoxEl.append(label, wrap);
+    }
+
+    // 실제 조회 결과 candidates = {addresses, dongs, units}
     function renderCandidatesResult(result) {
+      const cand = result.candidates;
+      const units = cand.units || [];
+      const dongs = cand.dongs || [];
+      const addresses = cand.addresses || [];
+      if (units.length > 0) {
+        addChoiceButtons(
+          "호실을 골라 주세요",
+          units.map((u) => ({
+            text: [u.dongNm, u.hoNm ? hoLabel(u.hoNm) : null].filter(Boolean).join(" "),
+            lookup: { dong: u.dongNm, ho: u.hoNm, floor: u.floor },
+          }))
+        );
+      } else if (dongs.length > 1) {
+        addChoiceButtons(
+          "동을 골라 주세요",
+          dongs.filter((d) => d.dongNm).map((d) => ({ text: d.dongNm, lookup: { dong: d.dongNm } }))
+        );
+      } else if (addresses.length > 1) {
+        addChoiceButtons(
+          "주소를 골라 주세요",
+          addresses.map((a, i) => ({ text: a.bdNm ? `${a.roadAddr} (${a.bdNm})` : a.roadAddr, lookup: { pick: i } }))
+        );
+      }
       const notesEl = createNotesElement(result.notes);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
-
-      const wrap = document.createElement("div");
-      wrap.className = "unit-buttons";
-      for (const unit of result.candidates.units) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "secondary-btn";
-        btn.textContent = unit;
-        btn.addEventListener("click", () => {
-          const current = addressInputEl.value.trim();
-          addressInputEl.value = current ? `${current} ${unit}` : unit;
-          startLookup();
-        });
-        wrap.appendChild(btn);
-      }
-      resultBoxEl.appendChild(wrap);
       resultBoxEl.hidden = false;
+    }
+
+    function hasChoices(cand) {
+      if (!cand) return false;
+      return (cand.units || []).length > 0 || (cand.dongs || []).length > 1 || (cand.addresses || []).length > 1;
+    }
+
+    function appendSourceNote(result) {
+      if (result.detail && result.detail.mock) {
+        const p = document.createElement("p");
+        p.className = "source-note";
+        p.textContent = "시험용 가짜 조회 결과예요.";
+        resultBoxEl.appendChild(p);
+      }
     }
 
     function renderNotFoundResult(result) {
@@ -368,7 +432,6 @@
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
-      appendNextLink();
       resultBoxEl.hidden = false;
     }
 
@@ -424,12 +487,18 @@
           setLoading(false);
           clearResult();
           const result = job.result || {};
-          if (result.building) {
+          // 실제 조회는 못 찾아도 building 객체를 주고 안의 값만 null → 전용면적으로 판단
+          const choosing = !(result.building && result.building.area_registered_m2 !== null) && hasChoices(result.candidates);
+          if (result.building && result.building.area_registered_m2 !== null) {
             renderBuildingResult(result);
-          } else if (result.candidates && Array.isArray(result.candidates.units)) {
+          } else if (choosing) {
             renderCandidatesResult(result);
           } else {
             renderNotFoundResult(result);
+          }
+          appendSourceNote(result);
+          if (!choosing) {
+            appendNextLink();
           }
         } else if (job.status === "failed") {
           stopPolling();
@@ -445,7 +514,7 @@
       }
     }
 
-    async function startLookup() {
+    async function startLookup(lookup = null) {
       const address = addressInputEl.value.trim();
       clearResult();
       if (!address) {
@@ -461,7 +530,7 @@
         const res = await fetch(`/stores/${encodeURIComponent(id)}/input`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address }),
+          body: JSON.stringify(lookup ? { address, lookup } : { address }),
         });
         if (!res.ok) {
           throw new Error("입력 전송 실패");
