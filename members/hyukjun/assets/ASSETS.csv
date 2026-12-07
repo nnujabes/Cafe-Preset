@@ -15,18 +15,23 @@ materials/marble/,material,https://ambientcg.com/view?id=Marble012,ambientCG,CC0
 materials/brass/,material,https://ambientcg.com/view?id=Metal048A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
 materials/rattan/,material,https://ambientcg.com/view?id=Wicker010A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
 materials/glass/,material,-,Cafe-Preset,own,three.js 값만,2026-12-07
-models/seat_single_A.glb,model,https://polyhaven.com/a/painted_wooden_chair_01,Kuutti Siitonen,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/raw/seat_single_A_ph/ (예비),model,https://polyhaven.com/a/painted_wooden_chair_01,Kuutti Siitonen,CC0,"원본만, 쓰지 않음(Sketchfab 것으로 바꿈)",2026-12-07
 models/armchair_A.glb,model,https://polyhaven.com/a/modern_arm_chair_01,Vibrant Nordic,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/armchair_B.glb,model,https://polyhaven.com/a/ArmChair_01,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/sofa_B.glb,model,https://polyhaven.com/a/sofa_02,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/bar_stool_A.glb,model,https://polyhaven.com/a/metal_stool_01,Ulan Cabanilla,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/bar_stool_B.glb,model,https://polyhaven.com/a/bar_chair_round_01,Dairon Sanchez,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
-models/table_2_A.glb,model,https://polyhaven.com/a/wooden_table_02,Serhii Khromov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/table_2_B.glb,model,https://polyhaven.com/a/round_wooden_table_01,Ulan Cabanilla,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
-models/table_4_A.glb,model,https://polyhaven.com/a/wooden_table_02,Serhii Khromov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/raw/table_A_ph/ (예비),model,https://polyhaven.com/a/wooden_table_02,Serhii Khromov,CC0,"원본만, 쓰지 않음(Sketchfab 것으로 바꿈)",2026-12-07
 models/table_4_B.glb,model,https://polyhaven.com/a/painted_wooden_table,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/shelf_A.glb,model,https://polyhaven.com/a/steel_frame_shelves_01,James Ray Cock,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/shelf_B.glb,model,https://polyhaven.com/a/vintage_cabinet_01,Rico Cilliers,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/pendant_light_A.glb,model,https://polyhaven.com/a/hanging_industrial_lamp,Kuutti Siitonen,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/pendant_light_B.glb,model,https://polyhaven.com/a/modern_ceiling_lamp_01,James Ray Cock,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
 models/plant.glb,model,https://polyhaven.com/a/pachira_aquatica_01,"Rob Tuytel, Rico Cilliers",CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/seat_single_A.glb,model,https://sketchfab.com/3d-models/modern-chair-71b087d285d6464da1c8cf4d56f7db4c,AVILOV,CC BY 4.0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07
+models/raw/seat_single_A_alt/ (예비),model,https://sketchfab.com/3d-models/scandinavian-design-chair-eaed29add0af42c2a4b8314588f9f034,noobozkurt,CC0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07
+models/seat_single_B.glb,model,https://sketchfab.com/3d-models/bentwood-chair-e76cb526238a493c90255ad4a900f83d,ValeGoG,CC BY 4.0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07
+models/sofa_A.glb,model,https://sketchfab.com/3d-models/modern-fabric-sofa-low-poly-game-ready-5a1ccfe43ffd4f1883abe4dca7d2b3bb,Renend Studio,CC BY 4.0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07
+models/table_2_A.glb + table_4_A.glb,model,https://sketchfab.com/3d-models/table-f46aef15d75f4ae2886dd688d6c15c68,Arseniy Kruglov,CC BY 4.0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07
+models/bar_table_A.glb,model,https://sketchfab.com/3d-models/industrial-table-5f94fb035fa74f43abda3ada8f0a719e,Elasta Kristya,CC BY 4.0,"원본 받음(glTF), 크기·원점 맞추기 전",2026-12-07

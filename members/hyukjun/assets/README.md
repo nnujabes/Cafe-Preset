@@ -15,26 +15,29 @@ oak·walnut·linen·velvet은 Poly Haven, 나머지는 ambientCG. glass는 질�
 brass는 ambientCG에 황동이 없어서 금색 금속(`Metal048A`)을 쓰고, three.js에서 색을 조금 낮춰요.
 웹에 올릴 땐 1K로 줄이는 게 좋아요 (전체 300MB 목표).
 
-## 가구 모델 (21개 중 15개 받음, 원본만)
+## 가구 모델 (21개 중 18개 원본 받음, 맞추기 전)
 
-| 자리 | Poly Haven 원본 | 맞출 것 |
-|---|---|---|
-| seat_single_A | painted_wooden_chair_01 | |
-| armchair_A / B | modern_arm_chair_01 / ArmChair_01 | |
-| sofa_B | sofa_02 | 1.8m → 1.5m |
-| bar_stool_A / B | metal_stool_01 / bar_chair_round_01 | B는 등받이 없음 |
-| table_2_A, table_4_A | wooden_table_02 | 같은 원본을 크기만 달리 |
-| table_2_B | round_wooden_table_01 | 지름 1.4m·높이 1.0 → 0.7m·0.72 |
-| table_4_B | painted_wooden_table | 2.4m → 1.2m |
-| shelf_A / B | steel_frame_shelves_01 / vintage_cabinet_01 | B는 6.1만 면 → 줄이기 |
-| pendant_light_A / B | hanging_industrial_lamp / modern_ceiling_lamp_01 | 줄(전선) 잘라 갓 0.4m만 |
-| plant | pachira_aquatica_01 | 7그루 한 줄 → 1그루만 떼기, 7.7만 면 |
+원본은 `D:\cafe-presetssets\modelsaw\<자리>\` (폴더마다 `source.json`, Sketchfab 것은 `license.txt`도). zip 원본은 `raw\_zips\`.
+라이선스는 넓게 봐요 (비상업 학교 프로젝트, 12.07 혁준). CC BY는 발표 마지막 장에 출처를 넣어요.
 
-### 아직 없는 6개
+| 자리 | 원본 | 출처 | 맞출 것 |
+|---|---|---|---|
+| seat_single_A | Modern chair (AVILOV) | Sketchfab CC BY | |
+| seat_single_B | Bentwood chair (ValeGoG) | Sketchfab CC BY | |
+| armchair_A / B | modern_arm_chair_01 / ArmChair_01 | Poly Haven CC0 | |
+| sofa_A | Modern Fabric Sofa (Renend Studio) | Sketchfab CC BY | |
+| sofa_B | sofa_02 | Poly Haven CC0 | 1.8m → 1.5m |
+| bar_stool_A / B | metal_stool_01 / bar_chair_round_01 | Poly Haven CC0 | B는 등받이 없음 |
+| table_2_A, table_4_A | Table (Arseniy Kruglov) | Sketchfab CC BY | 같은 원본을 크기만 달리, 질감 31MB → 줄이기 |
+| table_2_B | round_wooden_table_01 | Poly Haven CC0 | 지름 1.4m·높이 1.0 → 0.7m·0.72 |
+| table_4_B | painted_wooden_table | Poly Haven CC0 | 2.4m → 1.2m |
+| bar_table_A | Industrial Table (Elasta Kristya) | Sketchfab CC BY | 높이 1.05로 늘림 |
+| shelf_A / B | steel_frame_shelves_01 / vintage_cabinet_01 | Poly Haven CC0 | B는 6.1만 면 → 줄이기 |
+| pendant_light_A / B | hanging_industrial_lamp / modern_ceiling_lamp_01 | Poly Haven CC0 | 줄(전선) 잘라 갓 0.4m만 |
+| plant | pachira_aquatica_01 | Poly Haven CC0 | 7그루 한 줄 → 1그루만 떼기 |
 
-| 자리 | 제안 |
-|---|---|
-| seat_single_B (벤트우드) | Sketchfab CC BY 후보: "Thonet n°14" (albgonval, 1680면) `sketchfab.com/3d-models/8fadb3165a874c36993a39d4704c897d`, "Bentwood chair" (ValeGoG, 7024면) `.../e76cb526238a493c90255ad4a900f83d`. 받으려면 Sketchfab 로그인 필요 |
-| sofa_A (직선 소파) | Sketchfab "Modern Sofa" (3dimentionalben, CC BY, 3.4만 면) `.../ac92f6e97eaa43c4ad6cb8f7c65ac43f`. 없으면 Hunyuan3D |
-| bar_table_A / B | Blender에서 직접 (상판 + 다리, 재질은 16종으로) |
-| counter, showcase | Blender에서 직접 (늘려 쓰는 상자형, showcase 앞면 유리) |
+예비(쓰지 않음): `seat_single_A_ph`(painted_wooden_chair_01), `table_A_ph`(wooden_table_02), `seat_single_A_alt`(Scandinavian Design Chair, CC0).
+
+### 아직 없는 3개 → Blender로 직접
+
+`bar_table_B`(나무 상판 + 두꺼운 다리), `counter`, `showcase`(늘려 쓰는 상자형, 앞면 유리)
