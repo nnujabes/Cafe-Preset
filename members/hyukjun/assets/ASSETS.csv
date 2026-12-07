@@ -1,0 +1,32 @@
+file,kind,source_url,author,license,changed,date
+materials/oak/,material,https://polyhaven.com/a/oak_veneer_01,Jenelle van Heerden,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/birch/,material,https://ambientcg.com/view?id=Wood090A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/walnut/,material,https://polyhaven.com/a/american_walnut_veneer,Jenelle van Heerden,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/wood/,material,https://ambientcg.com/view?id=Wood049,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/bentwood/,material,https://ambientcg.com/view?id=Wood051,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/fabric/,material,https://ambientcg.com/view?id=Fabric030,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/linen/,material,https://polyhaven.com/a/rough_linen,"colormass, Rico Cilliers",CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/velvet/,material,https://polyhaven.com/a/velour_velvet,"colormass, Rico Cilliers",CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/leather/,material,https://ambientcg.com/view?id=Leather037,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/metal/,material,https://ambientcg.com/view?id=Metal046A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/steel/,material,https://ambientcg.com/view?id=Metal009,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/concrete/,material,https://ambientcg.com/view?id=Concrete034,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/marble/,material,https://ambientcg.com/view?id=Marble012,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/brass/,material,https://ambientcg.com/view?id=Metal048A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/rattan/,material,https://ambientcg.com/view?id=Wicker010A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-07
+materials/glass/,material,-,Cafe-Preset,own,three.js 값만,2026-12-07
+models/seat_single_A.glb,model,https://polyhaven.com/a/painted_wooden_chair_01,Kuutti Siitonen,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/armchair_A.glb,model,https://polyhaven.com/a/modern_arm_chair_01,Vibrant Nordic,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/armchair_B.glb,model,https://polyhaven.com/a/ArmChair_01,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/sofa_B.glb,model,https://polyhaven.com/a/sofa_02,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/bar_stool_A.glb,model,https://polyhaven.com/a/metal_stool_01,Ulan Cabanilla,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/bar_stool_B.glb,model,https://polyhaven.com/a/bar_chair_round_01,Dairon Sanchez,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/table_2_A.glb,model,https://polyhaven.com/a/wooden_table_02,Serhii Khromov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/table_2_B.glb,model,https://polyhaven.com/a/round_wooden_table_01,Ulan Cabanilla,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/table_4_A.glb,model,https://polyhaven.com/a/wooden_table_02,Serhii Khromov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/table_4_B.glb,model,https://polyhaven.com/a/painted_wooden_table,Kirill Sannikov,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/shelf_A.glb,model,https://polyhaven.com/a/steel_frame_shelves_01,James Ray Cock,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/shelf_B.glb,model,https://polyhaven.com/a/vintage_cabinet_01,Rico Cilliers,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/pendant_light_A.glb,model,https://polyhaven.com/a/hanging_industrial_lamp,Kuutti Siitonen,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/pendant_light_B.glb,model,https://polyhaven.com/a/modern_ceiling_lamp_01,James Ray Cock,CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
+models/plant.glb,model,https://polyhaven.com/a/pachira_aquatica_01,"Rob Tuytel, Rico Cilliers",CC0,"원본 받음(glTF 1K), 크기·원점 맞추기 전",2026-12-07
