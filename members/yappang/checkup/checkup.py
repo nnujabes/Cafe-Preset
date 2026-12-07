@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""점검 로직 v1 (C3): 공간 JSON + 배치 후보(+ 음향 요약) → 점검 결과 JSON (점검 결과 형식 v0.3 모양)
+"""점검 로직 v1 (C3): 공간 JSON + 배치 후보(+ 음향 요약) → 점검 결과 JSON (점검 결과 형식 v0.4)
 사용: from checkup import run; result = run(space, candidates=[cand_a, cand_b], acoustic=None)
      python checkup.py space.json [candidate.json ...] > result.json
 
@@ -13,7 +13,7 @@ v1 규칙 (12.07 병수 결정)
 - 문구는 금지 표현(가능합니다, 불가능합니다, 허가됩니다, 문제없습니다, 위법입니다, 영업이 어렵습니다)을 쓰지 않음"""
 import json, re, sys
 
-VERSION = "checkup_v0.3"
+VERSION = "checkup_v0.4"
 FORBIDDEN = ("가능합니다", "불가능합니다", "허가됩니다", "문제없습니다", "위법입니다", "영업이 어렵습니다")
 CAFE_USE = re.compile(r"근린생활시설|휴게음식점|제과점")
 NAME = {"toilet": "화장실 설치", "kitchen_partition": "조리장 구획", "water_supply": "급수 시설", "business_report": "영업 신고",
