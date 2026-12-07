@@ -102,6 +102,37 @@ class TestRetry(unittest.TestCase):
         res, waits, n = self.run_get(["", "", "", ""])
         self.assertIsInstance(res, RuntimeError); self.assertIn("4번", str(res)); self.assertEqual((waits, n), ([2, 5, 10], 4))
 
+class TestNoErrorCache(unittest.TestCase):
+    """오류 응답(JSON, 예 E0007)은 캐시 파일로 남기지 않음 (12.08 리뷰 반영). 첫 호출 오류 → 두 번째 호출은 다시 API를 불러 정상"""
+    JUSO_ERR = {"results": {"common": {"errorCode": "E0007", "errorMessage": "승인되지 않은 KEY"}}}
+    JUSO_OK = {"results": {"common": {"errorCode": "0"}, "juso": [JUSO]}}
+    BLD_ERR = {"response": {"header": {"resultCode": "30", "resultMsg": "SERVICE KEY IS NOT REGISTERED ERROR."}}}
+    BLD_OK = {"response": {"header": {"resultCode": "00"}, "body": {"totalCount": 1, "items": {"item": [{"dongNm": "상가동"}]}}}}
+    def setUp(self):
+        import tempfile; self.td = tempfile.TemporaryDirectory(); self.addCleanup(self.td.cleanup); self.calls = 0
+    def client(self, replies):
+        seq = iter(replies)
+        def opener(url): self.calls += 1; return json.dumps(next(seq), ensure_ascii=False)
+        return B.Client(env={"JUSO_API_KEY": "x", "BLD_API_KEY": "y"}, cache_dir=self.td.name, opener=opener, sleeps=(0, 0, 0))
+    def files(self): return [f for f in os.listdir(self.td.name) if f.endswith(".json")]
+    def test_juso(self):
+        c = self.client([self.JUSO_ERR, self.JUSO_OK])
+        with self.assertRaises(RuntimeError) as e: c.juso("a")
+        self.assertIn("E0007", str(e.exception)); self.assertEqual((self.calls, self.files()), (1, []))  # 오류는 저장 안 됨
+        self.assertEqual(len(c.juso("a")), 1); self.assertEqual((self.calls, len(self.files())), (2, 1))  # 두 번째는 API를 다시 불러 정상, 이제 저장됨
+        c.juso("a"); self.assertEqual(self.calls, 2)  # 세 번째는 캐시
+    def test_bld(self):
+        c = self.client([self.BLD_ERR, self.BLD_OK])
+        with self.assertRaises(RuntimeError) as e: c.bld("getBrTitleInfo", {"bun": "1"})
+        self.assertIn("30", str(e.exception)); self.assertEqual((self.calls, self.files()), (1, []))
+        self.assertEqual(c.bld("getBrTitleInfo", {"bun": "1"}), [{"dongNm": "상가동"}]); self.assertEqual((self.calls, len(self.files())), (2, 1))
+        c.bld("getBrTitleInfo", {"bun": "1"}); self.assertEqual(self.calls, 2)
+    def test_old_error_cache_ignored(self):  # 예전 방식으로 저장된 오류 캐시는 쓰지 않고 다시 부름
+        c = self.client([self.JUSO_ERR, self.JUSO_OK]); prm = {"currentPage": 1, "countPerPage": 10, "keyword": "a", "resultType": "json"}
+        c._get(B.JUSO_URL, prm, {"confmKey": "x"})  # ok 없이 부르면 오류 응답도 저장됨 (예전 동작)
+        self.assertEqual(len(self.files()), 1)
+        self.assertEqual(len(c.juso("a")), 1); self.assertEqual(self.calls, 2)
+
 @unittest.skipUnless(os.environ.get("BLD_LIVE") == "1", "실제 API 시험은 BLD_LIVE=1 일 때만")
 class TestLive(unittest.TestCase):
     def lk(self, *a, **k): return B.lookup(*a, client=B.Client(cache_dir=None), **k)

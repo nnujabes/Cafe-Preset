@@ -56,14 +56,24 @@ def split_detail(address):
         if m and re.search(r"\d|[A-Za-z]", m.group(1)): d["dong"] = _norm_dong(m.group(1)); a = a[:m.start()].rstrip(" ,")
     return a, d
 
+def _juso_ok(b):  # 주소 검색 정상 응답: results.common.errorCode == "0" (아니면 캐시에 저장하지 않음)
+    try: return b["results"]["common"]["errorCode"] == "0"
+    except (KeyError, TypeError): return False
+def _bld_ok(b):  # 건축물대장 정상 응답: response.header.resultCode가 "00" 또는 "0"
+    try: return b["response"]["header"]["resultCode"] in ("00", "0")
+    except (KeyError, TypeError): return False
+
 class Client:
     def __init__(self, env=None, cache_dir=CACHE, opener=None, sleeps=(2, 5, 10)):  # 12.07: 실패하면 2초→5초→10초 쉬고 다시 (처음 1번 + 재시도 3번 = 모두 4번). 빈 응답·JSON 아닌 응답·HTTP 오류 모두 재시도
         self.env = env if env is not None else load_env(); self.cache_dir = cache_dir; self.sleeps = tuple(sleeps); self.tries = len(self.sleeps) + 1
         self.opener = opener or (lambda url: urllib.request.urlopen(url, timeout=30).read().decode("utf-8", "replace"))
-    def _get(self, url, params, secret):
+    def _get(self, url, params, secret, ok=None):
+        """ok(body)가 참인 응답만 캐시에 저장. 거짓이면 저장하지 않고 body를 그대로 돌려줘 부른 쪽이 오류를 처리 (12.08 리뷰 반영). ok가 없으면 예전처럼 모두 저장"""
         key = hashlib.sha1((url + json.dumps(params, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()[:20]
         cf = os.path.join(self.cache_dir, key + ".json") if self.cache_dir else None
-        if cf and os.path.exists(cf): return json.load(open(cf, encoding="utf-8"))
+        if cf and os.path.exists(cf):
+            with open(cf, encoding="utf-8") as fh: old = json.load(fh)
+            if ok is None or ok(old): return old  # 예전에 오류 응답이 저장돼 있으면 쓰지 않고 다시 부름
         q = dict(params); q.update(secret)
         err = None
         for t in range(self.tries):
@@ -71,7 +81,9 @@ class Client:
             try:
                 txt = self.opener(url + "?" + urllib.parse.urlencode(q))
                 body = json.loads(txt)
-                if cf: os.makedirs(self.cache_dir, exist_ok=True); json.dump(body, open(cf, "w", encoding="utf-8"), ensure_ascii=False)
+                if cf and (ok is None or ok(body)):
+                    os.makedirs(self.cache_dir, exist_ok=True)
+                    with open(cf, "w", encoding="utf-8") as fh: json.dump(body, fh, ensure_ascii=False)
                 return body
             except urllib.error.HTTPError as e: err = f"HTTP {e.code}"
             except json.JSONDecodeError:  # 12.07: JSON이 아닌 응답(오류 문구 등)은 앞부분을 남김 (키 값은 가림)
@@ -83,8 +95,8 @@ class Client:
     def juso(self, keyword, n=10):
         k = self.env.get("JUSO_API_KEY")
         if not k: raise RuntimeError(".env에 JUSO_API_KEY 없음")
-        j = self._get(JUSO_URL, {"currentPage": 1, "countPerPage": n, "keyword": keyword, "resultType": "json"}, {"confmKey": k})["results"]
-        c = j["common"]
+        body = self._get(JUSO_URL, {"currentPage": 1, "countPerPage": n, "keyword": keyword, "resultType": "json"}, {"confmKey": k}, ok=_juso_ok)
+        j = (body.get("results") or {}) if isinstance(body, dict) else {}; c = j.get("common") or {}
         if c.get("errorCode") != "0": raise RuntimeError(f"주소 검색 오류 {c.get('errorCode')} {c.get('errorMessage')}")
         return j.get("juso") or []
     def bld(self, op, lot, extra=None, rows=50, max_pages=20):
@@ -93,10 +105,12 @@ class Client:
         out = []
         for page in range(1, max_pages + 1):
             p = {**lot, **(extra or {}), "numOfRows": rows, "pageNo": page, "_type": "json"}
-            try: r = self._get(BLD_URL + op, p, {"serviceKey": k})["response"]
+            try: body = self._get(BLD_URL + op, p, {"serviceKey": k}, ok=_bld_ok)
             except RuntimeError as e:
                 if page > 1: raise RuntimeError(f"{e} [{page}쪽]")  # 앞쪽은 받고 중간 쪽이 실패한 경우 표시
                 raise
+            r = body.get("response") if isinstance(body, dict) else None
+            if not isinstance(r, dict) or not isinstance(r.get("header"), dict): raise RuntimeError(f"{op} 오류 응답 형식 {str(body)[:80]}")
             if r["header"].get("resultCode") not in ("00", "0"): raise RuntimeError(f"{op} 오류 {r['header']}")
             it = (r["body"].get("items") or {}); it = it.get("item", []) if isinstance(it, dict) else []
             it = it if isinstance(it, list) else [it]; out += it
