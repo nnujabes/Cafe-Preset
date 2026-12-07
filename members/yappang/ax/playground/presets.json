@@ -1,0 +1,493 @@
+{
+ "note": "학습 데이터(data v1.7)에서 고른 예시. 평가셋 문항은 넣지 않음 (12.04)",
+ "stores": [
+  {
+   "name": "예시 매장 1 (인더스트리얼, 19석)",
+   "style": "industrial",
+   "seats": 19,
+   "objects": [
+    [
+     "counter_0",
+     "카운터"
+    ],
+    [
+     "table_2_0",
+     "2인 테이블, 창가"
+    ],
+    [
+     "sofa_0",
+     "소파, 카운터 앞"
+    ],
+    [
+     "bar_table_0",
+     "바 테이블, 창가"
+    ],
+    [
+     "bar_stool_0",
+     "바 스툴, 창가"
+    ],
+    [
+     "bar_stool_1",
+     "바 스툴, 창가"
+    ],
+    [
+     "armchair_0",
+     "암체어, 입구"
+    ],
+    [
+     "seat_single_0",
+     "1인 의자, 입구"
+    ],
+    [
+     "table_4_0",
+     "4인 테이블, 안쪽"
+    ],
+    [
+     "table_4_1",
+     "4인 테이블, 카운터 앞"
+    ],
+    [
+     "armchair_1",
+     "암체어, 입구"
+    ],
+    [
+     "table_2_1",
+     "2인 테이블, 안쪽"
+    ],
+    [
+     "plant_0",
+     "화분, 안쪽"
+    ],
+    [
+     "plant_1",
+     "화분, 카운터 앞"
+    ],
+    [
+     "plant_2",
+     "화분, 카운터 앞"
+    ],
+    [
+     "partition_0",
+     "가벽, 카운터 앞"
+    ],
+    [
+     "rug_0",
+     "러그, 카운터 앞"
+    ],
+    [
+     "pendant_light_0",
+     "펜던트 조명, 입구"
+    ],
+    [
+     "pendant_light_1",
+     "펜던트 조명, 창가"
+    ],
+    [
+     "pendant_light_2",
+     "펜던트 조명, 창가"
+    ],
+    [
+     "speaker_0",
+     "스피커, 입구"
+    ]
+   ]
+  },
+  {
+   "name": "예시 매장 2 (노르딕, 22석)",
+   "style": "nordic",
+   "seats": 22,
+   "objects": [
+    [
+     "counter_0",
+     "카운터"
+    ],
+    [
+     "table_2_0",
+     "2인 테이블, 카운터 앞"
+    ],
+    [
+     "table_4_0",
+     "4인 테이블, 안쪽"
+    ],
+    [
+     "table_4_1",
+     "4인 테이블, 카운터 앞"
+    ],
+    [
+     "seat_single_0",
+     "1인 의자, 창가"
+    ],
+    [
+     "sofa_0",
+     "소파, 창가"
+    ],
+    [
+     "table_4_2",
+     "4인 테이블, 안쪽"
+    ],
+    [
+     "seat_single_1",
+     "1인 의자, 창가"
+    ],
+    [
+     "table_2_1",
+     "2인 테이블, 카운터 앞"
+    ],
+    [
+     "table_2_2",
+     "2인 테이블, 입구"
+    ],
+    [
+     "plant_0",
+     "화분, 안쪽"
+    ],
+    [
+     "plant_1",
+     "화분, 기둥 옆"
+    ],
+    [
+     "plant_2",
+     "화분, 창가"
+    ],
+    [
+     "shelf_0",
+     "선반, 창가"
+    ],
+    [
+     "shelf_1",
+     "선반, 안쪽"
+    ],
+    [
+     "partition_0",
+     "가벽, 안쪽"
+    ],
+    [
+     "rug_0",
+     "러그, 창가"
+    ],
+    [
+     "rug_1",
+     "러그, 기둥 옆"
+    ],
+    [
+     "pendant_light_0",
+     "펜던트 조명, 창가"
+    ],
+    [
+     "pendant_light_1",
+     "펜던트 조명, 창가"
+    ],
+    [
+     "pendant_light_2",
+     "펜던트 조명, 안쪽"
+    ],
+    [
+     "speaker_0",
+     "스피커, 안쪽"
+    ]
+   ]
+  },
+  {
+   "name": "예시 매장 3 (빈티지, 40석)",
+   "style": "vintage",
+   "seats": 40,
+   "objects": [
+    [
+     "counter_0",
+     "카운터"
+    ],
+    [
+     "table_4_0",
+     "4인 테이블, 기둥 옆"
+    ],
+    [
+     "table_4_1",
+     "4인 테이블, 카운터 앞"
+    ],
+    [
+     "sofa_0",
+     "소파, 기둥 옆"
+    ],
+    [
+     "sofa_1",
+     "소파, 안쪽"
+    ],
+    [
+     "table_4_2",
+     "4인 테이블, 기둥 옆"
+    ],
+    [
+     "table_2_0",
+     "2인 테이블, 카운터 앞"
+    ],
+    [
+     "table_4_3",
+     "4인 테이블, 창가"
+    ],
+    [
+     "armchair_0",
+     "암체어, 창가"
+    ],
+    [
+     "table_4_4",
+     "4인 테이블, 창가"
+    ],
+    [
+     "sofa_2",
+     "소파, 창가"
+    ],
+    [
+     "sofa_3",
+     "소파, 안쪽"
+    ],
+    [
+     "sofa_4",
+     "소파, 입구"
+    ],
+    [
+     "seat_single_0",
+     "1인 의자, 창가"
+    ],
+    [
+     "table_2_1",
+     "2인 테이블, 기둥 옆"
+    ],
+    [
+     "table_4_5",
+     "4인 테이블, 입구"
+    ],
+    [
+     "partition_0",
+     "가벽, 안쪽"
+    ],
+    [
+     "speaker_0",
+     "스피커, 안쪽"
+    ],
+    [
+     "speaker_1",
+     "스피커, 카운터 앞"
+    ]
+   ]
+  }
+ ],
+ "spaces": [
+  "전용 140㎡(폭 9m×깊이 15.5m), 천장 3.6m, 일반 벽면, 기둥 없음",
+  "전용 40㎡(폭 5.5m×깊이 7.5m), 천장 4m, 전면 유리, 기둥 없음",
+  "전용 36㎡(폭 4.5m×깊이 8m), 천장 4m(노출), 일반 벽면, 기둥 없음"
+ ],
+ "listings": [
+  "전용 118㎡, 일반 벽면",
+  "전용 150㎡, 지하 1층, 일반 벽면",
+  "전용 88㎡, 2층, 전면 유리"
+ ],
+ "check_items": [
+  {
+   "name": "화장실 설치",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  {
+   "name": "조리장 구획",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  {
+   "name": "급수 시설",
+   "statute": "[식품위생법 시행규칙 별표14]"
+  },
+  {
+   "name": "영업 신고",
+   "statute": "[식품위생법 제37조제4항]"
+  },
+  {
+   "name": "건축물 용도",
+   "statute": "[건축법 시행령 별표1]"
+  },
+  {
+   "name": "부설주차장",
+   "statute": "[주차장법 시행령 별표1]"
+  },
+  {
+   "name": "간판 표시",
+   "statute": "[옥외광고물법 제3조]"
+  },
+  {
+   "name": "장애인 편의시설",
+   "statute": "[장애인등편의법 시행령 별표2]"
+  }
+ ],
+ "style_samples": [
+  {
+   "candidate": "C안",
+   "style": "nordic",
+   "score": 73,
+   "evidence": "1인석 비율 27%, 울림 시간 1.22초, 좌석 33석(목표 33석)",
+   "others": "B안(vintage) 울림 시간 0.6초"
+  },
+  {
+   "candidate": "C안",
+   "style": "nordic",
+   "score": 67,
+   "evidence": "1인석 비율 12%, 울림 시간 0.56초, 좌석 36석(목표 33석)",
+   "others": "없음"
+  }
+ ],
+ "labels": {
+  "rv": {
+   "purpose.customer": {
+    "office_worker": "직장인",
+    "student": "학생",
+    "local": "동네 주민",
+    "tourist": "관광객",
+    "family": "가족 손님"
+   },
+   "purpose.stay": {
+    "long_work": "오래 앉아 작업",
+    "takeout": "테이크아웃",
+    "meeting": "미팅",
+    "date": "데이트",
+    "dessert": "디저트 즐기기"
+   },
+   "purpose.menu": {
+    "coffee": "커피",
+    "dessert": "디저트",
+    "bakery": "베이커리",
+    "brunch": "브런치",
+    "alcohol": "주류"
+   },
+   "purpose.peak": {
+    "morning": "아침",
+    "lunch": "점심",
+    "afternoon": "오후",
+    "evening": "저녁"
+   },
+   "purpose.price": {
+    "low": "저가",
+    "mid": "중가",
+    "premium": "프리미엄"
+   },
+   "purpose.extras": {
+    "roasting": "로스팅",
+    "photo_zone": "포토존",
+    "large_table": "큰 테이블",
+    "pet": "반려동물 동반"
+   },
+   "music_importance": {
+    "low": "낮음",
+    "mid": "보통",
+    "high": "높음"
+   }
+  },
+  "styles": {
+   "nordic": "노르딕",
+   "industrial": "인더스트리얼",
+   "vintage": "빈티지",
+   "recommend": "추천"
+  },
+  "mods": {
+   "brighter": "밝게",
+   "cozier": "아늑하게",
+   "premium": "고급스럽게",
+   "minimal": "깔끔하게",
+   "natural": "자연스럽게",
+   "quieter": "조용하게",
+   "livelier": "활기차게"
+  },
+  "area_types": {
+   "work": "작업 구역",
+   "window_area": "창가 구역",
+   "group": "단체 구역",
+   "quiet": "조용한 구역",
+   "takeout": "테이크아웃 구역"
+  },
+  "near": {
+   "window": "창가",
+   "entrance": "입구",
+   "counter": "카운터 앞",
+   "inner": "안쪽",
+   "column_side": "기둥 옆"
+  },
+  "colors": {
+   "white": "화이트",
+   "light_beige": "연베이지",
+   "oak": "오크",
+   "walnut": "월넛",
+   "cement_gray": "시멘트 그레이",
+   "black": "블랙",
+   "sage_green": "세이지 그린",
+   "olive": "올리브",
+   "terracotta": "테라코타",
+   "burgundy": "버건디",
+   "mustard": "머스터드",
+   "navy": "네이비"
+  },
+  "furniture": {
+   "seat_single": "1인 의자",
+   "table_2": "2인 테이블",
+   "table_4": "4인 테이블",
+   "sofa": "소파",
+   "armchair": "암체어",
+   "bar_stool": "바 스툴",
+   "bar_table": "바 테이블",
+   "plant": "화분",
+   "shelf": "선반",
+   "partition": "가벽",
+   "rug": "러그",
+   "curtain": "커튼",
+   "pendant_light": "펜던트 조명",
+   "speaker": "스피커"
+  },
+  "ops": {
+   "set_style": "스타일 변경",
+   "replace": "모델 교체",
+   "set_seats": "좌석 수 변경",
+   "move": "이동",
+   "set_color": "색 변경",
+   "add": "추가",
+   "remove": "치우기",
+   "set_light": "조명 변경",
+   "resize": "크기 조절",
+   "set_material": "재질 변경",
+   "set_zone_target": "구역 음악 크기"
+  },
+  "surface": {
+   "floor_tile": "타일",
+   "floor_decotile": "데코타일",
+   "floor_epoxy": "에폭시",
+   "floor_wood": "나무",
+   "floor_concrete": "콘크리트",
+   "wall_paint": "페인트",
+   "wall_gypsum": "석고",
+   "wall_brick": "벽돌",
+   "wall_tile": "타일",
+   "wall_glass": "유리",
+   "wall_wood": "목재",
+   "ceiling_exposed": "노출",
+   "ceiling_tex": "텍스",
+   "ceiling_gypsum": "석고",
+   "ceiling_wood": "목재"
+  },
+  "material": {
+   "fabric": "패브릭",
+   "leather": "가죽",
+   "linen": "린넨",
+   "velvet": "벨벳",
+   "wood": "원목",
+   "metal": "메탈",
+   "bentwood": "벤트우드",
+   "oak": "오크",
+   "birch": "자작나무",
+   "steel": "스틸",
+   "concrete": "콘크리트",
+   "walnut": "월넛",
+   "marble": "대리석",
+   "glass": "유리",
+   "rattan": "라탄",
+   "brass": "황동"
+  },
+  "style_letter": {
+   "n": "nordic",
+   "i": "industrial",
+   "v": "vintage"
+  }
+ }
+}
