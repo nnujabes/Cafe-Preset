@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>매장 주소 입력</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 20px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: #f6f7f9;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .notice-top {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      background: #f3f4f6;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #374151;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 12px;
+      font-size: 15px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+    }
+    input[type="text"]:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -1px;
+      border-color: #2563eb;
+    }
+    button {
+      padding: 11px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+    .secondary-btn {
+      background: #ffffff;
+      color: #1f2937;
+      border: 1px solid #d1d5db;
+    }
+    .secondary-btn:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+    .status {
+      margin-top: 16px;
+      font-size: 14px;
+      color: #2563eb;
+      font-weight: 600;
+    }
+    .result-box {
+      margin-top: 18px;
+      padding: 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #fafafa;
+    }
+    .result-box[hidden],
+    .status[hidden] {
+      display: none;
+    }
+    .info-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .info-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid #eeeeee;
+      font-size: 15px;
+    }
+    .info-list li:last-child {
+      border-bottom: none;
+    }
+    .info-label {
+      color: #6b7280;
+    }
+    .info-value {
+      font-weight: 600;
+      text-align: right;
+    }
+    .notes-list {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      font-size: 14px;
+      color: #374151;
+    }
+    .notes-list li {
+      margin-top: 4px;
+    }
+    .note-highlight {
+      font-weight: 700;
+      color: #b45309;
+    }
+    .unit-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .error-text {
+      margin: 0 0 12px;
+      color: #b91c1c;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    @media (max-width: 420px) {
+      .input-row {
+        flex-direction: column;
+      }
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
+    <h1>매장 주소 입력</h1>
+
+    <form id="address-form">
+      <label for="address-input">주소 (도로명 + 동·호수)</label>
+      <div class="input-row">
+        <input
+          id="address-input"
+          type="text"
+          placeholder="예: 서울 강남구 테헤란로 1 상가동 101호"
+          autocomplete="street-address"
+        />
+        <button id="lookup-btn" type="submit">조회</button>
+      </div>
+    </form>
+
+    <p id="status-text" class="status" hidden></p>
+    <section id="result-box" class="result-box" hidden></section>
+  </main>
+
+  <script>
+    const formEl = document.getElementById("address-form");
+    const addressInputEl = document.getElementById("address-input");
+    const lookupBtnEl = document.getElementById("lookup-btn");
+    const statusTextEl = document.getElementById("status-text");
+    const resultBoxEl = document.getElementById("result-box");
+
+    let storeId = null;
+    let pollTimerId = null;
+
+    function setLoading(isLoading, message = "") {
+      lookupBtnEl.disabled = isLoading;
+      addressInputEl.disabled = isLoading;
+      if (isLoading) {
+        statusTextEl.textContent = message;
+        statusTextEl.hidden = false;
+      } else {
+        statusTextEl.textContent = "";
+        statusTextEl.hidden = true;
+      }
+    }
+
+    function clearResult() {
+      resultBoxEl.innerHTML = "";
+      resultBoxEl.hidden = true;
+    }
+
+    function createNotesElement(notes) {
+      if (!Array.isArray(notes) || notes.length === 0) {
+        return null;
+      }
+      const ul = document.createElement("ul");
+      ul.className = "notes-list";
+      for (const note of notes) {
+        const li = document.createElement("li");
+        li.textContent = note;
+        if (note.includes("층 전체 면적")) {
+          li.className = "note-highlight";
+        }
+        ul.appendChild(li);
+      }
+      return ul;
+    }
+
+    function renderBuildingResult(result) {
+      const building = result.building;
+      const ul = document.createElement("ul");
+      ul.className = "info-list";
+
+      const rows = [
+        ["용도", building.use],
+        ["층", `${building.floor}층`],
+        ["전용면적(대장)", `${building.area_registered_m2}㎡`],
+        ["위반건축물 여부", building.violation ? "있음" : "없음"],
+      ];
+
+      for (const [label, value] of rows) {
+        const li = document.createElement("li");
+        const labelSpan = document.createElement("span");
+        labelSpan.className = "info-label";
+        labelSpan.textContent = label;
+
+        const valueSpan = document.createElement("span");
+        valueSpan.className = "info-value";
+        valueSpan.textContent = value;
+
+        li.appendChild(labelSpan);
+        li.appendChild(valueSpan);
+        ul.appendChild(li);
+      }
+
+      resultBoxEl.appendChild(ul);
+      const notesEl = createNotesElement(result.notes);
+      if (notesEl) {
+        resultBoxEl.appendChild(notesEl);
+      }
+      resultBoxEl.hidden = false;
+    }
+
+    function renderCandidatesResult(result) {
+      const notesEl = createNotesElement(result.notes);
+      if (notesEl) {
+        resultBoxEl.appendChild(notesEl);
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "unit-buttons";
+      for (const unit of result.candidates.units) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary-btn";
+        btn.textContent = unit;
+        btn.addEventListener("click", () => {
+          const current = addressInputEl.value.trim();
+          addressInputEl.value = current ? `${current} ${unit}` : unit;
+          startLookup();
+        });
+        wrap.appendChild(btn);
+      }
+      resultBoxEl.appendChild(wrap);
+      resultBoxEl.hidden = false;
+    }
+
+    function renderNotFoundResult(result) {
+      const p = document.createElement("p");
+      p.textContent = "자동으로 못 찾았어요. 영상 그대로 크기를 보여 드릴게요";
+      p.style.margin = "0";
+      p.style.fontWeight = "600";
+      resultBoxEl.appendChild(p);
+
+      const notesEl = createNotesElement(result.notes);
+      if (notesEl) {
+        resultBoxEl.appendChild(notesEl);
+      }
+      resultBoxEl.hidden = false;
+    }
+
+    function renderFailedResult(message) {
+      const p = document.createElement("p");
+      p.className = "error-text";
+      p.textContent = message || "조회에 실패했어요. 다시 해 볼까요?";
+      resultBoxEl.appendChild(p);
+
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.textContent = "다시";
+      retryBtn.addEventListener("click", () => {
+        startLookup();
+      });
+      resultBoxEl.appendChild(retryBtn);
+      resultBoxEl.hidden = false;
+    }
+
+    async function ensureStore() {
+      if (storeId) {
+        return storeId;
+      }
+      const res = await fetch("/stores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "내 매장" }),
+      });
+      if (!res.ok) {
+        throw new Error("매장 생성 실패");
+      }
+      const data = await res.json();
+      storeId = data.store_id;
+      return storeId;
+    }
+
+    function stopPolling() {
+      if (pollTimerId !== null) {
+        clearInterval(pollTimerId);
+        pollTimerId = null;
+      }
+    }
+
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
+        if (!res.ok) {
+          throw new Error("작업 조회 실패");
+        }
+        const job = await res.json();
+        if (job.status === "done") {
+          stopPolling();
+          setLoading(false);
+          clearResult();
+          const result = job.result || {};
+          if (result.building) {
+            renderBuildingResult(result);
+          } else if (result.candidates && Array.isArray(result.candidates.units)) {
+            renderCandidatesResult(result);
+          } else {
+            renderNotFoundResult(result);
+          }
+        } else if (job.status === "failed") {
+          stopPolling();
+          setLoading(false);
+          clearResult();
+          renderFailedResult("조회에 실패했어요. 다시 해 볼까요?");
+        }
+      } catch (_err) {
+        stopPolling();
+        setLoading(false);
+        clearResult();
+        renderFailedResult("조회에 실패했어요. 다시 해 볼까요?");
+      }
+    }
+
+    async function startLookup() {
+      const address = addressInputEl.value.trim();
+      clearResult();
+      if (!address) {
+        renderFailedResult("주소를 입력해 주세요.");
+        return;
+      }
+
+      stopPolling();
+      setLoading(true, "건축물대장을 확인하고 있어요 (최대 20초)");
+
+      try {
+        const id = await ensureStore();
+        const res = await fetch(`/stores/${encodeURIComponent(id)}/input`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address }),
+        });
+        if (!res.ok) {
+          throw new Error("입력 전송 실패");
+        }
+        const data = await res.json();
+        const jobId = data.job_id;
+        await pollJob(jobId);
+        if (lookupBtnEl.disabled) {
+          pollTimerId = setInterval(() => {
+            pollJob(jobId);
+          }, 1000);
+        }
+      } catch (_err) {
+        stopPolling();
+        setLoading(false);
+        clearResult();
+        renderFailedResult("조회에 실패했어요. 다시 해 볼까요?");
+      }
+    }
+
+    formEl.addEventListener("submit", (event) => {
+      event.preventDefault();
+      startLookup();
+    });
+  </script>
+</body>
+</html>
