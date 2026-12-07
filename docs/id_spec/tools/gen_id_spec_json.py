@@ -45,6 +45,7 @@ J["style_letter"] = {"n": "nordic", "i": "industrial", "v": "vintage"}
 J["surface_materials"] = {}
 for r in tables(section("1.4 "))[0][1:]:
     J["surface_materials"][{"바닥": "floor", "벽": "wall", "천장": "ceiling"}[r[0]]] = pairs(r[1])
+J["legacy_ids"] = dict(re.findall(r"`([a-z_0-9]+)` → `([a-z_0-9]+)`", "\n".join(l for l in section("1.4 ").splitlines() if l.startswith("- 옛 값"))))  # v1.10: 옛 ID → 새 ID (받는 쪽이 바꿔 읽음)
 J["colors"] = pairs(section("1.5 ").strip().splitlines()[0])
 J["near"] = {code(r[0])[0]: r[1] for r in tables(section("1.6 "))[0][1:]}
 J["area_types"] = {code(r[0])[0]: r[1] for r in tables(section("1.7 "))[0][1:]}

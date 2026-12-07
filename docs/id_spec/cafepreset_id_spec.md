@@ -1,7 +1,7 @@
-# 카페프리셋 통합 ID 명세 v1.9
+# 카페프리셋 통합 ID 명세 v1.10
 
 - 팀 기준 문서 7종 중 1번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
-- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8·v1.9 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
+- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8~v1.10 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
 - 참조 문서: `space_json_v1.7 (12.04)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.3 (12.01)
 - 이 문서가 정하는 것: 이름 목록, A.X 입출력, 사장님께 보이는 문구. 구조·기본값·범위는 각 스키마가 기준입니다 (K29).
 
@@ -78,15 +78,17 @@
 - 합계 56개. 1인 의자 접두어는 v1.4에서 `chair_` → `seat_single_`로 바뀌었습니다 (K12).
 - 재질 한국어 이름: `fabric` 패브릭, `leather` 가죽, `linen` 린넨, `velvet` 벨벳, `wood` 원목, `metal` 메탈, `bentwood` 벤트우드, `oak` 오크, `birch` 자작나무, `steel` 스틸, `concrete` 콘크리트, `walnut` 월넛, `marble` 대리석, `glass` 유리, `rattan` 라탄, `brass` 황동
 
-### 1.4 마감 재질 (15 + other)
+### 1.4 마감 재질 (14 + other)
 
 | 면 | ID와 이름 |
 | --- | --- |
-| 바닥 | `floor_tile` 타일, `floor_decotile` 데코타일, `floor_epoxy` 에폭시, `floor_wood` 나무, `floor_concrete` 콘크리트 |
+| 바닥 | `floor_tile` 타일, `floor_decotile` 데코타일, `floor_wood` 나무, `floor_concrete` 콘크리트 |
 | 벽 | `wall_paint` 페인트, `wall_gypsum` 석고, `wall_brick` 벽돌, `wall_tile` 타일, `wall_glass` 유리, `wall_wood` 목재 |
 | 천장 | `ceiling_exposed` 노출, `ceiling_tex` 텍스, `ceiling_gypsum` 석고, `ceiling_wood` 목재 |
 
 - `other`: VL이 목록 밖 재질을 볼 때만 씀. A.X는 출력하지 않습니다.
+- 에폭시는 v1.10에서 콘크리트로 합쳤습니다 (12.07 혁준 결정, 이슈 #43). 사진으로 구분하기 어렵고 매장 바닥으로 하는 역할이 같습니다. 3D 화면은 콘크리트를 거친 모습과 매끈한(광택) 모습 두 가지로 보여 줍니다.
+- 옛 값: `floor_epoxy` → `floor_concrete`. 받는 쪽(3D, 음향, 점검, 연결 모듈)은 옛 값이 들어와도 깨지지 않게 `floor_concrete`로 읽습니다. 사장님이 "에폭시"라고 말해도 A.X는 `floor_concrete`를 냅니다.
 - 벽 일괄 변경(`set_material` 대상 `wall`)에는 `wall_glass`를 쓰지 않습니다 (실패 `material_not_allowed`).
 
 ### 1.5 색 (12)
@@ -431,3 +433,4 @@ A.X 출력, 실패·경고·확인 문구 모두: 가능합니다, 불가능합�
 | v1.7 | 2026-12-03 | 요구사항 단계 되묻기 규칙(2.4, 고정 질문·선택지), 이동 거리 "조금" 0.3·"많이" 1.0, 영업 신고 답에 조문 포함(상태 문장은 넣지 않음, 12.03 병수 결정), 참조 버전 갱신 (`음향VL_schema v4.1`, 점검 결과 형식 v0.3), json `purpose_clarify`·`move_offsets_m` 추가 |
 | v1.8 | 2026-12-05 | 앱·공간 문구: 공간 경고 `area_mismatch`·`ceiling_uncertain` 문구 수정(주소·건축물대장 기준, 높이 입력 없음), `area_unknown` 추가(공간 7개), 부착물·스피커 `fixtures` 7종 문장 정리, 메뉴 `dessert` 이름 "디저트류(케이크·쿠키 등)"와 `stay`=`dessert`이면 `menu`에도 `dessert`, 참조 `space_json_v1.7 (12.04)` |
 | v1.9 | 2026-12-05 | A.X: 되묻기에 `seats` 추가(고정 질문·선택지·다시 묻기), 손님 `other` 기타, 머무는 방식 `meeting` 이름 "만남·대화", 반려인·유학생 규칙, 머무는 방식 단서(2.5), 용어 설명 답 `intent` `answer`(2.6), 점검 설명 문장 틀(2.7, 상태 문장 없음), 고정 물체 거절 물체별 문장, 이동 숫자 거리·거리 없을 때 0.3m. json `purpose_clarify`(seats·rules)·`stay_rules`·`answer_topics`·`missing_ko`·`explain_templates`·`move_numeric`·`move_default`·`reject_sentences.fixed_object` |
+| v1.10 | 2026-12-07 | 바닥 재질 `floor_epoxy`(에폭시)를 `floor_concrete`(콘크리트)로 합침 (12.07 혁준 결정, 이슈 #43). 마감 재질 15 + other → 14 + other, 옛 값 `floor_epoxy`는 `floor_concrete`로 읽음. json `surface_materials.floor` 4종, `legacy_ids` 추가 |

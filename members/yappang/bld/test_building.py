@@ -23,7 +23,7 @@ def row(e):
 
 class Fake:
     """urllib 대신 쓰는 가짜 opener. fail: 이 이름의 건축물대장 함수는 JSON이 아닌 응답을 줌. calls: 부른 (함수, 조건) 기록"""
-    def __init__(self, fail=()): self.fail = set(fail); self.calls = []
+    def __init__(self, fail=(), expos=None, titles=None): self.fail = set(fail); self.calls = []; self.expos = expos or EXPOS; self.titles = titles or TITLES
     def __call__(self, url):
         p = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
         if "addrLinkApi" in url:
@@ -31,10 +31,10 @@ class Fake:
             return json.dumps({"results": {"common": {"errorCode": "0"}, "juso": [JUSO] if ok else []}})
         op = url.split("?")[0].split("/")[-1]; self.calls.append((op, {k: p[k] for k in ("dongNm", "hoNm") if k in p}))
         if op in self.fail: return "<html>Service Error</html>"
-        if op == "getBrTitleInfo": items = TITLES
-        elif op == "getBrExposInfo": items = [row(e) for e in EXPOS]  # 동 조건 무시
+        if op == "getBrTitleInfo": items = self.titles
+        elif op == "getBrExposInfo": items = [row(e) for e in self.expos]  # 동 조건 무시
         elif op == "getBrExposPubuseAreaInfo":
-            items = [row(e) for e in EXPOS if p.get("dongNm", e[0]) == e[0] and p.get("hoNm", e[1]) == e[1]]
+            items = [row(e) for e in self.expos if p.get("dongNm", e[0]) == e[0] and p.get("hoNm", e[1]) == e[1]]
         else: items = []
         n, pg = int(p["numOfRows"]), int(p["pageNo"])
         return json.dumps({"response": {"header": {"resultCode": "00"}, "body": {"totalCount": len(items), "items": {"item": items[(pg - 1) * n: pg * n]}}}})
@@ -61,11 +61,19 @@ class TestFake(unittest.TestCase):
         self.assertTrue(any("동을 정하지 않아" in n for n in r["notes"]))
         self.assertNotIn("getBrExposPubuseAreaInfo", [c[0] for c in f.calls])
 
-    def test4_expos_info_fails(self):  # 호 목록 호출이 실패해도 동 이름을 넣어 상가동 값만
+    def test4_ho_known_skips_unit_list(self):  # 호수를 알면 호 목록(getBrExposInfo)을 부르지 않고 동·호로 바로 조회 (호 목록이 실패해도 상관없음)
         r, f = look(ROAD, Fake(fail={"getBrExposInfo"}), dong="상가동", ho="202호"); b = r["building"]
         self.assertEqual((b["area_registered_m2"], b["use"]), (73.92, "학원"))
         self.assertIn(("getBrExposPubuseAreaInfo", {"dongNm": "상가동", "hoNm": "202"}), f.calls)
-        self.assertTrue(any("JSONDecodeError" in n and "Service Error" in n for n in r["notes"]))  # 원인이 notes에 남음
+        self.assertNotIn("getBrExposInfo", [c[0] for c in f.calls])
+
+    def test4b_unit_list_fails_without_ho(self):  # 호수를 모를 때 호 목록 호출이 실패하면 원인이 notes에 남음
+        r, _ = look(ROAD, Fake(fail={"getBrExposInfo"}), dong="상가동")
+        self.assertTrue(any("JSONDecodeError" in n and "Service Error" in n for n in r["notes"])); self.assertIsNone(r["building"]["area_registered_m2"])
+
+    def test4c_missing_ho(self):  # 결과가 없을 때만 "없는 호"
+        r, _ = look(ROAD, dong="상가동", ho="999호")
+        self.assertIsNone(r["building"]["area_registered_m2"]); self.assertTrue(any("'999호'가 없음" in n for n in r["notes"]))
 
     def test5_name_in_address(self):  # 단지 이름 + 상가동 202호
         r, _ = look(ROAD + " 성동마을수지자이1차 상가동 202호"); b = r["building"]
@@ -80,6 +88,35 @@ class TestFake(unittest.TestCase):
     def test7_split_detail_unchanged(self):
         self.assertEqual(B.split_detail("서울특별시 마포구 양화로 188 2층 201호"), ("서울특별시 마포구 양화로 188", {"floor": 2, "ho": "201"}))
         self.assertEqual(B.split_detail("서울특별시 마포구 동교동 190-1")[1], {})
+
+def big_complex():
+    """도래울로 85처럼 큰 단지: 15개 동 × 80호(16층 × 5) 전유 1,200행 + 213동 1301~1304호 공용 4행 = 1,204행, 여러 동이 섞인 순서"""
+    import random
+    ex = [(f"{n}동", f"{fl}{k:02d}", fl, "전유", "아파트", 84.99) for n in range(201, 216) for fl in range(1, 17) for k in range(1, 6)]
+    ex += [("213동", f"13{k:02d}", 0, "공용", "아파트", 30.0) for k in range(1, 5)]
+    random.Random(7).shuffle(ex); return ex
+BIG_TITLES = [{"dongNm": f"{n}동", "regstrGbCdNm": "집합", "mainAtchGbCd": "0", "mainPurpsCdNm": "공동주택", "grndFlrCnt": 16, "ugrndFlrCnt": 1, "totArea": 9000 + n} for n in range(201, 216)]
+
+class TestBigComplex(unittest.TestCase):
+    """1,000행이 넘는 단지 (12.08 버그: bld()가 50개 × 20쪽에서 멈춰 호실이 빠짐)"""
+    def test_ho_known(self):  # 213동 1301호 → 호 목록 없이 바로 면적
+        ex = big_complex(); self.assertEqual(len(ex), 1204)
+        r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="213동", ho="1301호"); b = r["building"]
+        self.assertEqual((b["area_registered_m2"], b["use"], b["floor"]), (84.99, "아파트", 13))
+        self.assertEqual({x["dongNm"] for x in r["detail"]["expos"]}, {"213동"})
+        self.assertNotIn("getBrExposInfo", [c[0] for c in f.calls])
+    def test_no_ho_lists_all_units(self):  # 호수 없이 → 213동 80개 호실이 빠짐없이 (25쪽까지 받음)
+        ex = big_complex(); r, f = look(ROAD, Fake(expos=ex, titles=BIG_TITLES), dong="213동")
+        got = {u["hoNm"] for u in r["candidates"]["units"]}
+        self.assertEqual(got, {f"{fl}{k:02d}" for fl in range(1, 17) for k in range(1, 6)})
+        self.assertEqual({u["dongNm"] for u in r["candidates"]["units"]}, {"213동"})
+        self.assertEqual([c[0] for c in f.calls].count("getBrExposInfo"), 25)  # 1,204행 ÷ 50 = 25쪽 (예전 상한 20쪽이면 빠짐)
+        self.assertFalse(any("일부만" in n for n in r["notes"]))
+    def test_page_cap_note(self):  # 안전 상한에 걸려 다 못 받으면 notes에 받은 수/전체
+        old = B.MAX_PAGES; B.MAX_PAGES = 5
+        try: r, _ = look(ROAD, Fake(expos=big_complex(), titles=BIG_TITLES), dong="213동")
+        finally: B.MAX_PAGES = old
+        self.assertIn("호실 목록 일부만 받음 (250/1204)", r["notes"])
 
 class TestRetry(unittest.TestCase):
     """재시도: 2초→5초→10초 쉬고 모두 4번. 빈 응답도 재시도 (time.sleep은 기록만 하고 실제로 쉬지 않음)"""
