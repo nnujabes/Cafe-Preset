@@ -30,6 +30,7 @@ CELL = 0.25
 BLOCKED = 0.25  # 가려진 직접음 계수 (-6dB, 팀 문서 범위 0.1~0.25)
 OCCUPANCY = {"occ_empty": 0.0, "occ_weekday": 0.5, "occ_peak": 1.0}
 OCCUPANCY_NAMES = {"occ_empty": "빈 매장", "occ_weekday": "평일", "occ_peak": "주말 피크"}
+MERGED_MATERIAL = {"floor_epoxy": "floor_concrete"}  # 12.07 이슈 #43: 에폭시는 콘크리트로 합침. 옛 값이 들어와도 콘크리트로 읽는다
 DEFAULT_MATERIAL = {"floor": "floor_tile", "wall": "wall_paint", "ceiling": "ceiling_gypsum"}  # 가정
 # 좌석이 있는 종류: (좌석 흡음 키, 좌석 수가 없을 때의 값). 테이블 세트의 의자는 목재로 가정
 SEATING = {
@@ -222,6 +223,7 @@ class Room:
         return float(wall.get("h") or self.height)
 
     def material(self, surface, value, where):
+        value = MERGED_MATERIAL.get(value, value)
         if value in self.tables.material and value.startswith(surface + "_"):
             return self.tables.material[value]
         default = DEFAULT_MATERIAL[surface]

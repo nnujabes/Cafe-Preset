@@ -116,4 +116,4 @@ members/haechan/
 | C5·C6에 보일 음향 요약 항목 | 혁준 |
 | 음악 균일도·대화 쾌적도 판정, 스피커 지향성 | 팀 |
 | 모델별 흡음값 넣는 날짜 (모델 ID는 혁준의 가구 사양표) | 나 (해찬 담당) |
-| 부족한 재질 사진 보충 (`floor_decotile`, `floor_epoxy`, `ceiling_exposed`), `wall_paint`·`wall_gypsum` 구분 | 혁준 |
+| 부족한 재질 사진 보충 (`floor_decotile`, `ceiling_exposed`. 에폭시는 12.07 콘크리트로 합침), `wall_paint`·`wall_gypsum` 구분 | 혁준 |
