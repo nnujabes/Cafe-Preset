@@ -13,7 +13,7 @@
 
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
-| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.9 (12.05) |
+| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v1.10 (12.07) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.7 (12.04)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.1 (12.01)` |
@@ -60,3 +60,4 @@
 | 12.04 | 2 | v1.7 | 문장만: 이동 거리 0.3·1.0m (ID 명세 v1.7, 이슈 #29) | 혁준 |
 | 12.05 | 1 | v1.8 | 앱·공간 문구: 공간 경고 `area_mismatch`·`ceiling_uncertain` 문구 수정(주소·건축물대장 기준), `area_unknown` 추가(공간 7개), 메뉴 `dessert` 이름 "디저트류(케이크·쿠키 등)"·`stay`=`dessert`면 `menu`에도, `fixtures` 7종 문장 정리, 참조 공간 v1.7. 형식 그대로 | 병수 |
 | 12.05 | 1 | v1.9 | A.X: 되묻기 `seats` 추가(다시 묻기 포함), 손님 `other` 기타, `meeting` 이름 "만남·대화", 머무는 방식 단서, 용어 설명 답 `intent` `answer`, 점검 설명 문장 틀(상태 문장 없음), 고정 물체 거절 물체별 문장, 이동 숫자 거리·거리 없을 때 0.3m. json 새 키 추가, 기존 키는 값만 바뀌고 형식 그대로 | 병수 |
+| 12.07 | 1 | v1.10 | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (14 + other). 옛 값 `floor_epoxy`는 `floor_concrete`로 읽음, json `legacy_ids` 추가. 같이 고칠 곳: 공간 스키마(혁준), 음향 값·VL 라벨·앱 선택지(해찬) (이슈 #43) | 병수 |
