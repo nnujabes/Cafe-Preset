@@ -99,9 +99,8 @@ def check_space(s, name):
     if "area_unknown" in q["warnings"] and sm != "none":  # v1.7
         err(f"[{name}] area_unknown(전용면적 못 찾음)이면 scale_method는 none")
 
-def zone_of(pt, s):
-    Z = {z["id"]: z["polygon"] for z in s["zones"]}
-    return next((z for z in ZONE_ORDER if z in Z and in_poly(pt, Z[z])), None)
+def zone_of(pt, s):  # 같은 id 구역이 여러 개일 수 있음 (기둥 2개 이상이면 column_side 여러 개) → 모두 봄 (v1.8 고침: 예전엔 dict로 덮어써 마지막 것만 봄)
+    return next((z for z in ZONE_ORDER if any(x["id"] == z and in_poly(pt, x["polygon"]) for x in s["zones"])), None)
 
 def check_candidate(c, s, name):
     if c["store_id"] != s["meta"]["store_id"]: err(f"[{name}] store_id가 공간 JSON과 다름")
