@@ -54,6 +54,15 @@ DEFAULT_POWER_W = 0.001  # power_w 가 없을 때. 예시 매장 좌석 56~61dB 
 GAIN_RANGE = (-12.0, 6.0)  # speakers[].gain_db 범위. 벗어난 값은 C1 이 막기로 함 (out_of_range)
 SEAT_WIDTH = 0.6  # 좌석 수를 모르는 소파: 폭 0.6m당 1석
 MID_WALL_DISTANCE = 0.5
+# 스피커 자동 배치 (12.07, 설계는 README "스피커 자동 배치")
+TARGET_DB = 60.0  # 좌석 평균 음압 목표 (배경 음악, 가정. 팀 결정 전)
+PLACE_STEP = 0.5  # 천장 위치 후보 격자
+PLACE_WALL_GAP = 0.6  # 벽에서 떨어질 거리
+PLACE_COLUMN_GAP = 0.5  # 기둥에서 떨어질 거리
+PLACE_SPACING = 1.5  # 스피커끼리 최소 거리
+PLACE_MAX = 12
+PLACE_ROUNDS = 10
+CEILING_MODELS = ("dm5c", "dm8c")  # 천장 4m 이하 dm5c, 넘으면 dm8c. 출력이 모자라면 다음 모델
 
 
 class Tables:
@@ -531,6 +540,129 @@ def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="oc
     return result, heatmap, room, speakers
 
 
+def speaker_count(area, height):
+    """천장 스피커 대수: 한 대가 맡는 간격 s = 2 × (천장 높이 − 귀 높이), 넓이 / s² 를 올림."""
+    if area < 15:
+        return 1
+    spacing = 2 * max(height - EAR, 1.0)
+    return int(min(PLACE_MAX, max(2, math.ceil(area / spacing ** 2 - 1e-9))))
+
+
+def place_candidates(room):
+    """천장 위치 후보 (x, y): 방 안, 벽에서 PLACE_WALL_GAP, 기둥에서 PLACE_COLUMN_GAP 이상."""
+    xs0, ys0 = (min(v) for v in zip(*room.polygon))
+    xs1, ys1 = (max(v) for v in zip(*room.polygon))
+    xs = np.arange(xs0 + PLACE_STEP / 2, xs1, PLACE_STEP)
+    ys = np.arange(ys0 + PLACE_STEP / 2, ys1, PLACE_STEP)
+    gx, gy = np.meshgrid(xs, ys)
+    flat = np.column_stack([gx.ravel(), gy.ravel()])
+    keep = inside(room.polygon, flat[:, 0], flat[:, 1])
+    for a, b in zip(room.polygon, room.polygon[1:] + room.polygon[:1]):
+        keep &= distance_to_segment(flat, a, b) >= PLACE_WALL_GAP - 1e-9
+    for column in room.columns:
+        box = box_of(column)
+        grown = Box(box.x, box.y, box.bottom, box.w + 2 * PLACE_COLUMN_GAP, box.d + 2 * PLACE_COLUMN_GAP, box.h)
+        keep &= ~grown.contains(flat)
+    return flat[keep]
+
+
+def listen_points(room):
+    """맞출 곳: 좌석, 좌석이 없으면 방 안 0.5m 격자 (귀 높이)."""
+    seats = room.seat_positions()
+    if seats:
+        return np.array([(x, y, EAR) for x, y in seats]), "seats"
+    flat = place_candidates(room)  # 벽·기둥에서 떨어진 바닥 점
+    return np.column_stack([flat, np.full(len(flat), EAR)]), "floor"
+
+
+def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekday", target=TARGET_DB):
+    """후보에 천장 스피커를 자동으로 놓는다. 돌려주는 speakers 는 후보 speakers[] 와 같은 모양.
+
+    1) 대수: speaker_count  2) 처음 위치: 맞출 곳을 n 묶음으로 나눈 가운데(k-평균, 무작위 없음)
+    3) 한 대씩 다른 후보 위치로 옮겨 보며 직접음 차이(최대−최소)가 줄면 옮김  4) 좌석 평균이 target 이 되게 power_w
+    """
+    room = Room(space, {**candidate, "speakers": []}, tables)
+    exposed = room.surfaces.get("ceiling") == "ceiling_exposed"
+    z = room.height - 0.3 if exposed else room.height
+    places = place_candidates(room)
+    if len(places) == 0:
+        raise ValueError("스피커를 놓을 천장 자리가 없음 (방이 너무 좁음)")
+    n = min(speaker_count(room.floor_area, room.height), len(places))
+    points, kind = listen_points(room)
+    model = CEILING_MODELS[0] if room.height <= 4.0 else CEILING_MODELS[1]
+    q = float(tables.speaker[model]["Q_팀문서" if q_mode == "team" else "Q_지향각계산"])
+
+    sources = np.column_stack([places, np.full(len(places), z)])
+    direct = np.empty((len(places), len(points)))  # 후보 위치마다 맞출 곳의 직접음 (1W 기준 비율)
+    for i, source in enumerate(sources):
+        blocked = np.zeros(len(points), dtype=bool)
+        for _, box in room.boxes:
+            blocked |= blocked_by(source, points, box)
+        r2 = np.maximum(((points - source) ** 2).sum(axis=1), 0.25)
+        direct[i] = q * np.where(blocked, BLOCKED, 1.0) / (4 * math.pi * r2)
+
+    def cost(chosen):
+        level = 10 * np.log10(direct[chosen].sum(axis=0))
+        return round(float(np.ptp(level)), 6), round(float(level.std()), 6)
+
+    # 처음 위치: 맞출 곳을 k-평균으로 n 묶음 (처음 중심은 좌표 순서로 고르게 뽑음 → 같은 입력이면 같은 결과)
+    xy = points[:, :2]
+    order = np.lexsort((xy[:, 0], xy[:, 1]))
+    centers = xy[order[np.linspace(0, len(xy) - 1, n).round().astype(int)]].astype(float)
+    for _ in range(20):
+        label = ((xy[:, None] - centers[None]) ** 2).sum(axis=2).argmin(axis=1)
+        moved = np.array([xy[label == k].mean(axis=0) if (label == k).any() else centers[k] for k in range(n)])
+        if np.allclose(moved, centers):
+            break
+        centers = moved
+    chosen = []
+    for center in centers:
+        near = np.argsort(((places - center) ** 2).sum(axis=1), kind="stable")
+        free = [int(i) for i in near if int(i) not in chosen
+                and all(math.dist(places[i], places[j]) >= PLACE_SPACING for j in chosen)]
+        chosen.append(free[0] if free else next(int(i) for i in near if int(i) not in chosen))
+    start = cost(chosen)
+    best = start
+    for _ in range(PLACE_ROUNDS):
+        improved = False
+        for k in range(n):
+            others = chosen[:k] + chosen[k + 1:]
+            for i in range(len(places)):
+                if i in chosen or any(math.dist(places[i], places[j]) < PLACE_SPACING for j in others):
+                    continue
+                trial = others[:k] + [i] + others[k:]
+                score = cost(trial)
+                if score < best:
+                    best, chosen, improved = score, trial, True
+        if not improved:
+            break
+
+    absorption = room.absorption(OCCUPANCY[occupancy])
+    notes = [f"{n}대: 넓이 {room.floor_area:.1f}㎡, 천장 {room.height:g}m"
+             + (" (노출 천장, 높이 −0.3m)" if exposed else ""),
+             f"맞춘 곳: {'좌석 ' + str(len(points)) + '석' if kind == 'seats' else '좌석이 없어 바닥 격자'}"]
+    for model in CEILING_MODELS[CEILING_MODELS.index(model):]:
+        spec = tables.speaker[model]
+        placed = [{"id": f"speaker_{k}", "model": model, "mount": "ceiling",
+                   "pos": [round(float(places[i][0]), 2), round(float(places[i][1]), 2), round(z, 2)],
+                   "power_w": 1.0, "gain_db": 0} for k, i in enumerate(chosen)]
+        test = Room(space, {**candidate, "speakers": placed}, tables)
+        level = levels(test, speakers_of(test, {"speakers": placed}, q_mode), points, absorption)
+        mean = 10 * math.log10(np.mean(10 ** (level / 10)))
+        power = float(f"{10 ** ((target - mean) / 10):.4g}")
+        if power <= float(spec["연속허용전력_W"]):
+            break
+        notes.append(f"{model}: 목표 {target:g}dB 에 {power:g}W 필요, 연속 허용 {spec['연속허용전력_W']}W 초과")
+    for spk in placed:
+        spk["power_w"] = power
+    old = [s.get("id") for s in candidate.get("speakers", [])]
+    if old:
+        notes.append(f"후보에 있던 스피커 {len(old)}대를 바꿈: {old}")
+    report = {"count": n, "model": model, "mount": "ceiling", "target_db": target, "fit": kind,
+              "direct_spread_start": start[0], "direct_spread_end": best[0], "notes": notes}
+    return placed, report
+
+
 def describe(warning):
     """경고를 터미널에 보일 문장으로. 사장님께 보이는 문구는 통합 ID 명세가 정한다."""
     if warning["code"] == "rt60_over":
@@ -586,6 +718,8 @@ def main(argv=None):
     parser.add_argument("--purpose", choices=[k for k in RT_LIMIT if k])
     parser.add_argument("--q", choices=["team", "cone"], default="team")
     parser.add_argument("--occupancy", choices=list(OCCUPANCY), default="occ_weekday")
+    parser.add_argument("--place", action="store_true",
+                        help="스피커를 자동으로 놓고 계산 (후보의 speakers 를 바꿈, 바꾼 후보는 candidate_<id>_auto.json)")
     args = parser.parse_args(argv)
 
     def read(path):
@@ -593,13 +727,26 @@ def main(argv=None):
 
     started = time.perf_counter()
     tables, space = Tables(), read(args.space)
-    done = [analyse(space, read(c), tables, args.purpose, args.q, args.occupancy) for c in args.candidates]
+    out = pathlib.Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    candidates = [read(c) for c in args.candidates]
+    if args.place:
+        for i, candidate in enumerate(candidates):
+            placed, report = place_speakers(space, candidate, tables, args.q, args.occupancy)
+            candidates[i] = {**candidate, "speakers": placed}
+            name = "".join(ch for ch in str(candidate.get("candidate_id")) if ch.isalnum() or ch in "-_") or "candidate"
+            (out / f"candidate_{name}_auto.json").write_text(json.dumps(candidates[i], ensure_ascii=False, indent=2),
+                                                             encoding="utf-8")
+            print(f"== 자동 배치 {candidate.get('candidate_id')}: {report['count']}대 {report['model']}, "
+                  f"power_w {placed[0]['power_w']}, 직접음 차이 {report['direct_spread_start']:.1f} → "
+                  f"{report['direct_spread_end']:.1f}dB")
+            for text in report["notes"]:
+                print("   참고:", text)
+    done = [analyse(space, c, tables, args.purpose, args.q, args.occupancy) for c in candidates]
     names = [d[0]["candidate_id"] for d in done]
     if len(set(names)) != len(names):
         raise SystemExit("후보 이름(candidate_id)이 겹침")
     maps = [d[1] for d in done if d[1]]
-    out = pathlib.Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
     if maps:  # 색 범위는 후보끼리 같게
         low, high = min(m["min"] for m in maps), max(m["max"] for m in maps)
     for result, heatmap, room, speakers in done:
