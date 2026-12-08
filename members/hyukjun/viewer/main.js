@@ -11,6 +11,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
 import { placeKit } from './decor.js';
+import { buildCeilingLights, buildCounter, buildFridge } from './style3d.js';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -373,7 +374,14 @@ async function build(spec, styleKey, mods = []) {
     top: await furnMaterial(preset ? preset.counter.top : 'birch'),
   };
   const kit = preset?.kit;
-  const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeNative, inside);
+  // 스타일 붙박이 (style3d.js): 카운터·냉장고·천장 조명
+  const warm0 = kelvin(preset?.light.kelvin ?? 3500);
+  const s3 = { furn: furnMaterial, wall: mats.wall, warm: warm0 };
+  const placeBH = async (path, x, y, z0, rot, parent, sx) => {
+    if (preset && path === kit?.equipment.fridge) { const f = await buildFridge(styleKey, x, y, z0, rot, s3); parent.add(f); return f; }
+    return placeNative(path, x, y, z0, rot, parent, sx);
+  };
+  const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
   const extras = bh.extras;
 
   // 가구
@@ -390,6 +398,10 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    if (kind === 'counter' && preset) {
+      const c = await buildCounter(o, styleKey, s3);
+      if (c) { group.add(c); n++; return; }
+    }
     const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display : kit.furniture[kind]?.[0]);
     if (kp && kp.startsWith('v2/') || kind === 'showcase' && kp) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
@@ -463,6 +475,8 @@ async function build(spec, styleKey, mods = []) {
       pl++;
     }
   }
+
+  if (preset) group.add(buildCeilingLights(spec, styleKey, warm, inside));
 
   // 꾸밈: 벽 앞 선반·벽 선반·액자·벽등·식물·소품 (decor.js)
   const poly = spec.room.polygon;
