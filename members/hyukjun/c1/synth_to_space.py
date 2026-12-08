@@ -16,7 +16,7 @@ MAT = {"wall_paint", "wall_gypsum", "wall_brick", "wall_wood", "wall_tile"}
 def convert(spec, cut=None):
     W, D, H = spec["room"]["w"], spec["room"]["d"], spec["room"]["h"]
     walls = [dict(w) for w in spec["walls"]]
-    poly = [[0, 0], [W, 0], [W, D], [0, D]]
+    poly = [list(p) for p in spec["room"].get("polygon") or [[0, 0], [W, 0], [W, D], [0, D]]]  # 합성 v2: ㄱ자 윤곽 그대로
     if cut:  # 뒤쪽 모서리를 폭 40% × 깊이 35% 만큼 잘라 ㄱ자 (앞벽 wall_0 은 그대로)
         cw, cd = round(W * 0.4, 2), round(D * 0.35, 2)
         if cut == "right":

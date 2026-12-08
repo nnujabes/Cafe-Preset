@@ -1,0 +1,111 @@
+"""C1 배치 후보 → 3D 보기용 장면 (합성 설계도 형식).
+
+합성 상가 설계도 → 공간 JSON (synth_to_space) → C1 후보 a·b·c → 장면 3개.
+테이블 세트(table_2·table_4)는 상판 + 의자로 풀고, 소파·의자는 방 안쪽을 보게 돌림.
+C1이 제안한 주방 가벽(partitions)은 그대로 넘겨 backhouse.js가 그림.
+
+쓰기: python c1_view.py [장면 id ...]   기본 synth_01096 synth_01069 synth_01111
+출력: D:/cafe-preset/assets/c1view/<장면>_<후보>.json → 보기 주소 ?c1=<장면>_<후보>&style=<스타일>
+"""
+import copy
+import json
+import math
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "c1"))
+import layout  # noqa: E402
+import partition as PT  # noqa: E402
+import synth_to_space  # noqa: E402
+import zones as Z  # noqa: E402
+
+SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
+OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
+CHAIR = (0.45, 0.5, 0.8)
+STOOL = (0.4, 0.4, 0.75)
+
+
+def face(px, py, tx, ty):
+    """(px,py)에서 (tx,ty)를 보는 rot_z (rot 0 = 정면 +y)."""
+    return round(math.degrees(math.atan2(-(tx - px), ty - py)), 1)
+
+
+def local(f, u, v):
+    a = math.radians(f["rot_z"])
+    c, s = math.cos(a), math.sin(a)
+    return f["center"][0] + c * u - s * v, f["center"][1] + s * u + c * v
+
+
+def inward(room, f):
+    """벽 쪽에 붙은 가구: 정면이 방 안쪽(앞이 더 넓은 쪽)을 보게 rot_z 를 고름."""
+    best = None
+    for r in (f["rot_z"], f["rot_z"] + 180):
+        a = math.radians(r)
+        d = (-math.sin(a), math.cos(a))
+        far = PT.ray(room, (f["center"][0], f["center"][1]), d)
+        if best is None or far > best[0]:
+            best = (far, r % 360)
+    return best[1]
+
+
+def to_objects(cand, room):
+    out = []
+
+    def add(t, model, x, y, size, rot, src):
+        out.append({"id": f"{src}_{len(out)}", "type": t, "model": model, "center": [round(x, 3), round(y, 3), size[2] / 2],
+                    "size": list(size), "rot_z": rot})
+
+    bars = [f for f in cand["furniture"] if f["type"] == "bar_table"]
+    for f in cand["furniture"]:
+        t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
+        if t in ("counter", "showcase"):
+            out.append({"id": f["id"], "type": t, "model": f"{t}_wood_1", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
+        elif t in ("table_2", "table_4"):
+            (tw, td), th = f["top_size"] or ((0.7, 0.7) if t == "table_2" else (1.2, 0.8)), 0.75
+            add("table", "table_round_1" if t == "table_2" else "table_rect_1", cx, cy, (tw, td, th), f["rot_z"], t)
+            for px, py in layout.seat_points(f):
+                add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, cx, cy), t)
+        elif t == "bar_table":
+            add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f), t)
+        elif t == "bar_stool":
+            b = min(bars, key=lambda q: math.dist(q["center"][:2], (cx, cy))) if bars else None
+            rot = face(cx, cy, b["center"][0], b["center"][1]) if b else 0
+            if b:  # 바 테이블 긴 변에 수직으로
+                rot = round(rot / 90) * 90
+            add("chair", "chair_stool_1", cx, cy, STOOL, rot, t)
+        elif t == "sofa":
+            add("sofa", "sofa_leather_1", cx, cy, (w, d, h), inward(room, f), t)
+        elif t == "armchair":
+            add("armchair", "armchair_1", cx, cy, (w, d, h), inward(room, f), t)
+        elif t == "seat_single":
+            add("chair", "chair_wood_1", cx, cy, CHAIR, inward(room, f), t)
+        elif t == "shelf":
+            add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f), t)
+    return out
+
+
+def main(ids):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for sid in ids:
+        spec = json.loads((SPEC_DIR / f"{sid}.json").read_text(encoding="utf-8"))
+        space = synth_to_space.convert(spec)
+        space2, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": None})
+        room = Z.room_poly(space2)
+        for c in cands:
+            v = copy.deepcopy(spec)
+            v["store_id"] = f"{sid}_{c['candidate_id']}"
+            v["objects"] = to_objects(c, room)
+            v["partitions"] = c.get("partitions", [])
+            v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
+                       "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes}
+            p = OUT / f"{v['store_id']}.json"
+            p.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(p.name, c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
+        for n in notes:
+            print("  메모:", n)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main(sys.argv[1:] or ["synth_01096", "synth_01069", "synth_01111"])

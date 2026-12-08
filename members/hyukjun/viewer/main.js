@@ -18,6 +18,8 @@ const SCENES = [
   { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },
   { id: 'synth_01111', name: '직사각형 · 카운터 없음 (synth_01111)' },
   { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
+  // C1 배치 후보 (c1_view.py): 주방 가벽 + 스타일별 배치, 소품 없음 (추천 화면)
+  ...['synth_01096', 'synth_01069', 'synth_01111'].flatMap((id) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `C1 ${id.slice(6)} 후보 ${c}` }))),
 ];
 const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];
 const STYLE_NAME = { spec: '합성 정답', white_minimal: '화이트 미니멀', vintage_industrial: '빈티지 인더스트리얼', modern: '모던' };
@@ -464,7 +466,9 @@ async function build(spec, styleKey, mods = []) {
 
   // 꾸밈: 벽 앞 선반·벽 선반·액자·벽등·식물·소품 (decor.js)
   const poly = spec.room.polygon;
-  extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
+  // C1 추천 화면은 소품 없이 (12.08 혁준: 공간 분리·가구 배치·마감·조명 먼저, 소품은 고른 뒤). ?decor=1 이면 넣음
+  if (!spec.c1 || new URLSearchParams(location.search).get('decor') === '1')
+    extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
   await Promise.all(jobs);
 
   // 빛
@@ -658,7 +662,7 @@ function renderInfo(spec, b) {
 async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
-  const spec = await getJSON(`${SPEC_DIR}/${id}.json`);
+  const spec = await getJSON(id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`);
   const keepView = current.spec && current.spec.store_id === id ? (walk ? { ...walk } : 'over') : null;
   current = { spec, style: styleKey, mods };
   const b = await build(spec, styleKey, styleKey === 'spec' ? [] : mods);
@@ -716,7 +720,8 @@ const startMods = (params.get('mods') || '').split(',').filter(Boolean);
 startMods.forEach((k) => { const i = $('mods').querySelector(`input[value="${k}"]`); if (i) i.checked = true; });
 if (params.get('ao') === '0') $('ao').checked = false;
 const startScene = params.get('scene') || SCENES[0].id;
-const startStyle = params.get('style') || 'white_minimal';
+const C1_STYLE = { a: 'white_minimal', b: 'vintage_industrial', c: 'modern' };  // 추천: 후보 a·b·c = 세 스타일
+const startStyle = params.get('style') || (startScene.startsWith('c1:') ? C1_STYLE[startScene.slice(-1)] : 'white_minimal');
 $('scene').value = startScene;
 [...$('styles').children].forEach((x) => x.classList.toggle('on', x.dataset.k === startStyle));
 $('scene').onchange = () => load($('scene').value, current.style);
