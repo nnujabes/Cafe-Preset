@@ -19,7 +19,7 @@
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
-| 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.1 (12.07) |
+| 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.2 (12.08) |
 
 ## 바뀔 때 고치는 곳
 
@@ -72,4 +72,5 @@
 | 12.08 | 5 | v0.5 | 문장만: 조문 요지 2개 고침 — 장애인 편의시설(`acc_b2_3_na_cafe`)에 설치 대상 면적 조건(카페 용도 50㎡ 이상, 시행령 별표 1) 추가, 화장실(`fsr_b14_8_ga_4_ga`)의 "내수처리"를 쉬운 말로. 형식 그대로 | 병수 |
 | 12.08 | 2 | v1.9 | 선택 필드·값 추가 (기존 JSON 통과, 스타일 값만 v2.0 이름): 스타일·모델 ID를 ID 명세 v2.0/v2.1로, 배치 후보 `partitions[]`(C1이 제안하는 주방 가벽, a·b·c 같은 값, 음향은 반사면), `walls[].neighbor` `inner`(방 안 기존 벽, 양면 넓이), `scale_method` `furniture`(크기는 가구로, 전용면적은 확인만), 고친 표시 `*_source`·`fixtures[].source`(`vl`·`user`, #62), 머리말 기준 xlsx → md(#55) | 혁준 |
 | 12.08 | 3 | v1.1 | 모델 이름을 ID 명세 v2.0으로 (w·i·m, 54개), 3D 모양은 스타일 키트 모델. 크기·좌석 값 그대로 | 혁준 |
+| 12.08 | 7 | v0.2 | 공간 스키마 v1.9 반영: 크기 보정 `furniture`·`area_check_ratio`(0.7–1.3 밖이면 `area_mismatch`), 고친 표시 `source`(`vl`·`user`), 후보 `partitions[]`, `neighbor` `inner`, 스타일 ID v2.0. 재질 확인 `GET`·`PUT …/space/surfaces`, 법령 검색 `POST …/law/search` 주소 추가. 참조 ID 명세 v2.1·공간 v1.9·음향 v4.3·점검 v0.5 | 해찬 |
 | 12.08 | 4 | v4.4 | 값만 추가 (형식 그대로): 공간 v1.9 주방 가벽 `partitions[]`은 양면 반사면(기본 `wall_gypsum`)·직접음 가림(문 자리 비움)·스피커 자동 배치 장애물(가벽 뒤 주방 빼고), `walls[].neighbor` `inner`는 양면·가림 (values.md 1-2, 이슈 #71). `partitions`가 없으면 결과 그대로 | 해찬 |

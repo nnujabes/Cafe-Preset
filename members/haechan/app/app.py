@@ -88,7 +88,7 @@ LEGACY_MATERIALS: dict[str, str] = {
 }
 FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
 
-# 사장님이 고쳤는지 표시 (혁준 #62 리뷰, 공간 스키마 v1.9 에 들어갈 이름):
+# 사장님이 고쳤는지 표시 (공간 스키마 v1.9, #70):
 # surfaces.floor_source·ceiling_source, walls[].material_source, fixtures[].source, 값 "vl" | "user"
 EDIT_SOURCE_KEY = "source"  # 앱 응답(GET/PUT /space/surfaces)에서 쓰는 키
 SOURCE_VL = "vl"
@@ -96,8 +96,7 @@ SOURCE_USER = "user"
 SURFACE_SOURCE_FIELD = "{surface}_source"  # surfaces 안
 WALL_SOURCE_FIELD = "material_source"  # walls[] 안
 FIXTURE_SOURCE_FIELD = "source"  # fixtures[] 안
-# v1.9 가 main 에 들어오면 True 로 바꿈. 그 전에는 공간 JSON 에 넣지 않고 앱 안(store["space_edits"])에만 적음
-WRITE_SOURCE_TO_SPACE = False
+# 재질 확인 화면에서 저장(PUT)하면 모든 면에 적음: 고친 것 "user", VL 그대로 "vl"
 
 KEY_NAMES = ("JUSO_API_KEY", "BLD_API_KEY")
 
@@ -511,12 +510,11 @@ def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, 
                 n += 1
             new_id = f"{fixture_type}_{n}"
             ids.add(new_id)
-            # 위치는 모름: v1.9 는 source 가 user 일 때만 pos·views·visible·conf 에 null 허용 (혁준 #62 리뷰)
+            # 위치는 모름: 공간 스키마 v1.9 는 source 가 user 면 pos·views·visible·conf 가 null 이어도 됨
             fixtures.append({"id": new_id, "type": fixture_type, "pos": None, "views": None, "visible": None, "conf": None})
             edits[f"fixtures.{new_id}"] = SOURCE_USER
         space["fixtures"] = fixtures
-        if WRITE_SOURCE_TO_SPACE:
-            _write_sources(space, edits)
+        _write_sources(space, edits)
 
         store["space"] = space
         store["space_edits"] = edits
