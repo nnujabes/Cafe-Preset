@@ -283,6 +283,13 @@ class SurfaceEditTest(AppTestBase):
         res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "other"})
         self.assertEqual(res.json()["floor"]["value"], "other")
 
+    def test_legacy_ids_only_materials(self) -> None:
+        self.assertEqual(app_module.LEGACY_MATERIALS.get("floor_epoxy"), "floor_concrete")
+        self.assertNotIn("nordic", app_module.LEGACY_MATERIALS)  # v2.0 스타일 옛 ID 는 재질이 아님
+        store_id = self._analyzed_store()
+        res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "nordic"})
+        self.assertEqual(res.status_code, 422)
+
     def test_edit_needs_analysis(self) -> None:
         store_id = self._create_store()
         self.assertEqual(self.client.get(f"/stores/{store_id}/space/surfaces").status_code, 409)

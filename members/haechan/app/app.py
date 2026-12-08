@@ -57,13 +57,17 @@ USER_INPUT_VALUES: dict[str, tuple[str, ...] | None] = {
     "district": None,
 }
 
-# 재질·부착물 선택지는 ID 명세 json 그대로 (v1.10: 바닥 4종, 에폭시는 legacy_ids 로 콘크리트)
+# 재질·부착물 선택지는 ID 명세 json 그대로 (v1.10·v2.0(#61) 같음: 바닥 4종, 에폭시는 legacy_ids 로 콘크리트)
 ID_SPEC = json.loads(ID_SPEC_PATH.read_text(encoding="utf-8"))
 SURFACE_NAMES: dict[str, dict[str, str]] = ID_SPEC["surface_materials"]
 FIXTURE_NAMES: dict[str, str] = ID_SPEC["fixtures"]  # 부착물 6종 + speaker
-LEGACY_MATERIALS: dict[str, str] = ID_SPEC["legacy_ids"]
 OTHER_MATERIAL = "other"  # 목록 밖 재질 (공간 스키마 surfaces·walls[].material 에 허용)
 SURFACE_MATERIALS: dict[str, tuple[str, ...]] = {k: tuple(v) for k, v in SURFACE_NAMES.items()}
+# v2.0 legacy_ids 에는 스타일·가구 모델 옛 ID 도 들어 있음 → 재질로 가는 것만 씀
+LEGACY_MATERIALS: dict[str, str] = {
+    old: new for old, new in ID_SPEC.get("legacy_ids", {}).items()
+    if any(new in ids for ids in SURFACE_MATERIALS.values())
+}
 FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
 
 # 사장님이 고쳤는지 표시: 공간 스키마 v1.9 (12.08 예정)에서 칸 이름이 정해지면 여기만 바꿈.
