@@ -1,10 +1,19 @@
-"""주소 입력 화면용 FastAPI 앱."""
+"""카페프리셋 앱 (시험): 주소 → 영상 → 분석 진행 → 사장님 입력 → 점검 목록.
 
+기준: docs/api.md v0.1. 영상 분석은 아직 가짜 작업이고 결과는 예시 공간 JSON 복사본.
+건축물대장은 키(환경변수)가 있으면 실제 조회, 없으면 가짜 조회.
+"""
+
+import copy
+import json
+import os
 from pathlib import Path
+import sys
 import threading
-from typing import Any
+import time
+from typing import Any, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
@@ -12,20 +21,82 @@ from pydantic import BaseModel
 import lookup_mock
 
 BASE_DIR = Path(__file__).resolve().parent
-INPUT_HTML_PATH = BASE_DIR / "static" / "input.html"
+REPO_ROOT = BASE_DIR.parents[2]
+STATIC_DIR = BASE_DIR / "static"
+EXAMPLE_SPACE_PATH = REPO_ROOT / "docs" / "schemas" / "space" / "examples" / "space_S03.json"
+ID_SPEC_PATH = REPO_ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json"
 
-app = FastAPI(title="Cafe-Preset Address Input")
-app.state.lookup_delay = 1.5
+# 남의 모듈은 import 만 (고치지 않음)
+for _sub in ("members/yappang/bld", "members/yappang/checkup"):
+    _p = str(REPO_ROOT / _sub)
+    if _p not in sys.path:
+        sys.path.append(_p)
+import building  # noqa: E402  병수 건축물대장 조회
+import checkup  # noqa: E402  병수 점검 로직 v1
+
+PAGES = {
+    "/": "input.html",
+    "/upload": "upload.html",
+    "/details": "details.html",
+    "/checkup": "checkup.html",
+    "/material": "material.html",  # 재질·부착물 확인·수정 (분석 뒤)
+}
+
+# API 5.2 영상 분석 단계
+ANALYZE_STEPS = ("quality", "recon", "detect", "vl", "merge")
+VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm")
+READ_CHUNK = 1024 * 1024
+MAX_VIDEO_MB = 500  # 임시 값 (API 8장 3번 "정할 것")
+
+# 점검 결과 형식 v0.4 2.3 사장님 입력 (district 는 문자열)
+USER_INPUT_VALUES: dict[str, tuple[str, ...] | None] = {
+    "toilet": ("in_unit", "shared", "none", "unknown"),
+    "kitchen_partition": ("yes", "no", "planned", "unknown"),
+    "water_supply": ("public", "other", "unknown"),
+    "entrance_step": ("none", "yes", "unknown"),
+    "district": None,
+}
+
+# 재질·부착물 선택지는 ID 명세 json 그대로 (v1.10·v2.0(#61) 같음: 바닥 4종, 에폭시는 legacy_ids 로 콘크리트)
+ID_SPEC = json.loads(ID_SPEC_PATH.read_text(encoding="utf-8"))
+SURFACE_NAMES: dict[str, dict[str, str]] = ID_SPEC["surface_materials"]
+FIXTURE_NAMES: dict[str, str] = ID_SPEC["fixtures"]  # 부착물 6종 + speaker
+OTHER_MATERIAL = "other"  # 목록 밖 재질 (공간 스키마 surfaces·walls[].material 에 허용)
+SURFACE_MATERIALS: dict[str, tuple[str, ...]] = {k: tuple(v) for k, v in SURFACE_NAMES.items()}
+# v2.0 legacy_ids 에는 스타일·가구 모델 옛 ID 도 들어 있음 → 재질로 가는 것만 씀
+LEGACY_MATERIALS: dict[str, str] = {
+    old: new for old, new in ID_SPEC.get("legacy_ids", {}).items()
+    if any(new in ids for ids in SURFACE_MATERIALS.values())
+}
+FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
+
+# 사장님이 고쳤는지 표시 (혁준 #62 리뷰, 공간 스키마 v1.9 에 들어갈 이름):
+# surfaces.floor_source·ceiling_source, walls[].material_source, fixtures[].source, 값 "vl" | "user"
+EDIT_SOURCE_KEY = "source"  # 앱 응답(GET/PUT /space/surfaces)에서 쓰는 키
+SOURCE_VL = "vl"
+SOURCE_USER = "user"
+SURFACE_SOURCE_FIELD = "{surface}_source"  # surfaces 안
+WALL_SOURCE_FIELD = "material_source"  # walls[] 안
+FIXTURE_SOURCE_FIELD = "source"  # fixtures[] 안
+# v1.9 가 main 에 들어오면 True 로 바꿈. 그 전에는 공간 JSON 에 넣지 않고 앱 안(store["space_edits"])에만 적음
+WRITE_SOURCE_TO_SPACE = False
+
+KEY_NAMES = ("JUSO_API_KEY", "BLD_API_KEY")
+
+app = FastAPI(title="Cafe-Preset App")
+app.state.lookup_delay = 1.5  # 가짜 조회 대기
+app.state.analyze_delay = 2.0  # 가짜 분석 단계마다 대기
+# auto: 키 환경변수 둘 다 있으면 실제, 아니면 가짜 / real / mock
+app.state.lookup_mode = os.environ.get("CAFEPRESET_LOOKUP", "auto")
 
 _lock = threading.Lock()
 _stores: dict[str, dict[str, Any]] = {}
 _jobs: dict[str, dict[str, Any]] = {}
-_store_seq = 0
-_job_seq = 0
+_seq = {"store": 0, "job": 0}
 
 
 class ApiError(Exception):
-    """표준 오류 응답을 위한 예외."""
+    """표준 오류 응답 {"error": {"code", "detail"}}."""
 
     def __init__(self, status_code: int, code: str, detail: str) -> None:
         self.status_code = status_code
@@ -37,9 +108,29 @@ class StoreCreateRequest(BaseModel):
     name: str
 
 
+class LookupOptions(BaseModel):
+    dong: str | None = None
+    ho: str | None = None
+    floor: int | None = None
+    pick: int = 0
+
+
 class StoreInputRequest(BaseModel):
-    address: str
+    address: str | None = None
+    lookup: LookupOptions | None = None
     user_input: dict[str, Any] | None = None
+
+
+class FixtureEdits(BaseModel):
+    remove: list[str] = []  # 없는데 잘못 찾은 것 (fixtures[].id)
+    add: list[str] = []  # 놓친 것 (부착물 종류)
+
+
+class SurfaceEditRequest(BaseModel):
+    floor: str | None = None
+    ceiling: str | None = None
+    walls: dict[str, str] = {}  # walls[].id → 재질
+    fixtures: FixtureEdits = FixtureEdits()
 
 
 @app.exception_handler(ApiError)
@@ -51,94 +142,375 @@ async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
 
 
 @app.exception_handler(RequestValidationError)
-async def handle_validation_error(
-    _request: Request, exc: RequestValidationError
-) -> JSONResponse:
-    detail = "요청 값이 올바르지 않아요"
+async def handle_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = exc.errors()
-    if errors:
-        detail = errors[0].get("msg", detail)
-    return JSONResponse(
-        status_code=422,
-        content={"error": {"code": "bad_input", "detail": detail}},
-    )
+    detail = errors[0].get("msg", "요청 값이 올바르지 않아요") if errors else "요청 값이 올바르지 않아요"
+    return JSONResponse(status_code=422, content={"error": {"code": "bad_input", "detail": detail}})
 
 
-def _run_lookup_job(job_id: str, address: str, delay: float) -> None:
+# ---------- 공통 ----------
+
+def _get_store(store_id: str) -> dict[str, Any]:
+    store = _stores.get(store_id)
+    if store is None:
+        raise ApiError(404, "not_found", "매장을 찾을 수 없어요")
+    return store
+
+
+def _new_job(step: str) -> str:
+    _seq["job"] += 1
+    job_id = f"j{_seq['job']}"
+    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None}
+    return job_id
+
+
+def _start(target: Callable[..., None], *args: Any) -> None:
+    threading.Thread(target=target, args=args, daemon=True).start()
+
+
+def lookup_source() -> str:
+    """지금 쓰는 건축물대장 조회: "real" 또는 "mock". 키 값은 읽지 않고 있는지만 봄."""
+    mode = getattr(app.state, "lookup_mode", "auto")
+    if mode in ("real", "mock"):
+        return mode
+    return "real" if all(os.environ.get(k) for k in KEY_NAMES) else "mock"
+
+
+def _call_lookup(address: str, opts: LookupOptions) -> dict[str, Any]:
+    kwargs = {"dong": opts.dong, "ho": opts.ho, "floor": opts.floor, "pick": opts.pick}
+    if lookup_source() == "real":
+        env = {k: os.environ[k] for k in KEY_NAMES if os.environ.get(k)}
+        client = building.Client(env=env) if len(env) == len(KEY_NAMES) else None
+        return building.lookup(address, client=client, **kwargs)
+    return lookup_mock.lookup(address, delay=float(app.state.lookup_delay), **kwargs)
+
+
+def _run_lookup_job(job_id: str, store_id: str, address: str, opts: LookupOptions) -> None:
     with _lock:
         _jobs[job_id]["status"] = "running"
-
     try:
-        result = lookup_mock.lookup(address, delay=delay)
+        result = _call_lookup(address, opts)
     except Exception as exc:  # noqa: BLE001
         with _lock:
-            _jobs[job_id]["status"] = "failed"
-            _jobs[job_id]["error"] = str(exc) or "조회 오류"
+            _jobs[job_id].update(status="failed", error=str(exc) or "조회 오류")
         return
-
     with _lock:
-        _jobs[job_id]["status"] = "done"
-        _jobs[job_id]["result"] = result
+        _jobs[job_id].update(status="done", result=result)
+        _stores[store_id]["building"] = result.get("building")
 
 
-@app.get("/")
-def read_index() -> FileResponse:
-    return FileResponse(INPUT_HTML_PATH)
+def _run_analyze_job(job_id: str, store_id: str, filename: str, delay: float) -> None:
+    for step in ANALYZE_STEPS:
+        with _lock:
+            _jobs[job_id].update(status="running", step=step)
+        time.sleep(delay)
+        # 시험용: 파일 이름에 "오류"가 있으면 3D 복원(recon)에서 멈춤
+        if step == "recon" and "오류" in filename:
+            with _lock:
+                _jobs[job_id].update(status="failed", error="recon: 3D 복원 오류 (가짜)")
+                _stores[store_id]["state"] = "failed"
+            return
 
+    space = json.loads(EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+    with _lock:
+        _stores[store_id]["space"] = space
+        _stores[store_id]["state"] = "space_ready"
+        _jobs[job_id].update(status="done", result={"space": space, "example": EXAMPLE_SPACE_PATH.name})
+
+
+def _clean_user_input(raw: dict[str, Any]) -> dict[str, Any]:
+    clean: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key not in USER_INPUT_VALUES:
+            raise ApiError(422, "bad_input", f"user_input 키가 목록에 없어요: {key}")
+        allowed = USER_INPUT_VALUES[key]
+        if value is None:
+            clean[key] = None
+        elif allowed is None:
+            if not isinstance(value, str):
+                raise ApiError(422, "bad_input", f"{key} 는 문자열이어야 해요")
+            clean[key] = value.strip() or None
+        elif value not in allowed:
+            raise ApiError(422, "bad_input", f"{key} 값이 목록에 없어요: {value}")
+        else:
+            clean[key] = value
+    return clean
+
+
+def _store_view(store: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "store_id": store["store_id"],
+        "name": store["name"],
+        "state": store["state"],
+        "address": store["address"],
+        "building": store["building"],
+        "user_input": store["user_input"],
+        "video": store["video"],
+        "analyze_job_id": store["analyze_job_id"],
+        "lookup_source": lookup_source(),
+    }
+
+
+# ---------- 화면 ----------
+
+def _page(name: str) -> Callable[[], FileResponse]:
+    def handler() -> FileResponse:
+        return FileResponse(STATIC_DIR / name)
+    return handler
+
+
+for _route, _file in PAGES.items():
+    app.add_api_route(_route, _page(_file), methods=["GET"], include_in_schema=False)
+
+
+# ---------- 매장·주소·입력 ----------
 
 @app.post("/stores")
 def create_store(payload: StoreCreateRequest) -> dict[str, str]:
-    global _store_seq
     name = payload.name.strip()
     if not name:
         raise ApiError(422, "bad_input", "매장 이름을 입력해 주세요")
-
     with _lock:
-        _store_seq += 1
-        store_id = f"s{_store_seq}"
+        _seq["store"] += 1
+        store_id = f"s{_seq['store']}"
         _stores[store_id] = {
             "store_id": store_id,
             "name": name,
+            "state": "created",
             "address": None,
-            "user_input": None,
+            "building": None,
+            "user_input": {key: None for key in USER_INPUT_VALUES},
+            "video": None,
+            "analyze_job_id": None,
+            "space": None,
+            "space_edits": {},
         }
     return {"store_id": store_id}
 
 
+@app.get("/stores/{store_id}")
+def get_store(store_id: str) -> dict[str, Any]:
+    with _lock:
+        return _store_view(_get_store(store_id))
+
+
 @app.put("/stores/{store_id}/input")
-def put_store_input(store_id: str, payload: StoreInputRequest) -> dict[str, str]:
-    global _job_seq
-    address = payload.address.strip()
-    if not address:
+def put_store_input(store_id: str, payload: StoreInputRequest) -> dict[str, Any]:
+    """주소를 보내면 건축물대장 조회 작업, user_input 만 보내면 저장만 (분석 중에도 됨)."""
+    if payload.address is None and payload.user_input is None:
+        raise ApiError(422, "bad_input", "address 나 user_input 을 보내 주세요")
+    address = payload.address.strip() if payload.address is not None else None
+    if address == "":
         raise ApiError(422, "bad_input", "주소를 입력해 주세요")
+    user_input = _clean_user_input(payload.user_input) if payload.user_input is not None else None
+
+    job_id = None
+    with _lock:
+        store = _get_store(store_id)
+        if user_input:
+            store["user_input"].update(user_input)
+        if address:
+            store["address"] = address
+            job_id = _new_job("building")
+        merged = dict(store["user_input"])
+    if job_id:
+        _start(_run_lookup_job, job_id, store_id, address, payload.lookup or LookupOptions())
+    return {"address": address, "job_id": job_id, "user_input": merged}
+
+
+# ---------- 영상·분석 ----------
+
+@app.post("/stores/{store_id}/video")
+async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    with _lock:
+        _get_store(store_id)
+    filename = file.filename or ""
+    is_video = (file.content_type or "").startswith("video/") or filename.lower().endswith(VIDEO_SUFFIXES)
+    if not is_video:
+        raise ApiError(422, "bad_input", "영상 파일만 올릴 수 있어요")
+
+    # 지금은 내용을 저장하지 않고 크기만 셈
+    limit = MAX_VIDEO_MB * 1024 * 1024
+    size = 0
+    while chunk := await file.read(READ_CHUNK):
+        size += len(chunk)
+        if size > limit:
+            raise ApiError(422, "bad_input", f"영상이 너무 커요 ({MAX_VIDEO_MB}MB까지)")
+    if size == 0:
+        raise ApiError(422, "bad_input", "빈 파일이에요")
 
     with _lock:
-        store = _stores.get(store_id)
-        if store is None:
-            raise ApiError(404, "not_found", "매장을 찾을 수 없어요")
+        store = _get_store(store_id)
+        store["video"] = {"filename": filename, "size": size}
+        store["state"] = "uploaded"
+        store["space"] = None
+        store["space_edits"] = {}
+    return {"state": "uploaded", "filename": filename, "size": size}
 
-        store["address"] = address
-        store["user_input"] = payload.user_input
 
-        _job_seq += 1
-        job_id = f"j{_job_seq}"
-        _jobs[job_id] = {
-            "status": "queued",
-            "step": "building",
-            "result": None,
-            "error": None,
-        }
+@app.post("/stores/{store_id}/analyze")
+def post_store_analyze(store_id: str) -> dict[str, str]:
+    with _lock:
+        store = _get_store(store_id)
+        if store["video"] is None:
+            raise ApiError(409, "not_ready", "영상을 먼저 올려 주세요")
+        if store["state"] == "analyzing":
+            raise ApiError(409, "busy", "이미 분석 중이에요")
+        job_id = _new_job(ANALYZE_STEPS[0])
+        store["analyze_job_id"] = job_id
+        store["state"] = "analyzing"
+        filename = store["video"]["filename"]
+    _start(_run_analyze_job, job_id, store_id, filename, float(app.state.analyze_delay))
+    return {"job_id": job_id}
 
-    delay = float(getattr(app.state, "lookup_delay", 1.5))
-    worker = threading.Thread(
-        target=_run_lookup_job,
-        args=(job_id, address, delay),
-        daemon=True,
-    )
-    worker.start()
 
-    return {"address": address, "job_id": job_id}
+@app.get("/stores/{store_id}/space")
+def get_store_space(store_id: str) -> dict[str, Any]:
+    with _lock:
+        store = _get_store(store_id)
+        if store["space"] is None:
+            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+        return store["space"]
 
+
+# ---------- 재질·부착물 확인·수정 (혁준 12.07: VL 결과를 보여 주고 틀린 것만 고침) ----------
+
+def _material_value(surface: str, value: str) -> str:
+    value = LEGACY_MATERIALS.get(value, value)
+    if value != OTHER_MATERIAL and value not in SURFACE_MATERIALS[surface]:
+        raise ApiError(422, "bad_input", f"{surface} 재질 값이 목록에 없어요: {value}")
+    return value
+
+
+def _surfaces_view(store: dict[str, Any]) -> dict[str, Any]:
+    space = store["space"]
+    edits = store["space_edits"]
+
+    def src(path: str) -> str:
+        return edits.get(path, SOURCE_VL)
+
+    surfaces = space.get("surfaces") or {}
+    return {
+        "floor": {"value": surfaces.get("floor"), "conf": surfaces.get("floor_conf"), EDIT_SOURCE_KEY: src("surfaces.floor")},
+        "ceiling": {"value": surfaces.get("ceiling"), "conf": surfaces.get("ceiling_conf"), EDIT_SOURCE_KEY: src("surfaces.ceiling")},
+        "walls": [
+            {"id": w["id"], "value": w.get("material"), "conf": w.get("conf"), "neighbor": w.get("neighbor"),
+             EDIT_SOURCE_KEY: src(f"walls.{w['id']}.material")}
+            for w in space.get("walls", [])
+        ],
+        "fixtures": [
+            {"id": f["id"], "type": f["type"], "conf": f.get("conf"), "views": f.get("views"), "visible": f.get("visible"),
+             EDIT_SOURCE_KEY: src(f"fixtures.{f['id']}")}
+            for f in space.get("fixtures", [])
+        ],
+        "removed_fixtures": sorted(k.split(".", 1)[1] for k, v in edits.items() if k.startswith("fixtures.") and v == "removed"),
+        "options": {
+            "floor": SURFACE_NAMES["floor"],
+            "wall": SURFACE_NAMES["wall"],
+            "ceiling": SURFACE_NAMES["ceiling"],
+            "fixtures": FIXTURE_NAMES,
+            "other": OTHER_MATERIAL,
+        },
+    }
+
+
+def _space_ready_store(store_id: str) -> dict[str, Any]:
+    store = _get_store(store_id)
+    if store["space"] is None:
+        raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+    return store
+
+
+@app.get("/stores/{store_id}/space/surfaces")
+def get_space_surfaces(store_id: str) -> dict[str, Any]:
+    with _lock:
+        return _surfaces_view(_space_ready_store(store_id))
+
+
+def _write_sources(space: dict[str, Any], edits: dict[str, str]) -> None:
+    """고쳤는지 표시를 공간 JSON 칸에 적음 (공간 스키마 v1.9 이름)."""
+    for surface in ("floor", "ceiling"):
+        space["surfaces"][SURFACE_SOURCE_FIELD.format(surface=surface)] = edits.get(f"surfaces.{surface}", SOURCE_VL)
+    for wall in space.get("walls", []):
+        wall[WALL_SOURCE_FIELD] = edits.get(f"walls.{wall['id']}.material", SOURCE_VL)
+    for fixture in space.get("fixtures", []):
+        fixture[FIXTURE_SOURCE_FIELD] = edits.get(f"fixtures.{fixture['id']}", SOURCE_VL)
+
+
+@app.put("/stores/{store_id}/space/surfaces")
+def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, Any]:
+    """틀린 것만 보냄. 고친 값은 공간 JSON 같은 칸을 덮어씀 (주소는 임시, API 8장 '정할 것')."""
+    with _lock:
+        store = _space_ready_store(store_id)
+        space = copy.deepcopy(store["space"])
+        edits = dict(store["space_edits"])
+
+        for surface in ("floor", "ceiling"):
+            value = getattr(payload, surface)
+            if value is not None:
+                value = _material_value(surface, value)
+                if space["surfaces"].get(surface) != value:
+                    space["surfaces"][surface] = value
+                    edits[f"surfaces.{surface}"] = SOURCE_USER
+
+        walls = {w["id"]: w for w in space.get("walls", [])}
+        for wall_id, value in payload.walls.items():
+            if wall_id not in walls:
+                raise ApiError(422, "bad_input", f"없는 벽이에요: {wall_id}")
+            value = _material_value("wall", value)
+            if walls[wall_id].get("material") != value:
+                walls[wall_id]["material"] = value
+                edits[f"walls.{wall_id}.material"] = SOURCE_USER
+
+        fixtures = space.get("fixtures", [])
+        ids = {f["id"] for f in fixtures}
+        for fixture_id in payload.fixtures.remove:
+            if fixture_id not in ids:
+                raise ApiError(422, "bad_input", f"없는 부착물이에요: {fixture_id}")
+        for fixture_type in payload.fixtures.add:
+            if fixture_type not in FIXTURE_NAMES:
+                raise ApiError(422, "bad_input", f"부착물 값이 목록에 없어요: {fixture_type}")
+        fixtures = [f for f in fixtures if f["id"] not in payload.fixtures.remove]
+        for fixture_id in payload.fixtures.remove:
+            edits[f"fixtures.{fixture_id}"] = "removed"
+        for fixture_type in payload.fixtures.add:
+            n = 0
+            while f"{fixture_type}_{n}" in ids:
+                n += 1
+            new_id = f"{fixture_type}_{n}"
+            ids.add(new_id)
+            # 위치는 모름: v1.9 는 source 가 user 일 때만 pos·views·visible·conf 에 null 허용 (혁준 #62 리뷰)
+            fixtures.append({"id": new_id, "type": fixture_type, "pos": None, "views": None, "visible": None, "conf": None})
+            edits[f"fixtures.{new_id}"] = SOURCE_USER
+        space["fixtures"] = fixtures
+        if WRITE_SOURCE_TO_SPACE:
+            _write_sources(space, edits)
+
+        store["space"] = space
+        store["space_edits"] = edits
+        return _surfaces_view(store)
+
+
+# ---------- 점검 ----------
+
+@app.get("/stores/{store_id}/checkup")
+def get_store_checkup(store_id: str) -> dict[str, Any]:
+    """공간 JSON(지금은 예시) + 사장님 입력 + 건축물대장 값으로 병수 점검 로직을 돌림."""
+    with _lock:
+        store = _get_store(store_id)
+        if store["space"] is None:
+            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+        space = copy.deepcopy(store["space"])
+        space["user_input"] = dict(store["user_input"])
+        if store["building"] is not None:
+            space["building"] = dict(store["building"])
+    try:
+        return checkup.run(space)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"checkup: {exc}") from exc
+
+
+# ---------- 작업 ----------
 
 @app.get("/jobs/{job_id}")
 def get_job(job_id: str) -> dict[str, Any]:
@@ -146,9 +518,4 @@ def get_job(job_id: str) -> dict[str, Any]:
         job = _jobs.get(job_id)
         if job is None:
             raise ApiError(404, "not_found", "작업을 찾을 수 없어요")
-        return {
-            "status": job["status"],
-            "step": job["step"],
-            "result": job["result"],
-            "error": job["error"],
-        }
+        return {k: job[k] for k in ("status", "step", "result", "error")}

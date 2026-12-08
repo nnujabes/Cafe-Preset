@@ -10,38 +10,44 @@
     }
     body {
       margin: 0;
-      padding: 20px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-      background: #f6f7f9;
-      color: #1f2937;
-      line-height: 1.5;
+      padding: 32px 16px;
+      font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     .container {
       max-width: 520px;
       margin: 0 auto;
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      padding: 20px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+      padding: 24px;
     }
     .notice-top {
       margin: 0 0 16px;
-      padding: 10px 12px;
-      background: #f3f4f6;
+      padding: 8px 12px;
+      background: #efece4;
       border-radius: 8px;
       font-size: 14px;
-      color: #374151;
+      color: #57534e;
     }
     h1 {
-      margin: 0 0 12px;
+      margin: 0 0 16px;
       font-size: 20px;
       font-weight: 700;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
     }
     label {
       display: block;
       margin-bottom: 8px;
       font-size: 14px;
       font-weight: 600;
+      color: #1c1917;
     }
     .input-row {
       display: flex;
@@ -50,51 +56,67 @@
     input[type="text"] {
       flex: 1;
       min-width: 0;
-      padding: 11px 12px;
+      padding: 12px;
+      font-family: inherit;
       font-size: 15px;
-      border: 1px solid #d1d5db;
+      color: #1c1917;
+      background: #ffffff;
+      border: 1px solid rgba(28, 25, 23, 0.16);
       border-radius: 8px;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    input[type="text"]::placeholder {
+      color: #78716c;
     }
     input[type="text"]:focus {
-      outline: 2px solid #2563eb;
+      outline: 2px solid #1e3a5f;
       outline-offset: -1px;
-      border-color: #2563eb;
+      border-color: #1e3a5f;
     }
     button {
-      padding: 11px 16px;
+      padding: 12px 16px;
+      font-family: inherit;
       font-size: 15px;
       font-weight: 600;
-      border: none;
+      border: 1px solid transparent;
       border-radius: 8px;
-      background: #2563eb;
+      background: #1e3a5f;
       color: #ffffff;
       cursor: pointer;
       white-space: nowrap;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+    button:hover:not(:disabled) {
+      background: #162c48;
+    }
+    button:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
     }
     button:disabled {
-      background: #9ca3af;
+      background: #a8a29e;
       cursor: not-allowed;
     }
     .secondary-btn {
-      background: #ffffff;
-      color: #1f2937;
-      border: 1px solid #d1d5db;
+      background: #fcfbf8;
+      color: #1c1917;
+      border-color: rgba(28, 25, 23, 0.16);
     }
     .secondary-btn:hover:not(:disabled) {
-      background: #f3f4f6;
+      background: #efece4;
     }
     .status {
-      margin-top: 16px;
+      margin: 16px 0 0;
       font-size: 14px;
-      color: #2563eb;
+      color: #1e3a5f;
       font-weight: 600;
     }
     .result-box {
-      margin-top: 18px;
+      margin-top: 20px;
       padding: 16px;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      background: #fafafa;
+      border: 1px solid rgba(28, 25, 23, 0.08);
+      border-radius: 8px;
+      background: #f6f4ef;
     }
     .result-box[hidden],
     .status[hidden] {
@@ -108,33 +130,45 @@
     .info-list li {
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px solid #eeeeee;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.08);
       font-size: 15px;
     }
     .info-list li:last-child {
       border-bottom: none;
     }
     .info-label {
-      color: #6b7280;
+      color: #57534e;
     }
     .info-value {
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       text-align: right;
+      color: #1c1917;
+    }
+    .info-row-primary .info-label {
+      color: #1c1917;
+      font-weight: 600;
+    }
+    .info-row-primary .info-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1e3a5f;
     }
     .notes-list {
       margin: 12px 0 0;
-      padding-left: 18px;
+      padding-left: 20px;
       font-size: 14px;
-      color: #374151;
+      color: #57534e;
     }
     .notes-list li {
       margin-top: 4px;
     }
     .note-highlight {
       font-weight: 700;
-      color: #b45309;
+      color: #92400e;
     }
     .unit-buttons {
       display: flex;
@@ -142,11 +176,50 @@
       gap: 8px;
       margin-top: 12px;
     }
-    .error-text {
-      margin: 0 0 12px;
-      color: #b91c1c;
+    .not-found-text {
+      margin: 0;
       font-weight: 600;
       font-size: 15px;
+      color: #1c1917;
+    }
+    .error-text {
+      margin: 0 0 12px;
+      color: #991b1b;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .choice-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .choice-title + .unit-buttons {
+      margin-bottom: 12px;
+    }
+    .source-note {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .next-link {
+      display: block;
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      transition: background-color 150ms ease-out;
+    }
+    .next-link:hover {
+      background: #162c48;
+    }
+    .next-link:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
     }
     @media (max-width: 420px) {
       .input-row {
@@ -207,21 +280,49 @@
       resultBoxEl.hidden = true;
     }
 
-    function createNotesElement(notes) {
-      if (!Array.isArray(notes) || notes.length === 0) {
+    // notes 는 개발용 문장이라 화면에 안 보이고 로그에만 남김 (병수 #62 리뷰).
+    // 사장님께는 정해진 두 문장만 보여 줌
+    const NOTE_PARTIAL = "건축물 정보 일부를 확인하지 못했어요. 동·호수·층을 확인해 주세요.";
+    const NOTE_FLOOR_AREA = "면적은 층 전체 기준이라 실제 매장보다 클 수 있어요.";
+
+    function createNotesElement(result, checkPartial = false) {
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      if (notes.length > 0) {
+        console.log("건축물대장 조회 notes:", notes);
+      }
+      const shown = [];
+      const b = result.building;
+      if (checkPartial && b && (b.use === null || b.use === undefined || b.area_registered_m2 === null || b.area_registered_m2 === undefined)) {
+        shown.push({ text: NOTE_PARTIAL, highlight: false });
+      }
+      if (notes.some((n) => n.includes("층별개요 면적을 씀"))) {
+        shown.push({ text: NOTE_FLOOR_AREA, highlight: true });
+      }
+      if (shown.length === 0) {
         return null;
       }
       const ul = document.createElement("ul");
       ul.className = "notes-list";
-      for (const note of notes) {
+      for (const note of shown) {
         const li = document.createElement("li");
-        li.textContent = note;
-        if (note.includes("층 전체 면적")) {
+        li.textContent = note.text;
+        if (note.highlight) {
           li.className = "note-highlight";
         }
         ul.appendChild(li);
       }
       return ul;
+    }
+
+    function appendNextLink() {
+      if (!storeId) {
+        return;
+      }
+      const a = document.createElement("a");
+      a.className = "next-link";
+      a.href = `/upload?store=${encodeURIComponent(storeId)}`;
+      a.textContent = "다음: 영상 올리기";
+      resultBoxEl.appendChild(a);
     }
 
     function renderBuildingResult(result) {
@@ -230,21 +331,23 @@
       ul.className = "info-list";
 
       const rows = [
-        ["용도", building.use],
-        ["층", `${building.floor}층`],
-        ["전용면적(대장)", `${building.area_registered_m2}㎡`],
-        ["위반건축물 여부", building.violation ? "있음" : "없음"],
+        { label: "용도", value: building.use, primary: false },
+        { label: "층", value: formatFloor(building.floor), primary: false },
+        { label: "전용면적(대장)", value: building.area_registered_m2 == null ? null : `${building.area_registered_m2}㎡`, primary: true },
       ];
 
-      for (const [label, value] of rows) {
+      for (const row of rows) {
         const li = document.createElement("li");
+        if (row.primary) {
+          li.className = "info-row-primary";
+        }
         const labelSpan = document.createElement("span");
         labelSpan.className = "info-label";
-        labelSpan.textContent = label;
+        labelSpan.textContent = row.label;
 
         const valueSpan = document.createElement("span");
         valueSpan.className = "info-value";
-        valueSpan.textContent = value;
+        valueSpan.textContent = row.value || "모름";
 
         li.appendChild(labelSpan);
         li.appendChild(valueSpan);
@@ -252,45 +355,92 @@
       }
 
       resultBoxEl.appendChild(ul);
-      const notesEl = createNotesElement(result.notes);
+      const notesEl = createNotesElement(result, true);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
       resultBoxEl.hidden = false;
     }
 
-    function renderCandidatesResult(result) {
-      const notesEl = createNotesElement(result.notes);
-      if (notesEl) {
-        resultBoxEl.appendChild(notesEl);
-      }
+    function formatFloor(floor) {
+      if (floor === null || floor === undefined) return null;
+      return floor < 0 ? `지하 ${Math.abs(floor)}층` : `${floor}층`;
+    }
 
+    function hoLabel(hoNm) {
+      return /\d$/.test(hoNm) ? `${hoNm}호` : hoNm;
+    }
+
+    function addChoiceButtons(title, choices) {
+      const label = document.createElement("p");
+      label.className = "choice-title";
+      label.textContent = title;
       const wrap = document.createElement("div");
       wrap.className = "unit-buttons";
-      for (const unit of result.candidates.units) {
+      for (const choice of choices) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "secondary-btn";
-        btn.textContent = unit;
-        btn.addEventListener("click", () => {
-          const current = addressInputEl.value.trim();
-          addressInputEl.value = current ? `${current} ${unit}` : unit;
-          startLookup();
-        });
+        btn.textContent = choice.text;
+        btn.addEventListener("click", () => startLookup(choice.lookup));
         wrap.appendChild(btn);
       }
-      resultBoxEl.appendChild(wrap);
+      resultBoxEl.append(label, wrap);
+    }
+
+    // 실제 조회 결과 candidates = {addresses, dongs, units}
+    function renderCandidatesResult(result) {
+      const cand = result.candidates;
+      const units = cand.units || [];
+      const dongs = cand.dongs || [];
+      const addresses = cand.addresses || [];
+      if (units.length > 0) {
+        addChoiceButtons(
+          "호실을 골라 주세요",
+          units.map((u) => ({
+            text: [u.dongNm, u.hoNm ? hoLabel(u.hoNm) : null].filter(Boolean).join(" "),
+            lookup: { dong: u.dongNm, ho: u.hoNm, floor: u.floor },
+          }))
+        );
+      } else if (dongs.length > 1) {
+        addChoiceButtons(
+          "동을 골라 주세요",
+          dongs.filter((d) => d.dongNm).map((d) => ({ text: d.dongNm, lookup: { dong: d.dongNm } }))
+        );
+      } else if (addresses.length > 1) {
+        addChoiceButtons(
+          "주소를 골라 주세요",
+          addresses.map((a, i) => ({ text: a.bdNm ? `${a.roadAddr} (${a.bdNm})` : a.roadAddr, lookup: { pick: i } }))
+        );
+      }
+      const notesEl = createNotesElement(result);
+      if (notesEl) {
+        resultBoxEl.appendChild(notesEl);
+      }
       resultBoxEl.hidden = false;
+    }
+
+    function hasChoices(cand) {
+      if (!cand) return false;
+      return (cand.units || []).length > 0 || (cand.dongs || []).length > 1 || (cand.addresses || []).length > 1;
+    }
+
+    function appendSourceNote(result) {
+      if (result.detail && result.detail.mock) {
+        const p = document.createElement("p");
+        p.className = "source-note";
+        p.textContent = "시험용 가짜 조회 결과예요.";
+        resultBoxEl.appendChild(p);
+      }
     }
 
     function renderNotFoundResult(result) {
       const p = document.createElement("p");
-      p.textContent = "자동으로 못 찾았어요. 영상 그대로 크기를 보여 드릴게요";
-      p.style.margin = "0";
-      p.style.fontWeight = "600";
+      p.className = "not-found-text";
+      p.textContent = "자동으로 찾지 못했어요. 영상 그대로 크기를 보여 드릴게요.";
       resultBoxEl.appendChild(p);
 
-      const notesEl = createNotesElement(result.notes);
+      const notesEl = createNotesElement(result);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
@@ -305,7 +455,7 @@
 
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
-      retryBtn.textContent = "다시";
+      retryBtn.textContent = "다시 조회";
       retryBtn.addEventListener("click", () => {
         startLookup();
       });
@@ -349,12 +499,18 @@
           setLoading(false);
           clearResult();
           const result = job.result || {};
-          if (result.building) {
+          // 실제 조회는 못 찾아도 building 객체를 주고 안의 값만 null → 전용면적으로 판단
+          const choosing = !(result.building && result.building.area_registered_m2 !== null) && hasChoices(result.candidates);
+          if (result.building && result.building.area_registered_m2 !== null) {
             renderBuildingResult(result);
-          } else if (result.candidates && Array.isArray(result.candidates.units)) {
+          } else if (choosing) {
             renderCandidatesResult(result);
           } else {
             renderNotFoundResult(result);
+          }
+          appendSourceNote(result);
+          if (!choosing) {
+            appendNextLink();
           }
         } else if (job.status === "failed") {
           stopPolling();
@@ -370,7 +526,7 @@
       }
     }
 
-    async function startLookup() {
+    async function startLookup(lookup = null) {
       const address = addressInputEl.value.trim();
       clearResult();
       if (!address) {
@@ -386,7 +542,7 @@
         const res = await fetch(`/stores/${encodeURIComponent(id)}/input`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address }),
+          body: JSON.stringify(lookup ? { address, lookup } : { address }),
         });
         if (!res.ok) {
           throw new Error("입력 전송 실패");

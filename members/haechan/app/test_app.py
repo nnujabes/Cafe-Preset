@@ -1,16 +1,22 @@
-"""주소 입력 앱 단위 테스트."""
+"""앱 단위 시험. 건축물대장은 가짜 조회, 분석은 대기 0초."""
 
 import time
 import unittest
+import unittest.mock
 
 from fastapi.testclient import TestClient
 
 import app as app_module
+import lookup_mock
+
+NULL_INPUT = {k: None for k in app_module.USER_INPUT_VALUES}
 
 
-class AddressInputAppTest(unittest.TestCase):
+class AppTestBase(unittest.TestCase):
     def setUp(self) -> None:
         app_module.app.state.lookup_delay = 0.0
+        app_module.app.state.analyze_delay = 0.0
+        app_module.app.state.lookup_mode = "mock"
         self.client = TestClient(app_module.app)
 
     def _create_store(self, name: str = "테스트 카페") -> str:
@@ -19,7 +25,7 @@ class AddressInputAppTest(unittest.TestCase):
         return res.json()["store_id"]
 
     def _wait_for_job(self, job_id: str) -> dict:
-        for _ in range(50):
+        for _ in range(300):
             res = self.client.get(f"/jobs/{job_id}")
             self.assertEqual(res.status_code, 200)
             body = res.json()
@@ -28,108 +34,279 @@ class AddressInputAppTest(unittest.TestCase):
             time.sleep(0.01)
         self.fail(f"작업 {job_id} 이 시간 안에 끝나지 않았습니다")
 
-    def test_index_serves_html(self) -> None:
-        res = self.client.get("/")
-        self.assertEqual(res.status_code, 200)
-        self.assertIn("허가 판단이 아닌 사전 점검이에요", res.text)
+    def _lookup(self, store_id: str, address: str, **lookup) -> dict:
+        body: dict = {"address": address}
+        if lookup:
+            body["lookup"] = lookup
+        res = self.client.put(f"/stores/{store_id}/input", json=body)
+        self.assertEqual(res.status_code, 200, res.text)
+        return self._wait_for_job(res.json()["job_id"])
 
-    def test_default_lookup_returns_building(self) -> None:
+    def _upload(self, store_id: str, name: str = "store.mp4", body: bytes = b"\x00" * 2048, ctype: str = "video/mp4"):
+        return self.client.post(f"/stores/{store_id}/video", files={"file": (name, body, ctype)})
+
+    def _analyzed_store(self) -> str:
+        store_id = self._create_store()
+        self.assertEqual(self._upload(store_id).status_code, 200)
+        job_id = self.client.post(f"/stores/{store_id}/analyze").json()["job_id"]
+        self.assertEqual(self._wait_for_job(job_id)["status"], "done")
+        return store_id
+
+
+class PagesTest(AppTestBase):
+    def test_pages_serve_html_without_cdn(self) -> None:
+        expect = {
+            "/": "허가 판단이 아닌 사전 점검이에요",
+            "/upload": "매장 영상 올리기",
+            "/details": "매장 정보 입력",
+            "/checkup": "허가 판단이 아닌 사전 점검이에요",
+            "/material": "재질·부착물 확인",
+        }
+        for path, text in expect.items():
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 200, path)
+            self.assertIn(text, res.text, path)
+            self.assertNotIn("cdn.jsdelivr", res.text, path)
+
+    def test_details_page_uses_checkup_v04_questions(self) -> None:
+        text = self.client.get("/details").text
+        for q in (
+            "화장실은 어디에 있나요?",
+            "조리하는 공간이 따로 나뉘어 있나요?",
+            "물은 상수도로 쓰시나요?",
+            "출입구에 문턱이나 계단이 있나요?",
+            "매장이 있는 시·군·구를 알려 주세요.",
+        ):
+            self.assertIn(q, text)
+
+
+class LookupTest(AppTestBase):
+    def test_lookup_source_auto_checks_key_names_only(self) -> None:
+        app_module.app.state.lookup_mode = "auto"
+        with unittest.mock.patch.dict("os.environ", {k: "" for k in app_module.KEY_NAMES}):
+            self.assertEqual(app_module.lookup_source(), "mock")
+        with unittest.mock.patch.dict("os.environ", {k: "x" for k in app_module.KEY_NAMES}):
+            self.assertEqual(app_module.lookup_source(), "real")
+
+    def test_default_lookup_returns_real_shape(self) -> None:
         store_id = self._create_store()
         address = "서울 강남구 테헤란로 1 상가동 101호"
-        put_res = self.client.put(
-            f"/stores/{store_id}/input",
-            json={"address": address, "user_input": {"note": "1층"}},
-        )
-        self.assertEqual(put_res.status_code, 200)
-        data = put_res.json()
-        self.assertEqual(data["address"], address)
-        self.assertTrue(data["job_id"])
-
-        job = self._wait_for_job(data["job_id"])
+        job = self._lookup(store_id, address)
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["step"], "building")
-        self.assertIsNone(job["error"])
-
-        building = job["result"]["building"]
+        result = job["result"]
+        self.assertEqual(set(result), {"building", "notes", "candidates", "detail"})
         self.assertEqual(
-            building,
-            {
-                "address": address,
-                "use": "제2종근린생활시설",
-                "floor": 1,
-                "area_registered_m2": 42.5,
-                "violation": False,
-            },
+            result["building"],
+            {"address": address, "use": "제2종근린생활시설", "floor": 1, "area_registered_m2": 42.5, "violation": None},
         )
-        self.assertEqual(job["result"]["notes"], [])
+        self.assertEqual(result["candidates"], {"addresses": [], "dongs": [], "units": []})
+        self.assertIn(lookup_mock.VIOLATION_NOTE, result["notes"])
+        store = self.client.get(f"/stores/{store_id}").json()
+        self.assertEqual(store["building"]["area_registered_m2"], 42.5)
+        self.assertEqual(store["lookup_source"], "mock")
 
-    def test_general_building_lookup(self) -> None:
+    def test_general_building_note(self) -> None:
+        job = self._lookup(self._create_store(), "서울 마포구 일반건축물 12")
+        self.assertTrue(any(n.startswith("일반건축물") for n in job["result"]["notes"]))
+
+    def test_multiple_units_then_pick_unit(self) -> None:
         store_id = self._create_store()
-        address = "서울 마포구 일반건축물 12"
-        put_res = self.client.put(
-            f"/stores/{store_id}/input", json={"address": address}
-        )
-        job = self._wait_for_job(put_res.json()["job_id"])
+        result = self._lookup(store_id, "서울 종로구 여러호실")["result"]
+        self.assertIsNotNone(result["building"])
+        self.assertIsNone(result["building"]["area_registered_m2"])
+        self.assertEqual(result["candidates"]["units"][0], {"dongNm": None, "hoNm": "101", "floor": 1})
+
+        result2 = self._lookup(store_id, "서울 종로구 여러호실", ho="102")["result"]
+        self.assertEqual(result2["building"]["area_registered_m2"], 42.5)
+        self.assertEqual(result2["building"]["address"], "서울 종로구 여러호실 102호")
+
+    def test_not_found_keeps_building_object(self) -> None:
+        job = self._lookup(self._create_store(), "서울 못찾음 99")
         self.assertEqual(job["status"], "done")
-        self.assertIsNotNone(job["result"]["building"])
-        self.assertEqual(
-            job["result"]["notes"],
-            ["일반건축물은 호별 대장이 없어 층 전체 면적이 나왔어요"],
-        )
+        self.assertEqual(set(job["result"]["building"]), {"address", "use", "floor", "area_registered_m2", "violation"})
+        self.assertIsNone(job["result"]["building"]["use"])
+        self.assertIn("주소 검색 결과 없음", job["result"]["notes"])
 
-    def test_multiple_units_lookup(self) -> None:
-        store_id = self._create_store()
-        put_res = self.client.put(
-            f"/stores/{store_id}/input", json={"address": "서울 종로구 여러호실"}
-        )
-        job = self._wait_for_job(put_res.json()["job_id"])
-        self.assertEqual(job["status"], "done")
-        self.assertIsNone(job["result"]["building"])
-        self.assertEqual(
-            job["result"]["candidates"],
-            {"units": ["101호", "102호", "103호"]},
-        )
-        self.assertEqual(
-            job["result"]["notes"],
-            ["호실이 여럿이에요. 하나를 골라 주세요"],
-        )
-
-    def test_not_found_address_lookup(self) -> None:
-        store_id = self._create_store()
-        put_res = self.client.put(
-            f"/stores/{store_id}/input", json={"address": "서울 못찾음 99"}
-        )
-        job = self._wait_for_job(put_res.json()["job_id"])
-        self.assertEqual(job["status"], "done")
-        self.assertIsNone(job["result"]["building"])
-        self.assertIsNone(job["result"]["candidates"])
-        self.assertEqual(job["result"]["notes"], ["주소를 찾지 못했어요"])
-
-    def test_error_lookup(self) -> None:
-        store_id = self._create_store()
-        put_res = self.client.put(
-            f"/stores/{store_id}/input", json={"address": "서울 오류 테스트"}
-        )
-        job = self._wait_for_job(put_res.json()["job_id"])
+    def test_error_lookup_fails_job(self) -> None:
+        job = self._lookup(self._create_store(), "서울 오류 테스트")
         self.assertEqual(job["status"], "failed")
         self.assertEqual(job["error"], "조회 오류")
 
-    def test_empty_address_returns_422_bad_input(self) -> None:
+    def test_bad_input_and_not_found(self) -> None:
         store_id = self._create_store()
-        res = self.client.put(f"/stores/{store_id}/input", json={"address": "   "})
-        self.assertEqual(res.status_code, 422)
-        self.assertEqual(res.json()["error"]["code"], "bad_input")
+        for body in ({"address": "   "}, {}):
+            res = self.client.put(f"/stores/{store_id}/input", json=body)
+            self.assertEqual(res.status_code, 422, body)
+            self.assertEqual(res.json()["error"]["code"], "bad_input")
+        res = self.client.put("/stores/missing/input", json={"address": "서울 강남구 테헤란로 1"})
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(res.json()["error"]["code"], "not_found")
+        self.assertEqual(self.client.get("/jobs/missing").status_code, 404)
 
-    def test_missing_store_or_job_returns_404_not_found(self) -> None:
-        store_res = self.client.put(
-            "/stores/missing-store/input", json={"address": "서울 강남구 테헤란로 1"}
+
+class UserInputTest(AppTestBase):
+    def test_save_user_input_without_lookup(self) -> None:
+        store_id = self._create_store()
+        res = self.client.put(f"/stores/{store_id}/input", json={"user_input": {"toilet": "shared", "district": " 마포구 "}})
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.json()["job_id"])
+        self.assertEqual(res.json()["user_input"], {**NULL_INPUT, "toilet": "shared", "district": "마포구"})
+
+        res = self.client.put(f"/stores/{store_id}/input", json={"user_input": {"water_supply": "unknown"}})
+        self.assertEqual(res.json()["user_input"]["toilet"], "shared")
+        self.assertEqual(res.json()["user_input"]["water_supply"], "unknown")
+
+    def test_user_input_during_analysis(self) -> None:
+        app_module.app.state.analyze_delay = 0.05
+        store_id = self._create_store()
+        self._upload(store_id)
+        job_id = self.client.post(f"/stores/{store_id}/analyze").json()["job_id"]
+        res = self.client.put(f"/stores/{store_id}/input", json={"user_input": {"entrance_step": "yes"}})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.client.get(f"/stores/{store_id}").json()["state"], "analyzing")
+        self._wait_for_job(job_id)
+
+    def test_bad_user_input(self) -> None:
+        store_id = self._create_store()
+        for ui in ({"note": "1층"}, {"toilet": "maybe"}, {"district": 3}):
+            res = self.client.put(f"/stores/{store_id}/input", json={"user_input": ui})
+            self.assertEqual(res.status_code, 422, ui)
+
+
+class VideoAnalyzeTest(AppTestBase):
+    def test_upload_then_analyze_runs_steps(self) -> None:
+        store_id = self._create_store()
+        res = self._upload(store_id)
+        self.assertEqual(res.json(), {"state": "uploaded", "filename": "store.mp4", "size": 2048})
+        job_id = self.client.post(f"/stores/{store_id}/analyze").json()["job_id"]
+        job = self._wait_for_job(job_id)
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(job["step"], "merge")
+        self.assertEqual(job["result"]["example"], "space_S03.json")
+        self.assertEqual(self.client.get(f"/stores/{store_id}").json()["state"], "space_ready")
+        self.assertIn("room", self.client.get(f"/stores/{store_id}/space").json())
+
+    def test_analyze_failure_stops_at_recon(self) -> None:
+        store_id = self._create_store()
+        self._upload(store_id, name="오류.mp4")
+        job = self._wait_for_job(self.client.post(f"/stores/{store_id}/analyze").json()["job_id"])
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["step"], "recon")
+        self.assertEqual(self.client.get(f"/stores/{store_id}").json()["state"], "failed")
+
+    def test_analyze_and_space_need_video(self) -> None:
+        store_id = self._create_store()
+        self.assertEqual(self.client.post(f"/stores/{store_id}/analyze").json()["error"]["code"], "not_ready")
+        self.assertEqual(self.client.get(f"/stores/{store_id}/space").status_code, 409)
+        self.assertEqual(self.client.post("/stores/missing/analyze").status_code, 404)
+
+    def test_bad_video_files(self) -> None:
+        store_id = self._create_store()
+        for name, body, ctype in (("menu.pdf", b"x", "application/pdf"), ("empty.mp4", b"", "video/mp4")):
+            res = self._upload(store_id, name, body, ctype)
+            self.assertEqual(res.status_code, 422, name)
+            self.assertEqual(res.json()["error"]["code"], "bad_input")
+        self.assertEqual(self._upload("missing").status_code, 404)
+
+
+class CheckupTest(AppTestBase):
+    def test_checkup_uses_owner_input_and_building(self) -> None:
+        store_id = self._analyzed_store()
+        self._lookup(store_id, "서울 강남구 테헤란로 1 101호")
+        self.client.put(f"/stores/{store_id}/input", json={"user_input": {"toilet": "none"}})
+        res = self.client.get(f"/stores/{store_id}/checkup")
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["version"], "checkup_v0.4")
+        items = {i["id"]: i for i in body["items"]}
+        self.assertEqual(items["toilet"]["inputs_used"], ["user_input.toilet"])
+        self.assertEqual(items["water_supply"]["status_ax"], "확인 필요")  # 아직 안 받음(null)
+        self.assertIn("42.5", body["listing_summary"])
+
+    def test_checkup_needs_analysis(self) -> None:
+        res = self.client.get(f"/stores/{self._create_store()}/checkup")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["error"]["code"], "not_ready")
+
+
+class SurfaceEditTest(AppTestBase):
+    def test_view_shows_vl_result_and_json_options(self) -> None:
+        store_id = self._analyzed_store()
+        view = self.client.get(f"/stores/{store_id}/space/surfaces").json()
+        self.assertEqual(view["floor"], {"value": "floor_decotile", "conf": 0.77, "source": "vl"})
+        self.assertEqual([w["id"] for w in view["walls"]], ["wall_0", "wall_1", "wall_2", "wall_3"])
+        self.assertEqual(list(view["options"]["floor"]), ["floor_tile", "floor_decotile", "floor_wood", "floor_concrete"])
+        self.assertNotIn("floor_epoxy", view["options"]["floor"])
+        self.assertIn("speaker", view["options"]["fixtures"])
+
+    def test_edit_only_wrong_values(self) -> None:
+        store_id = self._analyzed_store()
+        res = self.client.put(
+            f"/stores/{store_id}/space/surfaces",
+            json={
+                "floor": "floor_epoxy",
+                "ceiling": "ceiling_exposed",  # 같은 값 → 고친 것 아님
+                "walls": {"wall_2": "wall_wood"},
+                "fixtures": {"remove": ["detector_0"], "add": ["extinguisher", "sprinkler"]},
+            },
         )
-        self.assertEqual(store_res.status_code, 404)
-        self.assertEqual(store_res.json()["error"]["code"], "not_found")
+        self.assertEqual(res.status_code, 200, res.text)
+        view = res.json()
+        self.assertEqual(view["floor"], {"value": "floor_concrete", "conf": 0.77, "source": "user"})
+        self.assertEqual(view["ceiling"]["source"], "vl")
+        walls = {w["id"]: w for w in view["walls"]}
+        self.assertEqual((walls["wall_2"]["value"], walls["wall_2"]["source"]), ("wall_wood", "user"))
+        self.assertEqual(walls["wall_0"]["source"], "vl")
+        fixtures = {f["id"]: f for f in view["fixtures"]}
+        self.assertNotIn("detector_0", fixtures)
+        self.assertEqual(fixtures["sprinkler_1"]["source"], "user")
+        self.assertEqual(fixtures["extinguisher_0"]["type"], "extinguisher")
+        self.assertEqual(view["removed_fixtures"], ["detector_0"])
 
-        job_res = self.client.get("/jobs/missing-job")
-        self.assertEqual(job_res.status_code, 404)
-        self.assertEqual(job_res.json()["error"]["code"], "not_found")
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual(space["surfaces"]["floor"], "floor_concrete")
+        self.assertEqual(space["walls"][2]["material"], "wall_wood")
+        self.assertNotIn("source", space["surfaces"])  # v1.9 전에는 공간 JSON 에 표시 칸을 넣지 않음
+
+    def test_edit_rejects_bad_values(self) -> None:
+        store_id = self._analyzed_store()
+        for body in (
+            {"floor": "wall_paint"},
+            {"walls": {"wall_9": "wall_paint"}},
+            {"walls": {"wall_0": "floor_wood"}},
+            {"fixtures": {"remove": ["nope_0"]}},
+            {"fixtures": {"add": ["chair"]}},
+        ):
+            res = self.client.put(f"/stores/{store_id}/space/surfaces", json=body)
+            self.assertEqual(res.status_code, 422, body)
+        res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "other"})
+        self.assertEqual(res.json()["floor"]["value"], "other")
+
+    def test_write_sources_with_v19_names(self) -> None:
+        store_id = self._analyzed_store()
+        with unittest.mock.patch.object(app_module, "WRITE_SOURCE_TO_SPACE", True):
+            self.client.put(
+                f"/stores/{store_id}/space/surfaces",
+                json={"floor": "floor_wood", "walls": {"wall_1": "wall_tile"}, "fixtures": {"add": ["vent"]}},
+            )
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual((space["surfaces"]["floor_source"], space["surfaces"]["ceiling_source"]), ("user", "vl"))
+        self.assertEqual([w["material_source"] for w in space["walls"]], ["vl", "user", "vl", "vl"])
+        fixtures = {f["id"]: f["source"] for f in space["fixtures"]}
+        self.assertEqual((fixtures["vent_0"], fixtures["sprinkler_0"]), ("user", "vl"))
+
+    def test_legacy_ids_only_materials(self) -> None:
+        self.assertEqual(app_module.LEGACY_MATERIALS.get("floor_epoxy"), "floor_concrete")
+        self.assertNotIn("nordic", app_module.LEGACY_MATERIALS)  # v2.0 스타일 옛 ID 는 재질이 아님
+        store_id = self._analyzed_store()
+        res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "nordic"})
+        self.assertEqual(res.status_code, 422)
+
+    def test_edit_needs_analysis(self) -> None:
+        store_id = self._create_store()
+        self.assertEqual(self.client.get(f"/stores/{store_id}/space/surfaces").status_code, 409)
+        self.assertEqual(self.client.put(f"/stores/{store_id}/space/surfaces", json={}).status_code, 409)
 
 
 if __name__ == "__main__":
