@@ -14,7 +14,8 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
-from spec import BARISTA_AISLE, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL
+from spec import (BARISTA_AISLE, FIXED, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL, SIDE_KITCHEN_D,
+                  SIDE_KITCHEN_W)
 
 EPS = 1e-3
 
@@ -62,13 +63,21 @@ def plan(space):
         back = -D / 2
         gap = ray(room, at(0, back), b)
         need = BARISTA_AISLE + PART_T + KITCHEN_MIN
-        if kp == "yes" or gap < need:
-            # 새 벽 없음: 카운터 뒤 바리스타 자리만 막음
+        if kp == "yes":
             blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - gap - EPS, back))
-            if kp == "yes" and not has_inner:
+            if not has_inner:
                 notes.append(f"{o['id']}: 주방 구획이 있다고 했지만 영상에서 안쪽 벽을 못 찾음 → 확인 필요")
-            elif kp != "yes":
-                notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m < {need:.2f} m → 가벽 없음")
+            continue
+        if gap < need:  # 뒤가 좁음 → 카운터 옆(포스 쪽 끝)에 주방
+            side = side_kitchen(space, room, o, at, quad, u, f, L, D, gap, H)
+            blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - gap - EPS, back))
+            if side:
+                ps, kit, note = side
+                parts += ps
+                blocked.append(kit)
+                notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m → 옆 주방 {note}")
+            else:
+                notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m, 옆에도 자리 없음 → 가벽 없음 (점검: 주방 구획 확인 필요)")
             continue
         ly = back - BARISTA_AISLE - PART_T / 2
         mid = at(0, ly)
@@ -102,6 +111,65 @@ def plan(space):
                     "h": p["h"], "thickness": p["thickness"], "material": p["material"], "door": p["door"]})
     blocked = [g for g in blocked if not g.is_empty]
     return out, blocked, notes
+
+
+def side_kitchen(space, room, o, at, quad, u, f, L, D, gap, H):
+    """카운터 뒤가 좁을 때: 카운터 한쪽 끝 옆, 뒤 벽에 붙여 주방 (폭 1.5–3.2 m, 깊이 1.8 m 이상).
+    옆 벽이 3.2 m 안이면 그 모서리를 써서 가벽 2개, 멀면 2.0 m 폭에 가벽 3개.
+    문: 카운터 뒤 바리스타 자리 쪽 (뒤가 1.0 m 이상), 아니면 앞 가벽의 카운터 쪽 끝.
+    두 끝 중 옆 벽이 가까운 쪽(모서리)을 고름 = 포스를 두는 끝 (3D도 이 끝에 포스)."""
+    wmin, wmax = SIDE_KITCHEN_W
+    dw, dh = PART_DOOR
+    ly0 = -D / 2 - gap + EPS                 # 뒤 벽
+    ly_f = ly0 + max(SIDE_KITCHEN_D, gap + D)  # 앞 가벽 (카운터 앞면보다 안 나오게 하려면 깊이 = 뒤 + 카운터)
+    others = [Z.obj_poly(x) for x in space["objects"] if x["id"] != o["id"] and x["type"] in FIXED]
+    others += [Z.column_poly(c) for c in space["columns"]]
+    door = Z.entrance_door(space)
+    ent = None
+    if door:
+        w = next(x for x in space["walls"] if x["id"] == door["wall"])
+        ent = Z.wall_band(w, 1.5, door["offset"] - door["w"] / 2 - 0.3, door["offset"] + door["w"] / 2 + 0.3)
+    best = None
+    for sgn in (1, -1):
+        xs = sgn * (L / 2 + 0.1)
+        p = at(xs, ly0 + 0.05)
+        space_side = ray(room, p, (u[0] * sgn, u[1] * sgn)) - EPS
+        if space_side < wmin:
+            continue
+        corner = space_side <= wmax
+        width = space_side if corner else 2.0
+        xo = xs + sgn * width
+        kit = quad(min(xs, xo), max(xs, xo), ly0 - EPS, ly_f)
+        rect = Polygon([at(xs, ly0), at(xo, ly0), at(xo, ly_f), at(xs, ly_f)])
+        if rect.difference(room.buffer(0.01)).area > 0.01:
+            continue
+        if any(kit.intersects(g.buffer(0.05)) for g in others) or (ent is not None and kit.intersects(ent)):
+            continue
+        cand = (0 if corner else 1, space_side, sgn, xs, xo, corner, kit)
+        if best is None or cand[:2] < best[:2]:
+            best = cand
+    if best is None:
+        return None
+    _, _, sgn, xs, xo, corner, kit = best
+    t = PART_T / 2
+    xw = xs + sgn * t                         # 카운터 쪽 가벽 중심
+    parts = []
+    side = {"kind": "kitchen", "p1": at(xw, ly0), "p2": at(xw, ly_f), "h": H, "thickness": PART_T,
+            "material": PART_MATERIAL, "door": None}
+    front = {"kind": "kitchen", "p1": at(xs, ly_f - t), "p2": at(xo - (0 if corner else sgn * PART_T), ly_f - t), "h": H,
+             "thickness": PART_T, "material": PART_MATERIAL, "door": None}
+    if gap >= 1.0:  # 바리스타 자리에서 들어감
+        side["door"] = {"offset": round(min(gap / 2, gap - dw / 2 - 0.05) if gap >= dw + 0.1 else dw / 2 + 0.05, 3),
+                        "w": dw, "h": min(dh, H)}
+    else:
+        front["door"] = {"offset": round(dw / 2 + 0.15, 3), "w": dw, "h": min(dh, H)}
+    parts += [side, front]
+    if not corner:
+        xo2 = xo - sgn * t
+        parts.append({"kind": "kitchen", "p1": at(xo2, ly0), "p2": at(xo2, ly_f - PART_T), "h": H, "thickness": PART_T,
+                      "material": PART_MATERIAL, "door": None})
+    note = f"{abs(xo - xs):.2f}×{ly_f - ly0:.2f} m ({'모서리' if corner else '가벽 3개'}, 카운터 {'오른' if sgn > 0 else '왼'}쪽 끝)"
+    return parts, kit, note
 
 
 def inner_walls(space):

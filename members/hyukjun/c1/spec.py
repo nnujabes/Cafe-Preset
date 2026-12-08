@@ -32,6 +32,7 @@ DOOR_FRONT = 0.9     # 주 출입구가 아닌 문 앞 비우기
 REACH = 0.9          # 좌석 위치에서 이 거리 안에 통로가 있으면 갈 수 있음
 CELL = 0.05          # 격자 (m)
 AREA_PER_SEAT = 2.0  # 좌석 수를 모를 때: 전용면적 2㎡당 1석
+ALIGN_BONUS = 0.4    # 줄 맞춤: 이미 놓은 테이블과 x나 y가 같은 자리를 이만큼(m) 가깝게 침 (12.08, 정돈돼 보이게)
 
 # 스타일 (통합 ID 명세 v2.0, 12.07). 기본 모델은 style_presets.json default_model (혁준, 스타일 정의표 전까지)
 STYLE_LETTER = {"white_minimal": "w", "vintage_industrial": "i", "modern": "m"}
@@ -56,6 +57,8 @@ BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)
 PART_DOOR = (0.9, 2.1) # 문 폭·높이
 PART_TO_WALL = 1.5     # 가벽 끝에서 옆 벽까지 이 거리 안이면 벽까지 잇고, 멀면 꺾어서 뒤 벽까지
 PART_MATERIAL = "wall_gypsum"
+SIDE_KITCHEN_W = (1.5, 3.2)  # 카운터 뒤가 좁을 때 옆 주방 폭: 최소, 옆 벽까지 잇는 최대 (2.0 폭 + 남는 틈 1.2 m 미만이면 벽까지)
+SIDE_KITCHEN_D = 1.8         # 옆 주방 깊이 (뒤 벽에서)
 
 # 스피커 (음향 스키마 v4.1 모델 이름, 높이 규칙은 공간 스키마 3장). 자동 배치는 음향(해찬 12.07) 몫
 SPEAKER_CEILING = "dm5c"

@@ -16,11 +16,12 @@ from shapely.geometry import Polygon, box
 
 import partition as PT
 import zones as Z
-from spec import (AISLE, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
+from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
                   SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP)
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
+ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
 
 
 # ---------------------------------------------------------------- 격자
@@ -176,6 +177,13 @@ class Planner:
         busy = ~g.inside | g.solid | self.furn
         near = (ndimage.distance_transform_edt(~busy) * CELL)[js, is_]
         score = near - 0.001 * g.Y[js, is_]  # 가까이 붙여 촘촘하게, 같으면 안쪽(뒤)부터
+        rows = [f["center"] for f in self.items if f["type"] in ROW_TYPES]
+        if rows:  # 줄 맞춤: 놓은 테이블과 x 또는 y가 같은 자리 (같은 줄·같은 열)
+            X, Y = g.X[js, is_], g.Y[js, is_]
+            al = np.zeros(len(js), bool)
+            for cx, cy, _ in rows:
+                al |= (np.abs(X - cx) < CELL * 0.6) | (np.abs(Y - cy) < CELL * 0.6)
+            score = score - ALIGN_BONUS * al
         order = np.argsort(score)
         return [(int(js[o]), int(is_[o])) for o in order]
 
@@ -275,7 +283,7 @@ KIND_SEATS = {"bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, 
 def fill(p, pattern, target):
     """패턴을 돌려 가며 놓기. 남은 좌석보다 큰 종류는 건너뜀, 더 못 놓는 종류는 뺌.
     한 바퀴 동안 아무것도 시도하지 못하면(남은 좌석보다 큰 종류만 남음) 멈춤."""
-    alive = list(dict.fromkeys(pattern + ["table_2w", "seat_single_w"]))
+    alive = list(dict.fromkeys(pattern + ["table_2w"]))  # 12.08: 남는 구석에 1인 의자를 흩뿌리지 않음 (패턴에 있을 때만)
     k, idle = 0, 0
     while alive and len(p.seats) < target and idle <= len(pattern) + len(alive):
         kind = pattern[k % len(pattern)] if k < 4 * len(pattern) else alive[k % len(alive)]
