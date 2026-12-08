@@ -5,7 +5,7 @@
 12.04 run5 대비: 기본 명세를 v1.9 초안으로(좌석 되묻기·손님 기타·용어 설명), 값 이름(손님·머무는 방식 등)은 명세에서 읽음
 12.07: 건축물대장 탭 (주소 → 공간 JSON building 값, 점검 설명 매물 줄로 보내기)
 12.05: 오른쪽에 참고 예시 패널 (examples.json, 유형 5개 × 10개, 기대 결과는 숨김)"""
-import argparse, json, os, sys, time, webbrowser
+import argparse, json, os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "../../../.."))
 sys.path.insert(0, os.path.join(HERE, "../client"))
@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.join(HERE, "../../bld"))
 import building as BLD  # 12.07 건축물대장 함수 (키는 서버에서만 .env로 읽음, 화면에 보내지 않음)
 sys.path.insert(0, os.path.join(HERE, "../../checkup"))
 import checkup as CK  # 12.07 점검 로직 v1 (C3)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../lawsearch"))
+import law_search as LAW  # 12.08 관련 법령 검색 탭 (M5)
 import copy
 ap = argparse.ArgumentParser(); ap.add_argument("--llama", default="http://127.0.0.1:8080"); ap.add_argument("--port", type=int, default=7860)
 ap.add_argument("--spec", default=os.path.join(ROOT, "docs/id_spec/cafepreset_id_spec.json")); ap.add_argument("--open", action="store_true")
@@ -68,11 +70,16 @@ class H(BaseHTTPRequestHandler):
                 c = copy.deepcopy(CK_CAND); c.update(candidate_id=cid, revision=rev); c["metrics"]["min_aisle_m"] = v; cands.append(c)
             try: r = CK.run(sp, cands)
             except Exception as e: return self._send(500, {"error": f"{type(e).__name__}: {e}"})
-            ex = {}
+            ex, plain = {}, {}  # 조문 문장 있는 것 / 뺀 것 (비교용)
             if ax.pc:
                 for it in r["items"]:
-                    if not it["display_only"]: ex[it["id"]] = ax.pc.explain_text(AXClient.sys_explain(it["name"], it["status_ax"], it["statute"], r["listing_summary"]))
-            return self._send(200, {"result": r, "explain": ex})
+                    if not it["display_only"]:
+                        s = AXClient.sys_explain(it["name"], it["status_ax"], it["statute"], r["listing_summary"])
+                        ex[it["id"]] = ax.pc.explain_text(s, it.get("clause")); plain[it["id"]] = ax.pc.explain_text(s)
+            return self._send(200, {"result": r, "explain": ex, "explain_plain": plain})
+        if self.path == "/api/law":  # 12.08 관련 법령 검색 탭 (A.X 호출 없음)
+            try: return self._send(200, LAW.search(q.get("query", "")))
+            except Exception as e: return self._send(500, {"error": f"{type(e).__name__}: {e} (data/M5 의 chunks.jsonl·KURE-v1 확인)"})
         if self.path != "/api/send": return self._send(404, {"error": "없음"})
         try:
             r = ax.ask(q["system"], q.get("history", []), q["user"])
@@ -85,4 +92,8 @@ class H(BaseHTTPRequestHandler):
             self._send(500, {"error": f"{type(e).__name__}: {e}", "hint": "llama-server가 떠 있는지 확인하세요 (" + a.llama + ")"})
 print(f"플레이그라운드: http://127.0.0.1:{a.port}  (A.X: {a.llama}, 연결 {'됨' if ax.health() else '안 됨 - llama-server를 먼저 띄우세요'})")
 if a.open: webbrowser.open(f"http://127.0.0.1:{a.port}")
+def _law_warmup():  # 첫 질문이 느리지 않게 뒤에서 미리 읽음. 실패해도 다른 탭은 그대로
+    try: LAW.warmup(); print("법령 검색 준비 끝", flush=True)
+    except Exception as e: print(f"법령 검색 준비 실패: {type(e).__name__}: {e}", flush=True)
+threading.Thread(target=_law_warmup, daemon=True).start()
 ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()

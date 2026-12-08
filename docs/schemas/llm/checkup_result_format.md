@@ -132,7 +132,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
       "statute": "[장애인등편의법 시행령 별표2]",
       "inputs_used": ["user_input.entrance_step", "openings[].w"],
       "location": {"ids": ["door_0"], "pos": null},
-      "clause": {"chunk_id": "acc_b2_3_na_cafe", "where": "장애인등편의법 시행령 별표 2 제3호나목", "summary": "휴게음식점은 주출입구 접근로·높이차이 제거·출입문은 의무이고, 전용 주차구역·복도·계단·화장실은 권장이다"},
+      "clause": {"chunk_id": "acc_b2_3_na_cafe", "where": "장애인등편의법 시행령 별표 2 제3호나목", "summary": "휴게음식점은 주출입구 접근로·높이차이 제거·출입문이 의무이고, 장애인전용 주차구역은 제1종이면 권장·제2종이면 의무이며, 복도·계단·화장실은 권장이다"},
       "candidate_id": null,
       "candidate_revision": null,
       "display_only": false,
