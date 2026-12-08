@@ -4,7 +4,7 @@
 - 안 바꾸는 것: 가구 놓는 순서(어느 가구부터), 칸막이 세움/안 세움, 간격(기본/+0.15 m), 좌석 목표(×0.9/×1.0)
 - 점수 (높을수록 좋음, 숫자는 조정 가능 W):
   1. 좌석: 목표에 가까울수록 (모자란 만큼 감점)
-  2. 주 통로: 입구 → 카운터 앞이 1.2 m 폭으로 이어지면 가점 (자리 사이 최소 0.9는 배치 때 이미 지킴)
+  2. 주 통로: 입구 → 카운터 앞 1.2 m 는 배치 전에 비워 둠 (layout.reserve_main). 점수는 확인용
   3. 가장 좁은 통로가 1.0 m 이상이면 가점
   4. 창가 자리: 창가 구역 좌석 비율 (창이 큰 매장일수록 효과가 큼)
   5. 빈 구멍: 가구에서 2.5 m 넘게 떨어진 빈 바닥 비율 감점 (휑해 보임)
@@ -58,8 +58,8 @@ def score(cand, p, space, geoms, style, target, area):
     if geoms.get("counter"):
         c = geoms["counter"][0].centroid
         tgt = (c.x, c.y)
-    main_ok = bool(tgt and p.reachable([tgt], p.furn, MAIN_AISLE / 2))
-    s["main"] = 1.0 if main_ok else 0.0
+    main_ok = p.reachable([tgt], p.furn, MAIN_AISLE / 2) if tgt else None  # 카운터 없으면 확인 안 함
+    s["main"] = 1.0 if main_ok in (True, None) else 0.0
     s["aisle"] = 1.0 if (m["min_aisle_m"] or 0) >= 1.0 else 0.0
     win = sum(1 for q in cand["seats"] if q["zone"] == "window")
     s["window"] = win / max(n, 1)

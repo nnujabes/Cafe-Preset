@@ -167,6 +167,54 @@ class Planner:
             lo, hi = (mid, hi) if self.reachable(self.seats, self.furn, mid) else (lo, mid)
         return round(math.floor((2 * lo + CELL) / 0.05 + 1e-6) * 0.05, 2)  # 칸 크기만큼 보정
 
+    # ---- 주 통로 (12.08 혁준: 가장 중요)
+    def reserve_main(self, target, width=1.2):
+        """입구 → 카운터 앞(target)까지 폭 width 의 길을 가구보다 먼저 비워 둠 (keep 에 넣음).
+        폭 width 로 못 지나가면 갈 수 있는 가장 넓은 폭으로. 반환: 비운 폭(m) 또는 None."""
+        from collections import deque
+        g = self.g
+        free = g.inside & ~g.solid
+        clear = ndimage.distance_transform_edt(free) * CELL
+        tj, ti = g.ij(*target)
+        for w in (width, 1.0, AISLE):
+            ok = clear >= w / 2 - 1e-9
+            ok |= g.entrance & free
+            if not ok[tj, ti]:
+                ok[tj, ti] = free[tj, ti]
+            prev = -np.ones(ok.shape + (2,), int)
+            seen = np.zeros(ok.shape, bool)
+            q = deque()
+            for j, i in zip(*np.nonzero(g.entrance & ok)):
+                seen[j, i] = True
+                q.append((j, i))
+            found = False
+            while q:
+                j, i = q.popleft()
+                if (j, i) == (tj, ti):
+                    found = True
+                    break
+                for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                    nj, ni = j + dj, i + di
+                    if 0 <= nj < ok.shape[0] and 0 <= ni < ok.shape[1] and ok[nj, ni] and not seen[nj, ni]:
+                        seen[nj, ni] = True
+                        prev[nj, ni] = (j, i)
+                        q.append((nj, ni))
+            if not found:
+                continue
+            path = np.zeros(ok.shape, bool)
+            j, i = tj, ti
+            while j >= 0:
+                path[j, i] = True
+                j, i = prev[j, i]
+            k = math.ceil((w / 2) / CELL)
+            yy, xx = np.ogrid[-k:k + 1, -k:k + 1]
+            band = ndimage.binary_dilation(path, structure=(xx * xx + yy * yy) <= k * k) & g.inside
+            g.keep |= band
+            g.hard = ~g.inside | g.solid | g.keep
+            self.main_path = band
+            return w
+        return None
+
     # ---- 자리 찾기
     def candidates(self, fw, fd, gap, wall=False, region=None):
         """놓을 수 있는 중심 칸 목록을 점수 순서로."""
@@ -402,6 +450,9 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
     p = Planner(space, geoms, letter, obstacles, gap)
     if dividers:
         DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
+    if geoms.get("counter"):  # 주 통로 1.2 m 를 가구보다 먼저 비움
+        c = geoms["counter"][0].centroid
+        p.main_w = p.reserve_main((c.x, c.y))
     fill(p, pattern, target)
     decorate(p, plants, pendants)
     fixed = []
@@ -453,7 +504,7 @@ def make_candidates(space, req, obstacles=()):
             target = round(want * L["density"] * takeout)
             cand, info = OPT.best(space, geoms, cid, st, lead, target, obstacles, parts, area)
             notes.append(f"후보 {cid} ({st}): 안 {info['tried']}개 중 '{info['name']}' 점수 {info['score']:.2f} "
-                         f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
+                         f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'카운터 없음' if info['main_ok'] is None else '1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
             out.append(cand)
         return space, out, notes
     else:

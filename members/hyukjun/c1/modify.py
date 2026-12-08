@@ -68,6 +68,9 @@ class State:
         self.obstacles = blocked + PT.inner_walls(space)
         letter = STYLE_LETTER.get(cand["style"], "w")
         self.p = layout.Planner(space, self.geoms, letter, self.obstacles, AISLE)
+        if self.geoms.get("counter"):  # 추가·이동도 주 통로 1.2 m 를 막지 않게
+            c = self.geoms["counter"][0].centroid
+            self.p.reserve_main((c.x, c.y))
         self.p.items = [f for f in cand["furniture"] if f["type"] not in FIXED]
         for f in self.p.items:
             t, n = f["id"].rsplit("_", 1)
