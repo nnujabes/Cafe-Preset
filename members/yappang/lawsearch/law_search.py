@@ -3,13 +3,17 @@
 data/M5 의 chunks.jsonl, models/KURE-v1 이 필요함 (git 제외). CPU로 실행 (GPU는 A.X가 사용).
 쓰는 법: 서버를 켤 때 warmup()을 뒤에서 한 번 부르고, 질문마다 search(). 준비됐는지는 ready().
 조문 계산 결과는 data/M5/embed_cache.npz 에 저장하고, 조문이 바뀌면 다시 계산함.
-범위 밖 판단: 가장 높은 유사도가 MIN_SIM 아래면 found=False ("찾지 못했어요")."""
+범위 밖 판단: 가장 높은 유사도가 MIN_SIM 아래면 found=False ("찾지 못했어요").
+결과 개수: 5개를 채우지 않고, 유사도 MIN_ITEM 이상이면서 1위와의 차이가 MAX_GAP 이하인 것만 보여 줌 (1위는 항상 포함)."""
 import hashlib, json, os, threading
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
 M5 = os.path.join(ROOT, "data", "M5")
 CACHE = os.path.join(M5, "embed_cache.npz")
 MIN_SIM = 0.52  # 12.08: 범위 안 100문항 중 2개를 못 찾고, 범위 밖 24문항 중 4개는 조문을 보여 줌 (data/M5/calib_scope.py)
+# 12.08: 평가 100문항 Recall@5 93.0 → 92.5, 평균 개수 4.90 → 3.18, 범위 밖 24문항에 보이는 조문 0.83 → 0.38개 (data/M5/cut_eval.py)
+MIN_ITEM = 0.50
+MAX_GAP = 0.07
 _state, _lock = {}, threading.Lock()
 
 
@@ -54,5 +58,6 @@ def search(query, top=5, min_sim=None):
     if best < (MIN_SIM if min_sim is None else min_sim):
         return {"found": False, "best": round(best, 3), "results": []}
     picked = sorted(range(len(sim)), key=lambda i: (-sim[i], i))[:top]
+    picked = [i for i in picked if i == picked[0] or (sim[i] >= MIN_ITEM and best - sim[i] <= MAX_GAP)]
     keys = ("chunk_id", "law", "where", "summary", "text")
     return {"found": True, "best": round(best, 3), "results": [{k: _state["chunks"][i][k] for k in keys} for i in picked]}

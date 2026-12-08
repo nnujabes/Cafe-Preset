@@ -51,6 +51,7 @@ class H(BaseHTTPRequestHandler):
         q = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if self.path == "/api/flag":
             rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "turn_id": q.get("turn_id"), "memo": q.get("memo", ""), "expected": q.get("expected", ""), "turn": TURNS.get(q.get("turn_id"))}
+            if q.get("task"): rec.update(task=q["task"], ctx=q.get("ctx"))  # 12.08: 건축물대장·점검·법령 검색 탭은 입력·결과를 화면에서 함께 보냄
             with open(FLAGS, "a", encoding="utf-8") as f: f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             return self._send(200, {"ok": True})
         if self.path == "/api/building":  # 12.07 건축물대장 탭

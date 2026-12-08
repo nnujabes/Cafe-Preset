@@ -39,7 +39,7 @@ ul.ops{margin:4px 0;padding-left:18px}.flag{margin-top:6px}.fbox textarea{margin
   <label>시스템 입력 <span class="small">(자동으로 만들어짐 · 직접 고쳐도 됨)</span></label>
   <textarea id="sys" rows="9"></textarea>
   <div class="row" style="margin-top:8px"><button class="ghost" id="reset">대화 초기화</button><button class="ghost" id="rebuild">입력 다시 만들기</button></div>
-  <p class="small">되묻기 선택지 버튼을 누르면 그 말로 바로 답합니다. 답마다 "이상함 표시"로 메모를 남길 수 있습니다 (data\AX4Light\demo\playground_flags.jsonl).<br>작업·매장을 바꾸면 대화가 초기화됩니다. 건축물대장 탭은 주소를 보내면 대장을 조회하고, 결과를 점검 설명의 매물 줄로 보낼 수 있습니다. 대화 기록은 data\AX4Light\demo\playground_log.jsonl에 남습니다 (git 제외).</p>
+  <p class="small">되묻기 선택지 버튼을 누르면 그 말로 바로 답합니다. 답마다 "이상함 표시"로 메모를 남길 수 있습니다 (모든 탭) (data\AX4Light\demo\playground_flags.jsonl).<br>작업·매장을 바꾸면 대화가 초기화됩니다. 건축물대장 탭은 주소를 보내면 대장을 조회하고, 결과를 점검 설명의 매물 줄로 보낼 수 있습니다. 대화 기록은 data\AX4Light\demo\playground_log.jsonl에 남습니다 (git 제외).</p>
 </section>
 <section id="right"><div class="card" id="chat"></div>
   <div id="inbox"><textarea id="msg" placeholder="사장님 말을 입력하세요 (Ctrl+Enter로 보내기)"></textarea><button id="send">보내기</button></div></section>
@@ -123,15 +123,19 @@ function pretty(f){
   if(f.intent==="requirements")return reqTable(f);
   return `<pre>${esc(JSON.stringify(f,null,1))}</pre>`}
 function lastClarify(){for(let i=history.length-2;i>=0;i--){const m=history[i];if(m.role!=="assistant")continue;try{const j=JSON.parse(m.content);if(j.intent==="clarify")return j;if(j.intent!=="answer")return null}catch(e){return null}}return null}
+// 12.08: 이상함 표시 공통 (A.X 탭은 turn_id, 건축물대장·점검·법령 검색 탭은 task와 입력·결과 ctx를 저장)
+function flagHTML(){return `<div class="flag"><button class="ghost fb">이상함 표시</button><div class="fbox" hidden><textarea class="fm" rows="2" placeholder="무엇이 이상한지"></textarea><textarea class="fe" rows="2" placeholder="기대한 답 (예: 메뉴를 물어봐야 함)"></textarea><button class="ghost fs">저장</button></div></div>`}
+function flagWire(d,extra){const f=d.querySelector(".flag:last-of-type");if(!f||!f.querySelector(".fb"))return;
+  f.querySelector(".fb").onclick=()=>{f.querySelector(".fbox").hidden=false};
+  f.querySelector(".fs").onclick=async()=>{await fetch("/api/flag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({memo:f.querySelector(".fm").value,expected:f.querySelector(".fe").value},extra))});
+    f.innerHTML='<span class="chg">이상함으로 표시됨 (메모 저장)</span>';d.classList.add("flagged")}}
 function show(r){const d=document.createElement("div");d.className="a";
   d.innerHTML=pretty(r.final)+`<details><summary>JSON 보기</summary><pre>${esc(typeof r.final==="string"?r.final:JSON.stringify(r.final,null,1))}</pre>${r.changed?`<div class="meta">모델 원문</div><pre>${esc(r.raw)}</pre>`:""}</details>`+
    `<div class="meta">${r.ms} ms · ${r.gen_tokens??"-"}토큰 · ${r.gen_tps}토큰/초 · ${r.changed?'<span class="chg">안전장치가 고침</span>':'<span class="okc">원문 그대로</span>'} · <span class="small">${r.turn_id}</span></div>`+
    (r.notes.length?`<div class="meta chg">${r.notes.map(esc).join(" / ")}</div>`:"")+
-   `<div class="flag"><button class="ghost fb">이상함 표시</button><div class="fbox" hidden><textarea class="fm" rows="2" placeholder="무엇이 이상한지"></textarea><textarea class="fe" rows="2" placeholder="기대한 답 (예: 메뉴를 물어봐야 함)"></textarea><button class="ghost fs">저장</button></div></div>`;
+   flagHTML();
   d.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{$("#msg").value=b.dataset.o;send()});
-  d.querySelector(".fb").onclick=()=>{d.querySelector(".fbox").hidden=false};
-  d.querySelector(".fs").onclick=async()=>{await fetch("/api/flag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({turn_id:r.turn_id,memo:d.querySelector(".fm").value,expected:d.querySelector(".fe").value})});
-    d.querySelector(".flag").innerHTML='<span class="chg">이상함으로 표시됨 (메모 저장)</span>';d.classList.add("flagged")};
+  flagWire(d,{turn_id:r.turn_id});
   $("#chat").appendChild(d);d.scrollIntoView()}
 let bq=null;
 async function bsend(m,pick){bq={address:m,dong:$("#bdo").value.trim(),ho:$("#bho").value.trim(),floor:$("#bfl").value.trim(),pick:pick||0};
@@ -153,8 +157,8 @@ function bshow(r,ms){window.lastB=r.building;const b=r.building,c=r.candidates||
     h+=`<div class="meta">호실 ${c.units.length}개 · ${ks.length}개 층 (누르면 그 호수로 다시)</div><div class="units">${ks.map(k=>`<div class="ufl"><span class="ufk">${esc(k)}</span>${g[k].map(x=>`<button class="opt bu" data-h="${esc(x.hoNm||"")}" data-d="${esc(x.dongNm||"")}">${esc((dn&&x.dongNm?x.dongNm+" ":"")+(x.hoNm||""))}</button>`).join("")}</div>`).join("")}</div>`}
   const ls=r.listing;  // 매물 문장은 서버가 점검 로직 listing_summary로 만듦 (12.07)
   if(ls)h+=`<div class="flag"><button class="ghost bx">점검 설명에 쓰기: "${esc(ls)}"</button></div>`;
-  h+=`<details><summary>대장 원본 보기</summary><pre>${esc(JSON.stringify(r.detail,null,1))}</pre></details><div class="meta">${ms} ms</div>`;
-  d.innerHTML=h;
+  h+=`<details><summary>대장 원본 보기</summary><pre>${esc(JSON.stringify(r.detail,null,1))}</pre></details><div class="meta">${ms} ms</div>`+flagHTML();
+  d.innerHTML=h;flagWire(d,{task:"building",ctx:{q:bq,building:r.building,notes:r.notes,listing:ls}});
   d.querySelectorAll(".bp").forEach(x=>x.onclick=()=>bsend(bq.address,+x.dataset.i));
   d.querySelectorAll(".bd").forEach(x=>x.onclick=()=>{$("#bdo").value=x.dataset.d;bsend(bq.address,bq.pick)});
   d.querySelectorAll(".bu").forEach(x=>x.onclick=()=>{$("#bho").value=x.dataset.h;if(x.dataset.d)$("#bdo").value=x.dataset.d;bsend(bq.address,bq.pick)});
@@ -165,9 +169,9 @@ async function csend(hit){const nz=x=>{x=x.trim();return x===""?null:x},num=x=>{
   const q={building:{use:nz($("#cuse").value),floor:num($("#cfl").value),area_registered_m2:num($("#car").value)},
     user_input:{toilet:sel("#ct"),kitchen_partition:sel("#ck"),water_supply:sel("#cw"),entrance_step:sel("#ce"),district:nz($("#cdi").value)},above:$("#cab").value,aisle:{}};
   if(num($("#caa").value)!=null)q.aisle.a=num($("#caa").value);if(num($("#cab2").value)!=null)q.aisle.b=num($("#cab2").value);
-  try{const r=await (await fetch("/api/checkup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)})).json();if(r.error)throw new Error(r.error);cshow(r,Array.isArray(hit)?hit:[])}
+  try{const r=await (await fetch("/api/checkup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)})).json();if(r.error)throw new Error(r.error);cshow(r,Array.isArray(hit)?hit:[],q)}
   catch(e){const d=document.createElement("div");d.className="a";d.textContent="오류: "+e.message;$("#chat").appendChild(d)}}
-function cshow(r,hit){const R=r.result,cids=[...new Set(R.items.filter(i=>i.candidate_id).map(i=>i.candidate_id))],d=document.createElement("div");d.className="a";let cur=cids[0]||null,noClause=false;
+function cshow(r,hit,q){const R=r.result,cids=[...new Set(R.items.filter(i=>i.candidate_id).map(i=>i.candidate_id))],d=document.createElement("div");d.className="a";let cur=cids[0]||null,noClause=false;
   const sentence=i=>{if(i.display_only)return `<div class="small">화면 전용 (점검 설명 없음)</div>`;
     const t=(noClause?r.explain_plain:r.explain)[i.id];if(!t)return "";const c=i.clause;let h=esc(t);
     if(c&&!noClause){const s=esc(`관련 조문에는 "${c.summary}"는 취지의 내용이 있어요.`);h=h.replace(s,`<span class="cl">${s}</span>`)}
@@ -177,11 +181,14 @@ function cshow(r,hit){const R=r.result,cids=[...new Set(R.items.filter(i=>i.cand
     d.querySelector(".nc").onchange=e=>{noClause=e.target.checked;draw()};
     d.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{cur=x.dataset.c;draw()})};
   draw();$("#chat").appendChild(d);
+  const fd=document.createElement("div");fd.className="a";fd.innerHTML=`<div class="meta">위 점검 결과에 대한 의견</div>`+flagHTML();
+  flagWire(fd,{task:"checkup",ctx:{input:q||null,listing:R.listing_summary,items:R.items.map(i=>({id:i.id,candidate_id:i.candidate_id||null,status:i.status,reason:i.reason,clause:i.clause?i.clause.chunk_id:null})),explain:r.explain}});$("#chat").appendChild(fd);
   const first=d.querySelector("tr.hit");(first&&hit.length===1?first:d).scrollIntoView({block:first&&hit.length===1?"center":"start"})}
 async function lsend(m){const u=document.createElement("div");u.className="u";u.textContent=m;$("#chat").appendChild(u);
   const d=document.createElement("div");d.className="a";d.textContent="찾는 중…";$("#chat").appendChild(d);$("#send").disabled=true;
   try{const r=await (await fetch("/api/law",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:m})})).json();if(r.error)throw new Error(r.error);
-    d.innerHTML=(r.found?`<div class="meta">관련 있을 수 있는 조문 ${r.results.length}개 (2026.12.07 받은 법령)</div>`+r.results.map((x,i)=>`<div class="sent"><b>${i+1}. ${esc(x.law)} ${esc(x.where)}</b><div>"${esc(x.summary)}"는 취지의 내용이에요.</div><details><summary>원문 보기</summary><div>${esc(x.text)}</div></details></div>`).join("")+`<div class="small">이 결과는 허가 판단이 아닌 사전 점검이에요.</div>`:`<div>찾지 못했어요.</div>`)+`<div class="small">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설).</div>`+`<div class="small">가장 높은 유사도 ${r.best} (시험용 표시)</div>`}
+    d.innerHTML=(r.found?`<div class="meta">관련 있을 수 있는 조문 ${r.results.length}개 (2026.12.07 받은 법령)</div>`+r.results.map((x,i)=>`<div class="sent"><b>${i+1}. ${esc(x.law)} ${esc(x.where)}</b><div>"${esc(x.summary)}"는 취지의 내용이에요.</div><details><summary>원문 보기</summary><div>${esc(x.text)}</div></details></div>`).join("")+`<div class="small">이 결과는 허가 판단이 아닌 사전 점검이에요.</div>`:`<div>찾지 못했어요.</div>`)+`<div class="small">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설).</div>`+`<div class="small">가장 높은 유사도 ${r.best} (시험용 표시)</div>`+flagHTML();
+    flagWire(d,{task:"law",ctx:{query:m,found:r.found,best:r.best,results:(r.results||[]).map(x=>({chunk_id:x.chunk_id,where:x.where}))}})}
   catch(e){d.textContent="오류: "+e.message}
   $("#send").disabled=false;$("#msg").value="";d.scrollIntoView({block:"start"})}
 async function send(){const m=$("#msg").value.trim();if(task==="checkup")return csend();if(!m)return;if(task==="building")return bsend(m,0);if(task==="law")return lsend(m);const u=document.createElement("div");u.className="u";u.textContent=m;$("#chat").appendChild(u);

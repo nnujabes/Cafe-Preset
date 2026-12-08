@@ -54,6 +54,9 @@ DEFAULT_POWER_W = 0.001  # power_w 가 없을 때. 예시 매장 좌석 56~61dB 
 GAIN_RANGE = (-12.0, 6.0)  # speakers[].gain_db 범위. 벗어난 값은 C1 이 막기로 함 (out_of_range)
 SEAT_WIDTH = 0.6  # 좌석 수를 모르는 소파: 폭 0.6m당 1석
 MID_WALL_DISTANCE = 0.5
+# 주방 가벽 (공간 스키마 v1.9 후보 partitions[], 이슈 #71): 양면 반사면 + 가림. 문 자리는 비움
+PARTITION_THICKNESS = 0.12
+PARTITION_MATERIAL = "wall_gypsum"
 # 스피커 자동 배치 (12.07, 설계는 README "스피커 자동 배치")
 TARGET_DB = 60.0  # 좌석 평균 음압 목표 (배경 음악, 가정. 팀 결정 전)
 PLACE_STEP = 0.5  # 천장 위치 후보 격자
@@ -138,6 +141,40 @@ def box_of(obj):
         raise ValueError(f"물체 {name} 의 위치·크기를 읽을 수 없음: {error!r}") from error
 
 
+def wall_boxes(p1, p2, height, thickness, gaps=()):
+    """벽 선분 → 가림 상자들. gaps: (시작, 끝, 아래, 위) 벽을 따라 잰 구멍 (가벽의 문 자리)."""
+    length = math.dist(p1, p2)
+    if length < 1e-9:
+        return []
+    ux, uy = (p2[0] - p1[0]) / length, (p2[1] - p1[1]) / length
+    rot = math.atan2(uy, ux)
+    cuts = sorted({0.0, length, *(min(max(v, 0.0), length) for gap in gaps for v in gap[:2])})
+    boxes = []
+    for a, b in zip(cuts, cuts[1:]):
+        if b - a < 1e-6:
+            continue
+        middle = (a + b) / 2
+        z, spans = 0.0, []
+        for low, high in sorted(g[2:] for g in gaps if g[0] <= middle <= g[1]):
+            if low > z:
+                spans.append((z, low))
+            z = max(z, high)
+        if z < height:
+            spans.append((z, height))
+        for low, high in spans:
+            if high - low > 1e-6:
+                boxes.append(Box(p1[0] + ux * middle, p1[1] + uy * middle, low, b - a, thickness, high - low, rot))
+    return boxes
+
+
+def segments_cross(a, b, p, q):
+    """선분 ab 와 pq 가 만나는지 (끝점이 닿아도 만남)."""
+    def side(o, x, y):
+        return (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
+    d1, d2, d3, d4 = side(p, q, a), side(p, q, b), side(a, b, p), side(a, b, q)
+    return d1 * d2 <= 0 and d3 * d4 <= 0 and not (d1 == d2 == 0)
+
+
 def seat_count(obj):
     if obj.get("type") not in SEATING:
         return 0
@@ -187,17 +224,22 @@ class Room:
         self.surfaces = space.get("surfaces", {})
         self.furniture, self.seats = self.read_candidate(space, candidate)
         self.columns = [{**c, "type": "column"} for c in space.get("columns", [])]
+        self.partitions = self.read_partitions(candidate)
         self.boxes = [(o, box_of(o)) for o in self.furniture + self.columns if o.get("type") in OCCLUDERS]
+        self.boxes += self.wall_occluders()
         closed = zip(self.polygon, self.polygon[1:] + self.polygon[:1])
         self.perimeter = sum(math.dist(a, b) for a, b in closed)
-        covered = sum(math.dist(w["p1"], w["p2"]) for w in self.walls)
+        covered = sum(math.dist(w["p1"], w["p2"]) for w in self.walls if not self.inner(w))  # inner 는 둘레가 아님
         self.missing_wall = max(0.0, self.perimeter - covered)
-        wall_area = sum(math.dist(w["p1"], w["p2"]) * self.wall_height(w) for w in self.walls)
+        wall_area = sum(self.sides(w) * math.dist(w["p1"], w["p2"]) * self.wall_height(w) for w in self.walls)
         if self.missing_wall > 0.05 * self.perimeter:
             self.note(f"벽 길이 합이 둘레보다 {self.missing_wall:.1f}m 짧음 → 남은 면은 기본 벽 재질")
         else:
             self.missing_wall = 0.0
-        self.surface_area = 2 * self.floor_area + wall_area + self.missing_wall * self.height
+        self.surface_area = (2 * self.floor_area + wall_area + self.missing_wall * self.height
+                             + sum(2 * p["area"] for p in self.partitions))
+        self.kitchen = self.kitchen_grid()
+        self.kitchen_area = float(self.kitchen[2].sum()) * CELL ** 2 if self.kitchen else 0.0
 
     def note(self, text):
         if text not in self.notes:
@@ -232,6 +274,117 @@ class Room:
     def wall_height(self, wall):
         return float(wall.get("h") or self.height)
 
+    @staticmethod
+    def inner(wall):
+        return wall.get("neighbor") == "inner"
+
+    def sides(self, wall):
+        """방 안 기존 벽(neighbor inner, 공간 스키마 v1.9)은 양면이 방 안에 있음."""
+        return 2 if self.inner(wall) else 1
+
+    def read_partitions(self, candidate):
+        """후보 partitions[] (C1 이 제안하는 새 벽). 양면 넓이에서 문 자리를 뺀 것이 반사면."""
+        parts = []
+        for part in candidate.get("partitions") or []:
+            name = part.get("id")
+            try:
+                p1, p2 = (tuple(float(v) for v in part[k]) for k in ("p1", "p2"))
+                height = float(part.get("h") or self.height)
+                thickness = float(part.get("thickness") or PARTITION_THICKNESS)
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"가벽 {name}: p1·p2·h 를 읽을 수 없음: {error!r}") from error
+            length = math.dist(p1, p2)
+            if length <= 0 or height <= 0 or len(p1) != 2 or len(p2) != 2:
+                raise ValueError(f"가벽 {name}: 길이와 높이는 0보다 커야 함")
+            if height > self.height + 0.01:
+                self.note(f"{name}: 가벽 높이 {height:g}m 가 천장보다 높아 천장 높이로 계산")
+                height = self.height
+            middle = np.array([[(p1[0] + p2[0]) / 2], [(p1[1] + p2[1]) / 2]])
+            if not inside(self.polygon, middle[0], middle[1])[0]:
+                self.note(f"{name}: 가벽 가운데가 방 밖")
+            material = part.get("material")
+            if not material:
+                self.note(f"{name}: material 이 없어 {PARTITION_MATERIAL} 로 계산")
+                material = PARTITION_MATERIAL
+            gaps, door_area = [], 0.0
+            door = part.get("door")
+            if door:
+                offset, width = float(door["offset"]), float(door["w"])
+                top = min(float(door["h"]), height)
+                if offset - width / 2 < -0.01 or offset + width / 2 > length + 0.01:
+                    self.note(f"{name}: 문이 가벽 밖으로 나감 (offset, w 확인)")
+                low, high = max(0.0, offset - width / 2), min(length, offset + width / 2)
+                if high > low:
+                    gaps.append((low, high, 0.0, top))
+                    door_area = (high - low) * top
+            parts.append({"id": name, "p1": p1, "p2": p2, "length": length, "h": height, "thickness": thickness,
+                          "gaps": gaps, "area": length * height - door_area,
+                          "coefficient": self.material("wall", material, name)})
+        return parts
+
+    def wall_occluders(self):
+        """가림 상자: 가벽(문 자리는 비움)과 방 안 기존 벽(inner, 문·창은 닫혀 있다고 봄)."""
+        boxes = []
+        for part in self.partitions:
+            boxes += [({"id": part["id"], "type": "wall"}, box)
+                      for box in wall_boxes(part["p1"], part["p2"], part["h"], part["thickness"], part["gaps"])]
+        for wall in self.walls:
+            if self.inner(wall):
+                p1, p2 = (tuple(float(v) for v in wall[k]) for k in ("p1", "p2"))
+                thickness = float(wall.get("thickness") or PARTITION_THICKNESS)
+                boxes += [({"id": wall.get("id"), "type": "wall"}, box)
+                          for box in wall_boxes(p1, p2, self.wall_height(wall), thickness)]
+        return boxes
+
+    def kitchen_grid(self):
+        """가벽 뒤 주방 칸: 가벽(문 무시)으로 나뉜 바닥 칸 덩어리 중 가장 큰 것(홀)이 아닌 곳.
+        돌려주는 값: (원점, (행, 열), 주방 여부 배열) 또는 가벽이 없으면 None."""
+        if not self.partitions:
+            return None
+        xs0, ys0 = (min(v) for v in zip(*self.polygon))
+        xs1, ys1 = (max(v) for v in zip(*self.polygon))
+        cols, rows = math.ceil((xs1 - xs0) / CELL - 1e-9), math.ceil((ys1 - ys0) / CELL - 1e-9)
+        gx, gy = np.meshgrid(xs0 + (np.arange(cols) + 0.5) * CELL, ys0 + (np.arange(rows) + 0.5) * CELL)
+        valid = inside(self.polygon, gx.ravel(), gy.ravel()).reshape(rows, cols)
+        segments = [(part["p1"], part["p2"]) for part in self.partitions]
+        label = np.full((rows, cols), -1)
+        sizes = []
+        for r0 in range(rows):
+            for c0 in range(cols):
+                if not valid[r0, c0] or label[r0, c0] >= 0:
+                    continue
+                label[r0, c0] = len(sizes)
+                stack, size = [(r0, c0)], 0
+                while stack:
+                    r, c = stack.pop()
+                    size += 1
+                    for r2, c2 in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                        if not (0 <= r2 < rows and 0 <= c2 < cols) or not valid[r2, c2] or label[r2, c2] >= 0:
+                            continue
+                        a, b = (gx[r, c], gy[r, c]), (gx[r2, c2], gy[r2, c2])
+                        if any(segments_cross(a, b, p, q) for p, q in segments):
+                            continue
+                        label[r2, c2] = label[r0, c0]
+                        stack.append((r2, c2))
+                sizes.append(size)
+        kitchen = valid & (label != int(np.argmax(sizes))) if sizes else valid & False
+        if not kitchen.any():
+            self.note("가벽이 막는 주방 칸이 없음 (가벽 위치 확인)")
+        return (xs0, ys0), (rows, cols), kitchen
+
+    def in_kitchen(self, xy):
+        """점 (x, y) 들이 가벽 뒤 주방 칸에 있는지."""
+        xy = np.asarray(xy, float).reshape(-1, 2)
+        if not self.kitchen:
+            return np.zeros(len(xy), dtype=bool)
+        (x0, y0), (rows, cols), kitchen = self.kitchen
+        c = np.floor((xy[:, 0] - x0) / CELL).astype(int)
+        r = np.floor((xy[:, 1] - y0) / CELL).astype(int)
+        ok = (r >= 0) & (r < rows) & (c >= 0) & (c < cols)
+        result = np.zeros(len(xy), dtype=bool)
+        result[ok] = kitchen[r[ok], c[ok]]
+        return result
+
     def material(self, surface, value, where):
         value = MERGED_MATERIAL.get(value, value)
         if value in self.tables.material and value.startswith(surface + "_"):
@@ -246,6 +399,7 @@ class Room:
         ids = set()
         for wall in self.walls:
             ids.add(wall.get("id"))
+            sides = self.sides(wall)
             length = math.dist(wall["p1"], wall["p2"])
             gross = length * self.wall_height(wall)
             opened = 0.0
@@ -261,10 +415,12 @@ class Room:
                 if float(opening.get("sill") or 0) + h > self.wall_height(wall) + 0.01:
                     self.note(f"{opening.get('id')}: 벽보다 높음 (sill, h 확인)")
                 opened += w * h
-                total = total + w * h * self.opening_material(opening)
+                total = total + sides * w * h * self.opening_material(opening)
             if opened > gross + 1e-6:
                 self.note(f"{wall.get('id')}: 문·창 넓이가 벽보다 큼")
-            total = total + max(0.0, gross - opened) * self.material("wall", wall.get("material"), wall.get("id"))
+            total = total + sides * max(0.0, gross - opened) * self.material("wall", wall.get("material"), wall.get("id"))
+        for part in self.partitions:  # 가벽 양면
+            total = total + 2 * part["area"] * part["coefficient"]
         for opening in self.openings:
             if opening.get("wall") not in ids:
                 self.note(f"{opening.get('id')}: 연결된 벽이 없어 계산에서 빠짐")
@@ -511,7 +667,7 @@ def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="oc
         flat = np.column_stack([gx.ravel(), gy.ravel()])
         valid = inside(room.polygon, gx.ravel(), gy.ravel())
         for obj, box in room.boxes:
-            if obj["type"] == "column":
+            if obj["type"] in ("column", "wall"):
                 valid &= ~box.contains(flat)
         points = np.column_stack([flat, np.full(len(flat), EAR)])
         grid = np.full(len(flat), np.nan)
@@ -568,12 +724,21 @@ def place_candidates(room):
         box = box_of(column)
         grown = Box(box.x, box.y, box.bottom, box.w + 2 * PLACE_COLUMN_GAP, box.d + 2 * PLACE_COLUMN_GAP, box.h)
         keep &= ~grown.contains(flat)
+    inner = [(w["p1"], w["p2"]) for w in room.walls if room.inner(w)]
+    for a, b in inner + [(p["p1"], p["p2"]) for p in room.partitions]:  # 방 안 벽·가벽도 벽처럼 띄움
+        keep &= distance_to_segment(flat, a, b) >= PLACE_WALL_GAP - 1e-9
+    keep &= ~room.in_kitchen(flat)  # 가벽 뒤 주방에는 놓지 않음
     return flat[keep]
 
 
 def listen_points(room):
     """맞출 곳: 좌석, 좌석이 없으면 방 안 0.5m 격자 (귀 높이)."""
     seats = room.seat_positions()
+    if seats:
+        behind = room.in_kitchen(seats)
+        if behind.any():
+            room.note(f"가벽 뒤 주방에 좌석 {int(behind.sum())}석이 있어 맞출 곳에서 뺌")
+            seats = [s for s, b in zip(seats, behind) if not b]
     if seats:
         return np.array([(x, y, EAR) for x, y in seats]), "seats"
     flat = place_candidates(room)  # 벽·기둥에서 떨어진 바닥 점
@@ -592,7 +757,8 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
     places = place_candidates(room)
     if len(places) == 0:
         raise ValueError("스피커를 놓을 천장 자리가 없음 (방이 너무 좁음)")
-    n = min(speaker_count(room.floor_area, room.height), len(places))
+    hall = room.floor_area - room.kitchen_area  # 가벽 뒤 주방은 빼고 셈
+    n = min(speaker_count(hall, room.height), len(places))
     points, kind = listen_points(room)
     model = CEILING_MODELS[0] if room.height <= 4.0 else CEILING_MODELS[1]
     q = float(tables.speaker[model]["Q_팀문서" if q_mode == "team" else "Q_지향각계산"])
@@ -643,8 +809,9 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
             break
 
     absorption = room.absorption(OCCUPANCY[occupancy])
-    notes = [f"{n}대: 넓이 {room.floor_area:.1f}㎡, 천장 {room.height:g}m"
-             + (" (노출 천장, 높이 −0.3m)" if exposed else ""),
+    notes = [f"{n}대: 넓이 {hall:.1f}㎡, 천장 {room.height:g}m"
+             + (" (노출 천장, 높이 −0.3m)" if exposed else "")
+             + (f", 가벽 뒤 주방 {room.kitchen_area:.1f}㎡ 뺌" if room.kitchen_area else ""),
              f"맞춘 곳: {'좌석 ' + str(len(points)) + '석' if kind == 'seats' else '좌석이 없어 바닥 격자'}"]
     for model in CEILING_MODELS[CEILING_MODELS.index(model):]:
         spec = tables.speaker[model]
@@ -663,6 +830,7 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
     old = [s.get("id") for s in candidate.get("speakers", [])]
     if old:
         notes.append(f"후보에 있던 스피커 {len(old)}대를 바꿈: {old}")
+    notes += [text for text in room.notes if "주방" in text]  # 주방 좌석·막지 못하는 가벽 알림
     report = {"count": n, "model": model, "mount": "ceiling", "target_db": target, "fit": kind,
               "direct_spread_start": start[0], "direct_spread_end": best[0], "notes": notes}
     return placed, report
@@ -700,8 +868,9 @@ def draw(path, heatmap, room, speakers, low, high):
                 x, y = ox + c * CELL, oy + r * CELL
                 pen.rectangle([at(x, y + CELL), at(x + CELL, y)], fill=color(v))
     pen.polygon([at(*p) for p in room.polygon], outline="black")
-    for _, box in room.boxes:
-        pen.polygon([at(*p) for p in box.corners()], outline=(40, 40, 40))
+    for obj, box in room.boxes:
+        wall = obj.get("type") == "wall"  # 가벽·방 안 벽은 채워서
+        pen.polygon([at(*p) for p in box.corners()], outline=(40, 40, 40), fill=(40, 40, 40) if wall else None)
     for spk in speakers:
         px, py = at(spk["pos"][0], spk["pos"][1])
         pen.ellipse([px - 7, py - 7, px + 7, py + 7], fill="white", outline="black", width=2)
