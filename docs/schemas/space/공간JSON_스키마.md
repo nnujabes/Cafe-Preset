@@ -157,7 +157,7 @@ docs/schemas/space/
 | --- | --- | --- |
 | `move`, `add`, `remove`, `replace` | 그 후보 `furniture` | 위치·겹침·좌석 수 규칙, 실패 사유 |
 | `resize` | 그 후보 `furniture` | w·d에만 배율, h 그대로. `table_2`·`table_4`는 0.8·1.2배만 (상판도 같은 배율, 좌석 수 그대로), 0.5·1.5배는 `out_of_range`. 목록 밖 종류는 `not_resizable` |
-| `set_style` (`value` 또는 `mods`) | 그 후보 `style`, 가구 `model`·`color` | 스타일 정의표(C4)의 기본 모델·색으로 바꿈. 사장님이 바꾼 값 유지 여부는 정의표 규칙을 따름 |
+| `set_style` (`value` 또는 `mods`) | 그 후보 `style`, 가구 `model`·`color` | 스타일 정의표(`docs/schemas/style/`, v1.0) 6장: 기본 모델로, 색은 `null`. 마감·조명도 새 스타일 값, 사장님이 고친 마감(`*_source: user`)은 유지 |
 | `set_seats` (정수 또는 `"+"`·`"-"`, 기본 2석) | 그 후보 `furniture`·`seats` | 늘릴 때는 빈자리에 `table_2` 세트·`seat_single` 추가, 줄일 때는 안쪽부터 제거. 모자라면 부분 성공 |
 | `set_color` | 공간 JSON 또는 그 후보 가구 | 위 "색 저장 위치" |
 | `set_material`, `set_light` | 공간 JSON (버전 +1, 후보 `base_version`도 +1) | `wall`은 유리를 뺀 모든 벽, `wall_glass` 제외 |
@@ -231,6 +231,6 @@ docs/schemas/space/
 | 내용 | 언제 | 바뀌는 것 |
 | --- | --- | --- |
 | ~~점검 사용자 입력 항목~~ | **v1.1에서 반영** | 맨 위 `user_input` 선택 필드 |
-| 스타일 정의표 형식 | 병수 12.05 초안 | `set_style` 실행 규칙만 (JSON 구조 그대로) |
+| 스타일 정의표 형식 | 혁준 v1.0 (12.08) | `set_style` 실행 규칙만 (JSON 구조 그대로) |
 | ~~가구 사양표~~ | **v1.2에서 반영** | 펜던트 높이, 겹침, 테이블 크기 조절 |
 | 규칙 숫자 (의자 변환 0.65·0.8·0.6m, 통로 0.9m, 입구 1.2m, 구역 범위) | 샘플·C1 개발 때 | 숫자만 |
