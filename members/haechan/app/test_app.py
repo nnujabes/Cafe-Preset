@@ -24,6 +24,7 @@ class AppTestBase(unittest.TestCase):
     def setUp(self) -> None:
         app_module.app.state.lookup_delay = 0.0
         app_module.app.state.analyze_delay = 0.0
+        app_module.app.state.chat_delay = 0.0
         app_module.app.state.lookup_mode = "mock"
         app_module.app.state.lawsearch_mode = "mock"
         app_module.app.state.lawsearch_warmup_delay = 0.0
@@ -404,6 +405,121 @@ class SurfaceEditTest(AppTestBase):
         self.assertEqual(self.client.put(f"/stores/{store_id}/space/surfaces", json={}).status_code, 409)
 
 
+
+
+class PlanTest(AppTestBase):
+    """후보 3안·음향·대화 (API 4장, 가짜)."""
+
+    def _chat(self, store_id: str, message: str, **kw):
+        return self.client.post(f"/stores/{store_id}/chat", json={"message": message, **kw})
+
+    def _chat_done(self, store_id: str, message: str, **kw) -> dict:
+        res = self._chat(store_id, message, **kw)
+        self.assertEqual(res.status_code, 200, res.text)
+        job = self._wait_for_job(res.json()["job_id"])
+        self.assertEqual(job["status"], "done", job)
+        return job["result"]
+
+    def _planned_store(self) -> str:
+        store_id = self._analyzed_store()
+        self.assertEqual(self._chat_done(store_id, "직장인 카페, 20석")["intent"], "requirements")
+        return store_id
+
+    def test_plan_page(self) -> None:
+        html = self.client.get("/plan").text
+        self.assertIn("배치 후보", html)
+        self.assertNotIn("https://", html)
+        self.assertIn('<script src="/static/messages.js"></script>', html)
+
+    def test_chat_needs_analysis(self) -> None:
+        store_id = self._create_store()
+        err = self._chat(store_id, "20석").json()["error"]
+        self.assertEqual((err["code"], err["reason"]), ("not_ready", "order"))
+        self.assertEqual(self._chat(self._analyzed_store(), "  ").status_code, 422)
+
+    def test_no_candidates_yet_is_empty_list(self) -> None:
+        store_id = self._analyzed_store()
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").json()["candidates"], [])
+
+    def test_clarify_answer_reject(self) -> None:
+        store_id = self._analyzed_store()
+        r = self._chat_done(store_id, "직장인 카페")
+        self.assertEqual((r["intent"], r["field"]), ("clarify", "seats"))
+        self.assertIn("20석", r["options"])
+        self.assertEqual(self._chat_done(store_id, "로스팅이 뭐예요?")["intent"], "answer")
+        self.assertEqual(self._chat_done(store_id, "벽 철거해 줘")["intent"], "reject")
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").json()["candidates"], [])
+
+    def test_requirements_makes_three_candidates(self) -> None:
+        store_id = self._planned_store()
+        body = self.client.get(f"/stores/{store_id}/candidates").json()
+        cands = body["candidates"]
+        self.assertEqual([c["candidate_id"] for c in cands], ["a", "b", "c"])
+        self.assertEqual([c["style"] for c in cands], ["white_minimal", "vintage_industrial", "modern"])
+        self.assertEqual([c["style_name"] for c in cands], ["화이트 미니멀", "빈티지 인더스트리얼", "모던"])
+        for c in cands:
+            self.assertEqual((c["revision"], c["base_version"], c["acoustic_stale"]), (1, body["base_version"], False))
+            self.assertTrue(c["warnings"])  # 예시 음향은 울림 시간이 목표보다 김
+        cand = self.client.get(f"/stores/{store_id}/candidates/b").json()
+        self.assertEqual((cand["candidate_id"], cand["style"]), ("b", "vintage_industrial"))
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates/z").status_code, 404)
+
+    def test_acoustic_shape_and_occupancy(self) -> None:
+        store_id = self._planned_store()
+        url = f"/stores/{store_id}/candidates/a/acoustic"
+        body = self.client.get(url).json()
+        heat, summary = body["heatmap"], body["summary"]
+        self.assertEqual((heat["candidate_id"], heat["candidate_revision"], heat["occupancy"]), ("a", 1, "occ_weekday"))
+        self.assertEqual((len(heat["values"]), len(heat["values"][0])), (heat["rows"], heat["cols"]))
+        self.assertEqual(summary["candidate_revision"], 1)
+        self.assertFalse(body["stale"])
+        self.assertTrue(any("평일" in t for t in body["warning_texts"]))
+        peak = self.client.get(url, params={"occupancy": "occ_peak"}).json()["heatmap"]
+        self.assertLess(peak["max"], heat["max"])
+        self.assertEqual(self.client.get(url, params={"occupancy": "rain"}).status_code, 422)
+
+    def test_modify_bumps_revision_and_shows_messages(self) -> None:
+        store_id = self._planned_store()
+        r = self._chat_done(store_id, "좌석 늘려 줘", candidate_id="a", revision=1, base_version=1)
+        self.assertEqual(r["intent"], "modify")
+        self.assertEqual(r["changed_candidates"], ["a"])
+        ex = r["exec_result"]
+        self.assertEqual((ex["candidate_id"], ex["new_revision"]), ("a", 2))
+        self.assertTrue(ex["failed"][0]["message"])
+        self.assertTrue(ex["notices"])
+        cands = {c["candidate_id"]: c for c in self.client.get(f"/stores/{store_id}/candidates").json()["candidates"]}
+        self.assertEqual((cands["a"]["revision"], cands["b"]["revision"]), (2, 1))
+        heat = self.client.get(f"/stores/{store_id}/candidates/a/acoustic").json()["heatmap"]
+        self.assertEqual(heat["candidate_revision"], 2)
+
+    def test_stale_revision(self) -> None:
+        store_id = self._planned_store()
+        self._chat_done(store_id, "좌석 늘려 줘", candidate_id="a", revision=1, base_version=1)
+        res = self._chat(store_id, "좌석 늘려 줘", candidate_id="a", revision=1, base_version=1)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["error"]["code"], "stale")
+        self.assertEqual(self._chat(store_id, "좌석 늘려 줘").status_code, 422)  # candidate_id 없음
+
+    def test_acoustic_failure_leaves_stale(self) -> None:
+        store_id = self._planned_store()
+        self._chat_done(store_id, "좌석 늘려 줘 음향실패", candidate_id="c", revision=1, base_version=1)
+        body = self.client.get(f"/stores/{store_id}/candidates/c/acoustic").json()
+        self.assertTrue(body["stale"])
+        self.assertEqual(body["heatmap"]["candidate_revision"], 1)
+        cands = {c["candidate_id"]: c for c in self.client.get(f"/stores/{store_id}/candidates").json()["candidates"]}
+        self.assertTrue(cands["c"]["acoustic_stale"])
+
+    def test_clarify_target_without_selected_object(self) -> None:
+        store_id = self._planned_store()
+        r = self._chat_done(store_id, "소파 옮겨 줘", candidate_id="a", revision=1, base_version=1)
+        self.assertEqual((r["intent"], r["field"]), ("clarify", "target"))
+        r = self._chat_done(store_id, "소파 옮겨 줘", candidate_id="a", revision=1, base_version=1, selected_object="sofa_0")
+        self.assertEqual(r["intent"], "modify")
+
+    def test_new_video_clears_candidates(self) -> None:
+        store_id = self._planned_store()
+        self.assertEqual(self._upload(store_id).status_code, 200)
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").status_code, 409)
 
 class LawSearchTest(AppTestBase):
     def setUp(self) -> None:
