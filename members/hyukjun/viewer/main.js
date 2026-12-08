@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
+import { buildEquipment } from './equip3d.js';
 import { placeKit } from './decor.js';
 import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 
@@ -382,6 +383,10 @@ async function build(spec, styleKey, mods = []) {
     return placeNative(path, x, y, z0, rot, parent, sx);
   };
   const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
+  for (const e of spec.equipment || []) {  // 바·주방 장비 (c1/equipment.py)
+    const m = buildEquipment(e);
+    if (m) (bh?.decor || group).add(m);
+  }
   const extras = bh.extras;
 
   // 가구
@@ -798,6 +803,12 @@ resize();
 load(startScene, startStyle, startMods).then(async () => {
   const v = Number(params.get('view') || 0);
   if (v > 1) $('views').children[v - 1]?.click();
+  if (params.get('cam')) {  // 확인용 카메라: cam=x,y,z,tx,ty,tz (spec 좌표, z 위)
+    const [x, y, z, tx, ty, tz] = params.get('cam').split(',').map(Number);
+    camera.position.set(x, z, -y);
+    controls.target.set(tx, tz, -ty);
+    controls.update();
+  }
   if (params.get('m6')) {  // M6 조건 이미지 (m6.js)
     const { runM6 } = await import('./m6.js');
     const li = $('views').children[Math.max(0, v - 1)];

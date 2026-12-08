@@ -15,6 +15,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "c1"))
+import equipment as EQ  # noqa: E402
 import layout  # noqa: E402
 import partition as PT  # noqa: E402
 import synth_to_space  # noqa: E402
@@ -115,12 +116,13 @@ def main(ids):
             v["store_id"] = f"{sid}_{c['candidate_id']}"
             v["objects"] = to_objects(c, room)
             v["partitions"] = c.get("partitions", [])
+            v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
             v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
                        "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes}
             p = OUT / f"{v['store_id']}.json"
             p.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
             print(p.name, c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
-        for n in notes:
+        for n in notes + eq_notes:
             print("  메모:", n)
 
 
