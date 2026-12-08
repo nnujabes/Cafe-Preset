@@ -56,11 +56,12 @@ class AXClient:
         try: return json.loads(urllib.request.urlopen(self.url + "/health", timeout=3).read()).get("status") == "ok"
         except Exception: return False
     # ---------- 4) 한 턴 ----------
-    def ask(self, system, history, user):
+    def ask(self, system, history, user, clause=None):
         """history: 이전 턴 [{"role":"user"/"assistant","content":...}] (assistant는 안전장치를 거친 답)
+        clause: 점검 설명일 때 점검 결과 items[].clause (조문 요지 문장)
         돌려줌: raw(모델 원문), final(안전장치 뒤, JSON이면 dict), notes(고친 내용), ms, history(이번 턴까지)"""
         msgs = [{"role": "system", "content": system}] + list(history) + [{"role": "user", "content": user}]
-        tpl = self.pc.explain_text(system) if (self.pc and self.explain_by_template) else None
+        tpl = self.pc.explain_text(system, clause) if (self.pc and self.explain_by_template) else None
         if tpl:  # 점검 설명은 입력만으로 문장이 정해짐 → A.X 호출 없음
             hist = list(history) + [{"role": "user", "content": user}, {"role": "assistant", "content": tpl}]
             return {"raw": tpl, "final": tpl, "notes": ["명세 문장 틀로 만듦 (A.X 호출 없음)"], "changed": False, "ms": 0,

@@ -36,16 +36,18 @@ class PostCheck:
         self.ET = S.get("explain_templates")  # v1.9 초안: 점검 설명 문장 틀
         self.AT = {k: v for k, v in S.get("answer_topics", {}).items() if not k.startswith("_")}; self.MK = S.get("missing_ko", {})  # v1.9 초안
         self.REJ = {x for v in S["reject_sentences"].values() for x in (v.values() if isinstance(v, dict) else v)} | set(self.FXS.values())
-    def explain_text(self, system_text):
-        """점검 설명 문장을 명세 틀로 만듦 (TASK=explain). 틀이 없거나 모르는 항목이면 None"""
+    def explain_text(self, system_text, clause=None):
+        """점검 설명 문장을 명세 틀로 만듦 (TASK=explain). 틀이 없거나 모르는 항목이면 None
+        clause: 점검 결과 items[].clause (v2.1). 없거나 명세에 조문 틀이 없으면 조문 문장을 뺌"""
         if not self.ET or not system_text.startswith("TASK=explain\n"): return None
         f = dict(l.split(": ", 1) for l in system_text.split("\n")[1:] if ": " in l)
         item, st, law, lst = f.get("확인 항목"), f.get("상태"), f.get("근거"), f.get("매물")
         if item == "영업 신고": return self.ET["영업 신고"]
         if None in (item, st, law, lst) or (st == "확인 필요" and item not in self.ET["guide"]) or st not in ("확인됨", "확인 필요"): return None
         pk = self.ET["parking"] if item == "부설주차장" else ""
-        if st == "확인됨": return self.ET["확인됨"].format(statute=law, listing=lst, parking=pk)
-        return self.ET["확인 필요"].format(statute=law, listing=lst, guide=self.ET["guide"][item], parking=pk)
+        cl = self.ET["clause"].format(summary=clause["summary"]) if clause and "clause" in self.ET else ""
+        if st == "확인됨": return self.ET["확인됨"].format(statute=law, listing=lst, clause=cl, parking=pk)
+        return self.ET["확인 필요"].format(statute=law, listing=lst, clause=cl, guide=self.ET["guide"][item], parking=pk)
     def _clarify(self, target, field, q, options=None):
         return {"intent": "clarify", "target": target, "field": field, "question": q, "options": options or []}
     LIGHT_KO = {"brighter": "더 밝게", "dimmer": "더 어둡게", "warmer": "더 따뜻하게", "cooler": "더 하얗게"}

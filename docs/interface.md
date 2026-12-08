@@ -13,11 +13,11 @@
 
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
-| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.0 (12.07) |
+| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.1 (12.08) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.8 (12.07)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.3 (12.07)` |
-| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.4 (12.07) |
+| 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.1 (12.07) |
 
@@ -67,3 +67,5 @@
 | 12.07 | 5 | v0.4 | JSON 모양 그대로(`version`만 `checkup_v0.4`). 점검 설명 문장은 A.X 대신 연결 모듈이 ID 명세 2.7 틀로 만듦(5장), 점검 로직 v1 판정 규칙(4.4: 주차·간판 항상 확인 필요, 숫자 기준은 조문 확인 뒤, `risk` 안 씀, 건축물 용도 규칙), `listing_summary`는 점검이 만듦(4.5), `building`은 주소로 건축물대장 조회·`violation` 항상 `null`, 참조 ID 명세 v1.10·공간 v1.8·음향 v4.2 | 병수 |
 | 12.07 | 1 | v2.0 | **스타일 ID 변경** (팀 합의, 이슈 #57): `nordic`·`industrial`·`vintage` → `white_minimal`·`vintage_industrial`·`modern`, 모델 글자 n·i·v → w·i·m, 모델 56 → 54, 색 `cognac` 추가(13색), 옛 ID 대응(1.16, json `legacy_ids`). 기존 JSON이 깨져 v2.0. 같이 고칠 곳: 공간 스키마·C1·3D(혁준), 앱(해찬), A.X 재학습(병수) | 병수 |
 | 12.07 | 7 | v0.1 | 앱 API 문서 첫 초안: 화면 흐름, 주소 표(만듦·제안 구분), 대화·수정 순서, 작업 상태·단계 이름·오류 코드, 4060 모델 순서(M6 사전 계산 기본), 저장된 결과로 보기, 정할 것 10개. 참조 ID 명세 v2.0·공간 v1.8·음향 v4.2·점검 v0.4 | 해찬 |
+| 12.08 | 1 | v2.1 | 점검 설명 문장 틀(2.7)에 조문 문장 `{clause}` 추가, json `explain_templates.clause`. `clause`가 없으면 문장은 그대로 | 병수 |
+| 12.08 | 5 | v0.5 | `items[].clause`(조문 `chunk_id`·`where`·`summary`) 추가: 항목·답변별로 정한 조문 요지(4.6). `version` `checkup_v0.5`, 참조 ID 명세 v2.1 | 병수 |

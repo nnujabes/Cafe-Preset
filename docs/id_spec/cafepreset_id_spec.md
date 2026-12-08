@@ -1,8 +1,8 @@
-# 카페프리셋 통합 ID 명세 v2.0
+# 카페프리셋 통합 ID 명세 v2.1
 
 - 팀 기준 문서 7종 중 1번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
-- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8~v2.0 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
-- 참조 문서: `space_json_v1.7 (12.04)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.3 (12.01)
+- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8~v2.1 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
+- 참조 문서: `space_json_v1.7 (12.04)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.5 (12.08)
 - 이 문서가 정하는 것: 이름 목록, A.X 입출력, 사장님께 보이는 문구. 구조·기본값·범위는 각 스키마가 기준입니다 (K29).
 
 ## 0. 원칙
@@ -418,15 +418,17 @@
 | `price` | 가격대 |
 | `seats` | 좌석 |
 
-### 2.7 점검 설명 문장 틀 (v1.9)
+### 2.7 점검 설명 문장 틀 (v1.9, 조문 문장 v2.1)
 
 - 틀 규칙: 점검 설명(영업 신고 제외)은 상태 문장 없이 이 틀로 씀 (12.04 결정, 상태는 앱 화면에만). "문제 없음으로 판단" 같은 판정 표현 금지
 - `{parking}` 자리: 부설주차장 항목일 때만 앞에 빈칸 한 칸을 두고 넣음. 문장은 3.2 "부설주차장 안내"
+- `{clause}` 자리: 점검 결과의 `items[].clause`가 있을 때만 앞에 빈칸 한 칸을 두고 넣음. 없으면 비움. `{summary}`는 `items[].clause.summary` (점검 결과 형식 v0.5)
+- 조문 문장: `관련 조문에는 "{summary}"는 취지의 내용이 있어요.`
 
 | 상태 | 문장 틀 |
 | --- | --- |
-| 확인됨 | {statute} 기준으로 {listing} 매물 정보를 살펴본 결과, 걸리는 점을 찾지 못했어요.{parking} 이 결과는 허가 판단이 아닌 사전 점검이에요. |
-| 확인 필요 | {statute} 기준으로 {listing} 매물 정보를 살펴보니, 직접 확인이 더 필요해요. {guide}{parking} 이 결과는 허가 판단이 아닌 사전 점검이에요. |
+| 확인됨 | {statute} 기준으로 {listing} 매물 정보를 살펴본 결과, 걸리는 점을 찾지 못했어요.{clause}{parking} 이 결과는 허가 판단이 아닌 사전 점검이에요. |
+| 확인 필요 | {statute} 기준으로 {listing} 매물 정보를 살펴보니, 직접 확인이 더 필요해요.{clause} {guide}{parking} 이 결과는 허가 판단이 아닌 사전 점검이에요. |
 | 영업 신고 (상태 무관) | [식품위생법 제37조제4항]에 따라 카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요. 이 결과는 허가 판단이 아닌 사전 점검이에요. |
 
 `{guide}` 자리 (확인 필요일 때, 항목별)
@@ -504,3 +506,4 @@ A.X 출력, 실패·경고·확인 문구 모두: 가능합니다, 불가능합�
 | v1.9 | 2026-12-05 | A.X: 되묻기에 `seats` 추가(고정 질문·선택지·다시 묻기), 손님 `other` 기타, 머무는 방식 `meeting` 이름 "만남·대화", 반려인·유학생 규칙, 머무는 방식 단서(2.5), 용어 설명 답 `intent` `answer`(2.6), 점검 설명 문장 틀(2.7, 상태 문장 없음), 고정 물체 거절 물체별 문장, 이동 숫자 거리·거리 없을 때 0.3m. json `purpose_clarify`(seats·rules)·`stay_rules`·`answer_topics`·`missing_ko`·`explain_templates`·`move_numeric`·`move_default`·`reject_sentences.fixed_object` |
 | v1.10 | 2026-12-07 | 바닥 재질 `floor_epoxy`(에폭시)를 `floor_concrete`(콘크리트)로 합침 (12.07 혁준 결정, 이슈 #43). 마감 재질 15 + other → 14 + other, 옛 값 `floor_epoxy`는 `floor_concrete`로 읽음. json `surface_materials.floor` 4종, `legacy_ids` 추가 |
 | v2.0 | 2026-12-07 | **스타일 ID 변경** (12.07 팀 합의, 이슈 #57): `nordic`·`industrial`·`vintage` → `white_minimal` 화이트 미니멀·`vintage_industrial` 빈티지 인더스트리얼·`modern` 모던, 모델 스타일 글자 n·i·v → w·i·m, 가구 모델 56 → 54 (혁준 `style_presets.json` v0.2), 색 `cognac` 코냑 추가(13색), 옛 ID 대응 1.16 (`legacy_ids`), 용어 설명 `style` 문장. 기존 JSON이 깨지므로 v2.0 |
+| v2.1 | 2026-12-08 | 점검 설명 문장 틀(2.7)에 조문 문장 `{clause}` 추가: 항목·답변별로 정한 조문 요지를 넣음. json `explain_templates.clause` 추가. 참조 점검 결과 형식 v0.5. `clause`가 없으면 문장은 v2.0과 같음 |
