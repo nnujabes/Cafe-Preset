@@ -109,8 +109,9 @@ et = {"_rule": line(s27, "틀 규칙")}
 for r in t27[0][1:]:
     et[{"영업 신고 (상태 무관)": "영업 신고"}.get(r[0], r[0])] = r[1]
 et["parking"] = " " + fs["부설주차장 안내"]
+et["clause"] = " " + re.search(r"조문 문장: `([^`]+)`", s27).group(1)  # v2.1
 et["guide"] = {r[0]: r[1] for r in t27[1][1:]}
-J["explain_templates"] = {k: et[k] for k in ("_rule", "확인됨", "확인 필요", "parking", "guide", "영업 신고")}
+J["explain_templates"] = {k: et[k] for k in ("_rule", "확인됨", "확인 필요", "clause", "parking", "guide", "영업 신고")}
 rs = {}
 for ln in section("3.3 ").splitlines():
     m = re.match(r"- .*\(`([a-z_]+)`\): (.*)", ln)

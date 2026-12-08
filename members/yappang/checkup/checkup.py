@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""점검 로직 v1 (C3): 공간 JSON + 배치 후보(+ 음향 요약) → 점검 결과 JSON (점검 결과 형식 v0.4)
+"""점검 로직 v1 (C3): 공간 JSON + 배치 후보(+ 음향 요약) → 점검 결과 JSON (점검 결과 형식 v0.5)
 사용: from checkup import run; result = run(space, candidates=[cand_a, cand_b], acoustic=None)
      python checkup.py space.json [candidate.json ...] > result.json
 
@@ -11,9 +11,9 @@ v1 규칙 (12.07 병수 결정)
 5. listing_summary는 점검이 만듦 (건축물대장 값 우선, 없으면 복원 면적)
 - 입력이 null·unknown이거나 user_input이 없으면 check (형식 v0.3 4.3)
 - 문구는 금지 표현(가능합니다, 불가능합니다, 허가됩니다, 문제없습니다, 위법입니다, 영업이 어렵습니다)을 쓰지 않음"""
-import json, re, sys
+import json, os, re, sys
 
-VERSION = "checkup_v0.4"
+VERSION = "checkup_v0.5"
 FORBIDDEN = ("가능합니다", "불가능합니다", "허가됩니다", "문제없습니다", "위법입니다", "영업이 어렵습니다")
 CAFE_USE = re.compile(r"근린생활시설|휴게음식점|제과점")
 NAME = {"toilet": "화장실 설치", "kitchen_partition": "조리장 구획", "water_supply": "급수 시설", "business_report": "영업 신고",
@@ -24,14 +24,29 @@ STATUTE = {"toilet": "[식품위생법 시행규칙 별표14]", "kitchen_partiti
            "signage": "[옥외광고물법 제3조]", "accessibility": "[장애인등편의법 시행령 별표2]"}
 BUSINESS_REPORT = "카페는 영업 신고를 해야 하는 업종이에요. 신고는 사장님이 관할 구청에 직접 하시면 돼요."
 PARKING_NOTE = "주차 기준은 지역 조례마다 달라질 수 있어요."
+# 점검 설명에 넣는 조문 요지: 항목·답변별 고정 표 (12.08 병수 결정, 검색은 쓰지 않음)
+CLAUSES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "clauses.json"), encoding="utf-8"))
 
 def _item(iid, status, reason, inputs, note=None, location=None, cand=None, display_only=False):
     return {"id": iid, "name": NAME[iid], "status": status, "status_ax": "확인됨" if status == "ok" else "확인 필요",
             "reason": reason, "note": note, "statute": None if display_only else STATUTE[iid], "inputs_used": inputs,
-            "location": location, "candidate_id": cand.get("candidate_id") if cand else None,
+            "location": location, "clause": None, "candidate_id": cand.get("candidate_id") if cand else None,
             "candidate_revision": cand.get("revision") if cand else None, "display_only": display_only, "highlight": status == "risk"}
 
 def _loc(ids): return {"ids": ids, "pos": None} if ids else None
+
+def clause(item_id, space):
+    """항목과 사장님 답에 맞는 조문 {"chunk_id","where","summary"}. 표에 없는 항목(영업 신고 등)은 None"""
+    rule = CLAUSES["map"].get(item_id)
+    if not rule: return None
+    cid = rule["default"]
+    if "field" in rule:
+        group, key = rule["field"].split(".")
+        answer = str((space.get(group) or {}).get(key) or "").replace(" ", "")
+        for value, other in rule.get("by_answer", {}).items():
+            if answer.startswith(value.replace(" ", "")): cid = other
+    c = CLAUSES["clauses"][cid]
+    return {"chunk_id": cid, "where": f"{c['law']} {c['where']}", "summary": c["summary"]}
 
 def listing_summary(space):
     """매물 줄: "전용 82.8㎡, 1층, 전면 유리" (건축물대장 면적이 없으면 "면적 약 80㎡"처럼 복원 면적)"""
@@ -82,6 +97,8 @@ def store_items(space):
     out.append(_item("multi_use_facility", "check", "면적과 층에 따라 소방 안전시설 기준이 달라져서 직접 확인이 필요해요.",
                      ["building.area_registered_m2", "building.floor", "fixtures[]"], location=_loc(sp), display_only=True))
     out.append(_item("utilities", "check", "전기 용량·급배수·배기는 공사 전에 업체와 확인해 보세요.", [], display_only=True))
+    for i in out:
+        if not i["display_only"]: i["clause"] = clause(i["id"], space)
     return out
 
 def candidate_items(space, cand, acoustic=None):

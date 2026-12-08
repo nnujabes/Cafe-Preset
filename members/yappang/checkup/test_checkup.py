@@ -31,5 +31,20 @@ class T(unittest.TestCase):
     def test_ax_items(self):  # 점검 설명 대상 8개 = display_only false, 근거 조문 있음
         r = C.run(S); ax = [i for i in r["items"] if not i["display_only"]]
         self.assertEqual(len(ax), 8); self.assertTrue(all(i["statute"] for i in ax))
+    def test_clause_by_answer(self):  # 조문 요지는 항목·답변별 고정, 영업 신고·화면 전용은 없음
+        def ids(**answers):
+            sp = copy.deepcopy(S); sp["user_input"].update(answers.get("u", {})); sp["building"].update(answers.get("b", {}))
+            return {i["id"]: (i["clause"] or {}).get("chunk_id") for i in C.run(sp, [A])["items"]}
+        a = ids(u={"toilet": "in_unit", "kitchen_partition": "yes", "water_supply": "other"}, b={"use": "제2종근린생활시설"})
+        self.assertEqual((a["toilet"], a["kitchen_partition"], a["water_supply"], a["building_use"]),
+                         ("fsr_b14_8_ga_4_na", "fsr_b14_8_ga_2_ga", "fsr_b14_8_ga_3_na", "bd_b1_4_a"))
+        b = ids(u={"toilet": "shared", "kitchen_partition": None, "water_supply": "public"}, b={"use": None})
+        self.assertEqual((b["toilet"], b["kitchen_partition"], b["water_supply"], b["building_use"]),
+                         ("fsr_b14_8_ga_4_ga", "fsr_b14_8_ga_2_da", "fsr_b14_8_ga_3_ga", "bd_b1_3_na"))
+        self.assertEqual(b["accessibility"], "acc_b2_3_na_cafe")
+        for k in ("business_report", "multi_use_facility", "utilities", "egress_route", "neighbor_noise"): self.assertIsNone(b[k])
+    def test_clause_text(self):  # 요지는 "~다"로 끝나고 금지 표현이 없음
+        for c in C.CLAUSES["clauses"].values():
+            self.assertTrue(c["summary"].endswith("다")); self.assertFalse(any(w in c["summary"] for w in C.FORBIDDEN))
 
 if __name__ == "__main__": unittest.main()
