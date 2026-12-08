@@ -90,6 +90,37 @@ class PagesTest(AppTestBase):
             self.assertIn(q, text)
 
 
+
+class MessagesTest(AppTestBase):
+    """사장님용 문장(#79)과 오류 reason (API 문서 v0.3 5.4)."""
+
+    def test_messages_js_served_and_used(self) -> None:
+        res = self.client.get("/static/messages.js")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("javascript", res.headers["content-type"])
+        for key in ("not_found", "bad_input", "stale", "busy", "not_ready:order", "not_ready:warming",
+                    "read_only", "module_failed", "building", "merge", "mood_image"):
+            self.assertIn(key, res.text)
+        for page in ("/", "/upload", "/details", "/material", "/checkup"):
+            self.assertIn('<script src="/static/messages.js"></script>', self.client.get(page).text, page)
+
+    def test_error_has_reason(self) -> None:
+        store_id = self._create_store()
+        body = self.client.post(f"/stores/{store_id}/analyze").json()["error"]
+        self.assertEqual((body["code"], body["reason"]), ("not_ready", "order"))
+        body = self.client.get(f"/stores/{store_id}/checkup").json()["error"]
+        self.assertEqual((body["code"], body["reason"]), ("not_ready", "order"))
+        body = self.client.get("/stores/없음").json()["error"]
+        self.assertEqual((body["code"], body["reason"]), ("not_found", None))
+        body = self.client.post("/stores", json={}).json()["error"]
+        self.assertEqual((body["code"], body["reason"]), ("bad_input", None))
+
+    def test_law_not_ready_is_warming(self) -> None:
+        lawsearch_mock.reset()
+        store_id = self._create_store()
+        body = self.client.post(f"/stores/{store_id}/law/search", json={"query": "주차"}).json()["error"]
+        self.assertEqual((body["code"], body["reason"]), ("not_ready", "warming"))
+
 class LookupTest(AppTestBase):
     def test_lookup_source_auto_checks_key_names_only(self) -> None:
         app_module.app.state.lookup_mode = "auto"
