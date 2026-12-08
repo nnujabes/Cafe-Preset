@@ -2,8 +2,8 @@
  "note": "학습 데이터(data v1.7)에서 고른 예시. 평가셋 문항은 넣지 않음 (12.04)",
  "stores": [
   {
-   "name": "예시 매장 1 (인더스트리얼, 19석)",
-   "style": "industrial",
+   "name": "예시 매장 1 (빈티지 인더스트리얼, 19석)",
+   "style": "vintage_industrial",
    "seats": 19,
    "objects": [
     [
@@ -93,8 +93,8 @@
    ]
   },
   {
-   "name": "예시 매장 2 (노르딕, 22석)",
-   "style": "nordic",
+   "name": "예시 매장 2 (화이트 미니멀, 22석)",
+   "style": "white_minimal",
    "seats": 22,
    "objects": [
     [
@@ -188,8 +188,8 @@
    ]
   },
   {
-   "name": "예시 매장 3 (빈티지, 40석)",
-   "style": "vintage",
+   "name": "예시 매장 3 (모던, 40석)",
+   "style": "modern",
    "seats": 40,
    "objects": [
     [
@@ -318,14 +318,14 @@
  "style_samples": [
   {
    "candidate": "C안",
-   "style": "nordic",
+   "style": "white_minimal",
    "score": 73,
    "evidence": "1인석 비율 27%, 울림 시간 1.22초, 좌석 33석(목표 33석)",
-   "others": "B안(vintage) 울림 시간 0.6초"
+   "others": "B안(modern) 울림 시간 0.6초"
   },
   {
    "candidate": "C안",
-   "style": "nordic",
+   "style": "white_minimal",
    "score": 67,
    "evidence": "1인석 비율 12%, 울림 시간 0.56초, 좌석 36석(목표 33석)",
    "others": "없음"
@@ -378,9 +378,9 @@
    }
   },
   "styles": {
-   "nordic": "노르딕",
-   "industrial": "인더스트리얼",
-   "vintage": "빈티지",
+   "white_minimal": "화이트 미니멀",
+   "vintage_industrial": "빈티지 인더스트리얼",
+   "modern": "모던",
    "recommend": "추천"
   },
   "mods": {
@@ -407,6 +407,7 @@
    "column_side": "기둥 옆"
   },
   "colors": {
+   "cognac": "코냑",
    "white": "화이트",
    "light_beige": "연베이지",
    "oak": "오크",
@@ -452,7 +453,6 @@
   "surface": {
    "floor_tile": "타일",
    "floor_decotile": "데코타일",
-   "floor_epoxy": "에폭시",
    "floor_wood": "나무",
    "floor_concrete": "콘크리트",
    "wall_paint": "페인트",
@@ -485,9 +485,9 @@
    "brass": "황동"
   },
   "style_letter": {
-   "n": "nordic",
-   "i": "industrial",
-   "v": "vintage"
+   "w": "white_minimal",
+   "i": "vintage_industrial",
+   "m": "modern"
   }
  }
 }
