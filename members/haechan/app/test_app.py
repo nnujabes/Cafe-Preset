@@ -221,7 +221,7 @@ class CheckupTest(AppTestBase):
         res = self.client.get(f"/stores/{store_id}/checkup")
         self.assertEqual(res.status_code, 200)
         body = res.json()
-        self.assertEqual(body["version"], "checkup_v0.4")
+        self.assertEqual(body["version"], "checkup_v0.5")
         items = {i["id"]: i for i in body["items"]}
         self.assertEqual(items["toilet"]["inputs_used"], ["user_input.toilet"])
         self.assertEqual(items["water_supply"]["status_ax"], "확인 필요")  # 아직 안 받음(null)
@@ -359,6 +359,25 @@ class LawSearchTest(AppTestBase):
         res = self._search(store_id, "오류")
         self.assertEqual(res.status_code, 500)
         self.assertEqual(res.json()["error"]["code"], "module_failed")
+
+    def test_auto_uses_mock_without_files(self) -> None:
+        app_module.app.state.lawsearch_mode = "auto"
+        with unittest.mock.patch.object(app_module, "law_files_ready", return_value=False):
+            self.assertIs(app_module.law_module(), lawsearch_mock)
+        self.assertIsNotNone(app_module.lawsearch, "law_search 를 불러와야 함 (#65)")
+        with unittest.mock.patch.object(app_module, "law_files_ready", return_value=True):
+            self.assertIs(app_module.law_module(), app_module.lawsearch)
+
+    def test_real_mode_errors(self) -> None:
+        store_id = self._create_store()
+        app_module.app.state.lawsearch_mode = "real"
+        with unittest.mock.patch.object(app_module, "lawsearch", None):
+            res = self._search(store_id, "주차")
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(res.json()["error"]["code"], "module_failed")
+        with unittest.mock.patch.object(app_module.app.state, "lawsearch_warmup_error", "OSError: 모델 없음"):
+            res = self._search(store_id, "주차")
+            self.assertEqual(res.json()["error"]["code"], "module_failed")
 
     def test_warmup_on_server_start(self) -> None:
         lawsearch_mock.reset()

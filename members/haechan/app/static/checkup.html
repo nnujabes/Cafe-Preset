@@ -279,6 +279,7 @@
       <p class="law-notice">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설).</p>
       <p class="law-notice">이 결과는 허가 판단이 아닌 사전 점검이에요.</p>
       <p class="law-status" id="law-status" hidden></p>
+      <h2 id="law-results-title" hidden>관련 있을 수 있는 조문</h2>
       <ul class="items" id="law-items"></ul>
     </section>
 
@@ -364,6 +365,7 @@
     const lawBtn = document.getElementById("law-btn");
     const lawStatusEl = document.getElementById("law-status");
     const lawItemsEl = document.getElementById("law-items");
+    const lawResultsTitleEl = document.getElementById("law-results-title");
 
     function setLawStatus(text, isError = false) {
       lawStatusEl.textContent = text;
@@ -375,7 +377,8 @@
       const li = el("li", "item law-item");
       li.append(el("p", "item-name", r.law));
       if (r.where) li.append(el("p", "law-where", r.where));
-      if (r.summary) li.append(el("p", "item-reason", r.summary));
+      // 요지 문장 틀은 병수 #64 답대로. best(유사도)는 확인용이라 안 보임
+      if (r.summary) li.append(el("p", "item-reason", `"${r.summary}"는 취지의 내용이에요.`));
       if (r.text) {
         const details = el("details");
         details.append(el("summary", "", "원문 보기"), el("p", "law-text", r.text));
@@ -397,6 +400,7 @@
       }
       lawBtn.disabled = true;
       lawItemsEl.replaceChildren();
+      lawResultsTitleEl.hidden = true;
       setLawStatus("찾고 있어요");
       try {
         const res = await fetch(`/stores/${encodeURIComponent(storeId)}/law/search`, {
@@ -416,6 +420,7 @@
           return;
         }
         setLawStatus(data.source === "mock" ? "시험용 가짜 검색 결과예요." : "");
+        lawResultsTitleEl.hidden = false;
         results.forEach((r) => lawItemsEl.append(renderLawItem(r)));
       } catch (_err) {
         setLawStatus("검색하지 못했어요. 다시 해 볼까요?", true);

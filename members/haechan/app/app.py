@@ -5,6 +5,7 @@
 """
 
 import copy
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -36,14 +37,20 @@ for _sub in ("members/yappang/bld", "members/yappang/checkup"):
 import building  # noqa: E402  병수 건축물대장 조회
 import checkup  # noqa: E402  병수 점검 로직 v1
 
-# 병수 법령 검색 (이슈 #64). 아직 main 에 없으면 가짜 검색을 씀
+# 병수 법령 검색 (이슈 #64, #65): members/yappang/lawsearch/law_search.py
 LAWSEARCH_DIR = REPO_ROOT / "members" / "yappang" / "lawsearch"
+LAW_DATA_DIR = REPO_ROOT / "data" / "M5"  # git 제외. 조문 파일과 KURE 모델은 따로 받음
+LAW_DATA_FILES = (LAW_DATA_DIR / "chunks.jsonl", LAW_DATA_DIR / "models" / "KURE-v1")
+LAW_IMPORT_ERROR: str | None = None
 try:
     if str(LAWSEARCH_DIR) not in sys.path:
         sys.path.append(str(LAWSEARCH_DIR))
-    import lawsearch  # type: ignore  # noqa: E402
-except Exception:  # noqa: BLE001  모듈이 없거나 모델·조문 파일이 없음
+    import law_search as lawsearch  # noqa: E402
+except Exception as _exc:  # noqa: BLE001
     lawsearch = None
+    LAW_IMPORT_ERROR = f"{type(_exc).__name__}: {_exc}"
+if os.environ.get("CAFEPRESET_LAWSEARCH") == "real" and lawsearch is None:
+    raise RuntimeError(f"CAFEPRESET_LAWSEARCH=real 인데 law_search 를 불러오지 못했어요 ({LAW_IMPORT_ERROR})")
 
 PAGES = {
     "/": "input.html",
@@ -105,9 +112,10 @@ app.state.lookup_delay = 1.5  # 가짜 조회 대기
 app.state.analyze_delay = 2.0  # 가짜 분석 단계마다 대기
 # auto: 키 환경변수 둘 다 있으면 실제, 아니면 가짜 / real / mock
 app.state.lookup_mode = os.environ.get("CAFEPRESET_LOOKUP", "auto")
-# 법령 검색 auto: 병수 모듈이 있으면 실제, 없으면 가짜 / real / mock
+# 법령 검색 auto: 병수 모듈·조문 파일·모델·sentence-transformers 가 다 있으면 실제, 아니면 가짜 / real / mock
 app.state.lawsearch_mode = os.environ.get("CAFEPRESET_LAWSEARCH", "auto")
 app.state.lawsearch_warmup_delay = 1.0  # 가짜 준비 시간
+app.state.lawsearch_warmup_error = None  # 실제 모듈 준비 실패 이유 (있으면 검색 때 500)
 
 _lock = threading.Lock()
 _stores: dict[str, dict[str, Any]] = {}
@@ -539,13 +547,20 @@ def get_store_checkup(store_id: str) -> dict[str, Any]:
 LAW_QUERY_MAX = 200  # 임시 값
 
 
+def law_files_ready() -> bool:
+    """실제 검색에 필요한 파일·패키지가 있는지만 봄 (모델은 읽지 않음)."""
+    return all(p.exists() for p in LAW_DATA_FILES) and importlib.util.find_spec("sentence_transformers") is not None
+
+
 def law_module() -> Any:
-    """지금 쓰는 법령 검색 모듈: 병수 lawsearch 또는 가짜."""
+    """지금 쓰는 법령 검색 모듈: 병수 law_search 또는 가짜."""
     mode = getattr(app.state, "lawsearch_mode", "auto")
-    if mode == "mock" or (mode == "auto" and lawsearch is None):
+    if mode == "mock":
         return lawsearch_mock
+    if mode == "auto":
+        return lawsearch if lawsearch is not None and law_files_ready() else lawsearch_mock
     if lawsearch is None:
-        raise ApiError(500, "module_failed", "lawsearch 모듈을 불러오지 못했어요")
+        raise ApiError(500, "module_failed", f"law_search 를 불러오지 못했어요 ({LAW_IMPORT_ERROR})")
     return lawsearch
 
 
@@ -556,8 +571,9 @@ def _warmup_law() -> None:
             mod.warmup(delay=float(app.state.lawsearch_warmup_delay))
         else:
             mod.warmup()
-    except Exception as exc:  # noqa: BLE001  준비 실패는 검색할 때 not_ready 로 보임
-        print(f"lawsearch warmup 실패: {exc}")
+    except Exception as exc:  # noqa: BLE001
+        app.state.lawsearch_warmup_error = f"{type(exc).__name__}: {exc}"
+        print(f"lawsearch warmup 실패: {app.state.lawsearch_warmup_error}")
 
 
 @app.post("/stores/{store_id}/law/search")
@@ -571,6 +587,9 @@ def post_law_search(store_id: str, payload: LawSearchRequest) -> dict[str, Any]:
     if len(query) > LAW_QUERY_MAX:
         raise ApiError(422, "bad_input", f"query 는 {LAW_QUERY_MAX}자까지예요")
     mod = law_module()
+    if mod is not lawsearch_mock and app.state.lawsearch_warmup_error:
+        raise ApiError(500, "module_failed", f"lawsearch 준비 실패: {app.state.lawsearch_warmup_error}")
+    # 준비 전에 search() 를 부르면 끝날 때까지 기다리므로 먼저 ready() 를 봄 (병수 #64)
     if not mod.ready():
         raise ApiError(409, "not_ready", "법령 검색을 준비하고 있어요")
     try:

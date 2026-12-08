@@ -1,7 +1,7 @@
 """가짜 법령 검색 (모델·조문 파일 없이 화면을 만들려고 씀).
 
 돌려주는 모양은 병수 `members/yappang/lawsearch/` 의 `search()` 와 같게 맞춤 (이슈 #64):
-{"found": bool, "best": ..., "results": [{chunk_id, law, where, summary, text}]}
+{"found": bool, "best": 가장 높은 유사도(숫자), "results": [{chunk_id, law, where, summary, text}]}
 - 결과는 최대 5개, 못 찾으면 found False·results []
 - 조문 내용은 시험용 가짜 문장 (실제 조문 아님)
 """
@@ -56,4 +56,4 @@ def search(query: str) -> dict[str, Any]:
     if "오류" in query:
         raise RuntimeError("검색 오류")
     results = [dict(chunk) for words, chunk in _CHUNKS if any(w in query for w in words)][:MAX_RESULTS]
-    return {"found": bool(results), "best": results[0] if results else None, "results": results}
+    return {"found": bool(results), "best": 0.8 if results else 0.3, "results": results}
