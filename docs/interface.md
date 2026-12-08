@@ -75,3 +75,4 @@
 | 12.08 | 7 | v0.2 | 공간 스키마 v1.9 반영: 크기 보정 `furniture`·`area_check_ratio`(0.7–1.3 밖이면 `area_mismatch`), 고친 표시 `source`(`vl`·`user`), 후보 `partitions[]`, `neighbor` `inner`, 스타일 ID v2.0. 재질 확인 `GET`·`PUT …/space/surfaces`, 법령 검색 `POST …/law/search` 주소 추가. 참조 ID 명세 v2.1·공간 v1.9·음향 v4.3·점검 v0.5 | 해찬 |
 | 12.08 | 4 | v4.4 | 값만 추가 (형식 그대로): 공간 v1.9 주방 가벽 `partitions[]`은 양면 반사면(기본 `wall_gypsum`)·직접음 가림(문 자리 비움)·스피커 자동 배치 장애물(가벽 뒤 주방 빼고), `walls[].neighbor` `inner`는 양면·가림 (values.md 1-2, 이슈 #71). `partitions`가 없으면 결과 그대로 | 해찬 |
 | 12.08 | 7 | v0.3 | 오류에 `reason` 추가: `not_ready` = `order`·`warming` (#79), 단계 담당 C4 혁준 (#81), 참조 음향 v4.4 | 해찬 |
+| 12.08 | 1 | v2.1 | 문장만: 머리말의 기준을 통합 ID 시트(xlsx) → 이 문서(md)로. 시트는 더 고치지 않음 (이슈 #55). 형식·json 그대로 | 병수 |
