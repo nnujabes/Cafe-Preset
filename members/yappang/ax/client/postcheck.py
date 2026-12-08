@@ -11,6 +11,7 @@
 - 거리 없는 이동(12.05): 명세 move_default가 있으면, 방향만 말하고 거리를 말하지 않은 이동은 조금(0.3m)으로 맞춤 (user를 넘겨야 동작)
 - 색·재질 혼동(12.05 플레이그라운드): set_material인데 값이 색 ID(또는 "면_색 ID", 예 wall_sage_green)면 set_color로 바꿈
 - 옛 ID(12.07, 명세 v1.10 legacy_ids): set_material 값이 옛 ID(floor_epoxy)면 새 ID(floor_concrete)로 바꿈. 옛 명세 json에서도 동작
+- 옛 스타일·모델 ID(12.07, 명세 v2.0 legacy_ids): 요구사항 style, set_style 값, replace 모델이 옛 ID(nordic, sofa_fabric_v 등)면 새 ID로 바꿈 (run7b처럼 옛 명세로 학습한 모델용)
 - 값 되묻기 선택지(12.05): 명세 밖 값으로 되묻기를 낼 때 명령별 명세 선택지를 채움 (색·재질·조명·스타일·분위기·구역·크기)
 notes는 무엇을 고쳤는지 (로그용). 학습 데이터·평가 정답은 바꾸지 않음."""
 import json, re, sys
@@ -151,6 +152,10 @@ class PostCheck:
                 op = o.get("op"); tg = o.get("target")
                 k = self._fixed_kind(tg)
                 if k: return D({"intent": "reject", "reason": self.FXS[k]}), notes + [f"고정 물체 {tg} {op} → 거절"]
+                if op == "set_style" and o.get("value") in self.LEG and self.LEG[o["value"]] in self.STY:  # 12.07 v2.0: 옛 스타일 ID
+                    notes.append(f"옛 스타일 ID {o['value']} → {self.LEG[o['value']]}"); o["value"] = self.LEG[o["value"]]
+                if op == "replace" and o.get("with") in self.LEG and self.LEG[o["with"]] in self.MODELS:  # 12.07 v2.0: 옛 모델 ID
+                    notes.append(f"옛 모델 ID {o['with']} → {self.LEG[o['with']]}"); o["with"] = self.LEG[o["with"]]
                 if op == "set_material" and o.get("value") in self.LEG and self.LEG[o["value"]] in self.SURF.get(tg, ()):  # 12.07: 옛 ID (에폭시 → 콘크리트)
                     notes.append(f"옛 재질 ID {o['value']} → {self.LEG[o['value']]}"); o["value"] = self.LEG[o["value"]]
                 if op == "set_material" and tg in self.SURF and o.get("value") not in self.SURF[tg] and isinstance(o.get("value"), str):  # 12.05: 색을 재질로 낸 답
@@ -193,6 +198,7 @@ class PostCheck:
                 if not isinstance(j.get(key), list): j[key] = []
                 v = [x for x in j.get(key, []) if isinstance(x, str) and x in allowed]
                 if v != j.get(key, []): notes.append(f"{key} 명세 밖 값 버림"); j[key] = v
+            if j.get("style") in self.LEG and self.LEG[j["style"]] in self.STY: notes.append(f"옛 스타일 ID {j['style']} → {self.LEG[j['style']]}"); j["style"] = self.LEG[j["style"]]  # 12.07 v2.0
             if j.get("style") not in self.STY: notes.append(f"style {j.get('style')} → recommend"); j["style"] = "recommend"
             if j.get("music_importance") is not None and j["music_importance"] not in self.RV["music_importance"]: j["music_importance"] = None; notes.append("music_importance 버림")
             bad = [f for f in ("customer", "stay", "price") if p.get(f) is not None and (not isinstance(p[f], str) or p[f] not in self.RV["purpose." + f])]
@@ -228,3 +234,22 @@ if __name__ == "__main__":  # 평가 예측 파일에 뒤처리를 적용: pytho
                 new.append(f)
             fo.write(json.dumps({**r, "preds": new}, ensure_ascii=False) + "\n")
     print("고친 답", n)
+
+OLD_NAMES = [("화이트 미니멀", "노르딕"), ("빈티지 인더스트리얼", "인더스트리얼"), ("모던", "빈티지")]  # v2.0 새 이름 → 옛 이름 (옛 명세 모델에 보낼 때)
+def to_old_ids(text, legacy):
+    """옛 명세(v1.x)로 학습한 모델에 보낼 입력: 새 스타일 ID·이름을 옛 것으로 (12.07, 명세 v2.0). 모델 ID는 입력 줄에 없어 바꾸지 않음"""
+    import re as _re
+    rev = {n: o for o, n in legacy.items() if o in ("nordic", "industrial", "vintage")}
+    for n, o in sorted(rev.items(), key=lambda x: -len(x[0])): text = _re.sub(r"(?<![a-z_])" + n + r"(?![a-z_])", o, text)
+    for n, o in OLD_NAMES: text = text.replace(n, o)
+    return text
+def to_new_names(text):
+    """옛 모델이 쓴 설명 문장의 옛 스타일 이름을 새 이름으로 (조사는 그대로 둠: 받침이 같은 쌍만 바로 바꾸고 빈티지는 모던으로)"""
+    text = text.replace("빈티지 인더스트리얼", "\x00").replace("인더스트리얼", "빈티지 인더스트리얼").replace("\x00", "빈티지 인더스트리얼")
+    text = text.replace("노르딕으로", "화이트 미니멀로").replace("노르딕", "화이트 미니멀")
+    for a, b in (("빈티지로", "모던으로"), ("빈티지예요", "모던이에요"), ("빈티지는", "모던은"), ("빈티지가", "모던이"), ("빈티지를", "모던을"), ("빈티지와", "모던과")):
+        text = text.replace(a, b)
+    return _re_sub_vintage(text)
+def _re_sub_vintage(text):
+    import re as _re
+    return _re.sub(r"빈티지(?! 인더스트리얼)", "모던", text)

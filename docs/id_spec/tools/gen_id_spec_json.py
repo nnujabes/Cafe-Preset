@@ -37,15 +37,16 @@ J["fixed_objects"] = {code(r[0])[0]: {"name": r[1], "in_object_list": not r[2].s
 s13 = section("1.3 "); t = tables(s13)[0]; models = []
 for r in t[1:]:
     pre = code(r[1])[0]
-    for col, letter in ((2, "n"), (3, "i"), (4, "v")):
+    for col, letter in ((2, "w"), (3, "i"), (4, "m")):  # v2.0: n·i·v → w·i·m
         for mat in [x.strip() for x in r[col].split(",")]: models.append(f"{pre}{mat}_{letter}")
 J["models"] = models
 J["material_ko"] = pairs(re.search(r"재질 한국어 이름: (.*)", s13).group(1))
-J["style_letter"] = {"n": "nordic", "i": "industrial", "v": "vintage"}
+J["style_letter"] = {"w": "white_minimal", "i": "vintage_industrial", "m": "modern"}  # v2.0
 J["surface_materials"] = {}
 for r in tables(section("1.4 "))[0][1:]:
     J["surface_materials"][{"바닥": "floor", "벽": "wall", "천장": "ceiling"}[r[0]]] = pairs(r[1])
-J["legacy_ids"] = dict(re.findall(r"`([a-z_0-9]+)` → `([a-z_0-9]+)`", "\n".join(l for l in section("1.4 ").splitlines() if l.startswith("- 옛 값"))))  # v1.10: 옛 ID → 새 ID (받는 쪽이 바꿔 읽음)
+J["legacy_ids"] = dict(re.findall(r"`([a-z_0-9]+)` → `([a-z_0-9]+)`", "\n".join(l for l in md.splitlines() if l.startswith("- 옛 값"))))  # v1.10: 옛 ID → 새 ID (받는 쪽이 바꿔 읽음). v2.0: 문서 전체의 "- 옛 값" 줄
+J["legacy_ids"].update({code(r[0])[0]: code(r[1])[0] for r in tables(section("1.16 "))[0][1:]})  # v2.0 옛 모델 ID
 J["colors"] = pairs(section("1.5 ").strip().splitlines()[0])
 J["near"] = {code(r[0])[0]: r[1] for r in tables(section("1.6 "))[0][1:]}
 J["area_types"] = {code(r[0])[0]: r[1] for r in tables(section("1.7 "))[0][1:]}
@@ -119,6 +120,7 @@ if t33: rs["fixed_object"] = {code(r[0])[0]: r[1] for r in t33[0][1:]}  # v1.9 �
 J["reject_sentences"] = rs
 s34 = section("3.4 ")
 J["confirm_question"] = {"format": re.search(r'"(\{위치\}[^"]+)"', s34).group(1), "conf_below": 0.5, "views_below": 3}
-assert len(J["models"]) == 56, len(J["models"])
+assert len(J["models"]) == 54, len(J["models"])  # v2.0
+assert all(v in J["models"] or v in J["styles"] or v in sum((list(x) for x in J["surface_materials"].values()), []) for v in J["legacy_ids"].values()), "legacy_ids 새 ID가 목록에 없음"
 json.dump(J, open(dst, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
 print({k: (len(v) if isinstance(v, (dict, list)) else v) for k, v in J.items()})

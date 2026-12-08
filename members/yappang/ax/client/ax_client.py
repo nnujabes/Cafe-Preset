@@ -14,12 +14,13 @@
   r["final"]  # {"intent":"modify","ops":[...]}   r["history"] 를 다음 턴에 넘김"""
 import json, time, urllib.request, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from postcheck import PostCheck
+from postcheck import PostCheck, to_old_ids, to_new_names
 DIRECTION_BASIS = "입구에서 매장 안을 바라본 방향"
 EXPLAIN_ASK = "이 결과를 사장님께 설명해 줘"
 class AXClient:
-    def __init__(self, url="http://127.0.0.1:8080", spec_path=None, max_new_tokens=384, timeout=60, use_postcheck=True, explain_by_template=True):
-        self.explain_by_template = explain_by_template
+    def __init__(self, url="http://127.0.0.1:8080", spec_path=None, max_new_tokens=384, timeout=60, use_postcheck=True, explain_by_template=True, old_ids=False):
+        """old_ids=True: 옛 명세(v1.x)로 학습한 모델(run7b 등)에 명세 v2.0 입력을 보낼 때. 입력의 새 스타일 ID·이름을 옛 것으로 바꿔 보내고, 답은 안전장치가 새 ID로 바꿈 (12.07)"""
+        self.explain_by_template = explain_by_template; self.old_ids = old_ids
         self.url = url.rstrip("/"); self.max_new_tokens = max_new_tokens; self.timeout = timeout
         self.spec = json.load(open(spec_path, encoding="utf-8")) if spec_path else None
         self.pc = PostCheck(spec_path) if (spec_path and use_postcheck) else None
@@ -64,10 +65,12 @@ class AXClient:
             hist = list(history) + [{"role": "user", "content": user}, {"role": "assistant", "content": tpl}]
             return {"raw": tpl, "final": tpl, "notes": ["명세 문장 틀로 만듦 (A.X 호출 없음)"], "changed": False, "ms": 0,
                     "gen_tokens": 0, "gen_tps": 0, "history": hist}
+        if self.old_ids and self.spec: msgs = [dict(m, content=to_old_ids(m["content"], self.spec.get("legacy_ids", {}))) if m["role"] != "user" else m for m in msgs]
         raw, ms, tm = self.generate(msgs)
         is_explain = system.startswith("TASK=explain")
         final_txt, notes = raw, []
         if is_explain:
+            if self.old_ids: final_txt = to_new_names(raw); notes.append("옛 스타일 이름 → 새 이름") if final_txt != raw else None
             if self.spec:
                 bad = [w for w in self.spec["forbidden"] if w in raw]
                 if bad: notes.append(f"금지 표현 {bad}")  # 설명은 고치지 않고 알림만 [해찬 확인: 화면 처리]

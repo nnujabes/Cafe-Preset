@@ -1,7 +1,7 @@
-# 카페프리셋 통합 ID 명세 v1.10
+# 카페프리셋 통합 ID 명세 v2.0
 
 - 팀 기준 문서 7종 중 1번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30
-- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8~v1.10 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
+- 기준 시트: 통합 ID 시트 v1.7 (`cafepreset_id_integrated.xlsx`, v1.8~v2.0 내용은 시트에 따로 반영), 프로그램용 `cafepreset_id_spec.json` (이 문서에서 만듦)
 - 참조 문서: `space_json_v1.7 (12.04)` (공간 스키마), 가구 사양표 v1.0 (12.01), `음향VL_schema v4.1 (12.01)` (음향 스키마), 점검 결과 형식 v0.3 (12.01)
 - 이 문서가 정하는 것: 이름 목록, A.X 입출력, 사장님께 보이는 문구. 구조·기본값·범위는 각 스키마가 기준입니다 (K29).
 
@@ -59,23 +59,24 @@
 | `showcase` | 냉장 쇼케이스 | 넣음 | 거절 `fixed_object` |
 | `column` | 기둥 | 넣지 않음 (위치 "기둥 옆"으로만 씀) | 거절 `fixed_object` |
 
-### 1.3 가구 모델 ID (56)
+### 1.3 가구 모델 ID (54)
 
-형식: `{종류}_{재질}_{스타일 글자}`. 스타일 글자 `n` 노르딕, `i` 인더스트리얼, `v` 빈티지.
+형식: `{종류}_{재질}_{스타일 글자}`. 스타일 글자 `w` 화이트 미니멀, `i` 빈티지 인더스트리얼, `m` 모던 (v2.0).
 
-| 종류 | 접두어 | 노르딕 (n) | 인더스트리얼 (i) | 빈티지 (v) | 개수 |
+| 종류 | 접두어 | 화이트 미니멀 (w) | 빈티지 인더스트리얼 (i) | 모던 (m) | 개수 |
 | --- | --- | --- | --- | --- | --- |
-| 1인 의자 | `seat_single_` | wood, fabric | metal, wood | bentwood, wood | 6 |
-| 암체어 | `armchair_` | fabric, wood | leather, metal | velvet, leather | 6 |
-| 소파 | `sofa_` | fabric, leather, linen | leather, fabric | velvet, leather, fabric | 8 |
-| 2인 테이블 | `table_2_` | oak, birch | steel, concrete | walnut, marble | 6 |
-| 4인 테이블 | `table_4_` | oak, birch | steel, concrete | walnut, marble | 6 |
-| 바 스툴 | `bar_stool_` | wood, fabric | metal, leather | wood, velvet | 6 |
-| 바 테이블 | `bar_table_` | oak, birch | steel, concrete | walnut, marble | 6 |
-| 선반 | `shelf_` | oak, birch | metal, wood | walnut, brass | 6 |
-| 펜던트 조명 | `pendant_light_` | glass, rattan | metal, glass | brass, glass | 6 |
+| 1인 의자 | `seat_single_` | wood, fabric | bentwood, metal | leather, walnut | 6 |
+| 암체어 | `armchair_` | fabric, linen | leather, fabric | leather, velvet | 6 |
+| 소파 | `sofa_` | linen, fabric | leather, fabric | leather, velvet | 6 |
+| 2인 테이블 | `table_2_` | marble, oak | wood, steel | walnut, marble | 6 |
+| 4인 테이블 | `table_4_` | oak, birch | wood, steel | walnut, concrete | 6 |
+| 바 스툴 | `bar_stool_` | wood, fabric | metal, wood | leather, metal | 6 |
+| 바 테이블 | `bar_table_` | oak, marble | wood, steel | walnut, steel | 6 |
+| 선반 | `shelf_` | oak, birch | metal, wood | walnut, metal | 6 |
+| 펜던트 조명 | `pendant_light_` | glass, rattan | metal, glass | metal, brass | 6 |
 
-- 합계 56개. 1인 의자 접두어는 v1.4에서 `chair_` → `seat_single_`로 바뀌었습니다 (K12).
+- 합계 54개 (v2.0: 스타일이 바뀌며 56 → 54, 혁준 `style_presets.json` v0.2 `model_materials`). 1인 의자 접두어는 v1.4에서 `chair_` → `seat_single_`로 바뀌었습니다 (K12).
+- 옛 모델 ID(`…_n`, `…_v`, 옛 `…_i`)는 1.16 대응표대로 읽습니다.
 - 재질 한국어 이름: `fabric` 패브릭, `leather` 가죽, `linen` 린넨, `velvet` 벨벳, `wood` 원목, `metal` 메탈, `bentwood` 벤트우드, `oak` 오크, `birch` 자작나무, `steel` 스틸, `concrete` 콘크리트, `walnut` 월넛, `marble` 대리석, `glass` 유리, `rattan` 라탄, `brass` 황동
 
 ### 1.4 마감 재질 (14 + other)
@@ -91,10 +92,11 @@
 - 옛 값: `floor_epoxy` → `floor_concrete`. 받는 쪽(3D, 음향, 점검, 연결 모듈)은 옛 값이 들어와도 깨지지 않게 `floor_concrete`로 읽습니다. 사장님이 "에폭시"라고 말해도 A.X는 `floor_concrete`를 냅니다.
 - 벽 일괄 변경(`set_material` 대상 `wall`)에는 `wall_glass`를 쓰지 않습니다 (실패 `material_not_allowed`).
 
-### 1.5 색 (12)
+### 1.5 색 (13)
 
-`white` 화이트, `light_beige` 연베이지, `oak` 오크, `walnut` 월넛, `cement_gray` 시멘트 그레이, `black` 블랙, `sage_green` 세이지 그린, `olive` 올리브, `terracotta` 테라코타, `burgundy` 버건디, `mustard` 머스터드, `navy` 네이비
+`white` 화이트, `light_beige` 연베이지, `oak` 오크, `walnut` 월넛, `cement_gray` 시멘트 그레이, `black` 블랙, `sage_green` 세이지 그린, `olive` 올리브, `terracotta` 테라코타, `burgundy` 버건디, `mustard` 머스터드, `navy` 네이비, `cognac` 코냑
 
+- `cognac`은 v2.0에서 추가 (혁준 요청, 모던 스타일 가죽 색).
 - 바닥·벽·천장 색은 공간 JSON(후보 공통), 가구 색은 배치 후보 `furniture[].color`(후보마다 다름)에 저장됩니다 (K28).
 
 ### 1.6 위치 (5)
@@ -123,7 +125,8 @@
 
 ### 1.8 스타일과 분위기 조정
 
-- 스타일: `nordic` 노르딕, `industrial` 인더스트리얼, `vintage` 빈티지, `recommend` (스타일을 말하지 않음)
+- 스타일: `white_minimal` 화이트 미니멀, `vintage_industrial` 빈티지 인더스트리얼, `modern` 모던, `recommend` (스타일을 말하지 않음)
+- v2.0 (12.07 팀 합의, 이슈 #57): 옛 `nordic`·`industrial`·`vintage`를 바꿈. 각 스타일 모습: 화이트 미니멀은 흰색·크림 벽과 밝은 원목 얇은 가구, 빈티지 인더스트리얼은 붉은 벽돌·노출 천장·나무와 철·가죽 소파, 모던은 어두운 톤의 짙은 원목·검정 금속·코냑 가죽. `recommend`이면 후보 a·b·c = white_minimal·vintage_industrial·modern
 - 분위기 조정 `mods` (7): `brighter` 밝게, `cozier` 아늑하게, `premium` 고급스럽게, `minimal` 깔끔하게, `natural` 자연스럽게, `quieter` 조용하게, `livelier` 활기차게
 - 스타일별 기본 모델·재질·색·조명과 `mods` 규칙은 스타일 정의표가 기준입니다.
 
@@ -231,6 +234,72 @@
 - `demolish` 벽 철거, `extension` 증축, `compare` 다른 매장 비교, `permit` 허가 대행, `quote` 견적, `fixed_object` 고정 물체 이동 (V1.3에서 추가)
 - A.X 출력에는 종류가 아니라 `reason` 문장만 나옵니다 (3.3).
 
+### 1.16 옛 ID 대응 (v2.0)
+
+옛 값이 들어와도 깨지지 않게, 받는 쪽(3D, C1, 음향, 점검, 연결 모듈)은 아래처럼 새 ID로 읽습니다. json `legacy_ids`.
+
+- 옛 값 (스타일): `nordic` → `white_minimal`, `industrial` → `vintage_industrial`, `vintage` → `modern`
+- 옛 모델 ID: 스타일 글자를 `n` → `w`, `i` → `i`, `v` → `m`으로 바꾸고, 같은 재질이 새 목록에 있으면 그 모델, 없으면 그 스타일의 같은 종류 기본 모델 (스타일 정의표 `default_model`)
+
+| 옛 모델 ID | 새 모델 ID | 이유 |
+| --- | --- | --- |
+| `seat_single_wood_n` | `seat_single_wood_w` | 같은 재질 |
+| `seat_single_fabric_n` | `seat_single_fabric_w` | 같은 재질 |
+| `seat_single_metal_i` | `seat_single_metal_i` | 같은 재질 |
+| `seat_single_wood_i` | `seat_single_bentwood_i` | 기본 모델 |
+| `seat_single_bentwood_v` | `seat_single_leather_m` | 기본 모델 |
+| `seat_single_wood_v` | `seat_single_leather_m` | 기본 모델 |
+| `armchair_fabric_n` | `armchair_fabric_w` | 같은 재질 |
+| `armchair_wood_n` | `armchair_fabric_w` | 기본 모델 |
+| `armchair_leather_i` | `armchair_leather_i` | 같은 재질 |
+| `armchair_metal_i` | `armchair_leather_i` | 기본 모델 |
+| `armchair_velvet_v` | `armchair_velvet_m` | 같은 재질 |
+| `armchair_leather_v` | `armchair_leather_m` | 같은 재질 |
+| `sofa_fabric_n` | `sofa_fabric_w` | 같은 재질 |
+| `sofa_leather_n` | `sofa_linen_w` | 기본 모델 |
+| `sofa_linen_n` | `sofa_linen_w` | 같은 재질 |
+| `sofa_leather_i` | `sofa_leather_i` | 같은 재질 |
+| `sofa_fabric_i` | `sofa_fabric_i` | 같은 재질 |
+| `sofa_velvet_v` | `sofa_velvet_m` | 같은 재질 |
+| `sofa_leather_v` | `sofa_leather_m` | 같은 재질 |
+| `sofa_fabric_v` | `sofa_leather_m` | 기본 모델 |
+| `table_2_oak_n` | `table_2_oak_w` | 같은 재질 |
+| `table_2_birch_n` | `table_2_marble_w` | 기본 모델 |
+| `table_2_steel_i` | `table_2_steel_i` | 같은 재질 |
+| `table_2_concrete_i` | `table_2_wood_i` | 기본 모델 |
+| `table_2_walnut_v` | `table_2_walnut_m` | 같은 재질 |
+| `table_2_marble_v` | `table_2_marble_m` | 같은 재질 |
+| `table_4_oak_n` | `table_4_oak_w` | 같은 재질 |
+| `table_4_birch_n` | `table_4_birch_w` | 같은 재질 |
+| `table_4_steel_i` | `table_4_steel_i` | 같은 재질 |
+| `table_4_concrete_i` | `table_4_wood_i` | 기본 모델 |
+| `table_4_walnut_v` | `table_4_walnut_m` | 같은 재질 |
+| `table_4_marble_v` | `table_4_walnut_m` | 기본 모델 |
+| `bar_stool_wood_n` | `bar_stool_wood_w` | 같은 재질 |
+| `bar_stool_fabric_n` | `bar_stool_fabric_w` | 같은 재질 |
+| `bar_stool_metal_i` | `bar_stool_metal_i` | 같은 재질 |
+| `bar_stool_leather_i` | `bar_stool_metal_i` | 기본 모델 |
+| `bar_stool_wood_v` | `bar_stool_leather_m` | 기본 모델 |
+| `bar_stool_velvet_v` | `bar_stool_leather_m` | 기본 모델 |
+| `bar_table_oak_n` | `bar_table_oak_w` | 같은 재질 |
+| `bar_table_birch_n` | `bar_table_oak_w` | 기본 모델 |
+| `bar_table_steel_i` | `bar_table_steel_i` | 같은 재질 |
+| `bar_table_concrete_i` | `bar_table_wood_i` | 기본 모델 |
+| `bar_table_walnut_v` | `bar_table_walnut_m` | 같은 재질 |
+| `bar_table_marble_v` | `bar_table_walnut_m` | 기본 모델 |
+| `shelf_oak_n` | `shelf_oak_w` | 같은 재질 |
+| `shelf_birch_n` | `shelf_birch_w` | 같은 재질 |
+| `shelf_metal_i` | `shelf_metal_i` | 같은 재질 |
+| `shelf_wood_i` | `shelf_wood_i` | 같은 재질 |
+| `shelf_walnut_v` | `shelf_walnut_m` | 같은 재질 |
+| `shelf_brass_v` | `shelf_metal_m` | 기본 모델 |
+| `pendant_light_glass_n` | `pendant_light_glass_w` | 같은 재질 |
+| `pendant_light_rattan_n` | `pendant_light_rattan_w` | 같은 재질 |
+| `pendant_light_metal_i` | `pendant_light_metal_i` | 같은 재질 |
+| `pendant_light_glass_i` | `pendant_light_glass_i` | 같은 재질 |
+| `pendant_light_brass_v` | `pendant_light_brass_m` | 같은 재질 |
+| `pendant_light_glass_v` | `pendant_light_metal_m` | 기본 모델 |
+
 ## 2. A.X 입출력
 
 ### 2.1 A.X 입력 (학습 데이터와 같은 모양)
@@ -238,7 +307,7 @@
 | 유형 | 입력 줄 | 만드는 곳 |
 | --- | --- | --- |
 | 요구사항 (`requirements`) | `공간: 전용 140㎡(폭 9m×깊이 15.5m), 천장 3.6m(노출), 전면 유리, 기둥 2개`. 되묻기를 하는 동안에도 `TASK=requirements` 그대로 (2.4) | 공간 요약 함수 |
-| 수정·되묻기 (`modify`, `clarify`) | `현재: style=nordic, seats=27` | 앱 |
+| 수정·되묻기 (`modify`, `clarify`) | `현재: style=white_minimal, seats=27` | 앱 |
 | | `물체: counter_0(카운터), table_2_0(2인 테이블, 창가), sofa_0(소파, 안쪽), …` | 공간 물체 목록 함수 |
 | | `선택한 물체: table_2_4` 또는 `없음` | 앱 |
 | | `방향 기준: 입구에서 매장 안을 바라본 방향` (고정) | 앱 |
@@ -326,7 +395,7 @@
 | `area_types` | 구역은 매장 안에서 쓰임새를 나눈 공간이에요. 작업, 창가, 단체, 조용한, 테이크아웃 구역 중에서 필요한 것을 고르시면 배치에 반영해요. |
 | `roasting` | 로스팅은 생두를 매장에서 직접 볶는 거예요. 직접 볶으시면 로스터기 자리를 배치에 반영해요. |
 | `music_importance` | 음악 중요도는 매장 음악을 얼마나 신경 쓰시는지예요. 높음, 보통, 낮음 중에 고르시면 스피커 위치를 정할 때 반영해요. |
-| `style` | 스타일은 노르딕, 인더스트리얼, 빈티지 세 가지예요. 정하기 어려우시면 추천으로 두셔도 돼요. |
+| `style` | 스타일은 화이트 미니멀, 빈티지 인더스트리얼, 모던 세 가지예요. 정하기 어려우시면 추천으로 두셔도 돼요. |
 | `mods` | 분위기는 밝게, 아늑하게, 고급스럽게, 깔끔하게, 자연스럽게, 조용하게, 활기차게처럼 말씀해 주시면 돼요. |
 | `stay` | 손님들이 매장에서 주로 어떻게 시간을 보내는지예요. 오래 앉아 작업, 테이크아웃, 만남·대화, 데이트, 디저트 즐기기 중에 골라 주세요. |
 | `price` | 가격대는 주변 카페와 비교한 메뉴 가격 수준이에요. 저가, 중가, 프리미엄 중에 골라 주세요. |
@@ -434,3 +503,4 @@ A.X 출력, 실패·경고·확인 문구 모두: 가능합니다, 불가능합�
 | v1.8 | 2026-12-05 | 앱·공간 문구: 공간 경고 `area_mismatch`·`ceiling_uncertain` 문구 수정(주소·건축물대장 기준, 높이 입력 없음), `area_unknown` 추가(공간 7개), 부착물·스피커 `fixtures` 7종 문장 정리, 메뉴 `dessert` 이름 "디저트류(케이크·쿠키 등)"와 `stay`=`dessert`이면 `menu`에도 `dessert`, 참조 `space_json_v1.7 (12.04)` |
 | v1.9 | 2026-12-05 | A.X: 되묻기에 `seats` 추가(고정 질문·선택지·다시 묻기), 손님 `other` 기타, 머무는 방식 `meeting` 이름 "만남·대화", 반려인·유학생 규칙, 머무는 방식 단서(2.5), 용어 설명 답 `intent` `answer`(2.6), 점검 설명 문장 틀(2.7, 상태 문장 없음), 고정 물체 거절 물체별 문장, 이동 숫자 거리·거리 없을 때 0.3m. json `purpose_clarify`(seats·rules)·`stay_rules`·`answer_topics`·`missing_ko`·`explain_templates`·`move_numeric`·`move_default`·`reject_sentences.fixed_object` |
 | v1.10 | 2026-12-07 | 바닥 재질 `floor_epoxy`(에폭시)를 `floor_concrete`(콘크리트)로 합침 (12.07 혁준 결정, 이슈 #43). 마감 재질 15 + other → 14 + other, 옛 값 `floor_epoxy`는 `floor_concrete`로 읽음. json `surface_materials.floor` 4종, `legacy_ids` 추가 |
+| v2.0 | 2026-12-07 | **스타일 ID 변경** (12.07 팀 합의, 이슈 #57): `nordic`·`industrial`·`vintage` → `white_minimal` 화이트 미니멀·`vintage_industrial` 빈티지 인더스트리얼·`modern` 모던, 모델 스타일 글자 n·i·v → w·i·m, 가구 모델 56 → 54 (혁준 `style_presets.json` v0.2), 색 `cognac` 코냑 추가(13색), 옛 ID 대응 1.16 (`legacy_ids`), 용어 설명 `style` 문장. 기존 JSON이 깨지므로 v2.0 |
