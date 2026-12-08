@@ -30,6 +30,8 @@
 | `스크립트/vl_eval.py` | 분류표·질문 문장, 평가 정답 만들기, 채점 (`score`, `--no-other`) |
 | `스크립트/vl_run.py` | 평가 사진에 모델 답 받기 (`--adapter` 로 LoRA 얹기) |
 | `스크립트/vl_train.py` | LoRA / QLoRA 학습, 검증 손실 기록 |
+| `스크립트/vl_to_space.py` | VL 답 → 공간 JSON: 박스를 점 지도로 3D 위치로 옮기고 여러 장에서 합침(2장 이상만), 바닥·천장·벽 재질 투표, VL 결과(④)와 `*_source: vl` 공간 JSON 출력 (GPU 안 씀). `requests` 로 키프레임 폴더의 질문 파일도 만듦 |
+| `스크립트/test_vl_to_space.py` | 위 코드 시험: 가상 방에 카메라 7대를 두고 점 지도를 계산해 위치·투표·`validate_space.py` 통과 확인. 실제 매장 점 지도(공간 스키마 6장, 혁준 2단계)는 아직 없음 |
 | `스크립트/make_m3_dms.py` | 사람이 확인한 재질 라벨 → 학습 묶음 |
 | `스크립트/make_m3_fixtures.py` | 소방 부착물 데이터 → 학습 묶음 |
 | `학습기록/<이름>/run.json` | 학습 설정 (v2a 는 `log.jsonl` 에 학습·검증 손실도 있음. v1 손실 기록은 4080 PC 에만 있음) |
