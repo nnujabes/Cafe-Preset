@@ -44,7 +44,7 @@ def counter(x, y, rot, w=2.4):
 
 
 def col(i, x, y, s=0.6):
-    return {"id": f"column_{i}", "center": [x, y], "size": [s, s]}
+    return {"id": f"column_{i}", "center": [x, y], "size": [s, s], "h": H, "round": False, "attached": False}
 
 
 def spec(name, seed, poly, openings, objects, columns=(), street=(0,)):

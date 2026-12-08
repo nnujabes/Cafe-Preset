@@ -26,6 +26,8 @@ ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single
 
 
 # ---------------------------------------------------------------- 격자
+CLUSTER_W = 0.25    # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더하는 벌점 (m 단위 점수)
+CLUSTER_CAP = 6.0   # 이 거리 넘으면 같은 벌점
 TURN_COST = 2.0     # 주 통로 ell: 한 번 꺾을 때 더하는 길이 (m)
 HOLE_FAR = 1.8      # 빈 곳 채우기: 가구·벽에서 이만큼 넘게 떨어진 바닥
 SPREAD_EXTRA = 60  # try_place 가 앞 자리 다음에 방 전체에서 더 볼 자리 수
@@ -308,7 +310,7 @@ class Planner:
         return None
 
     # ---- 자리 찾기
-    def candidates(self, fw, fd, gap, wall=False, region=None):
+    def candidates(self, fw, fd, gap, wall=False, region=None, kind=None):
         """놓을 수 있는 중심 칸 목록을 점수 순서로."""
         g = self.g
         ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow_geo(self.furn, fw / 2 + gap, fd / 2 + gap, g.struct)
@@ -331,6 +333,11 @@ class Planner:
             for cx, cy, _ in rows:
                 al |= (np.abs(X - cx) < CELL * 0.6) | (np.abs(Y - cy) < CELL * 0.6)
             score = score - ALIGN_BONUS * al
+        same = [f["center"] for f in self.items if kind and f["type"] == kind]
+        if same:  # 12.09 구역 묶기: 같은 종류 가까이 (전문 매장 사진: 소파석·테이블석·바석이 구역으로 모임)
+            X, Y = g.X[js, is_], g.Y[js, is_]
+            dmin = np.min([np.hypot(X - cx, Y - cy) for cx, cy, _ in same], axis=0)
+            score = score + CLUSTER_W * np.minimum(dmin, CLUSTER_CAP)
         order = np.argsort(score)
         return [(int(js[o]), int(is_[o])) for o in order]
 
@@ -341,14 +348,14 @@ class Planner:
         for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
             if wall and fw < fd:  # 벽에 붙일 땐 긴 변이 벽을 따라
                 continue
-            for c in spread(self.candidates(fw, fd, gap, wall), tries):
+            for c in spread(self.candidates(fw, fd, gap, wall, kind=t), tries):
                 opts.append((c, rot, fw, fd))
         if wall:
             more = []
             for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
                 if fw >= fd:
                     continue
-                for c in spread(self.candidates(fw, fd, gap, wall), tries):
+                for c in spread(self.candidates(fw, fd, gap, wall, kind=t), tries):
                     more.append((c, rot, fw, fd))
             opts += more
         for (j, i), rot, fw, fd in opts:

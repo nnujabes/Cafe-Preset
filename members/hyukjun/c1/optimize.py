@@ -8,6 +8,7 @@
   3. 가장 좁은 통로가 1.0 m 이상이면 가점
   4. 창가 자리: 창가 구역 좌석 비율 (창이 큰 매장일수록 효과가 큼)
   5. 빈 구멍: 가구에서 2.5 m 넘게 떨어진 빈 바닥 비율 감점 (휑해 보임)
+  7. 구역 묶기: 좌석 가구의 가장 가까운 이웃이 같은 종류인 비율 (소파석·테이블석·바석이 섞여 흩어지지 않게)
   6. 스타일 맞춤: 화이트 = 여유(좌석당 면적), 빈티지 = 바·벤치 자리 비율, 모던 = 소파·암체어 자리 비율
 """
 import itertools
@@ -20,7 +21,7 @@ import zones as Z
 from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT
 
 MAIN_AISLE = 1.2
-W = {"seats": 4.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5}
+W = {"seats": 4.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0}
 MAX_VARIANTS = 8
 REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수
 ROUTE_NAME = {"short": "", "ell": "곧은 통로", "hug": "벽 쪽 통로"}
@@ -37,7 +38,7 @@ def variants(style, lead, area):
         pats.append((f"{base[r % k]} 먼저", base[r:] + base[:r]))
     if "bar" not in base:
         pats.append(("창가 바 더함", ["bar"] + base))
-    if "bench" not in base and small:
+    if "bench" not in base:  # 12.09: 벽 붙박이 벤치 + 2인 상판 줄은 큰 매장에서도 (전문 매장 사진에 가장 흔함)
         pats.append(("벽 벤치 더함", ["bench"] + base))
     out = []
     divs = (False,) if small else (True, False)
@@ -49,6 +50,21 @@ def variants(style, lead, area):
         step = len(out) / MAX_VARIANTS
         out = [out[int(i * step)] for i in range(MAX_VARIANTS)]
     return out
+
+
+SEAT_TYPES = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table")
+
+
+def zoning(furniture):
+    """구역 묶임 정도 0–1: 좌석 가구마다 가장 가까운 좌석 가구가 같은 종류인 비율 (12.09, 전문 매장 사진 기준)."""
+    fs = [f for f in furniture if f["type"] in SEAT_TYPES]
+    if len(fs) < 3:
+        return 1.0
+    P = np.array([f["center"][:2] for f in fs])
+    D = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
+    np.fill_diagonal(D, np.inf)
+    nn = D.argmin(axis=1)
+    return float(np.mean([fs[i]["type"] == fs[j]["type"] for i, j in enumerate(nn)]))
 
 
 def score(cand, p, space, geoms, style, target, area):
@@ -72,6 +88,7 @@ def score(cand, p, space, geoms, style, target, area):
     kinds = {}
     for f in cand["furniture"]:
         kinds[f["type"]] = kinds.get(f["type"], 0) + f.get("seats", 0)
+    s["zone"] = zoning(cand["furniture"])
     if style == "white_minimal":
         s["style"] = min(1.0, (area / max(n, 1)) / 4.0)                  # 좌석당 4㎡면 만점
     elif style == "vintage_industrial":
