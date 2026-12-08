@@ -1,5 +1,11 @@
 """앱 단위 시험. 건축물대장은 가짜 조회, 분석은 대기 0초."""
 
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import time
 import unittest
 import unittest.mock
@@ -10,6 +16,7 @@ import app as app_module
 import lawsearch_mock
 import lookup_mock
 
+VALIDATOR = app_module.REPO_ROOT / "docs" / "schemas" / "space" / "tools" / "validate_space.py"
 NULL_INPUT = {k: None for k in app_module.USER_INPUT_VALUES}
 
 
@@ -286,18 +293,72 @@ class SurfaceEditTest(AppTestBase):
         res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "other"})
         self.assertEqual(res.json()["floor"]["value"], "other")
 
-    def test_write_sources_with_v19_names(self) -> None:
+    def test_write_sources_v19(self) -> None:
         store_id = self._analyzed_store()
-        with unittest.mock.patch.object(app_module, "WRITE_SOURCE_TO_SPACE", True):
-            self.client.put(
-                f"/stores/{store_id}/space/surfaces",
-                json={"floor": "floor_wood", "walls": {"wall_1": "wall_tile"}, "fixtures": {"add": ["vent"]}},
-            )
+        self.client.put(
+            f"/stores/{store_id}/space/surfaces",
+            json={"floor": "floor_wood", "walls": {"wall_1": "wall_tile"}, "fixtures": {"add": ["vent"]}},
+        )
         space = self.client.get(f"/stores/{store_id}/space").json()
         self.assertEqual((space["surfaces"]["floor_source"], space["surfaces"]["ceiling_source"]), ("user", "vl"))
         self.assertEqual([w["material_source"] for w in space["walls"]], ["vl", "user", "vl", "vl"])
-        fixtures = {f["id"]: f["source"] for f in space["fixtures"]}
-        self.assertEqual((fixtures["vent_0"], fixtures["sprinkler_0"]), ("user", "vl"))
+        fixtures = {f["id"]: f for f in space["fixtures"]}
+        self.assertEqual((fixtures["vent_0"]["source"], fixtures["sprinkler_0"]["source"]), ("user", "vl"))
+        self.assertIsNone(fixtures["vent_0"]["pos"])
+
+    def test_confirm_without_change_marks_vl(self) -> None:
+        store_id = self._analyzed_store()
+        self.client.put(f"/stores/{store_id}/space/surfaces", json={})
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual(space["surfaces"]["floor_source"], "vl")
+        self.assertTrue(all(w["material_source"] == "vl" for w in space["walls"]))
+        self.assertTrue(all(f["source"] == "vl" for f in space["fixtures"]))
+
+    def test_edited_space_passes_v19_validator(self) -> None:
+        store_id = self._analyzed_store()
+        self.client.put(
+            f"/stores/{store_id}/space/surfaces",
+            json={"ceiling": "ceiling_wood", "walls": {"wall_0": "wall_glass"},
+                  "fixtures": {"remove": ["sprinkler_0"], "add": ["speaker", "vent"]}},
+        )
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual(space["meta"]["schema"], "space_json_v1.9 (12.08)")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "space.json"
+            path.write_text(json.dumps(space, ensure_ascii=False), encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(VALIDATOR), str(path)], capture_output=True, text=True, encoding="utf-8",
+                                  env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_detector_sprinkler_need_check(self) -> None:
+        self.assertEqual(app_module.CHECK_FIXTURES, ("detector", "sprinkler"))
+        self.assertTrue(set(app_module.CHECK_FIXTURES) <= set(app_module.FIXTURE_NAMES))
+        store_id = self._analyzed_store()
+        view = self.client.get(f"/stores/{store_id}/space/surfaces").json()
+        need = {f["id"]: f["needs_check"] for f in view["fixtures"]}
+        self.assertEqual(need, {"sprinkler_0": True, "exit_sign_0": False, "detector_0": True, "speaker_0": False})
+
+    def test_confirm_and_remove_mark_user(self) -> None:
+        store_id = self._analyzed_store()
+        res = self.client.put(
+            f"/stores/{store_id}/space/surfaces",
+            json={"fixtures": {"confirm": ["sprinkler_0"], "remove": ["detector_0"], "add": ["detector"]}},
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        view = {f["id"]: f for f in res.json()["fixtures"]}
+        self.assertEqual((view["sprinkler_0"]["source"], view["sprinkler_0"]["needs_check"]), ("user", False))
+        self.assertNotIn("detector_0", view)
+        self.assertFalse(view["detector_1"]["needs_check"])  # 사장님이 더한 것은 확인 안 함
+        self.assertIn("detector_0", res.json()["removed_fixtures"])
+        space = {f["id"]: f for f in self.client.get(f"/stores/{store_id}/space").json()["fixtures"]}
+        self.assertEqual((space["sprinkler_0"]["source"], space["exit_sign_0"]["source"]), ("user", "vl"))
+
+    def test_confirm_bad_input(self) -> None:
+        store_id = self._analyzed_store()
+        url = f"/stores/{store_id}/space/surfaces"
+        self.assertEqual(self.client.put(url, json={"fixtures": {"confirm": ["없음_0"]}}).status_code, 422)
+        both = {"fixtures": {"confirm": ["sprinkler_0"], "remove": ["sprinkler_0"]}}
+        self.assertEqual(self.client.put(url, json=both).status_code, 422)
 
     def test_legacy_ids_only_materials(self) -> None:
         self.assertEqual(app_module.LEGACY_MATERIALS.get("floor_epoxy"), "floor_concrete")
