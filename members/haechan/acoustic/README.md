@@ -23,8 +23,8 @@ python -I test_acoustics.py
 
 | 위치 | 읽는 것 |
 | --- | --- |
-| 공간 JSON | `room.polygon`, `ceiling_h`, `volume_m3`(선택) · `walls[].id,p1,p2,h,material` · `openings[].id,wall,offset,w,h,sill,glazed` · `columns[].center,size[w,d],h` · `surfaces.floor,ceiling` |
-| 배치 후보 | `candidate_id` · `base_version`(정수) · `revision`(1 이상 정수, 없으면 결과에 `null`) · `furniture[]` · `seats[].pos,seat_type` · `speakers[].id,model,mount,pos` · `power_w`(없으면 0.001) · `gain_db`(없으면 0) · `removed_objects` |
+| 공간 JSON | `room.polygon`, `ceiling_h`, `volume_m3`(선택) · `walls[].id,p1,p2,h,material,neighbor`(`inner`는 양면·가림) · `openings[].id,wall,offset,w,h,sill,glazed` · `columns[].center,size[w,d],h` · `surfaces.floor,ceiling` |
+| 배치 후보 | `candidate_id` · `base_version`(정수) · `revision`(1 이상 정수, 없으면 결과에 `null`) · `furniture[]` · `seats[].pos,seat_type` · `speakers[].id,model,mount,pos` · `power_w`(없으면 0.001) · `gain_db`(없으면 0) · `removed_objects` · `partitions[]`(공간 v1.9 주방 가벽: 양면 반사면·가림·자동 배치 장애물, 문 자리 비움) |
 | 가구 | `type`, `center[x,y,z]`(상자 중심), `size[w,d,h]`, `rot_z`(도, 시계 반대 +), `seats`, `top_size[w,d]`, `model` |
 
 - **`furniture`가 매장의 전체 가구**입니다. 공간 JSON의 `objects`는 `furniture`가 없을 때만 씁니다. 기둥은 `columns`에서만 읽습니다.
@@ -59,7 +59,8 @@ python -I test_acoustics.py
 
 ## 팀 문서와 다르게 한 것
 
-- 가림은 평면이 아니라 높이와 회전을 포함해 판정 (귀 높이 1.2m)
+- 가림은 평면이 아니라 높이와 회전을 포함해 판정 (귀 높이 1.2m). 그래서 귀 높이 이하 칸막이(`partition` 1.0~1.2m)는 천장·벽걸이 스피커의 직접음을 막지 않음
+- 가벽·방 안 벽의 가림은 가구와 같은 계수(0.25). 실제 벽은 더 많이 막지만, 문 틈·회절을 단순하게 본 값 (values.md 1-2)
 - 사람 흡음은 좌석 종류별 추가값 (`음향_자료_정리.md` 1장)
 - `seats.direct_spread`(반사음을 뺀 좌석 간 차이)는 참고 지표. 경고에는 쓰지 않음
 
