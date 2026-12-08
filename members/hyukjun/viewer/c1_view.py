@@ -4,7 +4,7 @@
 테이블 세트(table_2·table_4)는 상판 + 의자로 풀고, 소파·의자는 방 안쪽을 보게 돌림.
 C1이 제안한 주방 벽(partitions)은 그대로 넘겨 backhouse.js가 그림.
 
-쓰기: python c1_view.py [장면 id ...]   기본 synth_01096 synth_01069 synth_01111
+쓰기: python c1_view.py [장면 id ...]   기본 synth_01096 synth_01069 synth_01111. 시험 공간: python c1_view.py T1 T2 T3 T4 T5
 출력: D:/cafe-preset/assets/c1view/<장면>_<후보>.json → 보기 주소 ?scene=c1:<장면>_<후보>&style=<스타일>
 """
 import copy
@@ -104,10 +104,31 @@ def to_objects(cand, room):
     return out
 
 
+TEST_DIR = pathlib.Path("D:/cafe-preset/c1_test")  # 시험 공간 T1–T5 (c1/test_spaces.py)
+VIEW_ONLY = {"colors": {"wall": [0.85, 0.82, 0.76], "floor": [0.62, 0.64, 0.66], "ceiling": [0.9, 0.9, 0.9]},
+             "lights": {"kind": "downlight", "kelvin": 4000, "scale": 0.55, "sky": "day"}, "plan": "rect"}
+
+
+def load_spec(sid):
+    """합성 장면 id 또는 시험 공간(T1–T5). 시험 공간은 3D 보기에만 쓰는 값(색·조명)을 채움."""
+    if sid in TEST:
+        import test_spaces
+        spec = test_spaces.spaces()[sid]
+        for k, v in VIEW_ONLY.items():
+            spec.setdefault(k, copy.deepcopy(v))
+        if len(spec["room"]["polygon"]) != 4:
+            spec["plan"] = "L"
+        return spec
+    return json.loads((SPEC_DIR / f"{sid}.json").read_text(encoding="utf-8"))
+
+
+TEST = ("T1", "T2", "T3", "T4", "T5")
+
+
 def main(ids):
     OUT.mkdir(parents=True, exist_ok=True)
     for sid in ids:
-        spec = json.loads((SPEC_DIR / f"{sid}.json").read_text(encoding="utf-8"))
+        spec = load_spec(sid)
         space = synth_to_space.convert(spec)
         space2, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": None})
         room = Z.room_poly(space2)

@@ -22,6 +22,8 @@ const SCENES = [
   { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
   // C1 배치 후보 (c1_view.py): 주방 벽 + 스타일별 배치, 소품 없음 (추천 화면)
   ...['synth_01096', 'synth_01069', 'synth_01111'].flatMap((id) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `C1 ${id.slice(6)} 후보 ${c}` }))),
+  // 배치 최적화 시험 공간 (c1/test_spaces.py → c1_view.py T1 … T5)
+  ...[['T1', '좁고 긴'], ['T2', '넓고 얕은'], ['T3', 'ㄱ자'], ['T4', '기둥 4개'], ['T5', '사다리꼴']].flatMap(([id, n]) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `시험 ${id} ${n} 후보 ${c}` }))),
 ];
 const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];
 const STYLE_NAME = { spec: '합성 정답', white_minimal: '화이트 미니멀', vintage_industrial: '빈티지 인더스트리얼', modern: '모던' };
