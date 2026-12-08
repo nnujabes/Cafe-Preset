@@ -1,12 +1,12 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.8** (`space_json_v1.8 (12.07)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.9** (`space_json_v1.9 (12.08)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
-- **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_integrated.xlsx`, 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
+- **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_spec.md`, 프로그램은 같은 폴더 json. v1.9부터 xlsx는 v1.7 참고본, 이슈 #55. 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
 - 통합 ID 명세에서 이 문서를 참조할 때는 `space_json_v1 (11.30)`로 적음
 - 음향이 정하는 값(흡음 키, 스피커 모델, `power_w` 기본값, 구역 음악 한 단계 dB)은 **음향 스키마 `음향VL_schema v4.2 (12.07)`** 기준. 이 문서는 구조만 정함
-- 이름이 바뀌면 `tools/gen_schemas.py`의 값 목록만 고치고 다시 실행 (지금 값 목록 = 통합 ID 명세 v1.10)
+- 이름이 바뀌면 `tools/gen_schemas.py`의 값 목록만 고치고 다시 실행 (지금 값 목록 = 통합 ID 명세 v2.1)
 
 **버전 규칙**
 | 바뀌는 것 | 버전 | 할 일 |
@@ -18,6 +18,7 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
+| v1.9 (12.08) | ① 스타일·모델 ID를 ID 명세 v2.0/v2.1로: 스타일 `white_minimal`·`vintage_industrial`·`modern`, 모델 스타일 글자 `w`·`i`·`m`, 색 `cognac`. 옛 값은 받는 쪽이 `legacy_ids`로 읽음 ② 배치 후보 `partitions[]`(선택): C1이 제안하는 새 벽(주방 가벽) — 공간 JSON은 "있는 것", 새 벽은 "제안"이라 후보 쪽, a·b·c에 같은 값 ③ `walls[].neighbor`에 `inner`(방 안 기존 벽, 양면 넓이) ④ 크기 보정 `scale_method` `furniture`: 크기는 인식 가구 크기로 맞추고 전용면적은 확인(`area_check_ratio`)만 ⑤ 고친 표시(선택): `surfaces.floor_source`·`ceiling_source`, `walls[].material_source`, `fixtures[].source` = `vl`·`user`. `source: user` 부착물은 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨 (#62) ⑥ 머리말 기준을 xlsx → ID 명세 md (#55) |
 | v1.8 (12.07) | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10, 음향 v4.2, 이슈 #43): `surfaces.floor` 값 4종 + `other`. 옛 값 `floor_epoxy`는 받는 쪽(3D·음향·점검)이 `floor_concrete`로 읽음. 검사 도구: 같은 id 구역이 여러 개(기둥 2개 이상의 `column_side`)일 때 마지막 것만 보던 버그 고침. 참조 문장 ID 명세 v1.10·음향 v4.2 |
 | v1.7 (12.04) | 문장만: 4장 이동 거리 0.5·1.5m → 0.3·1.0m (ID 명세 v1.7, 이슈 #29). 형식 그대로 |
 | v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 경고 코드 `area_unknown` 추가 (문구는 통합 ID 명세 요청). 인식 결과 `column` → `columns[]` |
@@ -68,15 +69,15 @@ docs/schemas/space/
 
 | 필드 | 만드는 곳 | 내용 |
 | --- | --- | --- |
-| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`(복원 + 인식 모델, 예: `mast3r_slam+spatiallm_ft1`), `scale_method`(area·synthetic·none. `wall_length`는 v1.7부터 안 씀), `scale_k`(v1.7, 선택: 전용면적 → 실제 바닥 비율, 없으면 1), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.8 (12.07)`) |
+| `meta` | 공간 | `store_id`, `version`, `source`(video·synthetic·manual), `recon`(복원 + 인식 모델, 예: `mast3r_slam+spatiallm_ft1`), `scale_method`(furniture·area·synthetic·none. `furniture`는 v1.9, `wall_length`는 v1.7부터 안 씀), `scale_k`(v1.7, 선택: 전용면적 → 실제 바닥 비율, 없으면 1), `created`, `id_spec`(통합 ID 명세 버전), `schema`(이 스키마 버전, `space_json_v1.9 (12.08)`) |
 | `room` | 공간 | `polygon`(벽 안쪽, 시계 반대), `area_m2`, `ceiling_h`(노출 천장은 슬래브까지), `ceiling_h_conf`, `volume_m3`, `surfaces_area`{floor, ceiling, wall, glass}, `above` |
-| `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`, `conf` |
+| `walls[]` | 공간 | `id`, `p1`, `p2`, `h`, `thickness`(SpatialLM 값, 3D·도면 표시용), `material`(유리가 아닌 부분의 재질 / `other` / `null`), `neighbor`(unit·street·corridor·`inner`. `inner`는 v1.9: 방 안 기존 벽·가벽, 끝이 바깥 벽에 안 붙어도 됨), `conf`, `material_source`(v1.9 선택: `vl`·`user`) |
 | `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
 | `columns[]` | 공간 | `id`, `center` `[x,y]`, `size` `[w,d]`, `h`, `conf` (회전 없음) |
 | `objects[]` | 공간 | 영상에서 인식한 가구·고정 물체: `id`, `type`, `model`, `center`, `size`, `rot_z`, `color`(인식 단계는 `null`), `conf`. 테이블은 `top_size`, `top_h` |
-| `surfaces` | VL → 공간 (색은 명령 결과) | `floor`, `ceiling`, `floor_conf`, `ceiling_conf`(VL: 그 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수), `floor_color`, `wall_color`, `ceiling_color`(인식 단계는 `null`, `set_color` 결과) |
+| `surfaces` | VL → 공간 (색은 명령 결과) | `floor`, `ceiling`, `floor_conf`, `ceiling_conf`(VL: 그 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수), `floor_color`, `wall_color`, `ceiling_color`(인식 단계는 `null`, `set_color` 결과), `floor_source`·`ceiling_source`(v1.9 선택: `vl` = VL 값 그대로, `user` = 사장님이 앱에서 고침) |
 | `lighting` | 공간 (명령 결과) | `brightness`, `warmth` (−2 ~ +2, 기본 0). 후보 a·b·c 공통 |
-| `fixtures[]` | VL → 공간 | `id`, `type`(부착물 7종, 스피커 포함), `pos`, `views`(인식된 사진 수), `visible`(보인 사진 수), `conf`(= views ÷ visible, visible 0이면 `null`) |
+| `fixtures[]` | VL → 공간 | `id`, `type`(부착물 7종, 스피커 포함), `pos`, `views`(인식된 사진 수), `visible`(보인 사진 수), `conf`(= views ÷ visible, visible 0이면 `null`), `source`(v1.9 선택: `vl`·`user`. `user` = 사장님이 앱에서 더함 → 위치를 몰라 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨) |
 | `zones[]` | C1 | 위치 구역 `id`, `polygon`. 겹치면 `entrance` > `counter` > `column_side` > `window` > `inner`. 같은 `id`가 여러 번 나올 수 있음 (기둥마다 `column_side`) |
 | `building` | 건축물대장 값 (병수, 사장님이 입력한 주소로 조회) | `address`(v1.7, 선택: 도로명 + 동·호수), `use`, `floor`(지하는 음수), `area_registered_m2`(전유부 전용면적), `violation`. 조회 실패·여러 호실이면 `null`. 모르면 `null` → 점검은 "확인 필요" |
 | `user_input` (v1.1, 선택) | 사장님 입력 (앱 입력 화면, 해찬) | `toilet`(in_unit·shared·none·unknown), `kitchen_partition`(yes·no·planned·unknown), `water_supply`(public·other·unknown), `entrance_step`(none·yes·unknown), `district`(시·군·구 문자열). `unknown` = 모른다고 답함, `null` = 아직 안 받음. 없으면 필드째 빠져도 됨 |
@@ -93,7 +94,8 @@ docs/schemas/space/
 
 **넓이 규칙**
 - `surfaces_area.glass` = 유리 전면 + 창 (유리문은 유리 전면 안이면 포함)
-- `surfaces_area.wall` = 벽 전체 − 유리 − 나무문 (`glazed: false`)
+- `surfaces_area.wall` = 벽 전체 − 유리 − 나무문 (`glazed: false`). `neighbor: inner` 벽은 양면이라 2배 (v1.9)
+- `scale_method`가 `furniture`면 (v1.9, 기본) 크기는 인식한 가구(테이블 높이·의자 등) 크기로 맞추고, 전용면적은 확인만: `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 전용면적이 없으면 `area_check_ratio` `null`
 - `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2` × `meta.scale_k` (v1.7. 전용면적은 벽 중심선 기준이라 실제 바닥보다 큼 → `scale_k`는 실사 라이다 면적 ÷ 전용면적으로 정함, 처음 0.9)
 - 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`, `quality.warnings`에 `area_unknown` (v1.7): 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
 
@@ -121,6 +123,7 @@ docs/schemas/space/
 | `speakers[]` | `id`(`speaker_{n}`), `model`, `mount`(ceiling·wall), `pos`, `power_w`(기본값은 **음향 스키마** 기준), `gain_db`(기본 0, 구역 음악 크기 누적, 한 단계 크기는 음향 스키마 기준(지금 3dB), C1 허용 범위 −12 ~ +6) |
 | `changed_objects`, `removed_objects` | 바뀐 물체, 지운 물체 ID (지운 기존 스피커 `speaker_{n}` 포함) |
 | `metrics` | `seats`, `min_aisle_m` |
+| `partitions[]` (v1.9, 선택) | C1이 새로 세우자고 **제안하는 벽** (공간 JSON `walls`는 영상에서 잰 기존 벽). `id`(`new_wall_{n}`), `kind`(`kitchen` = 카운터 뒤 주방 가벽), `p1`, `p2`, `h`(천장까지), `thickness`(0.12), `material`(벽 재질 ID, 기본 `wall_gypsum`), `door`(`offset`·`w`·`h` 또는 `null`). 후보 a·b·c에 같은 값. 음향은 반사면, 스피커 자동 배치는 장애물로 봄 |
 
 **색 저장 위치**: 바닥·벽·천장 색과 조명은 공간 JSON(후보 공통), **가구 색은 배치 후보 `furniture[].color`**(후보마다 다름). `set_color`의 `target`이 `floor`·`wall`·`ceiling`이면 공간 JSON, 물체 ID면 그 후보의 가구
 
@@ -129,6 +132,8 @@ docs/schemas/space/
 **상판**: `table_2`·`table_4`는 박스에 의자 포함 → `top_size`·`top_h` 따로. `null`이면 기본값 0.7×0.7m / 1.2×0.8m, `top_h` 0.72m. `bar_table`은 `null`이면 박스 w·d·h
 
 **크기·좌석·모양**: 종류별 기본 크기, 좌석 수, 3D 모양은 가구 사양표(7종 3번)가 기준
+
+**새 벽 (`partitions`, v1.9)**: C1이 배치 전에 정함. 세우는 조건 = 사장님 입력 `kitchen_partition`이 `yes`가 아니고(`no`·`planned`·`unknown`·안 받음), 카운터 뒷면에서 벽까지 ≥ 통로 0.9 + 벽 0.12 + 주방 1.5m. `yes`(이미 있음)면 공간 JSON `walls`의 `inner` 벽을 그대로 쓰고 새로 세우지 않음 (안 잡혔으면 세우지 않고 점검 "확인 필요"). 문은 0.9×2.1m, 한쪽 끝. **카운터 뒤가 좁으면** 카운터 한쪽 끝 옆(포스 쪽), 뒤 벽에 붙여 주방(폭 1.5–3.2m, 깊이 1.8m 이상): 옆 벽이 가까우면 모서리를 써서 가벽 2개, 멀면 가벽 3개, 문은 바리스타 자리 쪽(뒤 1.0m 이상) 또는 앞 가벽. 옆에도 자리가 없으면 세우지 않고 점검 "확인 필요". 가벽 뒤(주방)에는 가구·좌석을 두지 않음
 
 **겹침**: `rug`(바닥에 깔림)와 `pendant_light`(천장에 매달림)는 다른 가구와 겹쳐도 됨. 나머지 가구끼리·기둥과는 겹치지 않음
 
@@ -216,10 +221,10 @@ docs/schemas/space/
 | 방 | 면적 = 윤곽 넓이, 부피 = 면적 × 천장고, 벽 넓이·유리 넓이 계산값과 일치 |
 | 열림 | 붙은 벽이 있고, 벽 길이·높이 안. 주 출입구 1개이고 y = 0 벽 |
 | 물체 | ID가 종류로 시작, 중복 없음, z = 상자 중심, 방 안 |
-| 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` |
+| 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` (`source: user`로 위치를 모르면 건너뜀, `conf`는 `null`) |
 | 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
-| 품질 | `scale_method` area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
-| 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙 |
+| 품질 | `scale_method` furniture면 `area_check_ratio` = `area_m2` ÷ (전용면적 × `scale_k`), area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
+| 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙, 새 벽(`partitions`)이 방 안·천장 이하·문이 벽 안·가구와 안 겹침 |
 
 ## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)
 

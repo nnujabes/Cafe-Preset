@@ -59,7 +59,8 @@ def check_space(s, name):
     if ent:
         e = ent[0]; ew = W.get(e["wall"])
         if ew and not (abs(ew["p1"][1]) < TOL and abs(ew["p2"][1]) < TOL): err(f"[{name}] 주 출입구 벽이 y=0이 아님 (좌표 규칙)")
-    per = sum(math.dist(w["p1"], w["p2"]) * w["h"] for w in s["walls"])
+    # v1.9: 방 안 벽(neighbor = inner)은 양면이 다 보여 2배
+    per = sum(math.dist(w["p1"], w["p2"]) * w["h"] * (2 if w["neighbor"] == "inner" else 1) for w in s["walls"])
     sa = r["surfaces_area"]
     if abs(sa["glass"] - glass_area) > 0.1: err(f"[{name}] surfaces_area.glass {sa['glass']} ≠ 계산 {glass_area:.1f}")
     if abs(sa["wall"] - (per - glass_area - door_area)) > 0.2: err(f"[{name}] surfaces_area.wall {sa['wall']} ≠ 계산 {per - glass_area - door_area:.1f}")
@@ -73,6 +74,9 @@ def check_space(s, name):
         if abs(o["center"][2] - want_z) > 1e-3: err(f"[{name}] {o['id']}: center z는 {want_z:.2f}")
         if not all(in_poly(p, P) for p in corners(foot(o))): err(f"[{name}] 물체가 방 밖: {o['id']}")
     for f in s["fixtures"]:
+        if f.get("source") == "user" and None in (f["pos"], f["views"], f["visible"]):  # v1.9: 사장님이 더함, 위치 모름
+            if f["conf"] is not None: err(f"[{name}] {f['id']}: 위치를 모르면 conf는 null")
+            continue
         if f["pos"][2] > r["ceiling_h"] + TOL: err(f"[{name}] {f['id']}: 천장보다 높음")
         if f["views"] > f["visible"]: err(f"[{name}] {f['id']}: views > visible")
         exp = None if f["visible"] == 0 else round(f["views"] / f["visible"], 2)
@@ -89,8 +93,12 @@ def check_space(s, name):
     k = s["meta"].get("scale_k", 1.0)  # v1.7: area_m2 = 전용면적 × scale_k
     if sm == "area" and reg and abs(reg * k - r["area_m2"]) > 0.01 * reg * k:
         err(f"[{name}] scale_method=area인데 area_m2 ≠ area_registered_m2 × scale_k")
+    if sm == "furniture" and reg and q["area_check_ratio"] is not None             and abs(q["area_check_ratio"] - r["area_m2"] / (reg * k)) > 0.01:  # v1.9: 크기는 가구로, 전용면적은 확인만
+        err(f"[{name}] scale_method=furniture면 area_check_ratio = area_m2 ÷ (area_registered_m2 × scale_k) = {r['area_m2'] / (reg * k):.2f}")
+    if sm == "furniture" and reg and q["area_check_ratio"] is None:
+        err(f"[{name}] 전용면적이 있으면 area_check_ratio를 채움")
     if sm == "none":
-        if reg is not None: err(f"[{name}] 전용면적이 있으면 scale_method는 area")
+        if reg is not None: err(f"[{name}] 전용면적이 있으면 scale_method는 area 또는 furniture")
         if q["area_check_ratio"] is not None or "area_mismatch" in q["warnings"]:
             err(f"[{name}] scale_method=none이면 area_check_ratio는 null, area_mismatch 없음")
     if q["area_check_ratio"] is not None:
@@ -160,6 +168,7 @@ def check_candidate(c, s, name):
             if not sp["model"].endswith("se"): err(f"[{name}] {sp['id']}: 벽걸이 모델이 아님")
         if not in_poly(sp["pos"][:2], P): err(f"[{name}] {sp['id']}: 방 밖")
         if abs(sp["gain_db"] / 3 - round(sp["gain_db"] / 3)) > TOL: err(f"[{name}] {sp['id']}: gain_db는 3dB 단위")
+    check_partitions(c, s, name, F)
     fx_spk = {f["id"] for f in s["fixtures"] if f["type"] == "speaker"}
     sp_ids = {sp["id"] for sp in c["speakers"]}
     for f in F:
@@ -167,6 +176,30 @@ def check_candidate(c, s, name):
     for x in fx_spk:
         if x not in sp_ids and x not in c["removed_objects"]: err(f"[{name}] 기존 스피커가 speakers·removed_objects 어디에도 없음: {x}")
         if x in sp_ids and x in c["removed_objects"]: err(f"[{name}] 지운 스피커가 speakers에 남아 있음: {x}")
+
+def check_partitions(c, s, name, F):
+    """v1.9: C1이 제안하는 새 벽(주방 가벽). 방 안, 천장 이하, 문은 벽 안, 가구·좌석과 안 겹침."""
+    P = s["room"]["polygon"]; H = s["room"]["ceiling_h"]
+    ids = [w["id"] for w in c.get("partitions", [])]
+    for i, n in Counter(ids).items():
+        if n > 1: err(f"[{name}] 새 벽 ID 중복: {i}")
+    for w in c.get("partitions", []):
+        L = math.dist(w["p1"], w["p2"])
+        if L < 0.3: err(f"[{name}] {w['id']}: 길이가 0.3m보다 짧음")
+        if not (in_poly(w["p1"], P) and in_poly(w["p2"], P)): err(f"[{name}] {w['id']}: 끝점이 방 밖")
+        if w["h"] > H + TOL: err(f"[{name}] {w['id']}: 천장보다 높음")
+        d = w["door"]
+        if d:
+            if d["offset"] - d["w"]/2 < -TOL or d["offset"] + d["w"]/2 > L + TOL: err(f"[{name}] {w['id']}: 문이 벽 길이 밖")
+            if d["h"] > w["h"] + TOL: err(f"[{name}] {w['id']}: 문이 벽보다 높음")
+        if L < TOL: continue
+        n = max(2, int(L / 0.05) + 1); half = w["thickness"] / 2
+        pts = [(w["p1"][0] + (w["p2"][0] - w["p1"][0]) * t / (n - 1), w["p1"][1] + (w["p2"][1] - w["p1"][1]) * t / (n - 1)) for t in range(n)]
+        for f in F:
+            if f["type"] in ("rug", "pendant_light"): continue
+            b = foot(f)
+            if any(b[0] - half < x < b[2] + half and b[1] - half < y < b[3] + half for x, y in pts):
+                err(f"[{name}] {w['id']}: 가구와 겹침 {f['id']}")
 
 def main(argv):
     res = None
