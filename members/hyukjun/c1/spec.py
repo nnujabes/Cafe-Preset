@@ -50,11 +50,24 @@ STYLE_LAYOUT = {
     "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"]},
 }
 
+# 소형 매장 (12.08 혁준: 소형 카페엔 칸막이 불필요) — 전용면적 SMALL_AREA ㎡ 미만이면 칸막이 없이
+# 가구로 구역: 창가 바(bar) + 벽 붙박이 벤치(bench, 2인 상판 줄) + 남는 곳 테이블
+SMALL_AREA = 80
+DIVIDER_MIN_AREA = 80
+SMALL_PATTERN = {
+    "white_minimal": ["bench", "bar", "table_2", "table_2w"],          # 흰 벤치
+    "vintage_industrial": ["bar", "bench", "table_4", "table_2"],      # 원목 창가 바 먼저
+    "modern": ["bench", "table_2", "armchair", "table_4"],             # 가죽 부스
+}
+BENCH_D = 0.55        # 벤치 깊이
+BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄
+BENCH_PITCH = 1.2     # 상판 간격 (상판 하나 = 벤치 2자리 + 맞은편 의자 1)
+
 # 손님 자리 구역 나누기 칸막이 (dividers.py, 가구 종류 partition). h 높이, opening 통로 폭, spine 가운데 등받이
 STYLE_DIVIDER = {
-    "white_minimal": {"h": 1.1, "opening": 1.4, "spine": False},       # 흰 미장 반벽
-    "vintage_industrial": {"h": 1.0, "opening": 1.4, "spine": False},  # 철 프레임 화분 상자
-    "modern": {"h": 1.2, "opening": 1.4, "spine": True},               # 월넛 루버, 가운데 부스 등받이
+    "white_minimal": {"h": 1.1, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
+    "vintage_industrial": {"h": 2.0, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
+    "modern": {"h": 2.2, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
 }
 
 # 주방 가벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안

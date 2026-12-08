@@ -19,7 +19,7 @@ import partition as PT
 import zones as Z
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
-                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP)
+                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN)
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
@@ -73,12 +73,15 @@ def grow(mask, hw, hd, cval):
 def seat_points(f):
     """가구 하나의 좌석 위치 (가구 사양표: 테이블 세트는 의자 포함 박스)."""
     t, (x, y, _), (w, d, _) = f["type"], f["center"], f["size"]
-    if t == "table_2":
+    if t == "table_2" and f.get("seats") == 1:  # 벤치 앞 상판: 맞은편 의자 하나 (벤치 쪽은 벤치 좌석)
+        local = [(w / 2 - 0.25, 0)]
+    elif t == "table_2":
         local = [(-(w / 2 - 0.25), 0), (w / 2 - 0.25, 0)]
     elif t == "table_4":
         local = [(sx * w / 4, sy * (d / 2 - 0.25)) for sy in (-1, 1) for sx in (-1, 1)]
-    elif t == "sofa":
-        local = [(-w / 4, 0), (w / 4, 0)]
+    elif t == "sofa":  # 긴 소파 = 벽 벤치: 0.6 m 마다 한 자리
+        k = max(2, int(w / 0.6 + 1e-6))
+        local = [((i + 0.5) * w / k - w / 2, 0) for i in range(k)]
     elif t in SEATS:
         local = [(0, 0)]
     else:
@@ -231,6 +234,43 @@ class Planner:
             self.items.append(e)
         return True
 
+    def try_bench(self):
+        """유리 아닌 벽에 붙박이 벤치(sofa, 긴 것) + 앞에 상판 줄 (table_2, seats 1 = 맞은편 의자 하나).
+        카운터 벽·입구 벽은 피함. 긴 벽부터."""
+        walls = sorted(self.space["walls"], key=lambda w: -Z.wall_axes(w)[2])
+        glass = {o["wall"] for o in self.space["openings"] if o.get("type") in ("glass_front", "door")}
+        depth = BENCH_D + BENCH_SET_D
+        for wl in walls:
+            if wl["id"] in glass or wl.get("neighbor") == "inner":
+                continue
+            u, n, Lw = Z.wall_axes(wl)
+            if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
+                continue
+            horiz = abs(u[0]) > 0.5
+            band = self.g.raster([Z.wall_band(wl, depth + 0.1)])
+            for k in (4, 3, 2):
+                length = k * BENCH_PITCH
+                fw, fd = (length, depth) if horiz else (depth, length)
+                for j, i in self.candidates(fw, fd, self.gap, wall=True, region=band)[:30]:
+                    cx, cy = self.g.xy(j, i)
+                    bx, by = cx - n[0] * (depth / 2 - BENCH_D / 2), cy - n[1] * (depth / 2 - BENCH_D / 2)
+                    rb = round(math.degrees(math.atan2(-n[0], n[1]))) % 360  # 정면 = 방 안쪽
+                    bench = self.make("sofa", bx, by, rb, size=(length, BENCH_D, 0.85))
+                    bench["seats"] = 2 * k
+                    rt = round(math.degrees(math.atan2(n[1], n[0]))) % 360  # 상판 세트 -x = 벤치 쪽
+                    tx0, ty0 = cx + n[0] * (depth / 2 - BENCH_SET_D / 2), cy + n[1] * (depth / 2 - BENCH_SET_D / 2)
+                    tops = []
+                    for s in range(k):
+                        off = (s + 0.5) * BENCH_PITCH - length / 2
+                        t = self.make("table_2", tx0 + u[0] * off, ty0 + u[1] * off, rt, size=(BENCH_SET_D, 0.7, 0.8))
+                        t["seats"], t["top_size"] = 1, [0.6, 0.6]
+                        tops.append(t)
+                    if self.accept(bench, fw, fd, extra=tops, center=(cx, cy)):
+                        return [bench] + tops
+                    self.counter["sofa"] -= 1
+                    self.counter["table_2"] -= k
+        return None
+
     def try_bar(self):
         """유리 전면 벽에 바 테이블 + 바 스툴 (축과 나란한 벽만)."""
         walls = {w["id"]: w for w in self.space["walls"]}
@@ -279,7 +319,7 @@ PATTERN_B = ["bar", "bar", "table_4", "table_2w", "table_4", "table_2"]
 PATTERN_C = ["sofa_w", "armchair", "armchair", "table_2w", "sofa_w", "table_2"]
 KIND = {"bar": None, "table_2w": ("table_2", True), "table_2": ("table_2", False), "table_4": ("table_4", False),
         "sofa_w": ("sofa", True), "armchair": ("armchair", False), "seat_single_w": ("seat_single", True)}
-KIND_SEATS = {"bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
+KIND_SEATS = {"bench": 4, "bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
 
 
 def fill(p, pattern, target):
@@ -305,6 +345,8 @@ def fill(p, pattern, target):
         idle = 0
         if kind == "bar":
             done = p.try_bar()
+        elif kind == "bench":
+            done = p.try_bench()
         else:
             t, wall = KIND[kind]
             done = p.try_place(t, wall=wall)
@@ -355,10 +397,11 @@ def speakers(space):
 
 
 def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=(), gap=AISLE,
-              partitions=()):
+              partitions=(), dividers=True):
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
-    DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
+    if dividers:
+        DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
     fill(p, pattern, target)
     decorate(p, plants, pendants)
     fixed = []
@@ -386,7 +429,8 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
 def make_candidates(space, req, obstacles=()):
     """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모).
 
-    스타일 추천(recommend): 후보 a·b·c = 세 스타일, 각자 스타일 배치(간격·밀도·순서) + 머무는 방식(stay) 가구를 앞에.
+    스타일 추천(recommend): 후보 a·b·c = 세 스타일. 스타일마다 여러 안(가구 순서·칸막이·간격·좌석 수)을 만들어
+    공간에 맞는 점수가 가장 높은 안을 고름 (optimize.py). 머무는 방식(stay) 가구는 모든 안에서 앞에.
     스타일 하나: a = 기본, b = 촘촘(좌석 많이, 통로 0.9), c = 여유(좌석 적게, 소파·암체어 위주).
     주방 가벽은 세 후보 모두 같음 (partitions)."""
     space = copy.deepcopy(space)
@@ -401,11 +445,17 @@ def make_candidates(space, req, obstacles=()):
     style = LEGACY_STYLE.get(style, style)
     lead = PATTERNS.get(stay, [])[:2] if stay else []  # 머무는 방식 가구를 먼저
     takeout = 0.6 if stay == "takeout" else 1.0
-    if style == "recommend":
-        plan = []
+    if style == "recommend":  # 12.08: 스타일마다 여러 안을 만들어 점수로 고름 (optimize.py)
+        import optimize as OPT
+        out = []
         for cid, st in zip("abc", RECOMMEND_STYLES):
             L = STYLE_LAYOUT[st]
-            plan.append((cid, st, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]))
+            target = round(want * L["density"] * takeout)
+            cand, info = OPT.best(space, geoms, cid, st, lead, target, obstacles, parts, area)
+            notes.append(f"후보 {cid} ({st}): 안 {info['tried']}개 중 '{info['name']}' 점수 {info['score']:.2f} "
+                         f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
+            out.append(cand)
+        return space, out, notes
     else:
         L = STYLE_LAYOUT[style]
         plan = [("a", style, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]),

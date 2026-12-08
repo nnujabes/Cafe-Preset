@@ -69,6 +69,14 @@ def to_objects(cand, room):
         t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
         if t in ("counter", "showcase"):
             out.append({"id": f["id"], "type": t, "model": f"{t}_wood_1", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
+        elif t == "table_2" and f.get("seats") == 1:  # 벽 벤치 앞 상판: 벤치 쪽 끝에 상판, 맞은편 의자 하나
+            tx, ty = local(f, -w / 2 + 0.3, 0)
+            add("table", "table_round_1", tx, ty, (0.6, 0.6, 0.75), f["rot_z"], t)
+            px, py = local(f, w / 2 - 0.225, 0)
+            add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, tx, ty), t)
+        elif t == "sofa" and w >= 2.0:  # 벽 붙박이 벤치 (3D 모양은 style3d.buildBench)
+            out.append({"id": f["id"], "type": "bench", "model": "bench", "center": [cx, cy, h / 2], "size": [w, d, h],
+                        "rot_z": f["rot_z"]})
         elif t in ("table_2", "table_4"):
             (tw, td), th = f["top_size"] or ((0.7, 0.7) if t == "table_2" else (1.2, 0.8)), 0.75
             add("table", "table_round_1" if t == "table_2" else "table_rect_1", cx, cy, (tw, td, th), f["rot_z"], t)
@@ -118,4 +126,4 @@ def main(ids):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    main(sys.argv[1:] or ["synth_01096", "synth_01069", "synth_01111"])
+    main(sys.argv[1:] or ["synth_01096", "synth_01069", "synth_01111", "synth_01092", "synth_01102"])

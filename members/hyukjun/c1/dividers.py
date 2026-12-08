@@ -1,6 +1,7 @@
 """손님 자리 구역 나누기 (12.08 혁준: 스타일 추천 때 공간 분리를 안 하면 퀄리티가 약함).
 
 C1이 테이블을 놓기 전에 칸막이(가구 종류 partition, ID 명세 1.1)를 먼저 세운다.
+- 전용면적 80 ㎡ 미만(소형)이면 세우지 않음 → 창가 바·벽 벤치로 구역 (spec.SMALL_PATTERN)
 - 앞뒤 나누기 (모든 스타일): 입구·창가 쪽(포장·잠깐) ↔ 안쪽(머무는 자리) 사이, 방 깊이의 약 40%.
   카운터 쪽으로 1.4 m 통로를 비움. 방 깊이 7 m 미만이면 안 함
 - 가운데 등받이 (spine): 방 폭 6 m 이상이고 안쪽이 4 m 이상 길면, 방 가운데 세로로. 양쪽 소파·부스가 등을 댐
@@ -13,7 +14,7 @@ from scipy import ndimage
 from shapely.geometry import box
 
 import zones as Z
-from spec import AISLE, CELL, STYLE_DIVIDER
+from spec import AISLE, CELL, DIVIDER_MIN_AREA, STYLE_DIVIDER
 
 T = 0.1  # 칸막이 두께
 
@@ -73,7 +74,8 @@ def _free_run(p, fixed, lo, hi, vertical):
 
 def add(p, space, style, geoms):
     rule = STYLE_DIVIDER.get(style)
-    if not rule:
+    area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
+    if not rule or area < DIVIDER_MIN_AREA:  # 소형 매장은 칸막이 없이 가구로 구역 (SMALL_PATTERN)
         return []
     x0, y0, x1, y1 = p.g.room.bounds
     W, D = x1 - x0, y1 - y0

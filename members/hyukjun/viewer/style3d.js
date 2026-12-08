@@ -168,54 +168,112 @@ export function buildCeilingLights(spec, styleKey, warm, inside) {
   return g;
 }
 
-// 구역 나누기 칸막이 (C1 가구 종류 partition, dividers.py). 길이에 맞춰 만듦
-// 화이트 미니멀 = 둥근 모서리 흰 미장 반벽, 빈티지 = 검정 철 프레임 화분 상자 + 식물, 모던 = 월넛 세로 루버
+// 구역 나누기 칸막이 (C1 가구 종류 partition, dividers.py). 길이에 맞춰 만듦 (12.08 다시: 식물 덩어리·빈 철틀 뺌)
+// 화이트 미니멀 = 양끝 둥근 흰 미장 반벽 + 오크 캡, 빈티지 = 월넛 아래판 + 검은 철 격자 유리(공장 창),
+// 모던 = 검은 받침·위 틀 사이 월넛 세로 루버 (바닥–2.2 m)
 export async function buildDivider(o, styleKey, { furn, wall }) {
   const g = new THREE.Group();
-  const L = o.size[0], T = Math.max(o.size[1], 0.1), H = o.size[2];
+  const L = o.size[0], H = o.size[2];
   if (styleKey === 'white_minimal') {
-    const s = new THREE.Shape(), r = Math.min(0.12, H / 3);
-    s.moveTo(-L / 2, 0); s.lineTo(L / 2, 0); s.lineTo(L / 2, H - r);
-    s.absarc(L / 2 - r, H - r, r, 0, Math.PI / 2, false);
-    s.lineTo(-L / 2 + r, H);
-    s.absarc(-L / 2 + r, H - r, r, Math.PI / 2, Math.PI, false);
-    const geo = new THREE.ExtrudeGeometry(s, { depth: T + 0.04, bevelEnabled: false, curveSegments: 12 });
-    geo.translate(0, 0, -(T + 0.04) / 2);
-    const m = new THREE.Mesh(geo, wall);
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
+    const T = 0.16, oak = await furn('oak');
+    g.add(prism(stadium(L, T), 0, H - 0.035, wall));
+    g.add(prism(stadium(L + 0.02, T + 0.03), H - 0.035, H, oak));
+    g.add(prism(stadium(L - 0.04, T - 0.02), 0, 0.06, new THREE.MeshStandardMaterial({ color: 0xcfc9bf, roughness: 0.9 })));
   } else if (styleKey === 'vintage_industrial') {
-    const iron = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 0.45, metalness: 0.8 });
-    const wood = await furn('wood', 0x7a4e2e);
-    const D = 0.4, boxH = 0.55;
-    g.add(slab(L, D, 0, boxH, wood));                                   // 나무 화분 상자
-    for (const z of [0.02, boxH - 0.02]) for (const sy of [-1, 1]) g.add(slab(L + 0.02, 0.03, z - 0.02, z + 0.02, iron, 0, sy * D / 2));
-    const n = Math.max(2, Math.round(L / 0.8));
-    for (let i = 0; i <= n; i++) {
-      const x = -L / 2 + (i * L) / n;
-      g.add(slab(0.03, 0.03, 0, H + 0.6, iron, x, 0));                    // 철 기둥 (위로 열린 프레임)
+    const T = 0.06, base = 0.9;
+    const iron = new THREE.MeshStandardMaterial({ color: 0x1c1b19, roughness: 0.5, metalness: 0.75 });
+    const walnut = await furn('wood', 0x6b4128);
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xdfe6e2, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false });
+    g.add(slab(L, T, 0, 0.08, iron));                                     // 걸레받이
+    const nb = Math.max(1, Math.round(L / 0.6));
+    for (let i = 0; i < nb; i++) {                                         // 월넛 판 (칸마다 살짝 들어감)
+      const w = L / nb, x = -L / 2 + w * (i + 0.5);
+      g.add(slab(w - 0.05, T, 0.08, base, walnut, x, 0));
+      for (const sy of [-1, 1]) g.add(slab(w - 0.17, 0.012, 0.2, base - 0.12, walnut, x, sy * (T / 2 + 0.004)));
     }
-    g.add(slab(L, 0.03, H + 0.57, H + 0.6, iron, 0, 0));
-    const leaf = [0x3f5f2f, 0x4d7038, 0x365229].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
-    let k = 0;
-    for (let x = -L / 2 + 0.15; x < L / 2 - 0.1; x += 0.22) {          // 식물 덩어리
-      for (const dy of [-0.08, 0.08]) {
-        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13 + 0.04 * ((k * 7) % 3) / 2, 1), leaf[k++ % 3]);
-        b.position.set(x + dy * 0.5, boxH + 0.1 + 0.05 * (k % 2), -dy);
-        b.scale.set(1, 1.25, 1);
-        b.castShadow = true;
-        g.add(b);
-      }
+    g.add(slab(L + 0.04, T + 0.06, base, base + 0.04, walnut));            // 선반처럼 넓은 상판
+    const nx = Math.max(2, Math.round(L / 0.45)), rows = 3, gz0 = base + 0.04, gz1 = H;
+    g.add(slab(L, T, gz0 + 0.004, gz1 - 0.004, glass));
+    for (let i = 0; i <= nx; i++) g.add(slab(0.035, T, gz0, gz1, iron, -L / 2 + (i * L) / nx, 0));   // 세로 살
+    for (let r = 0; r <= rows; r++) {                                                              // 가로 살
+      const z = gz0 + (r * (gz1 - gz0)) / rows;
+      g.add(slab(L + 0.035, T, z - 0.0175, z + 0.0175, iron));
     }
+    for (const sx of [-1, 1]) g.add(slab(0.05, T + 0.01, 0, H, iron, sx * (L / 2), 0));          // 양끝 기둥
   } else if (styleKey === 'modern') {
     const walnut = await furn('walnut');
     const black = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.5, metalness: 0.4 });
-    g.add(slab(L, 0.06, 0, 0.04, black));
-    g.add(slab(L, 0.06, H - 0.03, H, black));
-    const n = Math.floor(L / 0.07);
-    for (let i = 0; i < n; i++) g.add(slab(0.03, 0.05, 0.04, H - 0.03, walnut, -L / 2 + 0.035 + (i * (L - 0.07)) / Math.max(1, n - 1), 0));
+    g.add(slab(L, 0.09, 0, 0.08, black));
+    g.add(slab(L, 0.09, H - 0.04, H, black));
+    const p = 0.09, n = Math.max(2, Math.floor(L / p));
+    for (let i = 0; i < n; i++) {
+      const x = -L / 2 + 0.03 + (i * (L - 0.06)) / (n - 1);
+      g.add(slab(0.035, 0.07, 0.08, H - 0.04, walnut, x, 0));
+    }
   } else return null;
   g.position.copy(P(o.center[0], o.center[1], 0));
   g.rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+  return g;
+}
+
+// 벽 붙박이 벤치 (C1 긴 sofa → c1_view type bench). rot 0 = 정면 +y, 등받이는 -y(벽) 쪽
+// 화이트 미니멀 = 흰 미장 받침 + 아이보리 쿠션, 빈티지 = 원목 벤치 + 철 다리, 모던 = 코냑 가죽 세로 줄 부스
+export async function buildBench(o, styleKey, { furn, wall }) {
+  const g = new THREE.Group();
+  const L = o.size[0], D = o.size[1], SH = 0.45;
+  if (styleKey === 'white_minimal') {
+    const cush = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.95 });
+    g.add(slab(L, D, 0, SH - 0.08, wall));
+    g.add(slab(L - 0.02, D - 0.04, SH - 0.08, SH, cush, 0, 0.01));
+    g.add(slab(L - 0.02, 0.12, SH, SH + 0.42, cush, 0, -D / 2 + 0.08));
+  } else if (styleKey === 'vintage_industrial') {
+    const wood = await furn('walnut');
+    const iron = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 0.45, metalness: 0.8 });
+    g.add(slab(L, D - 0.05, SH - 0.05, SH, wood, 0, 0.02));
+    const n = Math.max(2, Math.round(L / 1.2) + 1);
+    for (let i = 0; i < n; i++) {
+      const x = -L / 2 + 0.06 + (i * (L - 0.12)) / (n - 1);
+      for (const sy of [-1, 1]) g.add(slab(0.04, 0.04, 0, SH - 0.05, iron, x, sy * (D / 2 - 0.08)));
+    }
+    g.add(slab(L, 0.04, 0.12, 0.15, iron, 0, 0));
+    g.add(slab(L, 0.06, SH + 0.15, SH + 0.45, wood, 0, -D / 2 + 0.04));      // 벽 등판
+  } else {
+    const leather = await furn('leather', 0x8a4a22);
+    const black = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.5, metalness: 0.4 });
+    g.add(slab(L, D - 0.04, 0, 0.1, black, 0, 0.02));
+    g.add(slab(L, D - 0.04, 0.1, SH, leather, 0, 0.02));
+    const n = Math.max(2, Math.round(L / 0.3));
+    for (let i = 0; i < n; i++) {                                            // 세로 줄 등받이
+      const w = L / n;
+      const b = slab(w - 0.015, 0.14, SH, SH + 0.55, leather, -L / 2 + w * (i + 0.5), -D / 2 + 0.07);
+      g.add(b);
+    }
+  }
+  g.position.copy(P(o.center[0], o.center[1], 0));
+  g.rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+  return g;
+}
+
+// 법랑 돔 갓 펜던트 (빈티지 인더스트리얼 테이블 위). 원점 = 갓 위 끝, 아래로 매달림. 겉 짙은 초록 법랑, 안 흰색, 에디슨 전구
+export function buildEnamelPendant(warm, color = 0x2f4a3a) {
+  const g = new THREE.Group();
+  const pts = [];
+  for (let i = 0; i <= 16; i++) {  // 돔: 반지름 0.04 → 0.19, 높이 0.17
+    const t = i / 16;
+    pts.push(new THREE.Vector2(0.04 + 0.15 * Math.sin((t * Math.PI) / 2) ** 1.2, -0.17 * t ** 0.8));
+  }
+  pts.push(new THREE.Vector2(0.192, -0.175));
+  const geo = new THREE.LatheGeometry(pts, 40);
+  const outer = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.1, side: THREE.FrontSide });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: 0.4, side: THREE.BackSide, emissive: warm, emissiveIntensity: 0.15 });
+  g.add(new THREE.Mesh(geo, outer), new THREE.Mesh(geo, inner));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x1b1a18, metalness: 0.7, roughness: 0.4 }));
+  cap.position.y = 0.02;
+  g.add(cap);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: warm, emissiveIntensity: 3 }));
+  bulb.scale.set(1, 1.3, 1);
+  bulb.position.y = -0.12;
+  g.add(bulb);
+  g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   return g;
 }

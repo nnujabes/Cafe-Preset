@@ -1,0 +1,461 @@
+"""C1 수정 명령 실행 (공간 스키마 4장, ID 명세 1.10 수정 명령 11종, api.md 4.2 modify).
+
+A.X(병수)가 사장님 말을 ops로 바꿔 보내면, 앱이 지금 보는 후보에 ops를 차례로 적용하고 실행 결과 JSON을 냄.
+명령 해석·대화는 하지 않음 (A.X 몫). 여기는 "되나 안 되나"와 실제 배치만.
+
+apply(space, cand, ops) → (새 공간 JSON, 새 후보, 실행 결과)
+- 후보 가구는 그대로 두고 그 위에서 바꿈 (다시 배치하지 않음). 놓을 때 규칙은 layout.Planner 와 같음
+  (방 안, 기둥·고정 물체·다른 가구와 안 겹침, 입구·카운터 앞 비움, 입구에서 모든 자리까지 통로 0.9)
+- 하나라도 바뀌면 후보 revision +1. set_material·set_light·바닥/벽/천장 set_color는 공간 version +1 (후보 base_version도)
+- 문구는 ID 명세 json에서 읽음 (failure_reasons, 구역 음악 안내)
+
+쓰기: python modify.py <공간.json> <후보.json> <ops.json> --out <폴더>
+"""
+import argparse
+import copy
+import json
+import math
+import pathlib
+
+import numpy as np
+from shapely.geometry import box
+
+import layout
+import partition as PT
+import zones as Z
+from spec import AISLE, DEFAULT_MODEL, FIXED, LEGACY_STYLE, SIZE, STYLE_LETTER, TOP
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+IDS = json.loads((ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json").read_text(encoding="utf-8"))
+MSG = IDS["failure_reasons"]
+MODELS = set(IDS["models"])
+FT = IDS["furniture_types"]
+SCALES, TABLE_SCALES = IDS["resize"]["scales"], IDS["resize"]["table_scales"]
+LAYER = ("rug", "pendant_light")
+SEAT_DEFAULT = 2      # set_seats "+"/"-"
+GAIN_STEP, GAIN_MIN, GAIN_MAX = 3, -12, 6
+LIGHT_MIN, LIGHT_MAX = -2, 2
+
+
+def _msg(reason, idx=0):
+    m = MSG[reason]
+    if isinstance(m, dict):  # out_of_range: 조명 / 구역 음악 / 테이블 크기
+        return None
+    return m
+
+
+def _oor(kind, idx):
+    return MSG["out_of_range"][kind][idx]
+
+
+def _box(f, center=None, size=None):
+    x, y = center or f["center"][:2]
+    w, d = (size or f["size"])[:2]
+    if round(f.get("rot_z") or 0) % 180 == 90:
+        w, d = d, w
+    if round(f.get("rot_z") or 0) % 90:  # 기운 가구: 회전한 박스
+        return Z.obj_poly({**f, "center": [x, y, 0], "size": [*(size or f["size"])[:2], 1]})
+    return box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
+
+
+class State:
+    """후보를 Planner 격자 위에 다시 올림."""
+
+    def __init__(self, space, cand):
+        self.space = space
+        self.geoms = Z.zone_geoms(space)
+        _, blocked, _ = PT.plan(space)
+        self.obstacles = blocked + PT.inner_walls(space)
+        letter = STYLE_LETTER.get(cand["style"], "w")
+        self.p = layout.Planner(space, self.geoms, letter, self.obstacles, AISLE)
+        self.p.items = [f for f in cand["furniture"] if f["type"] not in FIXED]
+        for f in self.p.items:
+            t, n = f["id"].rsplit("_", 1)
+            if n.isdigit():
+                self.p.counter[t] = max(self.p.counter.get(t, 0), int(n) + 1)
+        self.rebuild()
+
+    def rebuild(self):
+        p = self.p
+        p.furn = np.zeros(p.g.X.shape, bool)
+        p.seats = []
+        for f in p.items:
+            if f["type"] in LAYER:
+                continue
+            if f["type"] == "partition":
+                m = p.g.raster([_box(f)])
+                p.g.solid |= m
+                p.g.struct |= m
+                continue
+            p.furn |= p.g.raster([_box(f)])
+            p.seats += layout.seat_points(f)
+
+    def check(self, f, center=None, size=None, ignore=()):
+        """f 를 center·size 로 두면 되는지 → None(됨) 또는 실패 사유."""
+        p, g = self.p, self.p.g
+        poly = _box(f, center, size)
+        if not g.room.buffer(1e-6).contains(poly):
+            return "overlap_wall"
+        m = g.raster([poly])
+        cols = g.raster([Z.column_poly(c) for c in self.space["columns"]]) if self.space["columns"] else None
+        if cols is not None and (m & cols).any():
+            return "blocked_by_column"
+        if (m & g.solid).any():
+            return "overlap_object"
+        if (m & g.entrance).any() or (m & g.keep).any():
+            return "entrance_blocked"
+        others = np.zeros(g.X.shape, bool)
+        seats = []
+        for o in p.items:
+            if o is f or o["id"] in ignore or o["type"] in LAYER or o["type"] == "partition":
+                continue
+            others |= g.raster([_box(o)])
+            seats += layout.seat_points(o)
+        if (m & others).any():
+            return "overlap_object"
+        moved = {**f, "center": [*(center or f["center"][:2]), f["center"][2]], "size": list(size or f["size"])}
+        if f["type"] not in LAYER and not p.reachable(seats + layout.seat_points(moved), others | m, AISLE / 2):
+            return "aisle_too_narrow"
+        return None
+
+    def find(self, fid):
+        for f in self.p.items:
+            if f["id"] == fid:
+                return f
+        return None
+
+    def group(self, f):
+        """바 테이블이면 딸린 바 스툴까지."""
+        if f["type"] != "bar_table":
+            return [f]
+        a = math.radians(f.get("rot_z") or 0)
+        out = [f]
+        for o in self.p.items:
+            if o["type"] == "bar_stool":
+                dx, dy = o["center"][0] - f["center"][0], o["center"][1] - f["center"][1]
+                u = abs(dx * math.cos(a) + dy * math.sin(a))
+                v = abs(-dx * math.sin(a) + dy * math.cos(a))
+                if u <= f["size"][0] / 2 + 0.1 and v <= 0.8:
+                    out.append(o)
+        return out
+
+    def is_fixed(self, target):
+        if target.startswith(("counter", "showcase", "column")):
+            return True
+        return any(o["id"] == target and o["type"] in FIXED for o in self.space["objects"])
+
+    def place(self, t, near=None, wall=False):
+        """빈자리에 t 하나 놓기 → 가구 또는 사유."""
+        p = self.p
+        region = None
+        if near:
+            gs = self.geoms.get(near) or []
+            if not gs:
+                return "out_of_zone"
+            region = p.g.raster(gs)
+        w, d, _ = SIZE[t]
+        for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
+            for j, i in p.candidates(fw, fd, p.gap, wall, region)[:60]:
+                x, y = p.g.xy(j, i)
+                f = p.make(t, x, y, rot)
+                if p.accept(f, fw, fd):
+                    return f
+                p.counter[t] -= 1
+        if near:  # 그 구역은 안 되지만 다른 곳은 되는지 → out_of_zone
+            for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
+                if p.candidates(fw, fd, p.gap, wall)[:1]:
+                    return "out_of_zone"
+        return "no_space"
+
+
+def _fail(res, op, reason, msg=None, **kw):
+    res["failed"].append({**{k: v for k, v in op.items() if k != "op"}, "op": op["op"], **kw, "reason": reason,
+                          "message": msg or _msg(reason)})
+
+
+def apply(space, cand, ops):
+    space, cand = copy.deepcopy(space), copy.deepcopy(cand)
+    st = State(space, cand)
+    p = st.p
+    res = {"status": "ok", "candidate_id": cand["candidate_id"], "base_version": cand["base_version"],
+           "new_version": space["meta"]["version"], "applied": [], "failed": [], "alternatives": [], "changed": {}, "notices": []}
+    seats0, aisle0 = cand["metrics"]["seats"], cand["metrics"]["min_aisle_m"]
+    space_changed, cand_changed = False, False
+    changed_ids, removed_ids = set(cand.get("changed_objects", [])), set(cand.get("removed_objects", []))
+
+    for op in ops:
+        k = op.get("op")
+        tg = op.get("target")
+        if k in ("move", "remove", "resize", "replace") and tg and st.is_fixed(tg):
+            _fail(res, op, "fixed_object")
+            continue
+
+        if k == "move":
+            f = st.find(tg)
+            if not f:
+                _fail(res, op, "no_space")
+                continue
+            dx, dy = float(op.get("dx", 0)), float(op.get("dy", 0))
+            grp = st.group(f)
+            ids = {g["id"] for g in grp}
+            why = None
+            for g in grp:
+                why = st.check(g, (g["center"][0] + dx, g["center"][1] + dy), ignore=ids)
+                if why:
+                    break
+            if why:
+                _fail(res, op, why)
+                continue
+            for g in grp:
+                g["center"][0], g["center"][1] = round(g["center"][0] + dx, 3), round(g["center"][1] + dy, 3)
+                changed_ids.add(g["id"])
+            st.rebuild()
+            res["applied"].append({"op": "move", "target": tg})
+            cand_changed = True
+
+        elif k == "remove":
+            f = st.find(tg)
+            if not f:
+                _fail(res, op, "no_space")
+                continue
+            for g in st.group(f):
+                p.items.remove(g)
+                removed_ids.add(g["id"])
+                changed_ids.discard(g["id"])
+            st.rebuild()
+            res["applied"].append({"op": "remove", "target": tg})
+            cand_changed = True
+
+        elif k == "resize":
+            f = st.find(tg)
+            sc = op.get("scale")
+            if not f:
+                _fail(res, op, "no_space")
+                continue
+            if not FT.get(f["type"], {}).get("resizable"):
+                _fail(res, op, "not_resizable")
+                continue
+            if f["type"] in ("table_2", "table_4") and sc not in TABLE_SCALES:
+                _fail(res, op, "out_of_range", _oor("테이블 크기", 0))
+                continue
+            if sc not in SCALES:
+                _fail(res, op, "out_of_range", _oor("테이블 크기", 0))
+                continue
+            size = [round(f["size"][0] * sc, 3), round(f["size"][1] * sc, 3), f["size"][2]]
+            why = st.check(f, size=size)
+            if why:
+                _fail(res, op, why)
+                continue
+            f["size"] = size
+            if f.get("top_size"):
+                f["top_size"] = [round(f["top_size"][0] * sc, 3), round(f["top_size"][1] * sc, 3)]
+            changed_ids.add(f["id"])
+            st.rebuild()
+            res["applied"].append({"op": "resize", "target": tg, "scale": sc})
+            cand_changed = True
+
+        elif k == "replace":
+            f = st.find(tg)
+            new = LEGACY_IDS.get(op.get("with"), op.get("with"))
+            if not f or new not in MODELS:
+                _fail(res, op, "no_space")
+                continue
+            if f.get("model") == new:
+                _fail(res, op, "same_model")
+                continue
+            f["model"] = new
+            changed_ids.add(f["id"])
+            res["applied"].append({"op": "replace", "target": tg, "with": new})
+            cand_changed = True
+
+        elif k == "add":
+            t, n, near = op.get("type"), int(op.get("count") or 1), op.get("near")
+            if t not in SIZE:
+                _fail(res, op, "no_space")
+                continue
+            new_ids, why = [], None
+            for _ in range(n):
+                f = st.place(t, near, wall=t in ("sofa", "shelf", "plant"))
+                if isinstance(f, str):
+                    why = f
+                    break
+                new_ids.append(f["id"])
+                changed_ids.add(f["id"])
+            if new_ids:
+                res["applied"].append({"op": "add", "type": t, "new_ids": new_ids})
+                cand_changed = True
+            if why:
+                _fail(res, op, why, count=n - len(new_ids))
+                if why == "out_of_zone":  # 대안: 다른 곳에
+                    res["alternatives"].append({"ops": [{"op": "add", "type": t, "count": n - len(new_ids), "near": "inner"}],
+                                                "effect": {"seats": layout.SEATS.get(t, 0) * (n - len(new_ids))}})
+
+        elif k == "set_seats":
+            dl = op.get("delta", "+")
+            want = SEAT_DEFAULT if dl == "+" else -SEAT_DEFAULT if dl == "-" else int(dl)
+            before = len(p.seats)
+            if want > 0:
+                new_ids = []
+                while len(p.seats) - before < want:
+                    left = want - (len(p.seats) - before)
+                    f = st.place("table_2") if left >= 2 else None
+                    if not isinstance(f, dict):
+                        f = st.place("seat_single", wall=True)
+                    if not isinstance(f, dict):
+                        break
+                    new_ids.append(f["id"])
+                    changed_ids.add(f["id"])
+                got = len(p.seats) - before
+            else:
+                ent = st.geoms["entrance"][0].centroid if st.geoms.get("entrance") else None
+                order = sorted([f for f in p.items if layout.seat_points(f)],
+                               key=lambda f: -(math.dist(f["center"][:2], (ent.x, ent.y)) if ent else f["center"][1]))
+                need = -want
+                for f in order:  # 안쪽부터, 남은 수보다 큰 가구는 건너뜀
+                    s = len(layout.seat_points(f))
+                    if s <= need:
+                        p.items.remove(f)
+                        removed_ids.add(f["id"])
+                        need -= s
+                    if need <= 0:
+                        break
+                st.rebuild()
+                got = len(p.seats) - before
+            if got == 0:
+                _fail(res, op, "no_space")
+                continue
+            res["applied"].append({"op": "set_seats", "delta": got})
+            if abs(got) < abs(want):
+                res["notices"].append(f"자리가 부족해서 {abs(got)}석만 {'늘렸어요' if want > 0 else '줄였어요'}.")
+            cand_changed = True
+
+        elif k == "set_style":
+            val = op.get("value")
+            val = LEGACY_STYLE.get(val, val)
+            if val:
+                if val == cand["style"]:
+                    _fail(res, op, "same_model")
+                    continue
+                letter = STYLE_LETTER[val]
+                cand["style"] = val
+                for f in p.items:
+                    m = DEFAULT_MODEL[letter].get(f["type"])
+                    if m:
+                        f["model"], f["color"] = m, None
+                        changed_ids.add(f["id"])
+            res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {})})
+            cand_changed = True
+
+        elif k == "set_color":
+            if tg in ("floor", "wall", "ceiling"):
+                space["surfaces"][f"{tg}_color"] = op["value"]
+                space_changed = True
+            else:
+                f = st.find(tg)
+                if not f:
+                    _fail(res, op, "fixed_object" if tg and st.is_fixed(tg) else "no_space")
+                    continue
+                f["color"] = op["value"]
+                changed_ids.add(f["id"])
+                cand_changed = True
+            res["applied"].append({"op": "set_color", "target": tg, "value": op["value"]})
+
+        elif k == "set_material":
+            v = op.get("value")
+            if tg == "wall":
+                if v == "wall_glass":
+                    _fail(res, op, "material_not_allowed")
+                    continue
+                for w in space["walls"]:
+                    if w.get("material") != "wall_glass":
+                        w["material"] = v
+            else:
+                space["surfaces"][tg] = v
+            space_changed = True
+            res["applied"].append({"op": "set_material", "target": tg, "value": v})
+
+        elif k == "set_light":
+            lv = op.get("level")
+            key, step, idx = {"brighter": ("brightness", 1, 0), "dimmer": ("brightness", -1, 1),
+                              "warmer": ("warmth", 1, 2), "cooler": ("warmth", -1, 3)}[lv]
+            li = space.setdefault("lighting", {"brightness": 0, "warmth": 0})
+            if not LIGHT_MIN <= li[key] + step <= LIGHT_MAX:
+                _fail(res, op, "out_of_range", _oor("조명", idx))
+                continue
+            li[key] += step
+            space_changed = True
+            res["applied"].append({"op": "set_light", "level": lv, key: [li[key] - step, li[key]]})
+
+        elif k == "set_zone_target":
+            zone, lv = op.get("zone"), op.get("level")
+            seats = [q for q in cand["seats"] if q.get("area_type") == zone]
+            if not cand.get("speakers"):
+                _fail(res, op, "no_speaker")
+                continue
+            if not seats:
+                _fail(res, op, "no_zone_seats")
+                continue
+            cx = sum(q["pos"][0] for q in seats) / len(seats)
+            cy = sum(q["pos"][1] for q in seats) / len(seats)
+            spk = min(cand["speakers"], key=lambda s: math.dist(s["pos"][:2], (cx, cy)))
+            d = -GAIN_STEP if lv == "quieter" else GAIN_STEP
+            g0 = spk.get("gain_db", 0)
+            if not GAIN_MIN <= g0 + d <= GAIN_MAX:
+                _fail(res, op, "out_of_range", _oor("구역 음악", 0 if lv == "quieter" else 1))
+                continue
+            spk["gain_db"] = g0 + d
+            res["applied"].append({"op": "set_zone_target", "zone": zone, "level": lv, "speaker_id": spk["id"], "gain_db": [g0, g0 + d]})
+            res["notices"].append("다른 자리 음악도 함께 작아져요." if lv == "quieter" else "다른 자리 음악도 함께 커져요.")
+            cand_changed = True
+        else:
+            continue
+
+    # 후보 다시 쓰기
+    if space_changed:
+        space["meta"]["version"] += 1
+        cand["base_version"] = space["meta"]["version"]
+        cand_changed = True
+    if cand_changed:
+        fixed = [f for f in cand["furniture"] if f["type"] in FIXED]
+        cand["furniture"] = fixed + p.items
+        seats = []
+        for f in p.items:
+            for pt in layout.seat_points(f):
+                zone = Z.zone_of(pt, space["zones"])
+                seats.append({"id": f"s_{len(seats) + 1:02d}", "pos": [pt[0], pt[1]], "zone": zone,
+                              "area_type": layout.area_type(f, zone), "furniture": f["id"], "seat_type": f["type"]})
+        cand["seats"] = seats
+        cand["metrics"] = {"seats": len(seats), "min_aisle_m": p.min_aisle()}
+        cand["changed_objects"] = sorted(changed_ids & {f["id"] for f in p.items})
+        cand["removed_objects"] = sorted(removed_ids & {o["id"] for o in space["objects"]})  # 공간 JSON에 있던 물체만
+        cand["revision"] = cand.get("revision", 1) + 1
+    res["new_version"] = space["meta"]["version"]
+    res["new_revision"] = cand.get("revision", 1)
+    res["changed"] = {"seats": [seats0, cand["metrics"]["seats"]], "min_aisle_m": [aisle0, cand["metrics"]["min_aisle_m"]]}
+    res["status"] = "failed" if not res["applied"] else ("partial" if res["failed"] else "ok")
+    return space, cand, res
+
+
+LEGACY_IDS = IDS.get("legacy_ids", {}).get("models", {}) if isinstance(IDS.get("legacy_ids"), dict) else {}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("space")
+    ap.add_argument("cand")
+    ap.add_argument("ops")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    rd = lambda q: json.loads(pathlib.Path(q).read_text(encoding="utf-8"))
+    ops = rd(a.ops)
+    ops = ops.get("ops", ops) if isinstance(ops, dict) else ops
+    sp, c, r = apply(rd(a.space), rd(a.cand), ops)
+    out = pathlib.Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for n, v in (("space.json", sp), (f"candidate_{c['candidate_id']}.json", c), (f"exec_result_{c['candidate_id']}.json", r)):
+        (out / n).write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(r["status"], "적용", len(r["applied"]), "실패", len(r["failed"]), "좌석", r["changed"]["seats"], "revision", r["new_revision"])
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
 import { placeKit } from './decor.js';
-import { buildCeilingLights, buildCounter, buildDivider, buildFridge } from './style3d.js';
+import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -398,6 +398,11 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    if (kind === 'bench') {  // C1 벽 붙박이 벤치
+      group.add(await buildBench(o, preset ? styleKey : 'modern', s3));
+      n++;
+      return;
+    }
     if (kind === 'partition') {  // C1 구역 칸막이
       const d = preset ? await buildDivider(o, styleKey, s3) : null;
       group.add(d || box(o.size[0], o.size[2], 0.1, mats.wall));
@@ -454,6 +459,35 @@ async function build(spec, styleKey, mods = []) {
   const pSize = kit ? await sizeOf(kit.pendant) : null;
   for (const t of tables) {
     const top = H - 0.6;
+    if (kit?.pendants) {  // 자리별 펜던트 (빈티지: 테이블 법랑 돔, 바 테이블 전구 3개)
+      const isBar = /bar/.test(t.model || '');
+      if (isBar && kit.pendants.bar) {
+        const bs = await sizeOf(kit.pendants.bar);
+        const a = THREE.MathUtils.degToRad(t.rot_z || 0), L = t.size[0];
+        for (const u of [-L / 3, 0, L / 3]) {
+          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = top - 0.25 - bs.h;
+          const p = await placeNative(kit.pendants.bar, x, y, z0, 0, group);
+          p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - z0 - bs.h, 6), cord);
+          c.position.copy(P(x, y, (H + z0 + bs.h) / 2));
+          group.add(c);
+        }
+      } else if (kit.pendants.table === 'enamel') {
+        const e = buildEnamelPendant(warm);
+        e.position.copy(P(t.center[0], t.center[1], top));
+        group.add(e);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
+        c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+        group.add(c);
+      }
+      if (pl < 8) {
+        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+        L.position.copy(P(t.center[0], t.center[1], top - 0.3));
+        group.add(L);
+        pl++;
+      }
+      continue;
+    }
     if (kit) {  // 키트 펜던트: 제 크기, 아래 끝 = 천장 - 0.6 - 높이
       const z0 = top - pSize.h;
       const p = await placeNative(kit.pendant, t.center[0], t.center[1], z0, 0, group);
@@ -483,6 +517,20 @@ async function build(spec, styleKey, mods = []) {
     }
   }
 
+  if (kit?.pendants?.accent) {  // 포인트 펜던트: 카운터 위 2개
+    const ac = await sizeOf(kit.pendants.accent);
+    for (const c0 of spec.objects.filter((o) => o.type === 'counter')) {
+      const a = THREE.MathUtils.degToRad(c0.rot_z || 0);
+      for (const u of [-c0.size[0] / 4, c0.size[0] / 4]) {
+        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = H - 0.9 - ac.h;
+        const p = await placeNative(kit.pendants.accent, x, y, z0, 0, group);
+        p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+        const cc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.9, 6), cord);
+        cc.position.copy(P(x, y, H - 0.45));
+        group.add(cc);
+      }
+    }
+  }
   if (preset) group.add(buildCeilingLights(spec, styleKey, warm, inside));
 
   // 꾸밈: 벽 앞 선반·벽 선반·액자·벽등·식물·소품 (decor.js)
