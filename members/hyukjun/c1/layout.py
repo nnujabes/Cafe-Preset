@@ -4,6 +4,7 @@
 - 벽·기둥·카운터·쇼케이스와 겹치지 않음, 입구 앞·카운터 앞·다른 문 앞은 비움
 - 가구 사이 통로 AISLE(0.9m) 이상
 - 하나 놓을 때마다 "입구에서 모든 자리까지 통로로 갈 수 있는지" 확인 (못 가면 그 자리는 버림)
+- v1.9: 카운터 뒤가 넓으면 주방 가벽(partition.py)을 먼저 정하고 그 뒤는 비움. 스타일마다 간격·밀도·순서가 다름 (spec.STYLE_LAYOUT)
 """
 import copy
 import math
@@ -13,10 +14,11 @@ import shapely
 from scipy import ndimage
 from shapely.geometry import Polygon, box
 
+import partition as PT
 import zones as Z
-from spec import (AISLE, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, PENDANT_DROP,
+from spec import (AISLE, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
-                  SPEAKER_WALL, STYLE_LETTER, TOP)
+                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP)
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 
@@ -99,8 +101,9 @@ def area_type(f, zone):
 
 # ---------------------------------------------------------------- 배치
 class Planner:
-    def __init__(self, space, geoms, style_letter, obstacles=()):
+    def __init__(self, space, geoms, style_letter, obstacles=(), gap=AISLE):
         self.space, self.g, self.letter = space, Grid(space, geoms, obstacles), style_letter
+        self.gap = max(gap, AISLE)  # 통로 최소 0.9는 모든 스타일 공통
         self.furn = np.zeros(self.g.X.shape, bool)
         self.items = []   # 놓은 가구 (JSON 형태)
         self.seats = []   # (x, y)
@@ -176,7 +179,8 @@ class Planner:
         order = np.argsort(score)
         return [(int(js[o]), int(is_[o])) for o in order]
 
-    def try_place(self, t, wall=False, gap=AISLE, tries=40):
+    def try_place(self, t, wall=False, gap=None, tries=40):
+        gap = self.gap if gap is None else gap
         w, d, _ = SIZE[t]
         opts = []
         for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
@@ -340,9 +344,10 @@ def speakers(space):
     return out, new
 
 
-def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=()):
+def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=(), gap=AISLE,
+              partitions=()):
     letter = STYLE_LETTER[style]
-    p = Planner(space, geoms, letter, obstacles)
+    p = Planner(space, geoms, letter, obstacles, gap)
     fill(p, pattern, target)
     decorate(p, plants, pendants)
     fixed = []
@@ -363,27 +368,41 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
         "style": style, "furniture": furniture, "seats": seats, "speakers": spk,
         "changed_objects": [f["id"] for f in p.items] + new_spk, "removed_objects": removed,
         "metrics": {"seats": len(seats), "min_aisle_m": p.min_aisle()},
+        **({"partitions": [dict(w) for w in partitions]} if partitions else {}),
     }, p
 
 
 def make_candidates(space, req, obstacles=()):
-    """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모)."""
+    """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모).
+
+    스타일 추천(recommend): 후보 a·b·c = 세 스타일, 각자 스타일 배치(간격·밀도·순서) + 머무는 방식(stay) 가구를 앞에.
+    스타일 하나: a = 기본, b = 촘촘(좌석 많이, 통로 0.9), c = 여유(좌석 적게, 소파·암체어 위주).
+    주방 가벽은 세 후보 모두 같음 (partitions)."""
     space = copy.deepcopy(space)
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
+    parts, blocked, notes = PT.plan(space)
+    obstacles = list(obstacles) + blocked + PT.inner_walls(space)
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     want = req.get("seats") or round(area / AREA_PER_SEAT)
     stay = (req.get("purpose") or {}).get("stay")
     style = req.get("style") or "recommend"
-    styles = RECOMMEND_STYLES if style == "recommend" else [style] * 3
-    plan = [
-        ("a", PATTERNS.get(stay, PATTERNS[None]), round(want * (0.6 if stay == "takeout" else 1.0)), 0, False),
-        ("b", PATTERN_B, want, 0, False),
-        ("c", PATTERN_C, round(want * 0.8), 3, True),
-    ]
-    out, notes = [], []
-    for (cid, pattern, target, plants, pendants), st in zip(plan, styles):
-        cand, p = candidate(space, space["zones"], geoms, cid, st, pattern, target, plants, pendants, obstacles)
+    style = LEGACY_STYLE.get(style, style)
+    lead = PATTERNS.get(stay, [])[:2] if stay else []  # 머무는 방식 가구를 먼저
+    takeout = 0.6 if stay == "takeout" else 1.0
+    if style == "recommend":
+        plan = []
+        for cid, st in zip("abc", RECOMMEND_STYLES):
+            L = STYLE_LAYOUT[st]
+            plan.append((cid, st, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]))
+    else:
+        L = STYLE_LAYOUT[style]
+        plan = [("a", style, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]),
+                ("b", style, PATTERN_B, round(want * takeout), AISLE),
+                ("c", style, PATTERN_C, round(want * L["density"] * 0.8 * takeout), L["gap"] + 0.1)]
+    out = []
+    for cid, st, pattern, target, gap in plan:
+        cand, p = candidate(space, space["zones"], geoms, cid, st, pattern, target, 0, False, obstacles, gap, parts)
         if cand["metrics"]["seats"] < target:
             notes.append(f"후보 {cid}: 목표 {target}석 중 {cand['metrics']['seats']}석만 놓음 (자리 부족)")
         out.append(cand)

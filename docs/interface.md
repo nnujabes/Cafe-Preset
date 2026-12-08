@@ -14,8 +14,8 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.1 (12.08) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.8 (12.07)` |
-| 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.0 (12.01) |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.9 (12.08)` |
+| 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.1 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.3 (12.07)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
@@ -70,3 +70,5 @@
 | 12.08 | 1 | v2.1 | 점검 설명 문장 틀(2.7)에 조문 문장 `{clause}` 추가, json `explain_templates.clause`. `clause`가 없으면 문장은 그대로 | 병수 |
 | 12.08 | 5 | v0.5 | `items[].clause`(조문 `chunk_id`·`where`·`summary`) 추가: 항목·답변별로 정한 조문 요지(4.6). `version` `checkup_v0.5`, 참조 ID 명세 v2.1 | 병수 |
 | 12.08 | 5 | v0.5 | 문장만: 조문 요지 2개 고침 — 장애인 편의시설(`acc_b2_3_na_cafe`)에 설치 대상 면적 조건(카페 용도 50㎡ 이상, 시행령 별표 1) 추가, 화장실(`fsr_b14_8_ga_4_ga`)의 "내수처리"를 쉬운 말로. 형식 그대로 | 병수 |
+| 12.08 | 2 | v1.9 | 선택 필드·값 추가 (기존 JSON 통과, 스타일 값만 v2.0 이름): 스타일·모델 ID를 ID 명세 v2.0/v2.1로, 배치 후보 `partitions[]`(C1이 제안하는 주방 가벽, a·b·c 같은 값, 음향은 반사면), `walls[].neighbor` `inner`(방 안 기존 벽, 양면 넓이), `scale_method` `furniture`(크기는 가구로, 전용면적은 확인만), 고친 표시 `*_source`·`fixtures[].source`(`vl`·`user`, #62), 머리말 기준 xlsx → md(#55) | 혁준 |
+| 12.08 | 3 | v1.1 | 모델 이름을 ID 명세 v2.0으로 (w·i·m, 54개), 3D 모양은 스타일 키트 모델. 크기·좌석 값 그대로 | 혁준 |

@@ -1,5 +1,7 @@
-"""C1이 쓰는 고정값. 출처: 가구 사양표 v1.0, 공간 스키마 v1.6, 통합 ID 명세 v1.7.
+"""C1이 쓰는 고정값. 출처: 가구 사양표 v1.1, 공간 스키마 v1.9, 통합 ID 명세 v2.1.
 숫자 중 "조정 가능"은 C1 개발 중 다듬을 수 있는 값 (형식은 그대로)."""
+import json
+import pathlib
 
 # 가구 사양표 1장: 종류별 기본 크기 [w, d, h] (m), 좌석 수
 SIZE = {
@@ -31,20 +33,29 @@ REACH = 0.9          # 좌석 위치에서 이 거리 안에 통로가 있으면
 CELL = 0.05          # 격자 (m)
 AREA_PER_SEAT = 2.0  # 좌석 수를 모를 때: 전용면적 2㎡당 1석
 
-# 스타일 정의표(병수, 12.05) 전까지 임시: 스타일별 종류 기본 모델 = 가구 사양표 2장 각 칸의 첫 모델
-STYLE_LETTER = {"nordic": "n", "industrial": "i", "vintage": "v"}
-DEFAULT_MODEL = {
-    "n": {"seat_single": "seat_single_wood_n", "armchair": "armchair_fabric_n", "sofa": "sofa_fabric_n",
-          "table_2": "table_2_oak_n", "table_4": "table_4_oak_n", "bar_stool": "bar_stool_wood_n",
-          "bar_table": "bar_table_oak_n", "shelf": "shelf_oak_n", "pendant_light": "pendant_light_glass_n"},
-    "i": {"seat_single": "seat_single_metal_i", "armchair": "armchair_leather_i", "sofa": "sofa_leather_i",
-          "table_2": "table_2_steel_i", "table_4": "table_4_steel_i", "bar_stool": "bar_stool_metal_i",
-          "bar_table": "bar_table_steel_i", "shelf": "shelf_metal_i", "pendant_light": "pendant_light_metal_i"},
-    "v": {"seat_single": "seat_single_bentwood_v", "armchair": "armchair_velvet_v", "sofa": "sofa_velvet_v",
-          "table_2": "table_2_walnut_v", "table_4": "table_4_walnut_v", "bar_stool": "bar_stool_wood_v",
-          "bar_table": "bar_table_walnut_v", "shelf": "shelf_walnut_v", "pendant_light": "pendant_light_brass_v"},
+# 스타일 (통합 ID 명세 v2.0, 12.07). 기본 모델은 style_presets.json default_model (혁준, 스타일 정의표 전까지)
+STYLE_LETTER = {"white_minimal": "w", "vintage_industrial": "i", "modern": "m"}
+LEGACY_STYLE = {"nordic": "white_minimal", "industrial": "vintage_industrial", "vintage": "modern"}  # ID 명세 legacy_ids
+_PRESETS = json.loads((pathlib.Path(__file__).resolve().parent.parent / "assets" / "style_presets.json").read_text(encoding="utf-8"))
+DEFAULT_MODEL = {v["letter"]: v["default_model"] for v in _PRESETS["styles"].values()}
+RECOMMEND_STYLES = ["white_minimal", "vintage_industrial", "modern"]  # style=recommend 이면 후보 a·b·c 에 하나씩
+
+# 스타일별 배치 (12.08 혁준: 스타일은 가구 위치·간격으로 달라 보여야 함). 조정 가능
+#   gap: 가구 사이 기본 간격 (통로 최소 AISLE 0.9는 모든 스타일 공통, 넓은 값은 기본값일 뿐)
+#   density: 목표 좌석 배율, pattern: 놓는 순서 (layout.KIND)
+STYLE_LAYOUT = {
+    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"]},
+    "vintage_industrial": {"gap": 0.9, "density": 1.0, "pattern": ["bar", "table_4", "bar", "table_4", "table_2w"]},
+    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"]},
 }
-RECOMMEND_STYLES = ["nordic", "industrial", "vintage"]  # style=recommend 이면 후보 a·b·c 에 하나씩 (임시)
+
+# 주방 가벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
+PART_T = 0.12          # 가벽 두께
+KITCHEN_MIN = 1.5      # 가벽 뒤 주방 최소 깊이
+BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)
+PART_DOOR = (0.9, 2.1) # 문 폭·높이
+PART_TO_WALL = 1.5     # 가벽 끝에서 옆 벽까지 이 거리 안이면 벽까지 잇고, 멀면 꺾어서 뒤 벽까지
+PART_MATERIAL = "wall_gypsum"
 
 # 스피커 (음향 스키마 v4.1 모델 이름, 높이 규칙은 공간 스키마 3장). 자동 배치는 음향(해찬 12.07) 몫
 SPEAKER_CEILING = "dm5c"

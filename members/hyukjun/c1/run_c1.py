@@ -3,6 +3,7 @@
 사용: python run_c1.py <공간.json> <요구사항.json> --out <폴더>
 """
 import argparse
+import math
 import json
 import pathlib
 import subprocess
@@ -46,6 +47,18 @@ def draw(path, space, cand):
         d.line([at(*a), at(*b)], fill=col, width=6 if o["type"] == "door" else 4)
     for c in space["columns"]:
         d.polygon([at(*p) for p in list(Z.column_poly(c).exterior.coords)], fill=(60, 60, 60))
+    for w in cand.get("partitions", []):  # v1.9 주방 가벽 (문은 빈칸)
+        (ax, ay), (bx, by) = w["p1"], w["p2"]
+        L = math.hypot(bx - ax, by - ay)
+        cuts = [(0.0, L)]
+        if w["door"]:
+            o, dw = w["door"]["offset"], w["door"]["w"]
+            cuts = [(0.0, o - dw / 2), (o + dw / 2, L)]
+        for s0, s1 in cuts:
+            if s1 - s0 > 0.01:
+                pa = (ax + (bx - ax) * s0 / L, ay + (by - ay) * s0 / L)
+                pb = (ax + (bx - ax) * s1 / L, ay + (by - ay) * s1 / L)
+                d.line([at(*pa), at(*pb)], fill=(40, 40, 40), width=max(3, int(w["thickness"] * s)))
     for f in cand["furniture"]:
         if f["type"] == "pendant_light":
             continue
