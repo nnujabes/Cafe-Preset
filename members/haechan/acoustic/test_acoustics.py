@@ -499,5 +499,107 @@ class AutoSpeakers(unittest.TestCase):
             self.assertAlmostEqual(result["seats"]["mean"], ac.TARGET_DB, delta=0.5)
 
 
+class KitchenPartitions(unittest.TestCase):
+    """이슈 #71: 후보 partitions[](주방 가벽) = 양면 석고 반사면 + 가림 + 스피커 배치 장애물, walls neighbor inner 는 양면."""
+
+    @staticmethod
+    def corner(door=True):
+        """방(6.2×9.8) 왼쪽 위 모서리 2×2m 주방. 앞 가벽에 문 0.9×2.1m (x 1.0~1.9)."""
+        return [{"id": "new_wall_0", "kind": "kitchen", "p1": [0, 7.8], "p2": [2.0, 7.8], "h": 3.2, "thickness": 0.12,
+                 "material": "wall_gypsum", "door": {"offset": 1.45, "w": 0.9, "h": 2.1} if door else None},
+                {"id": "new_wall_1", "kind": "kitchen", "p1": [2.0, 7.8], "p2": [2.0, 9.8], "h": 3.2, "thickness": 0.12,
+                 "material": "wall_gypsum", "door": None}]
+
+    def test_no_partitions_is_same_as_before(self):
+        cand = layout(item("table_2", x=3.0, y=3.0, seats=2), speakers=[speaker()])
+        for extra in ({"partitions": []}, {"partitions": None}):
+            self.assertEqual(run(plain_room(), cand)[:2], run(plain_room(), {**cand, **extra})[:2])
+
+    def test_wall_boxes_leave_door_open(self):
+        boxes = ac.wall_boxes((0, 7.8), (2.0, 7.8), 3.2, 0.12, [(1.0, 1.9, 0.0, 2.1)])
+        self.assertEqual([(round(b.w, 2), round(b.bottom, 2), round(b.h, 2)) for b in boxes],
+                         [(1.0, 0.0, 3.2), (0.9, 2.1, 1.1), (0.1, 0.0, 3.2)])
+        self.assertAlmostEqual(sum(b.w * b.h for b in boxes), 2.0 * 3.2 - 0.9 * 2.1)
+
+    def test_both_faces_are_gypsum_surface(self):
+        plain, parted = (ac.Room(plain_room(), layout(**extra), TABLES) for extra in ({}, {"partitions": self.corner()}))
+        faces = 2 * (2 * 2.0 * 3.2 - 0.9 * 2.1)
+        self.assertAlmostEqual(parted.surface_area - plain.surface_area, faces)
+        np.testing.assert_allclose(parted.surface_absorption() - plain.surface_absorption(),
+                                   faces * TABLES.material["wall_gypsum"])
+        rt = [run(plain_room(), layout(**extra))[0]["rt60"]["occ_empty"]["mid"]
+              for extra in ({}, {"partitions": self.corner()})]
+        self.assertLess(rt[1], rt[0])
+
+    def test_missing_material_is_gypsum(self):
+        part = {k: v for k, v in self.corner()[0].items() if k != "material"}
+        room = ac.Room(plain_room(), layout(partitions=[part]), TABLES)
+        np.testing.assert_allclose(room.partitions[0]["coefficient"], TABLES.material["wall_gypsum"])
+        self.assertIn("material 이 없어 wall_gypsum", " ".join(room.notes))
+
+    def test_partition_blocks_direct_sound_except_door(self):
+        room = ac.Room(plain_room(), layout(partitions=self.corner()), TABLES)
+        source = np.array([1.45, 5.0, 3.0])
+        points = np.array([[1.45, 9.0, ac.EAR],   # 문 너머 (선이 문 자리 1.0~1.9 를 2.1m 아래로 지남)
+                           [0.5, 9.0, ac.EAR],    # 벽 너머
+                           [1.45, 6.0, ac.EAR]])  # 홀
+        blocked = np.zeros(3, dtype=bool)
+        for obj, box in room.boxes:
+            if obj["type"] == "wall":
+                blocked |= ac.blocked_by(source, points, box)
+        self.assertEqual(blocked.tolist(), [False, True, False])
+
+    def test_kitchen_is_the_side_cut_off_by_partitions(self):
+        room = ac.Room(plain_room(), layout(partitions=self.corner()), TABLES)
+        self.assertAlmostEqual(room.kitchen_area, 4.0)
+        self.assertEqual(room.in_kitchen([[1.0, 9.0], [3.0, 9.0], [1.0, 7.0]]).tolist(), [True, False, False])
+        # 문은 무시하고 나눔 (문이 있어도 주방)
+        self.assertAlmostEqual(ac.Room(plain_room(), layout(partitions=self.corner(door=False)), TABLES).kitchen_area, 4.0)
+        # 막지 못하는 가벽은 주방이 없다고 알림
+        loose = [{**self.corner()[0], "p1": [1.0, 5.0], "p2": [3.0, 5.0]}]
+        room = ac.Room(plain_room(), layout(partitions=loose), TABLES)
+        self.assertEqual(room.kitchen_area, 0.0)
+        self.assertIn("가벽이 막는 주방 칸이 없음", " ".join(room.notes))
+
+    def test_auto_speakers_avoid_kitchen_and_partitions(self):
+        space = plain_room()
+        for cand in (layout(partitions=self.corner()),  # 좌석 없음 → 바닥 격자 (주방 빼고)
+                     layout(item("table_2", x=3.5, y=8.8, seats=2), item("seat_single", x=1.0, y=9.0),
+                            partitions=self.corner())):
+            placed, report = ac.place_speakers(space, cand, TABLES)
+            room = ac.Room(space, cand, TABLES)
+            xy = np.array([s["pos"][:2] for s in placed])
+            self.assertFalse(room.in_kitchen(xy).any())
+            for part in room.partitions:
+                self.assertTrue((ac.distance_to_segment(xy, part["p1"], part["p2"]) >= ac.PLACE_WALL_GAP - 1e-9).all())
+            self.assertIn("가벽 뒤 주방 4.0㎡ 뺌", report["notes"][0])
+            self.assertEqual(report["count"], ac.speaker_count(6.2 * 9.8 - 4.0, 3.2))
+        self.assertIn("가벽 뒤 주방에 좌석 1석이 있어 맞출 곳에서 뺌", " ".join(report["notes"]))
+        _, floor = ac.listen_points(ac.Room(space, layout(partitions=self.corner()), TABLES))
+        self.assertEqual(floor, "floor")
+
+    def test_inner_wall_counts_both_faces_and_blocks(self):
+        inner = {"id": "wall_4", "p1": [3.0, 0.0], "p2": [3.0, 5.0], "material": "wall_paint", "neighbor": "inner"}
+        plain = ac.Room(plain_room(), layout(), TABLES)
+        room = ac.Room(plain_room(walls=plain_room()["walls"] + [inner]), layout(), TABLES)
+        self.assertAlmostEqual(room.surface_area - plain.surface_area, 2 * 5.0 * 3.2)
+        self.assertEqual(room.missing_wall, 0.0)  # 방 안 벽은 둘레에 안 셈
+        np.testing.assert_allclose(room.surface_absorption() - plain.surface_absorption(),
+                                   2 * 5.0 * 3.2 * TABLES.material["wall_paint"])
+        source, point = np.array([1.5, 2.5, 3.0]), np.array([[4.5, 2.5, ac.EAR]])
+        self.assertTrue(any(ac.blocked_by(source, point, box)[0] for obj, box in room.boxes if obj["type"] == "wall"))
+
+    def test_low_seating_partition_does_not_block_ceiling_speakers(self):
+        """#72 손님 구역 칸막이(furniture partition, 1.0~1.2m): 지금도 가림 상자에 들어 있음.
+        스피커(천장, 벽걸이 2.5m)는 귀 1.2m 보다 높아서, 1.2m 이하 칸막이는 선을 막지 못함 → 결과 같음.
+        귀보다 높은 칸막이(가구 사양표 기본 1.5m)는 바로 뒤 좌석을 가림."""
+        self.assertIn("partition", ac.OCCLUDERS)
+        seat = np.array([[1.0, 4.0, ac.EAR]])  # 칸막이 바로 뒤 (0.3m) 좌석
+        for source in ((1.0, 6.0, 3.0), (1.0, 6.0, 2.5), (1.0, 8.0, 2.5)):  # 천장, 벽걸이 2.5m, 먼 벽걸이
+            for h, blocks in ((1.0, False), (1.2, False), (1.5, True)):
+                wall = ac.box_of(item("partition", x=1.0, y=4.3, w=1.2, d=0.1, h=h))
+                self.assertEqual(bool(ac.blocked_by(np.array(source), seat, wall)[0]), blocks, (source, h))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
