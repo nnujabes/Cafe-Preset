@@ -142,7 +142,7 @@ def place(space, cand):
     bar_items = [e for e in EQUIP if e[5] == "bar"]
     kit_items = [e for e in EQUIP if e[5] == "kitchen"]
 
-    # 1) 백바: 카운터 뒷면에서 b 방향으로 벽(또는 주방 가벽)까지
+    # 1) 백바: 카운터 뒷면에서 b 방향으로 벽(또는 주방 벽)까지
     back_c = (c[0] + b[0] * D / 2, c[1] + b[1] * D / 2)
     reach = PT.ray(room, back_c, b)
     for w in parts:
@@ -205,7 +205,7 @@ def place(space, cand):
     # 2) 주방
     if not kits:
         if moved or kit_items:
-            notes.append("주방 가벽 없음 → 주방 장비를 놓지 않음 (점검: 주방 구획 확인 필요)")
+            notes.append("주방 벽 없음 → 주방 장비를 놓지 않음 (C1 메모, 점검은 사장님 답 기준)")
         return out, notes
     if any(e[0] == "sink_2" for e in kit_items):  # 주방에 2조 싱크가 있으면 바 싱크는 따로 두지 않음
         moved = [m for m in moved if m[0] != "bar_sink"]

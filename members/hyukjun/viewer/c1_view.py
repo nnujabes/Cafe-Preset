@@ -2,10 +2,10 @@
 
 합성 상가 설계도 → 공간 JSON (synth_to_space) → C1 후보 a·b·c → 장면 3개.
 테이블 세트(table_2·table_4)는 상판 + 의자로 풀고, 소파·의자는 방 안쪽을 보게 돌림.
-C1이 제안한 주방 가벽(partitions)은 그대로 넘겨 backhouse.js가 그림.
+C1이 제안한 주방 벽(partitions)은 그대로 넘겨 backhouse.js가 그림.
 
 쓰기: python c1_view.py [장면 id ...]   기본 synth_01096 synth_01069 synth_01111
-출력: D:/cafe-preset/assets/c1view/<장면>_<후보>.json → 보기 주소 ?c1=<장면>_<후보>&style=<스타일>
+출력: D:/cafe-preset/assets/c1view/<장면>_<후보>.json → 보기 주소 ?scene=c1:<장면>_<후보>&style=<스타일>
 """
 import copy
 import json

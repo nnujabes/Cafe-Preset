@@ -20,7 +20,7 @@ const SCENES = [
   { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },
   { id: 'synth_01111', name: '직사각형 · 카운터 없음 (synth_01111)' },
   { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
-  // C1 배치 후보 (c1_view.py): 주방 가벽 + 스타일별 배치, 소품 없음 (추천 화면)
+  // C1 배치 후보 (c1_view.py): 주방 벽 + 스타일별 배치, 소품 없음 (추천 화면)
   ...['synth_01096', 'synth_01069', 'synth_01111'].flatMap((id) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `C1 ${id.slice(6)} 후보 ${c}` }))),
 ];
 const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];

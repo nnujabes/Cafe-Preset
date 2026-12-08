@@ -70,7 +70,7 @@ STYLE_DIVIDER = {
     "modern": {"h": 2.2, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
 }
 
-# 주방 가벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
+# 주방 벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
 PART_T = 0.12          # 가벽 두께
 KITCHEN_MIN = 1.5      # 가벽 뒤 주방 최소 깊이
 BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)

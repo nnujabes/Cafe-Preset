@@ -18,7 +18,7 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
-| v1.9 (12.08) | ① 스타일·모델 ID를 ID 명세 v2.0/v2.1로: 스타일 `white_minimal`·`vintage_industrial`·`modern`, 모델 스타일 글자 `w`·`i`·`m`, 색 `cognac`. 옛 값은 받는 쪽이 `legacy_ids`로 읽음 ② 배치 후보 `partitions[]`(선택): C1이 제안하는 새 벽(주방 가벽) — 공간 JSON은 "있는 것", 새 벽은 "제안"이라 후보 쪽, a·b·c에 같은 값 ③ `walls[].neighbor`에 `inner`(방 안 기존 벽, 양면 넓이) ④ 크기 보정 `scale_method` `furniture`: 크기는 인식 가구 크기로 맞추고 전용면적은 확인(`area_check_ratio`)만 ⑤ 고친 표시(선택): `surfaces.floor_source`·`ceiling_source`, `walls[].material_source`, `fixtures[].source` = `vl`·`user`. `source: user` 부착물은 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨 (#62) ⑥ 머리말 기준을 xlsx → ID 명세 md (#55) |
+| v1.9 (12.08) | ① 스타일·모델 ID를 ID 명세 v2.0/v2.1로: 스타일 `white_minimal`·`vintage_industrial`·`modern`, 모델 스타일 글자 `w`·`i`·`m`, 색 `cognac`. 옛 값은 받는 쪽이 `legacy_ids`로 읽음 ② 배치 후보 `partitions[]`(선택): C1이 제안하는 새 벽(주방 벽) — 공간 JSON은 "있는 것", 새 벽은 "제안"이라 후보 쪽, a·b·c에 같은 값 ③ `walls[].neighbor`에 `inner`(방 안 기존 벽, 양면 넓이) ④ 크기 보정 `scale_method` `furniture`: 크기는 인식 가구 크기로 맞추고 전용면적은 확인(`area_check_ratio`)만 ⑤ 고친 표시(선택): `surfaces.floor_source`·`ceiling_source`, `walls[].material_source`, `fixtures[].source` = `vl`·`user`. `source: user` 부착물은 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨 (#62) ⑥ 머리말 기준을 xlsx → ID 명세 md (#55) |
 | v1.8 (12.07) | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10, 음향 v4.2, 이슈 #43): `surfaces.floor` 값 4종 + `other`. 옛 값 `floor_epoxy`는 받는 쪽(3D·음향·점검)이 `floor_concrete`로 읽음. 검사 도구: 같은 id 구역이 여러 개(기둥 2개 이상의 `column_side`)일 때 마지막 것만 보던 버그 고침. 참조 문장 ID 명세 v1.10·음향 v4.2 |
 | v1.7 (12.04) | 문장만: 4장 이동 거리 0.5·1.5m → 0.3·1.0m (ID 명세 v1.7, 이슈 #29). 형식 그대로 |
 | v1.7 (12.04) | 사장님 입력 = **영상 + 주소**. `building` 값은 주소로 건축물대장 조회(병수). 크기 보정 `area` = 전용면적 × `meta.scale_k`(선택, 없으면 1). 선택 필드 `building.address`, `meta.scale_k`. `wall_length`는 이번 버전에서 쓰지 않음(값 목록엔 남김). `meta.recon`에 복원·인식 모델 적기. 경고 코드 `area_unknown` 추가 (문구는 통합 ID 명세 요청). 인식 결과 `column` → `columns[]` |
@@ -123,7 +123,7 @@ docs/schemas/space/
 | `speakers[]` | `id`(`speaker_{n}`), `model`, `mount`(ceiling·wall), `pos`, `power_w`(기본값은 **음향 스키마** 기준), `gain_db`(기본 0, 구역 음악 크기 누적, 한 단계 크기는 음향 스키마 기준(지금 3dB), C1 허용 범위 −12 ~ +6) |
 | `changed_objects`, `removed_objects` | 바뀐 물체, 지운 물체 ID (지운 기존 스피커 `speaker_{n}` 포함) |
 | `metrics` | `seats`, `min_aisle_m` |
-| `partitions[]` (v1.9, 선택) | C1이 새로 세우자고 **제안하는 벽** (공간 JSON `walls`는 영상에서 잰 기존 벽). `id`(`new_wall_{n}`), `kind`(`kitchen` = 카운터 뒤 주방 가벽), `p1`, `p2`, `h`(천장까지), `thickness`(0.12), `material`(벽 재질 ID, 기본 `wall_gypsum`), `door`(`offset`·`w`·`h` 또는 `null`). 후보 a·b·c에 같은 값. 음향은 반사면, 스피커 자동 배치는 장애물로 봄 |
+| `partitions[]` (v1.9, 선택) | C1이 새로 세우자고 **제안하는 벽** (공간 JSON `walls`는 영상에서 잰 기존 벽). `id`(`new_wall_{n}`), `kind`(`kitchen` = 카운터 뒤 주방 벽), `p1`, `p2`, `h`(천장까지), `thickness`(0.12), `material`(벽 재질 ID, 기본 `wall_gypsum`), `door`(`offset`·`w`·`h` 또는 `null`). 후보 a·b·c에 같은 값. 음향은 반사면, 스피커 자동 배치는 장애물로 봄 |
 
 **색 저장 위치**: 바닥·벽·천장 색과 조명은 공간 JSON(후보 공통), **가구 색은 배치 후보 `furniture[].color`**(후보마다 다름). `set_color`의 `target`이 `floor`·`wall`·`ceiling`이면 공간 JSON, 물체 ID면 그 후보의 가구
 
@@ -133,7 +133,7 @@ docs/schemas/space/
 
 **크기·좌석·모양**: 종류별 기본 크기, 좌석 수, 3D 모양은 가구 사양표(7종 3번)가 기준
 
-**새 벽 (`partitions`, v1.9)**: C1이 배치 전에 정함. 세우는 조건 = 사장님 입력 `kitchen_partition`이 `yes`가 아니고(`no`·`planned`·`unknown`·안 받음), 카운터 뒷면에서 벽까지 ≥ 통로 0.9 + 백바 0.65 + 벽 0.12 + 주방 1.5m (가벽은 카운터 뒤 0.9 + 백바 0.65 에). `yes`(이미 있음)면 공간 JSON `walls`의 `inner` 벽을 그대로 쓰고 새로 세우지 않음 (안 잡혔으면 세우지 않고 점검 "확인 필요"). 문은 0.9×2.1m, 한쪽 끝. **카운터 뒤가 좁으면** 카운터 한쪽 끝 옆(포스 쪽), 뒤 벽에 붙여 주방(폭 1.5–3.2m, 옆 벽이 멀면 3.0m, 깊이 2.2m 이상 — 4도어 냉장고·2조 싱크·작업대·창고 선반이 들어가게): 옆 벽이 가까우면 모서리를 써서 가벽 2개, 멀면 가벽 3개, 문은 바리스타 자리 쪽(뒤 1.0m 이상) 또는 앞 가벽. 옆에도 자리가 없으면 세우지 않고 점검 "확인 필요". 가벽 뒤(주방)에는 가구·좌석을 두지 않음. 바·주방 장비(제빙기·테이블 냉장고·싱크·정수기·4도어 냉장고 등)는 C1이 3D 보기용으로만 놓고 배치 후보 형식에는 아직 없음
+**새 벽 (`partitions`, v1.9)**: C1이 배치 전에 정함. 세우는 조건 = 사장님 입력 `kitchen_partition`이 `yes`가 아니고(`no`·`planned`·`unknown`·안 받음), 카운터 뒷면에서 벽까지 ≥ 통로 0.9 + 백바 0.65 + 벽 0.12 + 주방 1.5m (가벽은 카운터 뒤 0.9 + 백바 0.65 에). `yes`(이미 있음)면 공간 JSON `walls`의 `inner` 벽을 그대로 쓰고 새로 세우지 않음 (안 잡혀도 세우지 않음. 점검은 사장님 답 기준). 문은 0.9×2.1m, 한쪽 끝. **카운터 뒤가 좁으면** 카운터 한쪽 끝 옆(포스 쪽), 뒤 벽에 붙여 주방(폭 1.5–3.2m, 옆 벽이 멀면 3.0m, 깊이 2.2m 이상 — 4도어 냉장고·2조 싱크·작업대·창고 선반이 들어가게): 옆 벽이 가까우면 모서리를 써서 가벽 2개, 멀면 가벽 3개, 문은 바리스타 자리 쪽(뒤 1.0m 이상) 또는 앞 가벽. 옆에도 자리가 없으면 세우지 않음 (C1 메모만, 점검은 사장님 답 기준). 가벽 뒤(주방)에는 가구·좌석을 두지 않음. 바·주방 장비(제빙기·테이블 냉장고·싱크·정수기·4도어 냉장고 등)는 C1이 3D 보기용으로만 놓고 배치 후보 형식에는 아직 없음
 
 **겹침**: `rug`(바닥에 깔림)와 `pendant_light`(천장에 매달림)는 다른 가구와 겹쳐도 됨. 나머지 가구끼리·기둥과는 겹치지 않음
 

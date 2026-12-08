@@ -47,7 +47,7 @@ def draw(path, space, cand):
         d.line([at(*a), at(*b)], fill=col, width=6 if o["type"] == "door" else 4)
     for c in space["columns"]:
         d.polygon([at(*p) for p in list(Z.column_poly(c).exterior.coords)], fill=(60, 60, 60))
-    for w in cand.get("partitions", []):  # v1.9 주방 가벽 (문은 빈칸)
+    for w in cand.get("partitions", []):  # v1.9 주방 벽 (문은 빈칸)
         (ax, ay), (bx, by) = w["p1"], w["p2"]
         L = math.hypot(bx - ax, by - ay)
         cuts = [(0.0, L)]

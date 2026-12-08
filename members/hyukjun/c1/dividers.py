@@ -17,12 +17,13 @@ import zones as Z
 from spec import AISLE, CELL, DIVIDER_MIN_AREA, STYLE_DIVIDER
 
 T = 0.1  # 칸막이 두께
+MIN_LEN = 1.5  # 칸막이 최소 길이
 
 
 def _piece(p, x0, x1, y, h, vertical=False):
     """칸막이 한 조각 (가로: x0–x1 at y / 세로: y0–y1 at x)."""
     L = x1 - x0
-    if L < 1.0:
+    if L < MIN_LEN:  # 짧은 조각은 어색해서 안 둠 (12.08 해찬 리뷰)
         return None
     if vertical:
         return p.make("partition", y, (x0 + x1) / 2, 90, size=(round(L, 3), T, h))

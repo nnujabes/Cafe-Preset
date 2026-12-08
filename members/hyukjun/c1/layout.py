@@ -4,7 +4,7 @@
 - 벽·기둥·카운터·쇼케이스와 겹치지 않음, 입구 앞·카운터 앞·다른 문 앞은 비움
 - 가구 사이 통로 AISLE(0.9m) 이상
 - 하나 놓을 때마다 "입구에서 모든 자리까지 통로로 갈 수 있는지" 확인 (못 가면 그 자리는 버림)
-- v1.9: 카운터 뒤가 넓으면 주방 가벽(partition.py)을 먼저 정하고 그 뒤는 비움. 스타일마다 간격·밀도·순서가 다름 (spec.STYLE_LAYOUT)
+- v1.9: 카운터 뒤가 넓으면 주방 벽(partition.py)을 먼저 정하고 그 뒤는 비움. 스타일마다 간격·밀도·순서가 다름 (spec.STYLE_LAYOUT)
 """
 import copy
 import math
@@ -483,7 +483,7 @@ def make_candidates(space, req, obstacles=()):
     스타일 추천(recommend): 후보 a·b·c = 세 스타일. 스타일마다 여러 안(가구 순서·칸막이·간격·좌석 수)을 만들어
     공간에 맞는 점수가 가장 높은 안을 고름 (optimize.py). 머무는 방식(stay) 가구는 모든 안에서 앞에.
     스타일 하나: a = 기본, b = 촘촘(좌석 많이, 통로 0.9), c = 여유(좌석 적게, 소파·암체어 위주).
-    주방 가벽은 세 후보 모두 같음 (partitions)."""
+    주방 벽은 세 후보 모두 같음 (partitions)."""
     space = copy.deepcopy(space)
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)

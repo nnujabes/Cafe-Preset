@@ -76,17 +76,21 @@ class State:
             t, n = f["id"].rsplit("_", 1)
             if n.isdigit():
                 self.p.counter[t] = max(self.p.counter.get(t, 0), int(n) + 1)
+        self.base = (self.p.g.solid.copy(), self.p.g.struct.copy())  # 칸막이 빼고 (칸막이는 rebuild 때마다 다시 올림)
         self.rebuild()
 
     def rebuild(self):
         p = self.p
         p.furn = np.zeros(p.g.X.shape, bool)
         p.seats = []
+        p.g.solid, p.g.struct = self.base[0].copy(), self.base[1].copy()
+        self.parts = {}
         for f in p.items:
             if f["type"] in LAYER:
                 continue
-            if f["type"] == "partition":
+            if f["type"] == "partition":  # 칸막이는 벽처럼 (옮기거나 빼면 다음 rebuild 에서 반영)
                 m = p.g.raster([_box(f)])
+                self.parts[f["id"]] = m
                 p.g.solid |= m
                 p.g.struct |= m
                 continue
@@ -103,7 +107,13 @@ class State:
         cols = g.raster([Z.column_poly(c) for c in self.space["columns"]]) if self.space["columns"] else None
         if cols is not None and (m & cols).any():
             return "blocked_by_column"
-        if (m & g.solid).any():
+        solid = g.solid
+        if f["type"] == "partition":  # 자기 자리는 빼고 봄
+            solid = self.base[0].copy()
+            for pid, pm in self.parts.items():
+                if pid != f["id"]:
+                    solid |= pm
+        if (m & solid).any():
             return "overlap_object"
         if (m & g.entrance).any() or (m & g.keep).any():
             return "entrance_blocked"

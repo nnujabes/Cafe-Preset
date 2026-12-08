@@ -1,4 +1,4 @@
-"""주방 가벽 (공간 스키마 v1.9 배치 후보 partitions[]).
+"""주방 벽 (공간 스키마 v1.9 배치 후보 partitions[]).
 
 카운터 뒤(바리스타 쪽)가 넓으면 C1이 새 벽을 세우자고 제안한다.
 - 세우는 조건: 사장님 입력 kitchen_partition 이 yes(이미 있음)가 아니고,
@@ -77,7 +77,7 @@ def plan(space):
                 blocked.append(kit)
                 notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m → 옆 주방 {note}")
             else:
-                notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m, 옆에도 자리 없음 → 가벽 없음 (점검: 주방 구획 확인 필요)")
+                notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m, 옆에도 자리 없음 → 주방 벽 없음 (C1 메모, 점검은 사장님 답 기준)")
             continue
         ly = back - BARISTA_AISLE - BACKBAR_D - PART_T / 2
         mid = at(0, ly)
@@ -103,7 +103,7 @@ def plan(space):
                               "thickness": PART_T, "material": PART_MATERIAL, "door": None})
         # 주방 + 바리스타 자리 + 가벽 자체
         blocked.append(quad(lxa - PART_T, lxb + PART_T, back - gap - EPS, back))
-        notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m → 백바 + 주방 가벽 {main_len:.2f} m (주방 깊이 {gap - BARISTA_AISLE - BACKBAR_D - PART_T:.2f} m)")
+        notes.append(f"{o['id']}: 카운터 뒤 {gap:.2f} m → 백바 + 주방 벽 {main_len:.2f} m (주방 깊이 {gap - BARISTA_AISLE - BACKBAR_D - PART_T:.2f} m)")
     out = []
     for i, p in enumerate(parts):
         out.append({"id": f"new_wall_{i}", "kind": p["kind"],
@@ -168,7 +168,7 @@ def side_kitchen(space, room, o, at, quad, u, f, L, D, gap, H):
         xo2 = xo - sgn * t
         parts.append({"kind": "kitchen", "p1": at(xo2, ly0), "p2": at(xo2, ly_f - PART_T), "h": H, "thickness": PART_T,
                       "material": PART_MATERIAL, "door": None})
-    note = f"{abs(xo - xs):.2f}×{ly_f - ly0:.2f} m ({'모서리' if corner else '가벽 3개'}, 카운터 {'오른' if sgn > 0 else '왼'}쪽 끝)"
+    note = f"{abs(xo - xs):.2f}×{ly_f - ly0:.2f} m ({'모서리' if corner else '벽 3개'}, 카운터 {'오른' if sgn > 0 else '왼'}쪽 끝)"
     return parts, kit, note
 
 

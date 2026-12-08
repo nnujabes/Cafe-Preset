@@ -101,7 +101,7 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       partition = true;
     }
     if (!eq) {
-      if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 가벽 없음` });
+      if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 주방 벽 없음` });
       continue;
     }
     // 카운터 위 (바리스타 쪽을 봄): 머신 · 그라인더 / 반대 끝 포스(손님 쪽)
@@ -128,7 +128,7 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
     if (!hasShowcase) jobs.push(side(eq.cake_display, side0 * (L / 2 + 0.65), 1.2, 0.6, 'cake', '#d9c7a8'));
     jobs.push(side(eq.fridge, side0 * (-L / 2 - 0.45), 0.75, 0.75, 'fridge', '#9fb7c2'));
     await Promise.all(jobs);
-    if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 가벽 없음` });
+    if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 주방 벽 없음` });
   }
   return { extras, blocked, decor };
 }
