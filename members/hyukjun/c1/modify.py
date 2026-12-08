@@ -68,16 +68,32 @@ class State:
         self.obstacles = blocked + PT.inner_walls(space)
         letter = STYLE_LETTER.get(cand["style"], "w")
         self.p = layout.Planner(space, self.geoms, letter, self.obstacles, AISLE)
+        self.p.items = [f for f in cand["furniture"] if f["type"] not in FIXED]
         if self.geoms.get("counter"):  # 추가·이동도 주 통로 1.2 m 를 막지 않게
             c = self.geoms["counter"][0].centroid
-            self.p.reserve_main((c.x, c.y))
-        self.p.items = [f for f in cand["furniture"] if f["type"] not in FIXED]
+            self.p.reserve_main((c.x, c.y), route=self._route(c))
         for f in self.p.items:
             t, n = f["id"].rsplit("_", 1)
             if n.isdigit():
                 self.p.counter[t] = max(self.p.counter.get(t, 0), int(n) + 1)
         self.base = (self.p.g.solid.copy(), self.p.g.struct.copy())  # 칸막이 빼고 (칸막이는 rebuild 때마다 다시 올림)
         self.rebuild()
+
+    def _route(self, c):
+        """후보를 만들 때 쓴 주 통로 모양 (12.09: 짧은·곧은·벽 쪽). 놓인 가구와 가장 덜 겹치는 길로 다시 찾음."""
+        occ = self.p.g.raster([_box(f) for f in self.p.items if f["type"] not in LAYER]) if self.p.items else None
+        if occ is None:
+            return "short"
+        best = None
+        for r in ("short", "ell", "hug"):
+            q = layout.Planner(self.space, self.geoms, self.p.letter, self.obstacles, AISLE)
+            q.reserve_main((c.x, c.y), route=r)
+            hit = int((getattr(q, "main_path", np.zeros(occ.shape, bool)) & occ).sum())
+            if best is None or hit < best[0]:
+                best = (hit, r)
+            if hit == 0:
+                break
+        return best[1]
 
     def rebuild(self):
         p = self.p

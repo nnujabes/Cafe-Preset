@@ -4,7 +4,7 @@
 - 안 바꾸는 것: 가구 놓는 순서(어느 가구부터), 칸막이 세움/안 세움, 간격(기본/+0.15 m), 좌석 목표(×0.9/×1.0)
 - 점수 (높을수록 좋음, 숫자는 조정 가능 W):
   1. 좌석: 목표에 가까울수록 (모자란 만큼 감점)
-  2. 주 통로: 입구 → 카운터 앞 1.2 m 는 배치 전에 비워 둠 (layout.reserve_main). 점수는 확인용
+  2. 주 통로: 입구 → 카운터 앞 1.2 m 는 배치 전에 비워 둠 (layout.reserve_main). 길 모양(짧은·곧은·벽 쪽)도 안으로 비교
   3. 가장 좁은 통로가 1.0 m 이상이면 가점
   4. 창가 자리: 창가 구역 좌석 비율 (창이 큰 매장일수록 효과가 큼)
   5. 빈 구멍: 가구에서 2.5 m 넘게 떨어진 빈 바닥 비율 감점 (휑해 보임)
@@ -22,6 +22,8 @@ from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT
 MAIN_AISLE = 1.2
 W = {"seats": 4.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5}
 MAX_VARIANTS = 8
+REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수
+ROUTE_NAME = {"short": "", "ell": "곧은 통로", "hug": "벽 쪽 통로"}
 
 
 def variants(style, lead, area):
@@ -81,15 +83,27 @@ def score(cand, p, space, geoms, style, target, area):
 
 
 def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
+    """1단계: 안 MAX_VARIANTS 개 (주 통로 = 가장 짧은 길). 2단계: 점수 상위 REFINE_TOP 개를 주 통로 모양만 바꿔 다시
+    (ell 곧은 길, hug 벽 쪽 길). 12.09: 방 모양(ㄱ자·기둥·사선 벽)에 따라 좋은 길이 달라서."""
     L = STYLE_LAYOUT[style]
-    top = None
     vs = variants(style, lead, area)
-    for name, pat, dv, gp, dens in vs:
+    tried = []
+
+    def run(name, pat, dv, gp, dens, route):
         t = max(1, round(target * dens))
         cand, p = layout.candidate(space, space["zones"], geoms, cid, style, pat, t, 0, False, obstacles,
-                                   L["gap"] + gp, parts, dividers=dv)
+                                   L["gap"] + gp, parts, dividers=dv, route=route)
         sc, main_ok, win = score(cand, p, space, geoms, style, target, area)
-        if top is None or sc > top[0]:
-            top = (sc, cand, {"name": name, "score": sc, "main_ok": main_ok, "window": win})
-    top[2]["tried"] = len(vs)
+        rn = ROUTE_NAME[route]
+        tried.append((sc, cand, {"name": name + (f" {rn}" if rn else ""), "score": sc, "main_ok": main_ok, "window": win}))
+
+    for v in vs:
+        run(*v, "short")
+    if geoms.get("counter"):
+        first = sorted(range(len(vs)), key=lambda k: -tried[k][0])[:REFINE_TOP]
+        for k in first:
+            for route in ("ell", "hug"):
+                run(*vs[k], route)
+    top = max(tried, key=lambda r: r[0])
+    top[2]["tried"] = len(tried)
     return top[1], top[2]
