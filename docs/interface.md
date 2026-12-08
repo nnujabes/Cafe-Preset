@@ -19,7 +19,7 @@
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.3 (12.07)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.4 (12.07) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
-| 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | 없음 |
+| 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.1 (12.07) |
 
 ## 바뀔 때 고치는 곳
 
@@ -66,3 +66,4 @@
 | 12.07 | 2 | v1.8 | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10·음향 v4.2와 같게, 이슈 #43): `surfaces.floor` 4종 + `other`, 옛 값은 콘크리트로 읽음. 검사 도구 `column_side` 여러 개 버그 고침 | 혁준 |
 | 12.07 | 5 | v0.4 | JSON 모양 그대로(`version`만 `checkup_v0.4`). 점검 설명 문장은 A.X 대신 연결 모듈이 ID 명세 2.7 틀로 만듦(5장), 점검 로직 v1 판정 규칙(4.4: 주차·간판 항상 확인 필요, 숫자 기준은 조문 확인 뒤, `risk` 안 씀, 건축물 용도 규칙), `listing_summary`는 점검이 만듦(4.5), `building`은 주소로 건축물대장 조회·`violation` 항상 `null`, 참조 ID 명세 v1.10·공간 v1.8·음향 v4.2 | 병수 |
 | 12.07 | 1 | v2.0 | **스타일 ID 변경** (팀 합의, 이슈 #57): `nordic`·`industrial`·`vintage` → `white_minimal`·`vintage_industrial`·`modern`, 모델 글자 n·i·v → w·i·m, 모델 56 → 54, 색 `cognac` 추가(13색), 옛 ID 대응(1.16, json `legacy_ids`). 기존 JSON이 깨져 v2.0. 같이 고칠 곳: 공간 스키마·C1·3D(혁준), 앱(해찬), A.X 재학습(병수) | 병수 |
+| 12.07 | 7 | v0.1 | 앱 API 문서 첫 초안: 화면 흐름, 주소 표(만듦·제안 구분), 대화·수정 순서, 작업 상태·단계 이름·오류 코드, 4060 모델 순서(M6 사전 계산 기본), 저장된 결과로 보기, 정할 것 10개. 참조 ID 명세 v1.10·공간 v1.8·음향 v4.2·점검 v0.4 | 해찬 |
