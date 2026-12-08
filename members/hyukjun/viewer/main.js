@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
+import { placeKit } from './decor.js';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -116,7 +117,7 @@ function furnMaterial(name, tint) {
 }
 
 // 마감 재질 (바닥·벽·천장). UV는 m 단위로 만들고 repeat = 1 / 한 장 크기
-async function finishMaterial(id, colorHex, seed, smooth, want) {
+async function finishMaterial(id, colorHex, seed, smooth, want, brighten) {
   const map = await getJSON(`${A}/materials_map.json`);
   const key = map.aliases[id] || id;
   const ent = map[key];
@@ -131,6 +132,7 @@ async function finishMaterial(id, colorHex, seed, smooth, want) {
     roughness: smooth ? smooth : 1,
   });
   if (ent.tint && colorHex) m.color.set(colorHex);
+  if (brighten) m.color.set(colorHex || 0xffffff).multiplyScalar(brighten);  // 어두운 질감을 밝게 (스타일 finish.brighten)
   m.userData.tex = f;
   return m;
 }
@@ -306,6 +308,23 @@ async function placeModel(name, center, size, rotDeg, override, group) {
   return obj;
 }
 
+// 제 크기 그대로 놓기 (원점 = 바닥 가운데). sx: 가로만 늘릴 배율
+async function placeNative(name, x, y, z0, rotDeg, group, sx = 1) {
+  const { root } = await loadModel(name);
+  const obj = root.clone(true);
+  obj.scale.set(sx, 1, 1);
+  obj.rotation.y = THREE.MathUtils.degToRad(rotDeg) + Math.PI;
+  obj.position.copy(P(x, y, z0));
+  group.add(obj);
+  return obj;
+}
+async function sizeOf(name) {
+  const { size } = await loadModel(name);
+  return { w: size.x, d: size.z, h: size.y };
+}
+// 키트 모델: 탁자·선반은 정답 크기에 맞추고, 앉는 것은 제 크기 (소파는 길이만)
+const FIT_SPEC = new Set(['table_2', 'table_4', 'bar_table', 'shelf']);
+
 async function build(spec, styleKey, mods = []) {
   const presets = await getJSON(`${A}/style_presets.json`);
   const preset = presets.styles[styleKey];
@@ -333,7 +352,7 @@ async function build(spec, styleKey, mods = []) {
   }
   const smooth = (f) => (f.material === 'floor_epoxy' || f.look === 'smooth' ? presets.floor_concrete_looks.smooth.roughness : 0);
   const mats = {
-    floor: await finishMaterial(finish.floor.material, finish.floor.color, spec.seed, smooth(finish.floor), finish.floor.texture),
+    floor: await finishMaterial(finish.floor.material, finish.floor.color, spec.seed, smooth(finish.floor), finish.floor.texture, finish.floor.brighten),
     wall: await finishMaterial(finish.wall.material, finish.wall.color, spec.seed, 0, finish.wall.texture),
     ceiling: await finishMaterial(finish.ceiling.material, finish.ceiling.color, spec.seed, 0, finish.ceiling.texture),
     column: await finishMaterial('wall_paint', finish.wall.color || 0xeeeeee, 0, 0),
@@ -351,7 +370,9 @@ async function build(spec, styleKey, mods = []) {
       preset?.counter.body === 'white' ? presets.colors.white : null),
     top: await furnMaterial(preset ? preset.counter.top : 'birch'),
   };
-  const extras = buildBackOfHouse(spec, group, bohMats, box);
+  const kit = preset?.kit;
+  const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeNative, inside);
+  const extras = bh.extras;
 
   // 가구
   // 가구 색: mods가 고른 색 > 스타일 두 번째 색
@@ -367,8 +388,19 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display : kit.furniture[kind]?.[0]);
+    if (kp && kp.startsWith('v2/') || kind === 'showcase' && kp) {
+      if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
+      else {
+        const sz = await sizeOf(kp);
+        const sx = kind === 'sofa' || kind === 'showcase' ? o.size[0] / sz.w : 1;
+        await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, sx);
+      }
+      n++;
+      return;
+    }
     const shape = shapeOf(o, kind, styleKey, preset);
-    const name = FIXED.has(kind) ? kind : `${kind}_${shape}`;
+    const name = kp && !FIXED.has(kind) ? kp : FIXED.has(kind) ? kind : `${kind}_${shape}`;
     let override = null;
     if (preset && preset.default_model[kind]) {
       const id = preset.default_model[kind];  // 예: seat_single_wood_n
@@ -398,8 +430,24 @@ async function build(spec, styleKey, mods = []) {
   const tables = spec.objects.filter((o) => o.type === 'table');
   const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
   let pl = 0;
+  const pSize = kit ? await sizeOf(kit.pendant) : null;
   for (const t of tables) {
     const top = H - 0.6;
+    if (kit) {  // 키트 펜던트: 제 크기, 아래 끝 = 천장 - 0.6 - 높이
+      const z0 = top - pSize.h;
+      const p = await placeNative(kit.pendant, t.center[0], t.center[1], z0, 0, group);
+      p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
+      c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+      group.add(c);
+      if (pl < 8) {
+        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+        L.position.copy(P(t.center[0], t.center[1], z0 - 0.1));
+        group.add(L);
+        pl++;
+      }
+      continue;
+    }
     const p = await placeModel(`pendant_light_${pShape}`, [t.center[0], t.center[1], top - 0.2], [0.35, 0.35, 0.4], 0,
       (mn) => (mn === 'body' ? pBody : mn === 'emissive' ? emis : null), group);
     p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
@@ -414,24 +462,9 @@ async function build(spec, styleKey, mods = []) {
     }
   }
 
-  // 식물: 방 모서리 중 비어 있는 곳
-  let nPlant = preset ? preset.decor.plant : 0;
-  for (const m of M) {
-    if (m.add?.plant) nPlant += m.add.plant;
-    if (m.remove?.plant === 'all_but_1') nPlant = Math.min(nPlant, 1);
-  }
+  // 꾸밈: 벽 앞 선반·벽 선반·액자·벽등·식물·소품 (decor.js)
   const poly = spec.room.polygon;
-  let placed = 0;
-  for (const [x, y] of poly) {
-    if (placed >= nPlant) break;
-    const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-    const v = Math.hypot(cx - x, cy - y);
-    const px = x + ((cx - x) / v) * 0.6, py = y + ((cy - y) / v) * 0.6;
-    if (!inside(poly, px, py) || py < 1.0) continue;  // 입구 벽 쪽은 비움
-    if (spec.objects.some((o) => Math.hypot(o.center[0] - px, o.center[1] - py) < 1.0)) continue;
-    await placeModel('plant', [px, py, 0.6], [0.5, 0.5, 1.2], 0, null, group);
-    placed++;
-  }
+  extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
   await Promise.all(jobs);
 
   // 빛
@@ -688,9 +721,15 @@ $('scene').value = startScene;
 [...$('styles').children].forEach((x) => x.classList.toggle('on', x.dataset.k === startStyle));
 $('scene').onchange = () => load($('scene').value, current.style);
 resize();
-load(startScene, startStyle, startMods).then(() => {
+load(startScene, startStyle, startMods).then(async () => {
   const v = Number(params.get('view') || 0);
   if (v > 1) $('views').children[v - 1]?.click();
+  if (params.get('m6')) {  // M6 조건 이미지 (m6.js)
+    const { runM6 } = await import('./m6.js');
+    const li = $('views').children[Math.max(0, v - 1)];
+    await runM6({ renderer, composer, scene, camera, controls, world, spec: current.spec, styleKey: current.style,
+      viewName: li ? li.textContent.slice(2) : 'overview', size: Number(params.get('m6')) || 768 });
+  }
 }).catch((e) => { console.error(e); status('오류: ' + e.message); });
 
 let frames = 0, last = performance.now();
