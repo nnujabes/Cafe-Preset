@@ -1,10 +1,17 @@
-# 점검 결과 형식 v0.4 (초안)
+# 점검 결과 형식 v0.5 (초안)
 
-- 팀 기준 문서 7종 중 5번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30 · 수정 2026-12-07
-- 참조: 통합 ID 명세 v1.10, `space_json_v1.8 (12.07)`, `음향VL_schema v4.2 (12.07)`
+- 팀 기준 문서 7종 중 5번 · 기준: 병수 (LLM·점검) · 작성 2026-11-30 · 수정 2026-12-08
+- 참조: 통합 ID 명세 v2.1, `space_json_v1.8 (12.07)`, `음향VL_schema v4.2 (12.07)`
 - 이 문서가 정하는 것: 점검(C3)이 받는 입력, 점검 결과 JSON의 모양, 앱 화면과 점검 설명 문장으로 바꾸는 규칙, 사장님 입력 질문 문구
 - 이 문서가 정하지 않는 것: 숫자 판정 기준(면적 기준, 통로 폭, 이웃 소음 기준값 등). 조문 원문을 확인한 뒤 정함. 점검 로직 v1 판정 규칙은 4.4
 - 구현: `members/yappang/checkup/checkup.py` (점검 로직 v1)
+
+### v0.5에서 바뀐 것 (12.08)
+
+| # | 내용 | 요청 |
+| --- | --- | --- |
+| 1 | `items[].clause` 추가: 점검 설명에 넣는 조문 `{chunk_id, where, summary}` 또는 `null` (3장, 4.6). `version` 값은 `checkup_v0.5` | — |
+| 2 | 참조 버전 갱신: 통합 ID 명세 v2.1 (2.7 조문 문장) | — |
 
 ### v0.4에서 바뀐 것 (12.07)
 
@@ -111,7 +118,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
 
 ```json
 {
-  "version": "checkup_v0.4",
+  "version": "checkup_v0.5",
   "base_version": 2,
   "listing_summary": "전용 118㎡, 3층, 일반 벽면",
   "items": [
@@ -125,6 +132,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
       "statute": "[장애인등편의법 시행령 별표2]",
       "inputs_used": ["user_input.entrance_step", "openings[].w"],
       "location": {"ids": ["door_0"], "pos": null},
+      "clause": {"chunk_id": "acc_b2_3_na_cafe", "where": "장애인등편의법 시행령 별표 2 제3호나목", "summary": "휴게음식점은 주출입구 접근로·높이차이 제거·출입문이 의무이고, 장애인전용 주차구역은 제1종이면 권장·제2종이면 의무이며, 복도·계단·화장실은 권장이다"},
       "candidate_id": null,
       "candidate_revision": null,
       "display_only": false,
@@ -140,6 +148,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
       "statute": null,
       "inputs_used": ["room.above", "walls[].neighbor", "wall_levels"],
       "location": {"ids": ["wall_1"], "pos": null},
+      "clause": null,
       "candidate_id": "a",
       "candidate_revision": 2,
       "display_only": true,
@@ -162,6 +171,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
 | `items[].statute` | 근거 조문 ID. 화면 전용 항목은 `null` |
 | `items[].inputs_used` | 판정에 쓴 입력 필드 |
 | `items[].location` | 문제 위치. `ids`는 공간 JSON ID(`door_0`, `wall_1`, `sprinkler_0`, 구역 이름), `pos`는 `[x, y]` (m, 공간 좌표). 위치가 없는 항목은 `null` |
+| `items[].clause` | 점검 설명에 넣는 조문 (4.6). `chunk_id` 조각 ID, `where` 법령 이름과 위치, `summary` 쉬운 요지. 영업 신고와 화면 전용 항목은 `null` |
 | `items[].candidate_id` | 후보별 항목만 `a` / `b` / `c`. 매장 기준 항목은 `null` |
 | `items[].candidate_revision` | 후보별 항목만, 판정에 쓴 배치 후보의 `revision` (1 이상 정수). 후보에 `revision`이 없거나 매장 기준 항목이면 `null` |
 | `items[].display_only` | `true`면 화면에만 표시, 점검 설명 문장을 만들지 않음 (2장 15번) |
@@ -232,6 +242,22 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
 - 층: `{n}층` (1층도 적음), 지하는 `지하 {n}층`
 - 벽면: `openings[]`에 유리 전면(`glass_front`)이 있으면 `전면 유리`, 없으면 `일반 벽면`
 
+### 4.6 조문 요지 `clause` (v0.5, 12.08 병수 결정)
+
+- 항목과 사장님 답마다 보여 줄 조문을 미리 정합니다. 검색으로 고르지 않습니다 (검색 1위가 맞지 않는 경우가 있어서).
+- 표와 요지: `members/yappang/checkup/clauses.json`. 요지는 2026.12.07 받은 현행 법령 기준이며, 법이 바뀌면 다시 확인합니다.
+
+| 항목 | 조문 |
+| --- | --- |
+| 화장실 설치 | 매장 안: 별표 14 8. 가. 4) 나) / 그 밖: 4) 가) |
+| 조리장 구획 | 있음: 별표 14 8. 가. 2) 가) / 그 밖: 2) 다) |
+| 급수 시설 | 그 외: 별표 14 8. 가. 3) 나) / 그 밖: 3) 가) |
+| 건축물 용도 | 제2종 근린생활시설: 건축법 시행령 별표 1 제4호 아목·자목 / 그 밖: 제3호 나목 |
+| 부설주차장 | 주차장법 시행령 별표 1 제3호 |
+| 간판 표시 | 옥외광고물법 제3조제1항 |
+| 장애인 편의시설 | 장애인등편의법 시행령 별표 2 제3호나목 |
+| 영업 신고 | 없음 (고정 문장과 겹침) |
+
 ---
 
 ## 5. 점검 설명 문장 만들기 (연결 모듈, v0.4)
@@ -250,6 +276,7 @@ JSON 모양(필드)은 v0.3 그대로입니다. `version` 값만 `checkup_v0.4`�
 - `status`(ok/check/risk), `reason`, `note`, `location`은 넘기지 않습니다.
 - `listing_summary`는 점검이 만든 문장(4.5)을 바꾸지 않고 `{listing}` 자리에 넣습니다.
 - 상태가 "확인 필요"이면 항목별 안내 문장(`{guide}`)을, 부설주차장이면 주차 안내(`{parking}`)를 넣습니다. 영업 신고는 상태와 관계없이 고정 문장입니다.
+- `items[].clause`가 있으면 조문 문장(`{clause}`, 통합 ID 명세 2.7)을 넣습니다. 위 네 값과 별도로 `explain_text()`에 넘깁니다.
 - 문장의 마지막은 "이 결과는 허가 판단이 아닌 사전 점검이에요."입니다 (2장 16번).
 - 구현: `members/yappang/ax/client/postcheck.py`의 `explain_text()`
 

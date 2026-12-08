@@ -1,9 +1,9 @@
 # A.X 플레이그라운드 (시험용)
 
-병수가 run4 모델을 직접 대화해 보는 화면입니다. **통합·서비스용이 아닙니다.** 연결은 `../client/ax_client.py`를 그대로 씁니다.
+병수가 A.X 모델을 직접 대화해 보는 화면입니다. **통합·서비스용이 아닙니다.** 연결은 `../client/ax_client.py`를 그대로 씁니다.
 
 ## 실행 (4060 노트북)
-1. `run_playground.bat` 더블클릭 (기본 모델 run7b, 다른 모델: `run_playground.bat ax-run4-Q4_K_M.gguf`, 모델 파일은 `data/AX4Light/demo/model/`) → llama-server 창이 뜨고(모델 로딩 약 3초), 브라우저에 화면이 열림
+1. `run_playground.bat` 더블클릭 (기본 모델 run8a, 다른 모델: `run_playground.bat ax-run4-Q4_K_M.gguf`, 모델 파일은 `data/AX4Light/demo/model/`) → llama-server 창이 뜨고(모델 로딩 약 3초), 브라우저에 화면이 열림
 2. 수동 실행: llama-server를 먼저 띄운 뒤 `python app.py --open` (주소 http://127.0.0.1:7860)
 3. 끝낼 때: 브라우저를 닫고, "A.X llama-server" 창과 실행한 터미널을 닫음
 
@@ -15,7 +15,7 @@
 - 대화 기록: `data/AX4Light/demo/playground_log.jsonl` (git 제외). 이 기록은 시험용이며 평가 근거로 쓰지 않음
 
 ## 필요한 것
-- `data/AX4Light/demo/llama/` (llama.cpp Windows CUDA), `data/AX4Light/demo/model/ax-run4-Q4_K_M.gguf`
+- `data/AX4Light/demo/llama/` (llama.cpp Windows CUDA), `data/AX4Light/demo/model/ax-run8a-Q4_K_M.gguf`
 - Python 3 (표준 라이브러리만)
 
 ## 12.04 run5 대비 갱신
@@ -44,3 +44,19 @@
 - 위 작업 버튼 "점검": 팀 예시 매장 S03(공간 JSON + 후보 a)에 화면 입력값(건축물대장, 사장님 입력, 위층, 후보별 통로 폭)을 덮어써서 점검 로직 v1(`members/yappang/checkup/checkup.py`)을 돌립니다. A.X는 부르지 않습니다.
 - 결과: 항목·상태·이유·보조 문장·3D 위치, 후보 a/b 전환, 점검 설명 문장(연결 모듈 문장 틀), 점검 결과 JSON
 - "건축물대장 탭 결과 가져오기": 건축물대장 탭에서 마지막으로 조회한 용도·층·면적을 채웁니다.
+
+## 12.07 명세 v2.0·run8a
+- 기본 명세 `docs/id_spec/cafepreset_id_spec.json` (v2.0), 기본 모델 run8a. 스타일은 화이트 미니멀·빈티지 인더스트리얼·모던
+- 옛 모델(run4·run7b)은 `run_playground.bat ax-run7b-Q4_K_M.gguf`처럼 열면 `--old_ids`가 자동으로 붙음
+
+## 12.08 점검 탭: 조문 요지 (M5)
+
+- 항목마다 점검 설명 문장을 펼쳐 보여 주고, 조문 문장은 노란색으로 강조합니다. 아래에 조문 위치와 조각 ID가 나옵니다.
+- "조문 문장 빼고 보기"로 전과 후를 비교합니다.
+- 점검 탭에서는 오른쪽이 "점검 시험 예시"로 바뀝니다 (고정 표의 갈림길, 평가셋 아님). 모델 없이 `python app.py --open`만으로 시험할 수 있습니다.
+
+## 12.08 관련 법령 검색 탭 (M5)
+
+- 질문을 넣으면 조문을 최대 5개 보여 줍니다 (`members/yappang/lawsearch/law_search.py`). 답을 지어내지 않고, 범위 밖이면 "찾지 못했어요".
+- `data/M5/chunks.jsonl`, `data/M5/models/KURE-v1`, `sentence-transformers`가 필요합니다. CPU로 돌립니다. 순위는 KURE-v1 유사도만 씁니다 (12.08: 단어 검색을 합치면 "문 앞에 턱" 질문의 정답 조문이 22위로 밀림).
+- 범위 밖 판단은 완벽하지 않습니다 (시험: 범위 안 100문항 중 2개 못 찾음, 범위 밖 24문항 중 4개는 조문을 보여 줌).
