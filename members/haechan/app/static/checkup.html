@@ -79,6 +79,14 @@
       border: 1px solid rgba(28, 25, 23, 0.1);
       border-radius: 16px;
     }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
     .panel[hidden] {
       display: none;
     }
@@ -157,6 +165,80 @@
       color: #1e3a5f;
       font-weight: 600;
     }
+    .law-notice {
+      margin: 0 0 4px;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .law-form {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0 4px;
+    }
+    .law-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 15px;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      color: #1c1917;
+    }
+    .law-form input:focus-visible,
+    .law-form button:focus-visible,
+    .law-item summary:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    .law-form button {
+      padding: 8px 16px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e3a5f;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .law-form button:hover {
+      background: #162c48;
+    }
+    .law-form button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .law-status {
+      margin: 8px 0;
+      font-size: 15px;
+      color: #57534e;
+    }
+    .law-status.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .law-where {
+      margin: 0;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .law-item summary {
+      margin-top: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1e3a5f;
+      cursor: pointer;
+    }
+    .law-text {
+      margin: 8px 0 0;
+      padding: 8px 12px;
+      background: #f6f4ef;
+      border-radius: 8px;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
     @media (max-width: 420px) {
       .panel {
         padding: 4px 16px;
@@ -185,6 +267,19 @@
     <section class="panel" id="screen-panel" hidden>
       <h2>화면 참고 항목</h2>
       <ul class="items" id="screen-items"></ul>
+    </section>
+
+    <section class="panel" id="law-panel">
+      <h2>관련 법령 찾기</h2>
+      <form class="law-form" id="law-form">
+        <label class="visually-hidden" for="law-query">궁금한 것</label>
+        <input id="law-query" type="search" maxlength="200" placeholder="예: 주차장이 꼭 있어야 하나요?" autocomplete="off" />
+        <button type="submit" id="law-btn">찾기</button>
+      </form>
+      <p class="law-notice">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설).</p>
+      <p class="law-notice">이 결과는 허가 판단이 아닌 사전 점검이에요.</p>
+      <p class="law-status" id="law-status" hidden></p>
+      <ul class="items" id="law-items"></ul>
     </section>
 
     <p><a class="back" id="back-link" href="#">매장 정보 고치기</a> · <a class="back" id="material-link" href="#">재질 다시 보기</a></p>
@@ -262,6 +357,72 @@
         showError("점검 목록을 불러오지 못했어요.");
       }
     }
+
+    // 관련 법령 찾기 (이슈 #64): 찾은 조문만 보여 주고 답을 만들지 않음
+    const lawForm = document.getElementById("law-form");
+    const lawQueryEl = document.getElementById("law-query");
+    const lawBtn = document.getElementById("law-btn");
+    const lawStatusEl = document.getElementById("law-status");
+    const lawItemsEl = document.getElementById("law-items");
+
+    function setLawStatus(text, isError = false) {
+      lawStatusEl.textContent = text;
+      lawStatusEl.className = isError ? "law-status is-error" : "law-status";
+      lawStatusEl.hidden = !text;
+    }
+
+    function renderLawItem(r) {
+      const li = el("li", "item law-item");
+      li.append(el("p", "item-name", r.law));
+      if (r.where) li.append(el("p", "law-where", r.where));
+      if (r.summary) li.append(el("p", "item-reason", r.summary));
+      if (r.text) {
+        const details = el("details");
+        details.append(el("summary", "", "원문 보기"), el("p", "law-text", r.text));
+        li.append(details);
+      }
+      return li;
+    }
+
+    lawForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = lawQueryEl.value.trim();
+      if (!query) {
+        setLawStatus("궁금한 것을 적어 주세요.", true);
+        return;
+      }
+      if (!storeId) {
+        setLawStatus("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", true);
+        return;
+      }
+      lawBtn.disabled = true;
+      lawItemsEl.replaceChildren();
+      setLawStatus("찾고 있어요");
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/law/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          const code = data && data.error && data.error.code;
+          setLawStatus(code === "not_ready" ? "준비 중이에요. 잠시 뒤 다시 해 주세요." : "검색하지 못했어요. 다시 해 볼까요?", true);
+          return;
+        }
+        const results = (data.results || []).slice(0, 5);
+        if (!data.found || results.length === 0) {
+          setLawStatus("찾지 못했어요.");
+          return;
+        }
+        setLawStatus(data.source === "mock" ? "시험용 가짜 검색 결과예요." : "");
+        results.forEach((r) => lawItemsEl.append(renderLawItem(r)));
+      } catch (_err) {
+        setLawStatus("검색하지 못했어요. 다시 해 볼까요?", true);
+      } finally {
+        lawBtn.disabled = false;
+      }
+    });
 
     load();
   </script>

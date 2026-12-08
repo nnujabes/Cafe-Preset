@@ -11,13 +11,15 @@ from pathlib import Path
 import sys
 import threading
 import time
-from typing import Any, Callable
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+import lawsearch_mock
 import lookup_mock
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -33,6 +35,15 @@ for _sub in ("members/yappang/bld", "members/yappang/checkup"):
         sys.path.append(_p)
 import building  # noqa: E402  병수 건축물대장 조회
 import checkup  # noqa: E402  병수 점검 로직 v1
+
+# 병수 법령 검색 (이슈 #64). 아직 main 에 없으면 가짜 검색을 씀
+LAWSEARCH_DIR = REPO_ROOT / "members" / "yappang" / "lawsearch"
+try:
+    if str(LAWSEARCH_DIR) not in sys.path:
+        sys.path.append(str(LAWSEARCH_DIR))
+    import lawsearch  # type: ignore  # noqa: E402
+except Exception:  # noqa: BLE001  모듈이 없거나 모델·조문 파일이 없음
+    lawsearch = None
 
 PAGES = {
     "/": "input.html",
@@ -83,11 +94,20 @@ WRITE_SOURCE_TO_SPACE = False
 
 KEY_NAMES = ("JUSO_API_KEY", "BLD_API_KEY")
 
-app = FastAPI(title="Cafe-Preset App")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    _start(_warmup_law)  # 법령 검색 모델은 서버 켤 때 뒤에서 한 번 올림
+    yield
+
+
+app = FastAPI(title="Cafe-Preset App", lifespan=_lifespan)
 app.state.lookup_delay = 1.5  # 가짜 조회 대기
 app.state.analyze_delay = 2.0  # 가짜 분석 단계마다 대기
 # auto: 키 환경변수 둘 다 있으면 실제, 아니면 가짜 / real / mock
 app.state.lookup_mode = os.environ.get("CAFEPRESET_LOOKUP", "auto")
+# 법령 검색 auto: 병수 모듈이 있으면 실제, 없으면 가짜 / real / mock
+app.state.lawsearch_mode = os.environ.get("CAFEPRESET_LAWSEARCH", "auto")
+app.state.lawsearch_warmup_delay = 1.0  # 가짜 준비 시간
 
 _lock = threading.Lock()
 _stores: dict[str, dict[str, Any]] = {}
@@ -102,6 +122,10 @@ class ApiError(Exception):
         self.status_code = status_code
         self.code = code
         self.detail = detail
+
+
+class LawSearchRequest(BaseModel):
+    query: str
 
 
 class StoreCreateRequest(BaseModel):
@@ -508,6 +532,54 @@ def get_store_checkup(store_id: str) -> dict[str, Any]:
         return checkup.run(space)
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"checkup: {exc}") from exc
+
+
+# ---------- 법령 검색 (이슈 #64) ----------
+
+LAW_QUERY_MAX = 200  # 임시 값
+
+
+def law_module() -> Any:
+    """지금 쓰는 법령 검색 모듈: 병수 lawsearch 또는 가짜."""
+    mode = getattr(app.state, "lawsearch_mode", "auto")
+    if mode == "mock" or (mode == "auto" and lawsearch is None):
+        return lawsearch_mock
+    if lawsearch is None:
+        raise ApiError(500, "module_failed", "lawsearch 모듈을 불러오지 못했어요")
+    return lawsearch
+
+
+def _warmup_law() -> None:
+    try:
+        mod = law_module()
+        if mod is lawsearch_mock:
+            mod.warmup(delay=float(app.state.lawsearch_warmup_delay))
+        else:
+            mod.warmup()
+    except Exception as exc:  # noqa: BLE001  준비 실패는 검색할 때 not_ready 로 보임
+        print(f"lawsearch warmup 실패: {exc}")
+
+
+@app.post("/stores/{store_id}/law/search")
+def post_law_search(store_id: str, payload: LawSearchRequest) -> dict[str, Any]:
+    """질문과 가까운 조문을 최대 5개 찾아 그대로 돌려줌. 답을 만들거나 판단하지 않음."""
+    with _lock:
+        _get_store(store_id)
+    query = payload.query.strip()
+    if not query:
+        raise ApiError(422, "bad_input", "query 가 비어 있어요")
+    if len(query) > LAW_QUERY_MAX:
+        raise ApiError(422, "bad_input", f"query 는 {LAW_QUERY_MAX}자까지예요")
+    mod = law_module()
+    if not mod.ready():
+        raise ApiError(409, "not_ready", "법령 검색을 준비하고 있어요")
+    try:
+        result = mod.search(query)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"lawsearch: {exc}") from exc
+    result["results"] = list(result.get("results") or [])[:lawsearch_mock.MAX_RESULTS]
+    result["source"] = "mock" if mod is lawsearch_mock else "real"
+    return result
 
 
 # ---------- 작업 ----------
