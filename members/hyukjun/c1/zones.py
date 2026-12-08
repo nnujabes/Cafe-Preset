@@ -45,19 +45,30 @@ def column_poly(c):
     return box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
 
 
+def front_sign(o, room):
+    """카운터 긴 변 두 개 중 앞(손님 쪽)이 어느 쪽인지: 상자 local y 방향 +1 / −1.
+    v1.9: 변 가운데에서 그 방향으로 벽까지 거리가 먼 쪽 (예전: 방 경계까지 가장 가까운 거리, 옆 벽에 가려 같아질 때가 있었음)."""
+    x, y = o["center"][0], o["center"][1]
+    d = o["size"][1]
+    t = math.radians(o.get("rot_z") or 0)
+    ny = (-math.sin(t), math.cos(t))
+    best = None
+    for s in (1, -1):
+        p = (x + ny[0] * s * d / 2, y + ny[1] * s * d / 2)
+        far = shapely.geometry.LineString([p, (p[0] + ny[0] * s * 100, p[1] + ny[1] * s * 100)]).intersection(room.exterior)
+        dist = min((Point(p).distance(g) for g in getattr(far, "geoms", [far]) if not g.is_empty), default=0.0)
+        if best is None or dist > best[0] + 1e-9:
+            best = (dist, s)
+    return best[1]
+
+
 def counter_front(o, room):
-    """카운터 긴 변 두 개 중 방 경계에서 먼 쪽이 앞면 → 앞면에서 COUNTER_FRONT 만큼 띠."""
+    """카운터 앞면에서 COUNTER_FRONT 만큼 띠."""
     x, y = o["center"][0], o["center"][1]
     w, d = o["size"][0], o["size"][1]
     t = math.radians(o.get("rot_z") or 0)
     ny = (-math.sin(t), math.cos(t))  # 상자 local y 방향 (d 쪽)
-    best = None
-    for s in (1, -1):
-        mid = Point(x + ny[0] * s * d / 2, y + ny[1] * s * d / 2)
-        dist = room.exterior.distance(mid)
-        if best is None or dist > best[0]:
-            best = (dist, s)
-    s = best[1]
+    s = front_sign(o, room)
     # 상자 기준 앞면 띠: s>0 이면 y ∈ [d/2, d/2+1], s<0 이면 y ∈ [−d/2−1, −d/2]
     local = box(-w / 2, d / 2, w / 2, d / 2 + COUNTER_FRONT) if s > 0 else box(-w / 2, -d / 2 - COUNTER_FRONT, w / 2, -d / 2)
     return shapely.affinity.translate(rotate(local, o.get("rot_z") or 0, origin=(0, 0)), x, y)

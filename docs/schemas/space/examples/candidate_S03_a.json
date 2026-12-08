@@ -2,7 +2,7 @@
   "candidate_id": "a",
   "store_id": "S03",
   "base_version": 1,
-  "style": "nordic",
+  "style": "white_minimal",
   "revision": 2,
   "furniture": [
     {
@@ -44,7 +44,7 @@
     {
       "id": "bar_table_0",
       "type": "bar_table",
-      "model": "bar_table_oak_n",
+      "model": "bar_table_oak_w",
       "center": [
         4.8,
         0.4,
@@ -67,7 +67,7 @@
     {
       "id": "bar_stool_0",
       "type": "bar_stool",
-      "model": "bar_stool_wood_n",
+      "model": "bar_stool_wood_w",
       "center": [
         4.2,
         0.9,
@@ -85,7 +85,7 @@
     {
       "id": "bar_stool_1",
       "type": "bar_stool",
-      "model": "bar_stool_wood_n",
+      "model": "bar_stool_wood_w",
       "center": [
         5.4,
         0.9,
@@ -126,7 +126,7 @@
     {
       "id": "table_4_0",
       "type": "table_4",
-      "model": "table_4_oak_n",
+      "model": "table_4_oak_w",
       "center": [
         5.6,
         4.5,

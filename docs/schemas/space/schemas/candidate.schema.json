@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "candidate.schema.json",
-  "title": "배치 후보 JSON v1 (ID 명세 v1.10)",
+  "title": "배치 후보 JSON v1.9 (ID 명세 v2.1)",
   "type": "object",
   "properties": {
     "candidate_id": {
@@ -20,9 +20,9 @@
     },
     "style": {
       "enum": [
-        "nordic",
-        "industrial",
-        "vintage"
+        "white_minimal",
+        "vintage_industrial",
+        "modern"
       ]
     },
     "revision": {
@@ -62,7 +62,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-z0-9_]+_[niv]$"
+                "pattern": "^[a-z0-9_]+_[wim]$"
               },
               {
                 "type": "null"
@@ -108,7 +108,8 @@
                   "terracotta",
                   "burgundy",
                   "mustard",
-                  "navy"
+                  "navy",
+                  "cognac"
                 ]
               },
               {
@@ -314,6 +315,98 @@
         "min_aisle_m"
       ],
       "additionalProperties": false
+    },
+    "partitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^new_wall_[0-9]+$"
+          },
+          "kind": {
+            "enum": [
+              "kitchen"
+            ]
+          },
+          "p1": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "p2": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "thickness": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "material": {
+            "enum": [
+              "wall_paint",
+              "wall_gypsum",
+              "wall_brick",
+              "wall_tile",
+              "wall_glass",
+              "wall_wood"
+            ]
+          },
+          "door": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "w": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "h": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "offset",
+                  "w",
+                  "h"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "p1",
+          "p2",
+          "h",
+          "thickness",
+          "material",
+          "door"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

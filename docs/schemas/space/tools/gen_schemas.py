@@ -3,7 +3,7 @@ import json, pathlib
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "schemas"
 
-# ---- 값 목록: 이름은 통합 ID 명세 v1.10, 스피커 모델은 음향VL_schema v4.2 기준 ----
+# ---- 값 목록: 이름은 통합 ID 명세 v2.1, 스피커 모델은 음향VL_schema v4.2 기준 ----
 FURNITURE = ["seat_single", "table_2", "table_4", "sofa", "armchair", "bar_stool", "bar_table", "shelf",
              "pendant_light", "plant", "partition", "rug", "curtain", "speaker"]
 FIXED = ["counter", "showcase"]
@@ -14,8 +14,8 @@ CEIL = ["ceiling_exposed", "ceiling_tex", "ceiling_gypsum", "ceiling_wood"]
 ZONES = ["window", "entrance", "counter", "inner", "column_side"]
 AREA_TYPES = ["work", "window_area", "group", "quiet", "takeout"]
 COLORS = ["white", "light_beige", "oak", "walnut", "cement_gray", "black", "sage_green", "olive",
-          "terracotta", "burgundy", "mustard", "navy"]
-STYLES = ["nordic", "industrial", "vintage"]
+          "terracotta", "burgundy", "mustard", "navy", "cognac"]  # v1.9: cognac (ID 명세 v2.0)
+STYLES = ["white_minimal", "vintage_industrial", "modern"]  # v1.9: ID 명세 v2.0 (옛 nordic·industrial·vintage는 legacy_ids로 읽음)
 WARNINGS = ["glass_sparse", "ceiling_uncertain", "area_mismatch", "occluded_wall", "low_coverage", "entrance_uncertain",
             "area_unknown"]  # v1.7: 주소로 전용면적을 못 찾음 (이름·문구는 통합 ID 명세, 병수)
 REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_object", "blocked_by_column", "no_space",
@@ -39,18 +39,19 @@ POLY = {"type": "array", "items": XY, "minItems": 3}
 def obj(props, required=None, extra=False):
     return {"type": "object", "properties": props, "required": required if required is not None else list(props),
             "additionalProperties": extra}
-MODEL = {"type": "string", "pattern": "^[a-z0-9_]+_[niv]$"}
+MODEL = {"type": "string", "pattern": "^[a-z0-9_]+_[wim]$"}  # v1.9: 스타일 글자 w·i·m (ID 명세 v2.0)
+SOURCE = {"enum": ["vl", "user"]}  # v1.9: 값을 누가 정했나 (vl = VL 인식, user = 사장님이 앱에서 고침)
 STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.8 (ID 명세 v1.10)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.9 (ID 명세 v2.1)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
                "source": {"enum": ["video", "synthetic", "manual"]},
                "recon": {"type": "string"},
-               "scale_method": {"enum": ["area", "wall_length", "synthetic", "none"]},  # none: v1.3, 전용면적 없음
+               "scale_method": {"enum": ["furniture", "area", "wall_length", "synthetic", "none"]},  # none: v1.3, 전용면적 없음. furniture: v1.9 가구 크기로 맞춤
                "scale_k": {"type": "number", "minimum": 0.5, "maximum": 1.2},  # v1.7 선택: 전용면적 × k = 실제 바닥
                "created": {"type": "string"},
                "id_spec": {"type": "string"}, "schema": {"type": "string"}},
@@ -61,7 +62,9 @@ space = {
   "walls": {"type": "array", "minItems": 3, "items": obj({
       "id": {"type": "string", "pattern": "^wall_[0-9]+$"}, "p1": XY, "p2": XY, "h": POS, "thickness": POS,
       "material": nul({"enum": WALL + ["other"]}),
-      "neighbor": nul({"enum": ["unit", "street", "corridor"]}), "conf": CONF})},
+      "neighbor": nul({"enum": ["unit", "street", "corridor", "inner"]}), "conf": CONF,  # inner: v1.9 방 안 벽(기존 가벽·주방 벽)
+      "material_source": nul(SOURCE)},
+      required=["id", "p1", "p2", "h", "thickness", "material", "neighbor", "conf"])},
   "openings": {"type": "array", "items": {
       "type": "object", "additionalProperties": False,
       "required": ["id", "type", "wall", "offset", "w", "h", "sill", "conf"],
@@ -80,11 +83,18 @@ space = {
   "surfaces": obj({"floor": nul({"enum": FLOOR + ["other"]}), "ceiling": nul({"enum": CEIL + ["other"]}),
                    "floor_conf": nul(CONF), "ceiling_conf": nul(CONF),
                    "floor_color": nul({"enum": COLORS}), "wall_color": nul({"enum": COLORS}),
-                   "ceiling_color": nul({"enum": COLORS})}),
+                   "ceiling_color": nul({"enum": COLORS}),
+                   "floor_source": nul(SOURCE), "ceiling_source": nul(SOURCE)},  # v1.9 선택
+                  required=["floor", "ceiling", "floor_conf", "ceiling_conf", "floor_color", "wall_color", "ceiling_color"]),
   "lighting": obj({"brightness": STEP, "warmth": STEP}),
-  "fixtures": {"type": "array", "items": obj({
-      "id": {"type": "string", "pattern": "^[a-z_]+_[0-9]+$"}, "type": {"enum": FIXTURES}, "pos": XYZ,
-      "views": {"type": "integer", "minimum": 0}, "visible": {"type": "integer", "minimum": 0}, "conf": nul(CONF)})},
+  # v1.9: source(선택). source = "user"(사장님이 더함)면 위치를 몰라 pos·views·visible·conf가 null이어도 됨
+  "fixtures": {"type": "array", "items": {
+      **obj({"id": {"type": "string", "pattern": "^[a-z_]+_[0-9]+$"}, "type": {"enum": FIXTURES}, "pos": nul(XYZ),
+             "views": nul({"type": "integer", "minimum": 0}), "visible": nul({"type": "integer", "minimum": 0}),
+             "conf": nul(CONF), "source": nul(SOURCE)},
+            required=["id", "type", "pos", "views", "visible", "conf"]),
+      "if": {"properties": {"source": {"const": "user"}}, "required": ["source"]}, "then": {},
+      "else": {"properties": {"pos": XYZ, "views": {"type": "integer"}, "visible": {"type": "integer"}}}}},
   "zones": {"type": "array", "items": obj({"id": {"enum": ZONES}, "polygon": POLY})},
   "building": obj({"address": nul({"type": "string", "minLength": 1}),  # v1.7 선택: 사장님 입력 주소
                    "use": nul({"type": "string"}), "floor": nul({"type": "integer"}),
@@ -108,7 +118,7 @@ FURN_ITEM = obj({
 space["required"].remove("user_input")  # v1.1 선택 필드
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1 (ID 명세 v1.10)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.9 (ID 명세 v2.1)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
@@ -124,9 +134,15 @@ candidate = {
   "changed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
   "removed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
   "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
+  # v1.9 선택: C1이 새로 세우자고 제안하는 벽 (주방 가벽). 천장까지, 문 하나. 후보 a·b·c에 같은 값
+  "partitions": {"type": "array", "items": obj({
+      "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen"]},
+      "p1": XY, "p2": XY, "h": POS, "thickness": POS, "material": {"enum": WALL},
+      "door": nul(obj({"offset": NONNEG, "w": POS, "h": POS}))})},
  })
 }
 candidate["required"].remove("revision")  # v1.6 선택 필드 (기존 JSON 그대로 통과)
+candidate["required"].remove("partitions")  # v1.9 선택 필드
 
 OPREF = obj({"op": {"enum": OPS}}, required=["op"], extra=True)
 result = {

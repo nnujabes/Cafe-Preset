@@ -6,8 +6,8 @@
     "recon": "mast3r_slam",
     "scale_method": "area",
     "created": "2026-12-04T10:00:00",
-    "id_spec": "integrated_v1.10",
-    "schema": "space_json_v1.8 (12.07)"
+    "id_spec": "integrated_v2.1",
+    "schema": "space_json_v1.9 (12.08)"
   },
   "room": {
     "polygon": [
