@@ -87,6 +87,9 @@ LEGACY_MATERIALS: dict[str, str] = {
     if any(new in ids for ids in SURFACE_MATERIALS.values())
 }
 FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
+# VL 이 찾아도 사장님이 꼭 눌러 확인하는 부착물 (해찬 12.08, VL 재학습 계획 5번):
+# 천장의 작은 부착물은 놓침·헛잡음이 많아 점수만으로 믿기 어려움
+CHECK_FIXTURES = ("detector", "sprinkler")
 
 # 사장님이 고쳤는지 표시 (공간 스키마 v1.9, #70):
 # surfaces.floor_source·ceiling_source, walls[].material_source, fixtures[].source, 값 "vl" | "user"
@@ -155,6 +158,7 @@ class StoreInputRequest(BaseModel):
 class FixtureEdits(BaseModel):
     remove: list[str] = []  # 없는데 잘못 찾은 것 (fixtures[].id)
     add: list[str] = []  # 놓친 것 (부착물 종류)
+    confirm: list[str] = []  # 사장님이 "있어요"로 확인한 것 (fixtures[].id) → source user
 
 
 class SurfaceEditRequest(BaseModel):
@@ -431,7 +435,8 @@ def _surfaces_view(store: dict[str, Any]) -> dict[str, Any]:
         ],
         "fixtures": [
             {"id": f["id"], "type": f["type"], "conf": f.get("conf"), "views": f.get("views"), "visible": f.get("visible"),
-             EDIT_SOURCE_KEY: src(f"fixtures.{f['id']}")}
+             EDIT_SOURCE_KEY: src(f"fixtures.{f['id']}"),
+             "needs_check": f["type"] in CHECK_FIXTURES and src(f"fixtures.{f['id']}") == SOURCE_VL}
             for f in space.get("fixtures", [])
         ],
         "removed_fixtures": sorted(k.split(".", 1)[1] for k, v in edits.items() if k.startswith("fixtures.") and v == "removed"),
@@ -495,15 +500,20 @@ def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, 
 
         fixtures = space.get("fixtures", [])
         ids = {f["id"] for f in fixtures}
-        for fixture_id in payload.fixtures.remove:
+        for fixture_id in [*payload.fixtures.remove, *payload.fixtures.confirm]:
             if fixture_id not in ids:
                 raise ApiError(422, "bad_input", f"없는 부착물이에요: {fixture_id}")
+        both = set(payload.fixtures.remove) & set(payload.fixtures.confirm)
+        if both:
+            raise ApiError(422, "bad_input", f"지우기와 확인에 같이 있어요: {sorted(both)}")
         for fixture_type in payload.fixtures.add:
             if fixture_type not in FIXTURE_NAMES:
                 raise ApiError(422, "bad_input", f"부착물 값이 목록에 없어요: {fixture_type}")
         fixtures = [f for f in fixtures if f["id"] not in payload.fixtures.remove]
         for fixture_id in payload.fixtures.remove:
             edits[f"fixtures.{fixture_id}"] = "removed"
+        for fixture_id in payload.fixtures.confirm:
+            edits[f"fixtures.{fixture_id}"] = SOURCE_USER
         for fixture_type in payload.fixtures.add:
             n = 0
             while f"{fixture_type}_{n}" in ids:
