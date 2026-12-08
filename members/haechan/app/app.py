@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 import lawsearch_mock
 import lookup_mock
+import plan_mock
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parents[2]
@@ -58,10 +59,14 @@ PAGES = {
     "/details": "details.html",
     "/checkup": "checkup.html",
     "/material": "material.html",  # 재질·부착물 확인·수정 (분석 뒤)
+    "/plan": "plan.html",  # 배치 후보 a·b·c, 음향 히트맵, 대화로 고치기 (가짜)
 }
 
 # API 5.2 영상 분석 단계
 ANALYZE_STEPS = ("quality", "recon", "detect", "vl", "merge")
+# API 5.2 후보 만들기·수정 단계. 계산 없는 답(clarify·answer·reject)은 llm 만
+PLAN_STEPS = ("llm", "layout", "acoustic", "checkup")
+CHAT_MESSAGE_MAX = 500  # 임시 값
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm")
 READ_CHUNK = 1024 * 1024
 MAX_VIDEO_MB = 500  # 임시 값 (API 8장 3번 "정할 것")
@@ -112,6 +117,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Cafe-Preset App", lifespan=_lifespan)
 app.state.lookup_delay = 1.5  # 가짜 조회 대기
 app.state.analyze_delay = 2.0  # 가짜 분석 단계마다 대기
+app.state.chat_delay = 0.6  # 가짜 대화 단계마다 대기
 # auto: 키 환경변수 둘 다 있으면 실제, 아니면 가짜 / real / mock
 app.state.lookup_mode = os.environ.get("CAFEPRESET_LOOKUP", "auto")
 # 법령 검색 auto: 병수 모듈·조문 파일·모델·sentence-transformers 가 다 있으면 실제, 아니면 가짜 / real / mock
@@ -141,6 +147,14 @@ class ApiError(Exception):
         self.code = code
         self.detail = detail
         self.reason = reason
+
+
+class ChatRequest(BaseModel):
+    message: str
+    candidate_id: str | None = None
+    revision: int | None = None
+    base_version: int | None = None
+    selected_object: str | None = None
 
 
 class LawSearchRequest(BaseModel):
@@ -334,6 +348,10 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "analyze_job_id": None,
             "space": None,
             "space_edits": {},
+            "candidates": {},  # 후보 id → 배치 후보 JSON (지금 것)
+            "acoustic": {},  # 후보 id → 음향을 계산한 때의 후보 (낡음 판단용)
+            "chat_history": [],
+            "chat_job_id": None,
         }
     return {"store_id": store_id}
 
@@ -395,6 +413,8 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["state"] = "uploaded"
         store["space"] = None
         store["space_edits"] = {}
+        store["candidates"] = {}
+        store["acoustic"] = {}
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -622,6 +642,158 @@ def post_law_search(store_id: str, payload: LawSearchRequest) -> dict[str, Any]:
     result["results"] = list(result.get("results") or [])[:lawsearch_mock.MAX_RESULTS]
     result["source"] = "mock" if mod is lawsearch_mock else "real"
     return result
+
+
+# ---------- 후보·음향·대화 (API 4장, 지금은 가짜: plan_mock) ----------
+
+def _space_version(store: dict[str, Any]) -> int:
+    return int(store["space"]["meta"]["version"])
+
+
+def _acoustic_stale(store: dict[str, Any], cid: str) -> bool:
+    """음향을 계산한 때의 (후보 id, revision, base_version)이 지금 후보와 다르면 낡음 (API 4.3)."""
+    done = store["acoustic"].get(cid)
+    cur = store["candidates"][cid]
+    return done is None or (done["revision"], done["base_version"]) != (cur["revision"], cur["base_version"])
+
+
+def _candidate_summary(store: dict[str, Any], cid: str) -> dict[str, Any]:
+    c = store["candidates"][cid]
+    done = store["acoustic"].get(cid)
+    acoustic = plan_mock.make_acoustic(done, "occ_weekday")["summary"] if done else None
+    return {
+        "candidate_id": cid,
+        "style": c["style"],
+        "style_name": plan_mock.ID_SPEC["styles"].get(c["style"], c["style"]),
+        "revision": c["revision"],
+        "base_version": c["base_version"],
+        "seats": c["metrics"]["seats"],
+        "min_aisle_m": c["metrics"]["min_aisle_m"],
+        "rt60_mid": acoustic["rt60"]["occ_weekday"]["mid"] if acoustic else None,
+        "rt60_limit": acoustic["rt60_limit"] if acoustic else None,
+        "warnings": plan_mock.acoustic_warning_texts(acoustic) if acoustic else [],
+        "acoustic_stale": _acoustic_stale(store, cid),
+    }
+
+
+def _plan_store(store_id: str) -> dict[str, Any]:
+    store = _space_ready_store(store_id)
+    if not store["candidates"]:
+        raise ApiError(409, "not_ready", "후보가 아직 없어요 (대화로 만들기)", REASON_ORDER)
+    return store
+
+
+def _candidate(store: dict[str, Any], cid: str) -> dict[str, Any]:
+    if cid not in store["candidates"]:
+        raise ApiError(404, "not_found", f"없는 후보예요: {cid}")
+    return store["candidates"][cid]
+
+
+@app.get("/stores/{store_id}/candidates")
+def get_candidates(store_id: str) -> dict[str, Any]:
+    """후보 요약. 분석 뒤 아직 대화로 만들지 않았으면 빈 목록."""
+    with _lock:
+        store = _space_ready_store(store_id)
+        return {"base_version": _space_version(store),
+                "candidates": [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]}
+
+
+@app.get("/stores/{store_id}/candidates/{cid}")
+def get_candidate(store_id: str, cid: str) -> dict[str, Any]:
+    with _lock:
+        return copy.deepcopy(_candidate(_plan_store(store_id), cid))
+
+
+@app.get("/stores/{store_id}/candidates/{cid}/acoustic")
+def get_candidate_acoustic(store_id: str, cid: str, occupancy: str = "occ_weekday") -> dict[str, Any]:
+    """음향 요약 + 히트맵 (음향 스키마 그대로) + 경고 문장 + 낡음 표시."""
+    if occupancy not in plan_mock.OCCUPANCIES:
+        raise ApiError(422, "bad_input", f"occupancy 값이 목록에 없어요: {occupancy}")
+    with _lock:
+        store = _plan_store(store_id)
+        _candidate(store, cid)
+        done = store["acoustic"].get(cid)
+        if done is None:
+            raise ApiError(409, "not_ready", "음향을 아직 계산하지 않았어요", REASON_ORDER)
+        stale = _acoustic_stale(store, cid)
+    out = plan_mock.make_acoustic(done, occupancy)
+    out["warning_texts"] = plan_mock.acoustic_warning_texts(out["summary"])
+    out["stale"] = stale
+    return out
+
+
+def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
+    def step(name: str) -> None:
+        with _lock:
+            _jobs[job_id].update(status="running", step=name)
+        time.sleep(delay)
+
+    try:
+        step("llm")
+        with _lock:
+            store = _stores[store_id]
+            has = bool(store["candidates"])
+        intent = plan_mock.understand(payload.message, has, payload.selected_object)
+        result: dict[str, Any] = dict(intent)
+        if intent["intent"] == "requirements":
+            step("layout")
+            with _lock:
+                store["candidates"] = plan_mock.make_candidates(store["space"]["meta"].get("store_id", store_id), _space_version(store))
+            step("acoustic")
+            with _lock:
+                store["acoustic"] = {cid: copy.deepcopy(c) for cid, c in store["candidates"].items()}
+            step("checkup")
+            with _lock:
+                result["candidates"] = [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]
+        elif intent["intent"] == "modify":
+            step("layout")
+            with _lock:
+                cid = payload.candidate_id
+                new, exec_result = plan_mock.modify(store["candidates"][cid], payload.message)
+                store["candidates"][cid] = new
+            step("acoustic")
+            if "음향실패" not in payload.message:  # 시험용: 음향 계산 실패 → 배치는 남고 음향만 낡음 (API 4.2)
+                with _lock:
+                    store["acoustic"][cid] = copy.deepcopy(new)
+            step("checkup")
+            with _lock:
+                result.update(exec_result=exec_result, changed_candidates=[cid],
+                              candidate=_candidate_summary(store, cid))
+        with _lock:
+            store["chat_history"].append({"user": payload.message, "intent": intent["intent"]})
+            _jobs[job_id].update(status="done", result=result)
+    except Exception as exc:  # noqa: BLE001
+        with _lock:
+            _jobs[job_id].update(status="failed", error=f"chat: {exc}")
+    finally:
+        with _lock:
+            _stores[store_id]["chat_job_id"] = None
+
+
+@app.post("/stores/{store_id}/chat")
+def post_chat(store_id: str, payload: ChatRequest) -> dict[str, str]:
+    """사장님 말 한 번. 바로 job_id 를 주고 단계(PLAN_STEPS)를 /jobs 로 봄 (API 4장)."""
+    message = payload.message.strip()
+    if not message:
+        raise ApiError(422, "bad_input", "message 가 비어 있어요")
+    if len(message) > CHAT_MESSAGE_MAX:
+        raise ApiError(422, "bad_input", f"message 는 {CHAT_MESSAGE_MAX}자까지예요")
+    with _lock:
+        store = _space_ready_store(store_id)
+        if store["chat_job_id"] is not None:
+            raise ApiError(409, "busy", "앞의 말을 아직 처리하고 있어요")
+        if store["candidates"]:
+            cid = payload.candidate_id
+            if cid is None:
+                raise ApiError(422, "bad_input", "후보가 있으면 candidate_id 를 보내 주세요")
+            cur = _candidate(store, cid)
+            # API 4.2 1번: 보던 후보가 그사이 바뀌었으면 A.X 를 부르지 않고 stale
+            if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
+                raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
+        job_id = _new_job("llm")
+        store["chat_job_id"] = job_id
+    _start(_run_chat_job, job_id, store_id, payload.model_copy(update={"message": message}), float(app.state.chat_delay))
+    return {"job_id": job_id}
 
 
 # ---------- 작업 ----------

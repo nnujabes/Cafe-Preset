@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>배치 후보</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.6;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .page {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    .steps-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      color: #78716c;
+    }
+    .steps-nav li[aria-current="step"] {
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    .notice-top {
+      margin: 0 0 16px;
+      padding: 8px 12px;
+      background: #efece4;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #57534e;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #57534e;
+    }
+    .lead {
+      margin: 0 0 16px;
+      font-size: 15px;
+      color: #57534e;
+    }
+    .panel {
+      margin: 0 0 16px;
+      padding: 20px 24px;
+      background: #fcfbf8;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 16px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    /* 대화 */
+    .chat-log {
+      margin: 0 0 12px;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 15px;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: #1e3a5f;
+      color: #fff;
+    }
+    .msg-app {
+      align-self: flex-start;
+      background: #efece4;
+      color: #1c1917;
+    }
+    .msg-app.is-error {
+      background: #fbeaea;
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .msg ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+    .option-btn {
+      padding: 6px 12px;
+      font-size: 14px;
+      color: #1e3a5f;
+      background: #fff;
+      border: 1px solid rgba(30, 58, 95, 0.35);
+      border-radius: 999px;
+    }
+    .option-btn:hover {
+      background: #eef2f7;
+    }
+    .chat-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chat-form input {
+      flex: 1 1 240px;
+      min-width: 0;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 15px;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      color: #1c1917;
+    }
+    .chat-form select {
+      padding: 8px;
+      font: inherit;
+      font-size: 14px;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      color: #1c1917;
+    }
+    .primary-btn {
+      padding: 8px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e3a5f;
+      border: none;
+      border-radius: 8px;
+    }
+    .primary-btn:hover {
+      background: #162c48;
+    }
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .progress {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: #57534e;
+    }
+    /* 후보 카드 */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .card {
+      text-align: left;
+      padding: 12px 16px;
+      background: #fff;
+      color: #1c1917;
+      border: 1px solid rgba(28, 25, 23, 0.12);
+      border-radius: 12px;
+    }
+    .card[aria-pressed="true"] {
+      border: 2px solid #1e3a5f;
+      padding: 11px 15px;
+    }
+    .card-id {
+      font-size: 13px;
+      color: #78716c;
+      font-variant-numeric: tabular-nums;
+    }
+    .card-name {
+      margin: 2px 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .card-line {
+      font-size: 14px;
+      color: #57534e;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-warn {
+      background: #fbf0e1;
+      color: #92400e;
+    }
+    .badge-stale {
+      background: #efece4;
+      color: #57534e;
+    }
+    /* 3D 자리 */
+    .view3d {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 180px;
+      margin: 0 0 8px;
+      border: 1px dashed rgba(28, 25, 23, 0.25);
+      border-radius: 12px;
+      color: #78716c;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px;
+    }
+    /* 음향 */
+    .seg {
+      display: inline-flex;
+      border: 1px solid rgba(30, 58, 95, 0.35);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .seg button {
+      padding: 6px 12px;
+      font-size: 14px;
+      background: #fff;
+      color: #1e3a5f;
+      border: none;
+      border-left: 1px solid rgba(30, 58, 95, 0.2);
+    }
+    .seg button:first-child {
+      border-left: none;
+    }
+    .seg button[aria-pressed="true"] {
+      background: #1e3a5f;
+      color: #fff;
+      font-weight: 600;
+    }
+    .stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin: 12px 0;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: #78716c;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-sub {
+      font-size: 13px;
+      color: #57534e;
+    }
+    .stat-sub.is-over {
+      color: #92400e;
+      font-weight: 600;
+    }
+    .warn-list {
+      margin: 0 0 12px;
+      padding-left: 18px;
+      font-size: 14px;
+      color: #92400e;
+    }
+    .stale-note {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      background: #efece4;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #57534e;
+    }
+    .heat-wrap {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      border-radius: 4px;
+    }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      padding: 4px 8px;
+      background: #1c1917;
+      color: #fff;
+      border-radius: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: #57534e;
+      font-variant-numeric: tabular-nums;
+    }
+    .legend-bar {
+      width: 160px;
+      height: 10px;
+      border-radius: 2px;
+      background: linear-gradient(to right, #eef2f7, #1e3a5f);
+    }
+    .caption {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .back {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 14px;
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .cards {
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <ol class="steps-nav">
+      <li><span class="step-num">1</span>주소</li>
+      <li><span class="step-num">2</span>영상</li>
+      <li><span class="step-num">3</span>매장 정보</li>
+      <li><span class="step-num">4</span>재질 확인</li>
+      <li><span class="step-num">5</span>점검</li>
+      <li aria-current="step"><span class="step-num">6</span>배치</li>
+    </ol>
+    <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
+    <h1>배치 후보</h1>
+    <p class="lead" id="lead">원하는 카페를 말씀해 주시면 배치 후보 3개를 만들어요.</p>
+
+    <section class="panel" id="cand-panel" hidden>
+      <h2>후보 3개</h2>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section class="panel" id="detail-panel" hidden>
+      <h2 id="detail-title">후보</h2>
+      <div class="view3d" id="view3d">3D 보기 자리예요. 혁준 님 3D 보기를 연결하면 여기에 배치가 보여요.</div>
+
+      <h3>음향</h3>
+      <div class="seg" role="group" aria-label="손님 상태" id="occ-seg"></div>
+      <p class="stale-note" id="stale-note" hidden>배치가 바뀌었는데 음향은 아직 예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
+      <div class="stat-row">
+        <div>
+          <div class="stat-label">울림 시간 (중간 음역)</div>
+          <div class="stat-value" id="rt60-value">-</div>
+          <div class="stat-sub" id="rt60-sub"></div>
+        </div>
+        <div>
+          <div class="stat-label">자리마다 음악 크기 차이</div>
+          <div class="stat-value" id="spread-value">-</div>
+          <div class="stat-sub">좌석 기준</div>
+        </div>
+      </div>
+      <ul class="warn-list" id="warn-list"></ul>
+      <div class="heat-wrap">
+        <canvas id="heat" width="250" height="400" role="img" aria-label="음악 크기 지도"></canvas>
+        <div class="tooltip" id="tooltip" hidden></div>
+      </div>
+      <div class="legend"><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
+      <p class="caption" id="heat-caption"></p>
+    </section>
+
+    <section class="panel" id="chat-panel">
+      <h2>말로 정하기·고치기</h2>
+      <ul class="chat-log" id="chat-log" aria-live="polite"></ul>
+      <div class="options" id="options"></div>
+      <form class="chat-form" id="chat-form">
+        <label class="visually-hidden" for="chat-input">말하기</label>
+        <input id="chat-input" maxlength="500" autocomplete="off" placeholder="예: 직장인이 오래 머무는 카페, 20석" />
+        <label class="visually-hidden" for="object-select">고른 가구</label>
+        <select id="object-select" hidden>
+          <option value="">가구 안 고름</option>
+        </select>
+        <button class="primary-btn" type="submit" id="send-btn">보내기</button>
+      </form>
+      <p class="progress" id="progress" hidden></p>
+    </section>
+
+    <p><a class="back" id="checkup-link" href="#">점검 목록으로</a></p>
+  </main>
+
+  <script src="/static/messages.js"></script>
+  <script>
+    const storeId = new URLSearchParams(location.search).get("store");
+    const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
+    const $ = (id) => document.getElementById(id);
+    let candidates = [];
+    let selected = null;
+    let occupancy = "occ_weekday";
+    let heat = null;
+    let busy = false;
+
+    if (storeId) $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}`;
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    async function api(path, options) {
+      const res = await fetch(path, options);
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, data };
+    }
+
+    function addMsg(who, text, extra) {
+      const li = el("li", `msg ${who === "user" ? "msg-user" : "msg-app"}${extra && extra.error ? " is-error" : ""}`, text);
+      if (extra && extra.list && extra.list.length) {
+        const ul = el("ul");
+        extra.list.forEach((t) => ul.append(el("li", "", t)));
+        li.append(ul);
+      }
+      $("chat-log").append(li);
+      li.scrollIntoView({ block: "nearest" });
+    }
+
+    function setOptions(options) {
+      $("options").replaceChildren(
+        ...(options || []).map((text) => {
+          const b = el("button", "option-btn", text);
+          b.type = "button";
+          b.addEventListener("click", () => send(text));
+          return b;
+        })
+      );
+    }
+
+    // ---------- 후보 ----------
+    function renderCards() {
+      $("cards").replaceChildren(
+        ...candidates.map((c) => {
+          const b = el("button", "card");
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(c.candidate_id === selected));
+          b.append(el("div", "card-id", `후보 ${c.candidate_id.toUpperCase()} · 고친 횟수 ${c.revision - 1}`));
+          b.append(el("div", "card-name", c.style_name));
+          b.append(el("div", "card-line", `좌석 ${c.seats}석 · 통로 최소 ${c.min_aisle_m}m`));
+          if (c.rt60_mid !== null) b.append(el("div", "card-line", `울림 ${c.rt60_mid}초 (목표 ${c.rt60_limit}초)`));
+          if (c.warnings.length) b.append(el("span", "badge badge-warn", `확인할 것 ${c.warnings.length}개`));
+          if (c.acoustic_stale) b.append(el("span", "badge badge-stale", "음향 예전 것"));
+          b.addEventListener("click", () => select(c.candidate_id));
+          return b;
+        })
+      );
+    }
+
+    async function loadCandidates() {
+      if (!storeId) {
+        addMsg("app", "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", { error: true });
+        $("send-btn").disabled = true;
+        return;
+      }
+      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates`);
+      if (!ok) {
+        addMsg("app", CafeMessages.errorText(data, "후보를 불러오지 못했어요."), { error: true });
+        if (data && data.error && data.error.code === "not_ready") $("send-btn").disabled = true;
+        return;
+      }
+      candidates = data.candidates;
+      if (candidates.length === 0) return; // 아직 대화로 만들기 전
+      if (!selected || !candidates.some((c) => c.candidate_id === selected)) selected = candidates[0].candidate_id;
+      $("lead").textContent = "후보를 골라 보고, 바꾸고 싶은 것을 말로 알려 주세요.";
+      $("chat-input").placeholder = "예: 좌석을 조금 늘려 줘";
+      $("cand-panel").hidden = false;
+      renderCards();
+      await select(selected);
+    }
+
+    async function select(cid) {
+      selected = cid;
+      renderCards();
+      const c = candidates.find((x) => x.candidate_id === cid);
+      $("detail-title").textContent = `후보 ${cid.toUpperCase()} · ${c.style_name}`;
+      $("detail-panel").hidden = false;
+      await Promise.all([loadObjects(), loadAcoustic()]);
+    }
+
+    async function loadObjects() {
+      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates/${selected}`);
+      const sel = $("object-select");
+      sel.replaceChildren(el("option", "", "가구 안 고름"));
+      sel.firstChild.value = "";
+      if (!ok) return;
+      data.furniture.forEach((f) => {
+        const o = el("option", "", f.id);
+        o.value = f.id;
+        sel.append(o);
+      });
+      sel.hidden = false;
+    }
+
+    // ---------- 음향 ----------
+    function renderOccSeg() {
+      $("occ-seg").replaceChildren(
+        ...OCC.map(([id, name]) => {
+          const b = el("button", "", name);
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(id === occupancy));
+          b.addEventListener("click", () => {
+            occupancy = id;
+            renderOccSeg();
+            loadAcoustic();
+          });
+          return b;
+        })
+      );
+    }
+
+    async function loadAcoustic() {
+      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates/${selected}/acoustic?occupancy=${occupancy}`);
+      if (!ok) {
+        $("warn-list").replaceChildren(el("li", "", CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")));
+        return;
+      }
+      const s = data.summary;
+      const rt = s.rt60[occupancy].mid;
+      $("rt60-value").textContent = `${rt}초`;
+      const over = rt > s.rt60_limit;
+      $("rt60-sub").textContent = over ? `목표 ${s.rt60_limit}초보다 길어요` : `목표 ${s.rt60_limit}초 안이에요`;
+      $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
+      $("spread-value").textContent = `${s.seats.spread}dB`;
+      $("warn-list").replaceChildren(...data.warning_texts.map((t) => el("li", "", t)));
+      $("stale-note").hidden = !data.stale;
+      heat = data.heatmap;
+      drawHeat();
+    }
+
+    // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
+    const LIGHT = [238, 242, 247];
+    const DARK = [30, 58, 95];
+    function color(t) {
+      const c = LIGHT.map((v, i) => Math.round(v + (DARK[i] - v) * t));
+      return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+
+    function drawHeat() {
+      const cv = $("heat");
+      const px = Math.max(6, Math.floor(Math.min(320, cv.parentElement.parentElement.clientWidth - 48) / heat.cols));
+      cv.width = heat.cols * px;
+      cv.height = heat.rows * px;
+      const ctx = cv.getContext("2d");
+      const span = heat.max - heat.min || 1;
+      // rows 는 y(안쪽) 방향. 0번 줄(입구 쪽)을 아래에 그림
+      for (let r = 0; r < heat.rows; r++) {
+        for (let c = 0; c < heat.cols; c++) {
+          const v = heat.values[r][c];
+          // 값 없는 칸(null: 기둥·방 밖)은 바탕색으로 비워 둠
+          ctx.fillStyle = v === null ? "#f6f4ef" : color((v - heat.min) / span);
+          ctx.fillRect(c * px, (heat.rows - 1 - r) * px, px, px);
+        }
+      }
+      cv.dataset.px = px;
+      $("legend-min").textContent = `${heat.min}dB`;
+      $("legend-max").textContent = `${heat.max}dB`;
+      const occName = OCC.find(([id]) => id === heat.occupancy)[1];
+      $("heat-caption").textContent = `${occName}, 바닥에서 ${heat.height}m 높이 음악 크기 (${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
+      cv.setAttribute("aria-label", `음악 크기 지도: 가장 작은 곳 ${heat.min}dB, 가장 큰 곳 ${heat.max}dB`);
+    }
+
+    $("heat").addEventListener("mousemove", (e) => {
+      if (!heat) return;
+      const cv = $("heat");
+      const rect = cv.getBoundingClientRect();
+      const px = Number(cv.dataset.px) * (rect.width / cv.width);
+      const c = Math.floor((e.clientX - rect.left) / px);
+      const rFromTop = Math.floor((e.clientY - rect.top) / px);
+      const r = heat.rows - 1 - rFromTop;
+      const tip = $("tooltip");
+      if (c < 0 || c >= heat.cols || r < 0 || r >= heat.rows) {
+        tip.hidden = true;
+        return;
+      }
+      const x = (heat.origin[0] + (c + 0.5) * heat.cell).toFixed(1);
+      const y = (heat.origin[1] + (r + 0.5) * heat.cell).toFixed(1);
+      const v = heat.values[r][c];
+      tip.textContent = v === null ? `값 없음 (기둥·방 밖) · 가로 ${x}m, 안쪽 ${y}m` : `${v}dB · 가로 ${x}m, 안쪽 ${y}m`;
+      tip.style.left = `${e.clientX - rect.left + 12}px`;
+      tip.style.top = `${e.clientY - rect.top + 12}px`;
+      tip.hidden = false;
+    });
+    $("heat").addEventListener("mouseleave", () => {
+      $("tooltip").hidden = true;
+    });
+
+    // ---------- 대화 ----------
+    function showProgress(text) {
+      $("progress").textContent = text;
+      $("progress").hidden = !text;
+    }
+
+    async function waitJob(jobId) {
+      for (;;) {
+        const { ok, data } = await api(`/jobs/${encodeURIComponent(jobId)}`);
+        if (!ok) throw new Error(CafeMessages.errorText(data, "진행 상태를 확인하지 못했어요."));
+        if (data.status === "done") return data.result;
+        if (data.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
+        showProgress(CafeMessages.stepText(data.step));
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
+
+    function showResult(result) {
+      const t = result.intent;
+      if (t === "clarify") {
+        addMsg("app", result.question);
+        setOptions(result.options);
+      } else if (t === "answer") {
+        addMsg("app", result.text);
+      } else if (t === "reject") {
+        addMsg("app", result.reason);
+      } else if (t === "requirements") {
+        addMsg("app", "배치 후보 3개를 만들었어요. 위에서 골라 보세요.");
+      } else if (t === "modify") {
+        const ex = result.exec_result;
+        const lines = [];
+        if (ex.changed && ex.changed.seats) lines.push(`좌석 ${ex.changed.seats[0]}석 → ${ex.changed.seats[1]}석`);
+        // 실행 결과의 failed[].message·notices[] 는 그대로 보임 (공간 스키마)
+        ex.failed.forEach((f) => lines.push(f.message));
+        ex.notices.forEach((n) => lines.push(n));
+        addMsg("app", ex.applied.length ? `후보 ${ex.candidate_id.toUpperCase()}를 고쳤어요.` : "고치지 못했어요.", { list: lines });
+      }
+    }
+
+    async function send(text) {
+      const message = (text || "").trim();
+      if (!message || busy) return;
+      busy = true;
+      $("send-btn").disabled = true;
+      setOptions([]);
+      addMsg("user", message);
+      $("chat-input").value = "";
+      const cur = candidates.find((c) => c.candidate_id === selected);
+      const body = {
+        message,
+        candidate_id: cur ? cur.candidate_id : null,
+        revision: cur ? cur.revision : null,
+        base_version: cur ? cur.base_version : null,
+        selected_object: $("object-select").value || null,
+      };
+      try {
+        const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!ok) {
+          addMsg("app", CafeMessages.errorText(data, "보내지 못했어요. 다시 해 볼까요?"), { error: true });
+          // 보던 후보가 바뀌었으면 새로 불러옴
+          if (data && data.error && data.error.code === "stale") await loadCandidates();
+          return;
+        }
+        const result = await waitJob(data.job_id);
+        showResult(result);
+        if (result.intent === "requirements" || result.intent === "modify") await loadCandidates();
+      } catch (err) {
+        addMsg("app", err.message || "보내지 못했어요. 다시 해 볼까요?", { error: true });
+      } finally {
+        showProgress("");
+        busy = false;
+        $("send-btn").disabled = false;
+      }
+    }
+
+    $("chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      send($("chat-input").value);
+    });
+
+    renderOccSeg();
+    loadCandidates();
+  </script>
+</body>
+</html>
