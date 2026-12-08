@@ -19,6 +19,7 @@ import layout  # noqa: E402
 import partition as PT  # noqa: E402
 import synth_to_space  # noqa: E402
 import zones as Z  # noqa: E402
+from shapely.geometry import LineString, Point  # noqa: E402
 
 SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
@@ -37,13 +38,19 @@ def local(f, u, v):
     return f["center"][0] + c * u - s * v, f["center"][1] + s * u + c * v
 
 
-def inward(room, f):
-    """벽 쪽에 붙은 가구: 정면이 방 안쪽(앞이 더 넓은 쪽)을 보게 rot_z 를 고름."""
+def inward(room, f, walls=()):
+    """벽·칸막이 쪽에 붙은 가구: 정면이 방 안쪽(앞이 더 넓은 쪽)을 보게 rot_z 를 고름."""
     best = None
     for r in (f["rot_z"], f["rot_z"] + 180):
         a = math.radians(r)
         d = (-math.sin(a), math.cos(a))
-        far = PT.ray(room, (f["center"][0], f["center"][1]), d)
+        p = (f["center"][0], f["center"][1])
+        far = PT.ray(room, p, d)
+        ray = LineString([p, (p[0] + d[0] * 50, p[1] + d[1] * 50)])
+        for w in walls:
+            hit = ray.intersection(w)
+            if not hit.is_empty:
+                far = min(far, Point(p).distance(hit))
         if best is None or far > best[0]:
             best = (far, r % 360)
     return best[1]
@@ -57,6 +64,7 @@ def to_objects(cand, room):
                     "size": list(size), "rot_z": rot})
 
     bars = [f for f in cand["furniture"] if f["type"] == "bar_table"]
+    walls = [Z.obj_poly(f).exterior for f in cand["furniture"] if f["type"] == "partition"]
     for f in cand["furniture"]:
         t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
         if t in ("counter", "showcase"):
@@ -67,7 +75,7 @@ def to_objects(cand, room):
             for px, py in layout.seat_points(f):
                 add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, cx, cy), t)
         elif t == "bar_table":
-            add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f), t)
+            add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f, walls), t)
         elif t == "bar_stool":
             b = min(bars, key=lambda q: math.dist(q["center"][:2], (cx, cy))) if bars else None
             rot = face(cx, cy, b["center"][0], b["center"][1]) if b else 0
@@ -75,13 +83,15 @@ def to_objects(cand, room):
                 rot = round(rot / 90) * 90
             add("chair", "chair_stool_1", cx, cy, STOOL, rot, t)
         elif t == "sofa":
-            add("sofa", "sofa_leather_1", cx, cy, (w, d, h), inward(room, f), t)
+            add("sofa", "sofa_leather_1", cx, cy, (w, d, h), inward(room, f, walls), t)
         elif t == "armchair":
-            add("armchair", "armchair_1", cx, cy, (w, d, h), inward(room, f), t)
+            add("armchair", "armchair_1", cx, cy, (w, d, h), inward(room, f, walls), t)
         elif t == "seat_single":
-            add("chair", "chair_wood_1", cx, cy, CHAIR, inward(room, f), t)
+            add("chair", "chair_wood_1", cx, cy, CHAIR, inward(room, f, walls), t)
+        elif t == "partition":  # 구역 나누기 칸막이 (3D 모양은 style3d.buildDivider)
+            out.append({"id": f["id"], "type": "partition", "model": "partition", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
         elif t == "shelf":
-            add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f), t)
+            add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f, walls), t)
     return out
 
 

@@ -11,7 +11,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
 import { placeKit } from './decor.js';
-import { buildCeilingLights, buildCounter, buildFridge } from './style3d.js';
+import { buildCeilingLights, buildCounter, buildDivider, buildFridge } from './style3d.js';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -398,6 +398,13 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    if (kind === 'partition') {  // C1 구역 칸막이
+      const d = preset ? await buildDivider(o, styleKey, s3) : null;
+      group.add(d || box(o.size[0], o.size[2], 0.1, mats.wall));
+      if (!d) group.children.at(-1).position.copy(P(o.center[0], o.center[1], o.size[2] / 2)), group.children.at(-1).rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+      n++;
+      return;
+    }
     if (kind === 'counter' && preset) {
       const c = await buildCounter(o, styleKey, s3);
       if (c) { group.add(c); n++; return; }

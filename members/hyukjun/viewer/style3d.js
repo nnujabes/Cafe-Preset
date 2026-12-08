@@ -167,3 +167,55 @@ export function buildCeilingLights(spec, styleKey, warm, inside) {
   }
   return g;
 }
+
+// 구역 나누기 칸막이 (C1 가구 종류 partition, dividers.py). 길이에 맞춰 만듦
+// 화이트 미니멀 = 둥근 모서리 흰 미장 반벽, 빈티지 = 검정 철 프레임 화분 상자 + 식물, 모던 = 월넛 세로 루버
+export async function buildDivider(o, styleKey, { furn, wall }) {
+  const g = new THREE.Group();
+  const L = o.size[0], T = Math.max(o.size[1], 0.1), H = o.size[2];
+  if (styleKey === 'white_minimal') {
+    const s = new THREE.Shape(), r = Math.min(0.12, H / 3);
+    s.moveTo(-L / 2, 0); s.lineTo(L / 2, 0); s.lineTo(L / 2, H - r);
+    s.absarc(L / 2 - r, H - r, r, 0, Math.PI / 2, false);
+    s.lineTo(-L / 2 + r, H);
+    s.absarc(-L / 2 + r, H - r, r, Math.PI / 2, Math.PI, false);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: T + 0.04, bevelEnabled: false, curveSegments: 12 });
+    geo.translate(0, 0, -(T + 0.04) / 2);
+    const m = new THREE.Mesh(geo, wall);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  } else if (styleKey === 'vintage_industrial') {
+    const iron = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 0.45, metalness: 0.8 });
+    const wood = await furn('wood', 0x7a4e2e);
+    const D = 0.4, boxH = 0.55;
+    g.add(slab(L, D, 0, boxH, wood));                                   // 나무 화분 상자
+    for (const z of [0.02, boxH - 0.02]) for (const sy of [-1, 1]) g.add(slab(L + 0.02, 0.03, z - 0.02, z + 0.02, iron, 0, sy * D / 2));
+    const n = Math.max(2, Math.round(L / 0.8));
+    for (let i = 0; i <= n; i++) {
+      const x = -L / 2 + (i * L) / n;
+      g.add(slab(0.03, 0.03, 0, H + 0.6, iron, x, 0));                    // 철 기둥 (위로 열린 프레임)
+    }
+    g.add(slab(L, 0.03, H + 0.57, H + 0.6, iron, 0, 0));
+    const leaf = [0x3f5f2f, 0x4d7038, 0x365229].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+    let k = 0;
+    for (let x = -L / 2 + 0.15; x < L / 2 - 0.1; x += 0.22) {          // 식물 덩어리
+      for (const dy of [-0.08, 0.08]) {
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13 + 0.04 * ((k * 7) % 3) / 2, 1), leaf[k++ % 3]);
+        b.position.set(x + dy * 0.5, boxH + 0.1 + 0.05 * (k % 2), -dy);
+        b.scale.set(1, 1.25, 1);
+        b.castShadow = true;
+        g.add(b);
+      }
+    }
+  } else if (styleKey === 'modern') {
+    const walnut = await furn('walnut');
+    const black = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.5, metalness: 0.4 });
+    g.add(slab(L, 0.06, 0, 0.04, black));
+    g.add(slab(L, 0.06, H - 0.03, H, black));
+    const n = Math.floor(L / 0.07);
+    for (let i = 0; i < n; i++) g.add(slab(0.03, 0.05, 0.04, H - 0.03, walnut, -L / 2 + 0.035 + (i * (L - 0.07)) / Math.max(1, n - 1), 0));
+  } else return null;
+  g.position.copy(P(o.center[0], o.center[1], 0));
+  g.rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+  return g;
+}

@@ -14,6 +14,7 @@ import shapely
 from scipy import ndimage
 from shapely.geometry import Polygon, box
 
+import dividers as DV
 import partition as PT
 import zones as Z
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
@@ -46,7 +47,8 @@ class Grid:
         self.keep = self.raster(keep)
         self.entrance = self.raster(geoms["entrance"]) & self.inside
         self.hard = ~self.inside | self.solid | self.keep
-        self.wall_dist = ndimage.distance_transform_edt(self.inside) * CELL  # 방 경계까지 (칸 중심 기준)
+        self.struct = np.zeros(self.X.shape, bool)  # 칸막이 (벽처럼 등을 댈 수 있음, dividers.py)
+        self.wall_dist = ndimage.distance_transform_edt(self.inside) * CELL  # 방 경계·칸막이까지 (칸 중심 기준)
 
     def raster(self, geoms):
         m = np.zeros(self.X.shape, bool)
@@ -356,6 +358,7 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
               partitions=()):
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
+    DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
     fill(p, pattern, target)
     decorate(p, plants, pendants)
     fixed = []
