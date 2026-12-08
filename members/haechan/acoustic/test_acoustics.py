@@ -167,8 +167,8 @@ class RoomAcoustics(unittest.TestCase):
 
 
 class ModelAbsorption(unittest.TestCase):
-    def test_table_covers_56_models_with_known_keys(self):
-        self.assertEqual(len(TABLES.model), 56)
+    def test_table_covers_54_models_with_known_keys(self):
+        self.assertEqual(len(TABLES.model), 54)  # ID 명세 v2.0 1.3
         for name, row in TABLES.model.items():
             self.assertTrue(name.startswith(row["type"] + "_"), name)
             self.assertEqual(bool(row["좌석_키"]), row["type"] in ac.SEATING, name)
@@ -183,25 +183,35 @@ class ModelAbsorption(unittest.TestCase):
         np.testing.assert_allclose(furniture_absorption(item("armchair")), ITEM["absorb_seat_fabric"])
         np.testing.assert_allclose(furniture_absorption(item("armchair", model="armchair_leather_i")),
                                    ITEM["absorb_seat_leather"])
-        np.testing.assert_allclose(furniture_absorption(item("sofa", seats=2, model="sofa_leather_n")),
+        np.testing.assert_allclose(furniture_absorption(item("sofa", seats=2, model="sofa_leather_i")),
                                    2 * ITEM["absorb_seat_leather"])
 
     def test_surface_model_changes_value(self):
-        marble = furniture_absorption(item("table_2", w=1.6, d=0.7, seats=2, model="table_2_marble_v"))
+        marble = furniture_absorption(item("table_2", w=1.6, d=0.7, seats=2, model="table_2_marble_m"))
         np.testing.assert_allclose(marble, 2 * ITEM["absorb_seat_wood"] + 0.7 * 0.7 * TABLES.db["marble_floor"])
         shelf = furniture_absorption(item("shelf", w=1.0, d=0.35, h=1.8, model="shelf_metal_i"))
         np.testing.assert_allclose(shelf, (1.0 * 0.35 + 2 * 1.35 * 1.8) * TABLES.db["hard_surface"])
-        oak = furniture_absorption(item("bar_table", w=1.2, d=0.5, h=1.05, model="bar_table_oak_n"))
+        oak = furniture_absorption(item("bar_table", w=1.2, d=0.5, h=1.05, model="bar_table_oak_w"))
         np.testing.assert_allclose(oak, furniture_absorption(item("bar_table", w=1.2, d=0.5, h=1.05)), atol=1e-3)
 
     def test_unknown_or_wrong_type_model_uses_default_and_says_so(self):
-        for model in ("armchair_gold_x", "sofa_leather_n"):
+        for model in ("armchair_gold_x", "sofa_leather_i"):
             room = ac.Room(plain_room(), layout(item("armchair", model=model)), TABLES)
             np.testing.assert_allclose(room.item_absorption(), ITEM["absorb_seat_fabric"])
             self.assertIn(f"모델 '{model}' 흡음값이 없어", " ".join(room.notes))
 
+    def test_old_model_id_is_read_as_new_id(self):
+        """ID 명세 v2.0 1.16: 옛 ID 는 새 ID 로 읽고 notes 에 남김. 같은 재질이 없으면 그 스타일 기본 모델."""
+        self.assertTrue(set(TABLES.legacy_model.values()) <= set(TABLES.model))
+        for old, new, value in (("armchair_leather_v", "armchair_leather_m", ITEM["absorb_seat_leather"]),
+                                ("sofa_leather_n", "sofa_linen_w", 2 * ITEM["absorb_sofa_fabric"])):
+            kind = new.split("_")[0]
+            room = ac.Room(plain_room(), layout(item(kind, seats=1 if kind == "armchair" else 2, model=old)), TABLES)
+            np.testing.assert_allclose(room.item_absorption(), value)
+            self.assertIn(f"옛 모델 ID '{old}' 를 '{new}' 로 읽음", " ".join(room.notes))
+
     def test_people_follow_furniture_model(self):
-        chair = item("armchair", x=3.0, y=3.0, model="armchair_leather_v")
+        chair = item("armchair", x=3.0, y=3.0, model="armchair_leather_m")
         seat = {"id": "s_01", "pos": [3.0, 3.0], "seat_type": "armchair", "furniture": "armchair_0"}
         for candidate in (layout(chair), layout(chair, seats=[seat])):
             room = ac.Room(plain_room(), candidate, TABLES)

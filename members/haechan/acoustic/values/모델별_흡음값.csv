@@ -1,57 +1,55 @@
 ﻿model,type,좌석_기본,좌석_키,면_DB키,근거,비고,좌석_빈자리_125Hz,좌석_빈자리_250Hz,좌석_빈자리_500Hz,좌석_빈자리_1000Hz,좌석_빈자리_2000Hz,좌석_빈자리_4000Hz,좌석_손님추가_125Hz,좌석_손님추가_250Hz,좌석_손님추가_500Hz,좌석_손님추가_1000Hz,좌석_손님추가_2000Hz,좌석_손님추가_4000Hz,면_125Hz,면_250Hz,면_500Hz,면_1000Hz,면_2000Hz,면_4000Hz
-seat_single_wood_n,seat_single,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-seat_single_fabric_n,seat_single,absorb_seat_wood,absorb_seat_fabric,,자료 있음,,0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
+seat_single_wood_w,seat_single,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+seat_single_fabric_w,seat_single,absorb_seat_wood,absorb_seat_fabric,,자료 있음,,0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
+seat_single_bentwood_i,seat_single,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
 seat_single_metal_i,seat_single,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,금속 의자 자료 없음. 방석이 없다고 가정,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-seat_single_wood_i,seat_single,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-seat_single_bentwood_v,seat_single,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-seat_single_wood_v,seat_single,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-armchair_fabric_n,armchair,absorb_seat_fabric,absorb_seat_fabric,,자료 있음,,0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
-armchair_wood_n,armchair,absorb_seat_fabric,absorb_seat_wood,,비슷한 값으로 대신,원목 암체어에 방석이 있으면 패브릭 값이 맞음. 3D 모양 확인 필요,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+seat_single_leather_m,seat_single,absorb_seat_wood,absorb_seat_leather,,자료 있음,,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
+seat_single_walnut_m,seat_single,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,월넛 의자: 원목 의자 값,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+armchair_fabric_w,armchair,absorb_seat_fabric,absorb_seat_fabric,,자료 있음,,0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
+armchair_linen_w,armchair,absorb_seat_fabric,absorb_seat_fabric,,비슷한 값으로 대신,"린넨 의자 자료 없음, 패브릭 의자 값",0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
 armchair_leather_i,armchair,absorb_seat_fabric,absorb_seat_leather,,자료 있음,,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
-armchair_metal_i,armchair,absorb_seat_fabric,absorb_seat_wood,,비슷한 값으로 대신,금속 의자 자료 없음. 방석이 없다고 가정,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-armchair_velvet_v,armchair,absorb_seat_fabric,absorb_seat_fabric,,비슷한 값으로 대신,"벨벳 의자 자료 없음, 패브릭 의자 값",0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
-armchair_leather_v,armchair,absorb_seat_fabric,absorb_seat_leather,,자료 있음,,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
-sofa_fabric_n,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,자료 있음,,0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
-sofa_leather_n,sofa,absorb_sofa_fabric,absorb_seat_leather,,비슷한 값으로 대신,가죽 의자 값. 두꺼운 가죽 소파는 더 클 수 있음,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
-sofa_linen_n,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,비슷한 값으로 대신,"linen 자료 없음, 패브릭 소파 값",0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
+armchair_fabric_i,armchair,absorb_seat_fabric,absorb_seat_fabric,,자료 있음,,0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
+armchair_leather_m,armchair,absorb_seat_fabric,absorb_seat_leather,,자료 있음,,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
+armchair_velvet_m,armchair,absorb_seat_fabric,absorb_seat_fabric,,비슷한 값으로 대신,"벨벳 의자 자료 없음, 패브릭 의자 값",0.22,0.3,0.385,0.445,0.41,0.35,0.0,0.0,0.175,0.245,0.4,0.43,,,,,,
+sofa_linen_w,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,비슷한 값으로 대신,"linen 자료 없음, 패브릭 소파 값",0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
+sofa_fabric_w,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,자료 있음,,0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
 sofa_leather_i,sofa,absorb_sofa_fabric,absorb_seat_leather,,비슷한 값으로 대신,가죽 의자 값. 두꺼운 가죽 소파는 더 클 수 있음,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
 sofa_fabric_i,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,자료 있음,,0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
-sofa_velvet_v,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,비슷한 값으로 대신,"velvet 자료 없음, 패브릭 소파 값",0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
-sofa_leather_v,sofa,absorb_sofa_fabric,absorb_seat_leather,,비슷한 값으로 대신,가죽 의자 값. 두꺼운 가죽 소파는 더 클 수 있음,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
-sofa_fabric_v,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,자료 있음,,0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
-table_2_oak_n,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
-table_2_birch_n,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+sofa_leather_m,sofa,absorb_sofa_fabric,absorb_seat_leather,,비슷한 값으로 대신,가죽 의자 값. 두꺼운 가죽 소파는 더 클 수 있음,0.2,0.25,0.29,0.305,0.29,0.25,0.0,0.0,0.27,0.385,0.52,0.53,,,,,,
+sofa_velvet_m,sofa,absorb_sofa_fabric,absorb_sofa_fabric,,비슷한 값으로 대신,"velvet 자료 없음, 패브릭 소파 값",0.35,0.38,0.405,0.42,0.42,0.405,0.0,0.0,0.155,0.27,0.39,0.375,,,,,,
+table_2_marble_w,table_2,absorb_seat_wood,absorb_seat_wood,marble_floor,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.01,0.02,0.02,0.02
+table_2_oak_w,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_2_wood_i,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,자료 있음,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
 table_2_steel_i,table_2,absorb_seat_wood,absorb_seat_wood,hard_surface,비슷한 값으로 대신,"세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 금속 자료 없음, 딱딱한 면 평균값",0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.02,0.02,0.03,0.03,0.04,0.05
-table_2_concrete_i,table_2,absorb_seat_wood,absorb_seat_wood,unpainted_concrete,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.02,0.02,0.02,0.05
-table_2_walnut_v,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
-table_2_marble_v,table_2,absorb_seat_wood,absorb_seat_wood,marble_floor,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.01,0.02,0.02,0.02
-table_4_oak_n,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
-table_4_birch_n,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_2_walnut_m,table_2,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_2_marble_m,table_2,absorb_seat_wood,absorb_seat_wood,marble_floor,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.01,0.02,0.02,0.02
+table_4_oak_w,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_4_birch_w,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_4_wood_i,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,자료 있음,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
 table_4_steel_i,table_4,absorb_seat_wood,absorb_seat_wood,hard_surface,비슷한 값으로 대신,"세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 금속 자료 없음, 딱딱한 면 평균값",0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.02,0.02,0.03,0.03,0.04,0.05
-table_4_concrete_i,table_4,absorb_seat_wood,absorb_seat_wood,unpainted_concrete,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.02,0.02,0.02,0.05
-table_4_walnut_v,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
-table_4_marble_v,table_4,absorb_seat_wood,absorb_seat_wood,marble_floor,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.01,0.02,0.02,0.02
-bar_stool_wood_n,bar_stool,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-bar_stool_fabric_n,bar_stool,absorb_seat_wood,absorb_seat_wood,,기본값과 같음,등받이 없는 작은 방석. 의자 값(약 0.3~0.4㎡/석)은 방석 넓이 0.16㎡보다 커서 쓰지 않음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+table_4_walnut_m,table_4,absorb_seat_wood,absorb_seat_wood,wood_1.6cm,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.18,0.12,0.1,0.09,0.08,0.07
+table_4_concrete_m,table_4,absorb_seat_wood,absorb_seat_wood,unpainted_concrete,비슷한 값으로 대신,세트 의자의 재질은 정해진 것이 없어 목재 가정 유지 / 바닥·벽용 값을 상판에 사용,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,0.01,0.01,0.02,0.02,0.02,0.05
+bar_stool_wood_w,bar_stool,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+bar_stool_fabric_w,bar_stool,absorb_seat_wood,absorb_seat_wood,,기본값과 같음,등받이 없는 작은 방석. 의자 값(약 0.3~0.4㎡/석)은 방석 넓이 0.16㎡보다 커서 쓰지 않음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
 bar_stool_metal_i,bar_stool,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,금속 의자 자료 없음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-bar_stool_leather_i,bar_stool,absorb_seat_wood,absorb_seat_wood,,기본값과 같음,등받이 없는 작은 방석. 의자 값(약 0.3~0.4㎡/석)은 방석 넓이 0.16㎡보다 커서 쓰지 않음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-bar_stool_wood_v,bar_stool,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-bar_stool_velvet_v,bar_stool,absorb_seat_wood,absorb_seat_wood,,기본값과 같음,등받이 없는 작은 방석. 의자 값(약 0.3~0.4㎡/석)은 방석 넓이 0.16㎡보다 커서 쓰지 않음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
-bar_table_oak_n,bar_table,,,wood_1.6cm,비슷한 값으로 대신,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
-bar_table_birch_n,bar_table,,,wood_1.6cm,비슷한 값으로 대신,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+bar_stool_wood_i,bar_stool,absorb_seat_wood,absorb_seat_wood,,자료 있음,,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+bar_stool_leather_m,bar_stool,absorb_seat_wood,absorb_seat_wood,,기본값과 같음,등받이 없는 작은 방석. 의자 값(약 0.3~0.4㎡/석)은 방석 넓이 0.16㎡보다 커서 쓰지 않음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+bar_stool_metal_m,bar_stool,absorb_seat_wood,absorb_seat_wood,,비슷한 값으로 대신,금속 의자 자료 없음,0.025,0.04,0.05,0.06,0.06,0.06,0.135,0.2,0.51,0.63,0.75,0.72,,,,,,
+bar_table_oak_w,bar_table,,,wood_1.6cm,비슷한 값으로 대신,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+bar_table_marble_w,bar_table,,,marble_floor,비슷한 값으로 대신,바닥·벽용 값을 상판에 사용,,,,,,,,,,,,,0.01,0.01,0.01,0.02,0.02,0.02
+bar_table_wood_i,bar_table,,,wood_1.6cm,자료 있음,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
 bar_table_steel_i,bar_table,,,hard_surface,비슷한 값으로 대신,"금속 자료 없음, 딱딱한 면 평균값",,,,,,,,,,,,,0.02,0.02,0.03,0.03,0.04,0.05
-bar_table_concrete_i,bar_table,,,unpainted_concrete,비슷한 값으로 대신,바닥·벽용 값을 상판에 사용,,,,,,,,,,,,,0.01,0.01,0.02,0.02,0.02,0.05
-bar_table_walnut_v,bar_table,,,wood_1.6cm,비슷한 값으로 대신,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
-bar_table_marble_v,bar_table,,,marble_floor,비슷한 값으로 대신,바닥·벽용 값을 상판에 사용,,,,,,,,,,,,,0.01,0.01,0.01,0.02,0.02,0.02
-shelf_oak_n,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
-shelf_birch_n,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+bar_table_walnut_m,bar_table,,,wood_1.6cm,비슷한 값으로 대신,,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+bar_table_steel_m,bar_table,,,hard_surface,비슷한 값으로 대신,"금속 자료 없음, 딱딱한 면 평균값",,,,,,,,,,,,,0.02,0.02,0.03,0.03,0.04,0.05
+shelf_oak_w,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+shelf_birch_w,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
 shelf_metal_i,shelf,,,hard_surface,비슷한 값으로 대신,"금속 자료 없음, 딱딱한 면 평균값",,,,,,,,,,,,,0.02,0.02,0.03,0.03,0.04,0.05
 shelf_wood_i,shelf,,,wood_1.6cm,자료 있음,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
-shelf_walnut_v,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
-shelf_brass_v,shelf,,,hard_surface,비슷한 값으로 대신,"금속 자료 없음, 딱딱한 면 평균값",,,,,,,,,,,,,0.02,0.02,0.03,0.03,0.04,0.05
-pendant_light_glass_n,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
-pendant_light_rattan_n,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
+shelf_walnut_m,shelf,,,wood_1.6cm,비슷한 값으로 대신,선반에 놓인 물건은 넣지 않음,,,,,,,,,,,,,0.18,0.12,0.1,0.09,0.08,0.07
+shelf_metal_m,shelf,,,hard_surface,비슷한 값으로 대신,"금속 자료 없음, 딱딱한 면 평균값",,,,,,,,,,,,,0.02,0.02,0.03,0.03,0.04,0.05
+pendant_light_glass_w,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
+pendant_light_rattan_w,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
 pendant_light_metal_i,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
 pendant_light_glass_i,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
-pendant_light_brass_v,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
-pendant_light_glass_v,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
+pendant_light_metal_m,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
+pendant_light_brass_m,pendant_light,,,,기본값과 같음,작아서 계산에 넣지 않음,,,,,,,,,,,,,,,,,,
