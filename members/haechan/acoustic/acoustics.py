@@ -84,6 +84,7 @@ class Tables:
         self.wooden_door = np.array(flat["wooden_door"]["coeffs"][:6])
         self.db = {k: np.array(v["coeffs"][:6]) for k, v in flat.items()}
         self.model = {r["model"]: r for r in rows("모델별_흡음값.csv")}  # 좌석_키, 면_DB키
+        self.legacy_model = {r["old"]: r["new"] for r in rows("옛_모델ID_대응.csv")}  # ID 명세 v2.0 1.16
 
 
 def polygon_area(points):
@@ -283,6 +284,10 @@ class Room:
         model = obj.get("model")
         if not model:
             return None
+        if model not in self.tables.model and model in self.tables.legacy_model:
+            new = self.tables.legacy_model[model]
+            self.note(f"{obj.get('id')}: 옛 모델 ID '{model}' 를 '{new}' 로 읽음 (ID 명세 v2.0)")
+            model = new
         row = self.tables.model.get(model)
         if row is None or row["type"] != obj.get("type"):
             self.note(f"{obj.get('id')}: {obj.get('type')} 의 모델 '{model}' 흡음값이 없어 종류별 기본값 사용")
