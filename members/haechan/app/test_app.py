@@ -7,6 +7,7 @@ import unittest.mock
 from fastapi.testclient import TestClient
 
 import app as app_module
+import lawsearch_mock
 import lookup_mock
 
 NULL_INPUT = {k: None for k in app_module.USER_INPUT_VALUES}
@@ -17,6 +18,8 @@ class AppTestBase(unittest.TestCase):
         app_module.app.state.lookup_delay = 0.0
         app_module.app.state.analyze_delay = 0.0
         app_module.app.state.lookup_mode = "mock"
+        app_module.app.state.lawsearch_mode = "mock"
+        app_module.app.state.lawsearch_warmup_delay = 0.0
         self.client = TestClient(app_module.app)
 
     def _create_store(self, name: str = "테스트 카페") -> str:
@@ -218,7 +221,7 @@ class CheckupTest(AppTestBase):
         res = self.client.get(f"/stores/{store_id}/checkup")
         self.assertEqual(res.status_code, 200)
         body = res.json()
-        self.assertEqual(body["version"], "checkup_v0.4")
+        self.assertEqual(body["version"], "checkup_v0.5")
         items = {i["id"]: i for i in body["items"]}
         self.assertEqual(items["toilet"]["inputs_used"], ["user_input.toilet"])
         self.assertEqual(items["water_supply"]["status_ax"], "확인 필요")  # 아직 안 받음(null)
@@ -308,6 +311,82 @@ class SurfaceEditTest(AppTestBase):
         self.assertEqual(self.client.get(f"/stores/{store_id}/space/surfaces").status_code, 409)
         self.assertEqual(self.client.put(f"/stores/{store_id}/space/surfaces", json={}).status_code, 409)
 
+
+
+class LawSearchTest(AppTestBase):
+    def setUp(self) -> None:
+        super().setUp()
+        lawsearch_mock.warmup()
+
+    def tearDown(self) -> None:
+        lawsearch_mock.reset()
+
+    def _search(self, store_id: str, query: str):
+        return self.client.post(f"/stores/{store_id}/law/search", json={"query": query})
+
+    def test_found_shape(self) -> None:
+        store_id = self._create_store()
+        res = self._search(store_id, "주차 몇 대 필요해요?")
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertTrue(body["found"])
+        self.assertEqual(body["source"], "mock")
+        self.assertLessEqual(len(body["results"]), 5)
+        for r in body["results"]:
+            self.assertEqual(set(r), {"chunk_id", "law", "where", "summary", "text"})
+
+    def test_not_found(self) -> None:
+        store_id = self._create_store()
+        body = self._search(store_id, "고양이").json()
+        self.assertFalse(body["found"])
+        self.assertEqual(body["results"], [])
+
+    def test_bad_input_and_unknown_store(self) -> None:
+        store_id = self._create_store()
+        self.assertEqual(self._search(store_id, "   ").json()["error"]["code"], "bad_input")
+        self.assertEqual(self._search(store_id, "가" * 201).status_code, 422)
+        self.assertEqual(self._search("없는매장", "주차").status_code, 404)
+
+    def test_not_ready(self) -> None:
+        lawsearch_mock.reset()
+        store_id = self._create_store()
+        res = self._search(store_id, "주차")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["error"]["code"], "not_ready")
+
+    def test_module_failed(self) -> None:
+        store_id = self._create_store()
+        res = self._search(store_id, "오류")
+        self.assertEqual(res.status_code, 500)
+        self.assertEqual(res.json()["error"]["code"], "module_failed")
+
+    def test_auto_uses_mock_without_files(self) -> None:
+        app_module.app.state.lawsearch_mode = "auto"
+        with unittest.mock.patch.object(app_module, "law_files_ready", return_value=False):
+            self.assertIs(app_module.law_module(), lawsearch_mock)
+        self.assertIsNotNone(app_module.lawsearch, "law_search 를 불러와야 함 (#65)")
+        with unittest.mock.patch.object(app_module, "law_files_ready", return_value=True):
+            self.assertIs(app_module.law_module(), app_module.lawsearch)
+
+    def test_real_mode_errors(self) -> None:
+        store_id = self._create_store()
+        app_module.app.state.lawsearch_mode = "real"
+        with unittest.mock.patch.object(app_module, "lawsearch", None):
+            res = self._search(store_id, "주차")
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(res.json()["error"]["code"], "module_failed")
+        with unittest.mock.patch.object(app_module.app.state, "lawsearch_warmup_error", "OSError: 모델 없음"):
+            res = self._search(store_id, "주차")
+            self.assertEqual(res.json()["error"]["code"], "module_failed")
+
+    def test_warmup_on_server_start(self) -> None:
+        lawsearch_mock.reset()
+        with TestClient(app_module.app):
+            for _ in range(100):
+                if lawsearch_mock.ready():
+                    break
+                time.sleep(0.01)
+        self.assertTrue(lawsearch_mock.ready())
 
 if __name__ == "__main__":
     unittest.main()
