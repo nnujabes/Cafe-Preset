@@ -280,21 +280,33 @@
       resultBoxEl.hidden = true;
     }
 
-    function createNotesElement(notes) {
-      if (!Array.isArray(notes) || notes.length === 0) {
+    // notes 는 개발용 문장이라 화면에 안 보이고 로그에만 남김 (병수 #62 리뷰).
+    // 사장님께는 정해진 두 문장만 보여 줌
+    const NOTE_PARTIAL = "건축물 정보 일부를 확인하지 못했어요. 동·호수·층을 확인해 주세요.";
+    const NOTE_FLOOR_AREA = "면적은 층 전체 기준이라 실제 매장보다 클 수 있어요.";
+
+    function createNotesElement(result, checkPartial = false) {
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      if (notes.length > 0) {
+        console.log("건축물대장 조회 notes:", notes);
+      }
+      const shown = [];
+      const b = result.building;
+      if (checkPartial && b && (b.use === null || b.use === undefined || b.area_registered_m2 === null || b.area_registered_m2 === undefined)) {
+        shown.push({ text: NOTE_PARTIAL, highlight: false });
+      }
+      if (notes.some((n) => n.includes("층별개요 면적을 씀"))) {
+        shown.push({ text: NOTE_FLOOR_AREA, highlight: true });
+      }
+      if (shown.length === 0) {
         return null;
       }
       const ul = document.createElement("ul");
       ul.className = "notes-list";
-      // 위반건축물 문장은 대장 API에 항목이 없다는 개발용 메모라 숨김 (violation 은 항상 null)
-      const shown = notes.filter((note) => !note.startsWith("위반건축물 여부는"));
-      if (shown.length === 0) {
-        return null;
-      }
       for (const note of shown) {
         const li = document.createElement("li");
-        li.textContent = note;
-        if (note.startsWith("일반건축물")) {
+        li.textContent = note.text;
+        if (note.highlight) {
           li.className = "note-highlight";
         }
         ul.appendChild(li);
@@ -321,7 +333,7 @@
       const rows = [
         { label: "용도", value: building.use, primary: false },
         { label: "층", value: formatFloor(building.floor), primary: false },
-        { label: "전용면적(대장)", value: `${building.area_registered_m2}㎡`, primary: true },
+        { label: "전용면적(대장)", value: building.area_registered_m2 == null ? null : `${building.area_registered_m2}㎡`, primary: true },
       ];
 
       for (const row of rows) {
@@ -343,7 +355,7 @@
       }
 
       resultBoxEl.appendChild(ul);
-      const notesEl = createNotesElement(result.notes);
+      const notesEl = createNotesElement(result, true);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
@@ -401,7 +413,7 @@
           addresses.map((a, i) => ({ text: a.bdNm ? `${a.roadAddr} (${a.bdNm})` : a.roadAddr, lookup: { pick: i } }))
         );
       }
-      const notesEl = createNotesElement(result.notes);
+      const notesEl = createNotesElement(result);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }
@@ -428,7 +440,7 @@
       p.textContent = "자동으로 찾지 못했어요. 영상 그대로 크기를 보여 드릴게요.";
       resultBoxEl.appendChild(p);
 
-      const notesEl = createNotesElement(result.notes);
+      const notesEl = createNotesElement(result);
       if (notesEl) {
         resultBoxEl.appendChild(notesEl);
       }

@@ -283,6 +283,19 @@ class SurfaceEditTest(AppTestBase):
         res = self.client.put(f"/stores/{store_id}/space/surfaces", json={"floor": "other"})
         self.assertEqual(res.json()["floor"]["value"], "other")
 
+    def test_write_sources_with_v19_names(self) -> None:
+        store_id = self._analyzed_store()
+        with unittest.mock.patch.object(app_module, "WRITE_SOURCE_TO_SPACE", True):
+            self.client.put(
+                f"/stores/{store_id}/space/surfaces",
+                json={"floor": "floor_wood", "walls": {"wall_1": "wall_tile"}, "fixtures": {"add": ["vent"]}},
+            )
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        self.assertEqual((space["surfaces"]["floor_source"], space["surfaces"]["ceiling_source"]), ("user", "vl"))
+        self.assertEqual([w["material_source"] for w in space["walls"]], ["vl", "user", "vl", "vl"])
+        fixtures = {f["id"]: f["source"] for f in space["fixtures"]}
+        self.assertEqual((fixtures["vent_0"], fixtures["sprinkler_0"]), ("user", "vl"))
+
     def test_legacy_ids_only_materials(self) -> None:
         self.assertEqual(app_module.LEGACY_MATERIALS.get("floor_epoxy"), "floor_concrete")
         self.assertNotIn("nordic", app_module.LEGACY_MATERIALS)  # v2.0 스타일 옛 ID 는 재질이 아님

@@ -70,11 +70,16 @@ LEGACY_MATERIALS: dict[str, str] = {
 }
 FIXTURES = tuple(k for k in FIXTURE_NAMES if k != "speaker")
 
-# 사장님이 고쳤는지 표시: 공간 스키마 v1.9 (12.08 예정)에서 칸 이름이 정해지면 여기만 바꿈.
-# 그때까지는 공간 JSON 에 넣지 않고 앱 안(store["space_edits"])에만 적음.
-EDIT_SOURCE_KEY = "source"
+# 사장님이 고쳤는지 표시 (혁준 #62 리뷰, 공간 스키마 v1.9 에 들어갈 이름):
+# surfaces.floor_source·ceiling_source, walls[].material_source, fixtures[].source, 값 "vl" | "user"
+EDIT_SOURCE_KEY = "source"  # 앱 응답(GET/PUT /space/surfaces)에서 쓰는 키
 SOURCE_VL = "vl"
 SOURCE_USER = "user"
+SURFACE_SOURCE_FIELD = "{surface}_source"  # surfaces 안
+WALL_SOURCE_FIELD = "material_source"  # walls[] 안
+FIXTURE_SOURCE_FIELD = "source"  # fixtures[] 안
+# v1.9 가 main 에 들어오면 True 로 바꿈. 그 전에는 공간 JSON 에 넣지 않고 앱 안(store["space_edits"])에만 적음
+WRITE_SOURCE_TO_SPACE = False
 
 KEY_NAMES = ("JUSO_API_KEY", "BLD_API_KEY")
 
@@ -422,6 +427,16 @@ def get_space_surfaces(store_id: str) -> dict[str, Any]:
         return _surfaces_view(_space_ready_store(store_id))
 
 
+def _write_sources(space: dict[str, Any], edits: dict[str, str]) -> None:
+    """고쳤는지 표시를 공간 JSON 칸에 적음 (공간 스키마 v1.9 이름)."""
+    for surface in ("floor", "ceiling"):
+        space["surfaces"][SURFACE_SOURCE_FIELD.format(surface=surface)] = edits.get(f"surfaces.{surface}", SOURCE_VL)
+    for wall in space.get("walls", []):
+        wall[WALL_SOURCE_FIELD] = edits.get(f"walls.{wall['id']}.material", SOURCE_VL)
+    for fixture in space.get("fixtures", []):
+        fixture[FIXTURE_SOURCE_FIELD] = edits.get(f"fixtures.{fixture['id']}", SOURCE_VL)
+
+
 @app.put("/stores/{store_id}/space/surfaces")
 def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, Any]:
     """틀린 것만 보냄. 고친 값은 공간 JSON 같은 칸을 덮어씀 (주소는 임시, API 8장 '정할 것')."""
@@ -464,10 +479,12 @@ def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, 
                 n += 1
             new_id = f"{fixture_type}_{n}"
             ids.add(new_id)
-            # 위치는 모름 (pos·views·visible·conf 를 어떻게 둘지는 공간 스키마 v1.9 에서 정함)
+            # 위치는 모름: v1.9 는 source 가 user 일 때만 pos·views·visible·conf 에 null 허용 (혁준 #62 리뷰)
             fixtures.append({"id": new_id, "type": fixture_type, "pos": None, "views": None, "visible": None, "conf": None})
             edits[f"fixtures.{new_id}"] = SOURCE_USER
         space["fixtures"] = fixtures
+        if WRITE_SOURCE_TO_SPACE:
+            _write_sources(space, edits)
 
         store["space"] = space
         store["space_edits"] = edits
