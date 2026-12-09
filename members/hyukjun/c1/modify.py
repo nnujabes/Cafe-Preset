@@ -77,6 +77,15 @@ def _box(f, center=None, size=None):
     return box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
 
 
+def plan_items(st, f, pushed):
+    """옮길 가구: 대상 세트(_main 표시) + 밀린 세트."""
+    out = []
+    for g in st.group(f):
+        g["_main"] = True
+        out.append(g)
+    return out + [x for og in pushed for x in og]
+
+
 def _bench(f):
     """벽 벤치 = 깊이 0.6 m 이하 sofa (스타일 정의표 4장)."""
     return f["type"] == "sofa" and f["size"][1] <= 0.6 + 1e-6
@@ -204,6 +213,55 @@ class State:
                     todo.append(o)
         return out
 
+    def _try(self, moves):
+        """moves: [(가구, dx, dy)] 를 잠깐 옮겨 놓고 모두 규칙 검사 → 사유 또는 None (자리는 되돌림)."""
+        old = [(f, f["center"][0], f["center"][1]) for f, _, _ in moves]
+        for f, vx, vy in moves:
+            f["center"][0], f["center"][1] = f["center"][0] + vx, f["center"][1] + vy
+        sets = {}
+        for f, _, _ in moves:
+            sets[f["id"]] = {g["id"] for g in self.group(f)}
+        why = None
+        for f, _, _ in moves:
+            why = self.check(f, (f["center"][0], f["center"][1]), ignore=sets[f["id"]])
+            if why:
+                break
+        for f, x, y in old:
+            f["center"][0], f["center"][1] = x, y
+        return why
+
+    def move_plan(self, f, dx, dy):
+        """12.09 이동 순서: ① 그대로 ② 막은 옆 세트(2묶음까지)를 같은 방향으로 같이 밀기 ③ 갈 수 있는 만큼만 (0.1 m 이상).
+        → ((실제 dx, dy), 밀린 세트 목록), 사유"""
+        grp = self.group(f)
+        ids = {g["id"] for g in grp}
+        why = self._try([(g, dx, dy) for g in grp])
+        if not why:
+            return ((dx, dy), []), None
+        if why in ("overlap_object", "aisle_too_narrow"):  # 겹치거나 통로를 좁히는 옆 세트 (가는 쪽, 0.9 m 안)
+            L = math.hypot(dx, dy)
+            moved = [_box(g, center=(g["center"][0] + dx, g["center"][1] + dy)) for g in grp]
+            cx = sum(g["center"][0] for g in grp) / len(grp)
+            cy = sum(g["center"][1] for g in grp) / len(grp)
+            hit, seen = [], set(ids)
+            for o in self.p.items:
+                if o["id"] in seen or o["type"] in LAYER or o["type"] == "partition" or self.is_fixed(o["id"]):
+                    continue
+                ahead = ((o["center"][0] - cx) * dx + (o["center"][1] - cy) * dy) / L > 0.1
+                if ahead and min(_box(o).distance(m) for m in moved) < AISLE - 1e-6:
+                    og = self.group(o)
+                    seen |= {x["id"] for x in og}
+                    hit.append(og)
+            if 0 < len(hit) <= 2 and not self._try([(g, dx, dy) for g in grp] + [(x, dx, dy) for og in hit for x in og]):
+                return ((dx, dy), hit), None
+        L = math.hypot(dx, dy)
+        k = int(round(L / 0.05))
+        for i in range(k - 1, 1, -1):  # 0.05 m 씩 줄여 봄, 0.1 m 까지
+            t = i * 0.05 / L
+            if not self._try([(g, dx * t, dy * t) for g in grp]):
+                return ((round(dx * t, 3), round(dy * t, 3)), []), None
+        return None, why
+
     def is_fixed(self, target):
         if target.startswith(("counter", "showcase", "column")):
             return True
@@ -263,21 +321,22 @@ def apply(space, cand, ops):
                 _fail(res, op, "no_space")
                 continue
             dx, dy = float(op.get("dx", 0)), float(op.get("dy", 0))
-            grp = st.group(f)
-            ids = {g["id"] for g in grp}
-            why = None
-            for g in grp:
-                why = st.check(g, (g["center"][0] + dx, g["center"][1] + dy), ignore=ids)
-                if why:
-                    break
-            if why:
+            plan, why = st.move_plan(f, dx, dy)
+            if plan is None:
                 _fail(res, op, why)
                 continue
-            for g in grp:
-                g["center"][0], g["center"][1] = round(g["center"][0] + dx, 3), round(g["center"][1] + dy, 3)
+            (ax, ay), pushed = plan
+            for g in plan_items(st, f, pushed):
+                vx, vy = (ax, ay) if g.get("_main") else (dx, dy)
+                g.pop("_main", None)
+                g["center"][0], g["center"][1] = round(g["center"][0] + vx, 3), round(g["center"][1] + vy, 3)
                 changed_ids.add(g["id"])
             st.rebuild()
-            res["applied"].append({"op": "move", "target": tg})
+            if (ax, ay) != (dx, dy):
+                res["notices"].append(f"막혀서 {math.hypot(ax, ay):.1f} m만 옮겼어요.")
+            if pushed:
+                res["notices"].append(f"옆 가구 {len(pushed)}묶음도 같이 {math.hypot(dx, dy):.1f} m 밀었어요.")
+            res["applied"].append({"op": "move", "target": tg, "dx": ax, "dy": ay, **({"pushed": [p_[0]["id"] for p_ in pushed]} if pushed else {})})
             cand_changed = True
 
         elif k == "remove":
