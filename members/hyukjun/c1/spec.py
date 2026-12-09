@@ -31,7 +31,24 @@ AISLE = 0.9          # 가구 사이 통로
 DOOR_FRONT = 0.9     # 주 출입구가 아닌 문 앞 비우기
 REACH = 0.9          # 좌석 위치에서 이 거리 안에 통로가 있으면 갈 수 있음
 CELL = 0.05          # 격자 (m)
-AREA_PER_SEAT = 2.0  # 좌석 수를 모를 때: 전용면적 2㎡당 1석
+AREA_PER_SEAT = 2.0  # (12.09까지) 좌석 수를 모를 때 2㎡당 1석 → seat_target 으로 바꿈
+QUEUE_DEPTH = 1.5    # 카운터 앞 주문·픽업 대기 (혁준 조사 12.09: 1.5–2 m). 가구를 두지 않음
+
+
+def seat_target(area):
+    """좌석 수를 모를 때 기본 목표 (12.09, 실제 카페 평면 10곳 + 혁준 조사).
+    평당 좌석: 10평 이하 0.6 (바·카운터가 40–50%) → 20평 1.0 → 35평까지 1.0 → 그 위는 0.7씩 더함 (소파 구역·여유).
+    실제: 10평 이하 0.4–0.7, 20–35평 0.9–1.4, 60평 0.8 (plans/20261209_실제카페_평면_좌석.md)."""
+    py = area / 3.3058
+    if py <= 10:
+        n = 0.6 * py
+    elif py <= 20:
+        n = py * (0.6 + 0.04 * (py - 10))
+    elif py <= 35:
+        n = py
+    else:
+        n = 35 + 0.7 * (py - 35)
+    return max(2, round(n))
 ALIGN_BONUS = 0.4    # 줄 맞춤: 이미 놓은 테이블과 x나 y가 같은 자리를 이만큼(m) 가깝게 침 (12.08, 정돈돼 보이게)
 
 # 스타일 (통합 ID 명세 v2.0, 12.07). 기본 모델은 style_presets.json default_model (혁준, 스타일 정의표 전까지)
@@ -43,13 +60,15 @@ RECOMMEND_STYLES = ["white_minimal", "vintage_industrial", "modern"]  # style=re
 
 # 스타일별 배치 (12.08 혁준: 스타일은 가구 위치·간격으로 달라 보여야 함). 조정 가능
 #   gap: 가구 사이 기본 간격 (통로 최소 AISLE 0.9는 모든 스타일 공통, 넓은 값은 기본값일 뿐)
-#   density: 목표 좌석 배율, pattern: 놓는 순서 (layout.KIND)
+#   density: 목표 좌석 배율 (12.09: seat_target 기준 화이트 0.8, 빈티지 1.1, 모던 0.9), pattern: 놓는 순서 (layout.KIND)
+#   12.09: 4인 세트는 주 가구에서 뺌 (실제 매장에 거의 없음) → 공용 테이블(communal, 4인 둘을 붙인 8인)·창가 바·2인
 #   cap: 종류별 최대 개수 (12.09 인테리어 기준: 라운지 암체어는 창가·구석 한 구역 4개까지, 흩뿌리지 않음)
 STYLE_LAYOUT = {
-    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"],
+    "white_minimal": {"gap": 1.15, "density": 0.8, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"],
                       "cap": {"armchair": 4, "seat_single_w": 6}},
-    "vintage_industrial": {"gap": 0.9, "density": 1.0, "pattern": ["bar", "table_4", "bar", "table_4", "table_2w"]},
-    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"],
+    "vintage_industrial": {"gap": 0.9, "density": 1.1, "pattern": ["bar", "communal", "table_2w", "bar", "table_2"],
+                           "cap": {"communal": 2}},
+    "modern": {"gap": 1.0, "density": 0.9, "pattern": ["sofa_w", "table_2", "sofa_w", "armchair", "table_2w"],
                "cap": {"armchair": 4}},
 }
 
@@ -57,10 +76,17 @@ STYLE_LAYOUT = {
 # 가구로 구역: 창가 바(bar) + 벽 붙박이 벤치(bench, 2인 상판 줄) + 남는 곳 테이블
 SMALL_AREA = 80
 DIVIDER_MIN_AREA = 80
-SMALL_PATTERN = {
-    "white_minimal": ["bench", "bar", "table_2", "table_2w"],          # 흰 벤치
-    "vintage_industrial": ["bar", "bench", "table_4", "table_2"],      # 원목 창가 바 먼저
-    "modern": ["bench", "table_2", "armchair", "table_4"],             # 가죽 부스
+SMALL_PATTERN = {  # 12.09: 작은 매장도 스타일마다 주 가구가 달라 보이게
+    "white_minimal": ["table_2w", "bench", "seat_single_w", "table_2"],  # 여백 있는 2인·1인 + 흰 벤치
+    "vintage_industrial": ["bar", "bench", "bar", "table_2w"],          # 창가·벽 바 스툴 위주
+    "modern": ["sofa_w", "armchair", "bench", "table_2"],               # 가죽 소파·암체어 라운지
+}
+# 아주 작은 매장 (10평, 33 ㎡ 미만): 테이크아웃 + 바 테이블 (혁준 조사 12.09: 4인 대신 벽면 바·2인 소형)
+TINY_AREA = 33
+TINY_PATTERN = {
+    "white_minimal": ["table_2w", "bench", "seat_single_w"],
+    "vintage_industrial": ["bar", "bar", "table_2w"],
+    "modern": ["sofa_w", "armchair", "table_2w"],
 }
 BENCH_D = 0.55        # 벤치 깊이
 BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄

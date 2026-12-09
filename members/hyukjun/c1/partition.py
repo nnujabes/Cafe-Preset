@@ -109,6 +109,8 @@ def plan(space):
         out.append({"id": f"new_wall_{i}", "kind": p["kind"],
                     "p1": [round(v, 3) for v in p["p1"]], "p2": [round(v, 3) for v in p["p2"]],
                     "h": p["h"], "thickness": p["thickness"], "material": p["material"], "door": p["door"]})
+    # 12.09: 새 벽 자체도 두께 + 5 cm 막음 (주방 도형 모서리를 스치는 가구가 벽과 겹치지 않게)
+    blocked += [LineString([w["p1"], w["p2"]]).buffer(w["thickness"] / 2 + 0.05, cap_style="square") for w in out]
     blocked = [g for g in blocked if not g.is_empty]
     return out, blocked, notes
 

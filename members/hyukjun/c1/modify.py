@@ -131,6 +131,7 @@ class State:
                 continue
             p.furn |= p.g.raster([_box(f)])
             p.seats += layout.seat_points(f)
+        p.g.hard = ~p.g.inside | p.g.solid | p.g.keep  # 12.09: 칸막이를 올린 뒤 못 놓는 칸도 다시 (안 하면 새 가구가 칸막이에 겹침)
 
     def check(self, f, center=None, size=None, ignore=()):
         """f 를 center·size 로 두면 되는지 → None(됨) 또는 실패 사유."""

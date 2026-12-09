@@ -8,6 +8,7 @@
   3. 가장 좁은 통로가 1.0 m 이상이면 가점
   4. 창가 자리: 창가 구역 좌석 비율 (창이 큰 매장일수록 효과가 큼)
   5. 빈 구멍: 가구에서 2.5 m 넘게 떨어진 빈 바닥 비율 감점 (휑해 보임)
+  8. 등 뒤: 벽·칸막이를 등진 좌석 비율 (Robson 2002)
   7. 구역 묶기: 좌석 가구의 가장 가까운 이웃이 같은 종류인 비율 (소파석·테이블석·바석이 섞여 흩어지지 않게)
   6. 스타일 맞춤: 화이트 = 여유(좌석당 면적), 빈티지 = 바·벤치 자리 비율, 모던 = 소파·암체어 자리 비율
 """
@@ -18,10 +19,10 @@ from scipy import ndimage
 
 import layout
 import zones as Z
-from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT
+from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT, TINY_AREA, TINY_PATTERN
 
 MAIN_AISLE = 1.2
-W = {"seats": 4.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0}
+W = {"seats": 3.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0, "back": 1.0}
 MAX_VARIANTS = 8
 REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수
 ROUTE_NAME = {"short": "", "ell": "곧은 통로", "hug": "벽 쪽 통로"}
@@ -31,7 +32,7 @@ def variants(style, lead, area):
     """(이름, 패턴, 칸막이, 간격 더함, 좌석 배율) 목록."""
     L = STYLE_LAYOUT[style]
     small = area < SMALL_AREA
-    base = SMALL_PATTERN[style] if small else L["pattern"]
+    base = TINY_PATTERN[style] if area < TINY_AREA else SMALL_PATTERN[style] if small else L["pattern"]
     pats = [("기본 순서", base)]
     k = len(base)
     for r in (1, 2):  # 다른 가구부터 시작
@@ -67,6 +68,25 @@ def zoning(furniture):
     return float(np.mean([fs[i]["type"] == fs[j]["type"] for i, j in enumerate(nn)]))
 
 
+def backed(cand, p):
+    """등 뒤가 든든한 좌석 비율 (Robson 2002: 손님은 벽·칸막이를 등지는 자리를 고름, 12.09).
+    벤치·소파·암체어 좌석, 또는 벽·칸막이에서 0.8 m 안."""
+    seats = cand["seats"]
+    if not seats:
+        return 0.0
+    g = p.g
+    dist = ndimage.distance_transform_edt(g.inside & ~g.struct) * CELL
+    ok = 0
+    for q in seats:
+        if q["seat_type"] in ("sofa", "armchair"):
+            ok += 1
+            continue
+        j, i = g.ij(*q["pos"])
+        if 0 <= j < dist.shape[0] and 0 <= i < dist.shape[1] and dist[j, i] <= 0.8:
+            ok += 1
+    return ok / len(seats)
+
+
 def score(cand, p, space, geoms, style, target, area):
     m = cand["metrics"]
     n = m["seats"]
@@ -82,13 +102,13 @@ def score(cand, p, space, geoms, style, target, area):
     win = sum(1 for q in cand["seats"] if q["zone"] == "window")
     s["window"] = win / max(n, 1)
     g = p.g
-    busy = ~g.inside | g.solid | p.furn
-    dist = ndimage.distance_transform_edt(~busy) * CELL
-    s["hole"] = -float((g.inside & (dist > 2.5)).sum()) / max(float(g.inside.sum()), 1)
+    dist = ndimage.distance_transform_edt(~(g.solid | p.furn)) * CELL  # 12.09: audit.py 와 같은 정의 (가구에서 2 m, 입구·카운터 앞 빼고)
+    s["hole"] = -float((g.inside & ~g.keep & (dist > 2.0)).sum()) / max(float(g.inside.sum()), 1)
     kinds = {}
     for f in cand["furniture"]:
         kinds[f["type"]] = kinds.get(f["type"], 0) + f.get("seats", 0)
     s["zone"] = zoning(cand["furniture"])
+    s["back"] = backed(cand, p)
     if style == "white_minimal":
         s["style"] = min(1.0, (area / max(n, 1)) / 4.0)                  # 좌석당 4㎡면 만점
     elif style == "vintage_industrial":
@@ -122,6 +142,12 @@ def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
             for route in ("ell", "hug"):
                 run(*vs[k], route)
         run(*vs[k], "short", cluster=0)  # 구역 묶기가 좌석을 너무 깎는 방(기둥 많은 곳 등)이면 묶기 없는 안이 이김
+    # 12.09: 좌석이 적은 방은 간격을 넓혀 고르게 펼친 안도 (빈 땅 점수가 고름)
+    k = max(range(len(tried)), key=lambda q: tried[q][0])
+    base = next(v for v in vs if tried[k][2]["name"].startswith(v[0]))
+    for extra in (0.3, 0.6):
+        n0, pat, dv, gp, dens = base
+        run(n0 + f" 간격 +{extra}", pat, dv, gp + extra, dens, "short")
     top = max(tried, key=lambda r: r[0])
     top[2]["tried"] = len(tried)
     return top[1], top[2]
