@@ -128,7 +128,8 @@ async function finishMaterial(id, colorHex, seed, smooth, want, brighten) {
   const key = map.aliases[id] || id;
   const ent = map[key];
   if (!ent || ent.glass) return new THREE.MeshStandardMaterial({ color: colorHex || 0xdddddd, roughness: 0.8 });
-  const f = want && ent.textures.includes(want) ? want : ent.textures[seed % ent.textures.length];
+  const pool = ent.textures.filter((t) => !t.startsWith('CP_'));  // 12.09: CP_ 스타일 질감은 이름으로만 (합성 장면 seed 고르기는 예전 그대로)
+  const f = want && ent.textures.includes(want) ? want : pool[seed % pool.length];
   const base = `${A}/textures/${f}/${f}_1K-JPG`;
   const rep = 1 / ent.tile_m;
   const m = new THREE.MeshStandardMaterial({
@@ -431,7 +432,13 @@ async function build(spec, styleKey, mods = []) {
       const c = await buildCounter(o, styleKey, s3);
       if (c) { group.add(c); n++; return; }
     }
-    const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display : kit.furniture[kind]?.[0]);
+    // 12.09: 상판 모양(c1_view TOP_MODEL, spec.SHAPE)과 낮은 탁자는 키트의 해당 모델로
+    const small = o.size[0] <= 0.8 && o.size[1] <= 0.8;
+    const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display
+      : o.model === 'table_coffee_1' ? kit.coffee
+      : o.model === 'table_round_1' ? kit.table_2_round || kit.furniture.table_2?.[0]
+      : o.model === 'table_rect_1' && small ? kit.table_2_square || kit.furniture.table_2?.[0]
+      : kit.furniture[kind]?.[0]);
     if (kp && /^v[23]\//.test(kp) || kind === 'showcase' && kp) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
       else {

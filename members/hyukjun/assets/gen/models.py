@@ -808,3 +808,35 @@ def drink_fridge():
     rod((-0.24, -0.31, 0.8), (-0.24, -0.31, 1.3), 0.008, "steel")
     for k in range(6):
         box((0, -0.3, 0.06 + k * 0.022), (0.5, 0.012, 0.008), "steel", 0.001)
+
+
+# ================= 낮은 탁자 (소파·암체어 앞, 높이 0.45, 12.09 라운지·소파 세트) =================
+# 지름 0.6 둥근 상판 기준. 소파 세트(0.9 × 0.5)는 뷰어가 늘려서 타원으로 씀
+@reg("coffee_table_oak_w")
+def coffee_table_oak_w():
+    round_top(0.3, 0.03, "oak", h=0.45)
+    lathe([(0, 0), (0.2, 0), (0.2, 0.012), (0.07, 0.03), (0.05, 0.4), (0.12, 0.42), (0, 0.42)], "white_lacquer", seg=48)
+
+
+@reg("coffee_table_iron_i")
+def coffee_table_iron_i():
+    round_top(0.3, 0.035, "reclaimed", h=0.45)
+    ring((0, 0, 0.43), 0.3, 0.012, "iron")
+    for a in (0, 120, 240):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        rod((0.27 * ca, 0.27 * sa, 0), (0.24 * ca, 0.24 * sa, 0.415), 0.014, "iron")
+    ring((0, 0, 0.12), 0.25, 0.008, "iron")
+
+
+@reg("coffee_table_marble_m")
+def coffee_table_marble_m():
+    round_top(0.3, 0.025, "marble_black", h=0.45)
+    lathe([(0, 0), (0.22, 0), (0.22, 0.015), (0.07, 0.03), (0.05, 0.4), (0.12, 0.425), (0, 0.425)], "brass", seg=64)
+
+
+# ================= 모던 각진 2인 (벽 벤치 상판·각진 자리, spec.SHAPE) =================
+@reg("table_2_walnut_sq_m")
+def table_2_walnut_sq_m():
+    sq_top(0.7, 0.7, 0.03, "walnut", bev=0.004)
+    legs4(0.7, 0.7, 0.05, "black_steel", 0.69, 0.015, sq=True)
+    apron(0.7, 0.7, 0.05, "black_steel", 0.665, hh=0.045)

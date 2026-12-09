@@ -14,7 +14,8 @@
    "Plaster001",
    "Plaster002",
    "Plaster003",
-   "Plaster004"
+   "Plaster004",
+   "CP_PlasterWarmWhite"
   ],
   "tile_m": 2.0,
   "tint": true
@@ -37,7 +38,8 @@
    "Bricks094",
    "Bricks097",
    "Bricks101",
-   "Bricks105"
+   "Bricks105",
+   "CP_BrickAged"
   ],
   "tile_m": 1.2,
   "tint": false
@@ -58,7 +60,8 @@
   "textures": [
    "Planks023A",
    "Planks037A",
-   "Planks040"
+   "Planks040",
+   "CP_PanelWalnut"
   ],
   "tile_m": 2.0,
   "tint": false
@@ -84,7 +87,8 @@
    "WoodFloor044",
    "WoodFloor061",
    "WoodFloor062",
-   "WoodFloor064"
+   "WoodFloor064",
+   "CP_WoodWalnutFloor"
   ],
   "tile_m": 2.0,
   "tint": false
@@ -107,7 +111,9 @@
    "Concrete031",
    "Concrete032",
    "Concrete034",
-   "Concrete036"
+   "Concrete036",
+   "CP_MicroCementLight",
+   "CP_ConcreteWorn"
   ],
   "tile_m": 2.5,
   "tint": false
@@ -118,7 +124,8 @@
    "Concrete031",
    "Concrete032",
    "Concrete034",
-   "Concrete036"
+   "Concrete036",
+   "CP_ConcreteCharcoal"
   ],
   "tile_m": 2.5,
   "tint": true
@@ -129,7 +136,8 @@
    "Plaster001",
    "Plaster002",
    "Plaster003",
-   "Plaster004"
+   "Plaster004",
+   "CP_PlasterWarmWhite"
   ],
   "tile_m": 2.0,
   "tint": true
