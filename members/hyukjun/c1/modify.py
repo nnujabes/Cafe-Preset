@@ -77,6 +77,11 @@ def _box(f, center=None, size=None):
     return box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
 
 
+def _bench(f):
+    """벽 벤치 = 깊이 0.6 m 이하 sofa (스타일 정의표 4장)."""
+    return f["type"] == "sofa" and f["size"][1] <= 0.6 + 1e-6
+
+
 class State:
     """후보를 Planner 격자 위에 다시 올림."""
 
@@ -95,6 +100,9 @@ class State:
             t, n = f["id"].rsplit("_", 1)
             if n.isdigit():
                 self.p.counter[t] = max(self.p.counter.get(t, 0), int(n) + 1)
+        if self.p.items:  # 12.09: 다시 찾은 주 통로가 원래 놓인 가구와 겹치면 그 칸은 비움 칸에서 뺌 (제자리도 실패하던 것)
+            occ = self.p.g.raster([_box(f) for f in self.p.items if f["type"] not in LAYER])
+            self.p.g.keep &= ~occ
         self.base = (self.p.g.solid.copy(), self.p.g.struct.copy())  # 칸막이 빼고 (칸막이는 rebuild 때마다 다시 올림)
         self.rebuild()
 
@@ -131,6 +139,7 @@ class State:
                 continue
             p.furn |= p.g.raster([_box(f)])
             p.seats += layout.seat_points(f)
+        p.inner_pts = {(round(q[0], 3), round(q[1], 3)) for f in p.items if _bench(f) for q in layout.seat_points(f)}  # 벽 벤치 자리는 통로 확인에서 뺌 (Planner 와 같게)
         p.g.hard = ~p.g.inside | p.g.solid | p.g.keep  # 12.09: 칸막이를 올린 뒤 못 놓는 칸도 다시 (안 하면 새 가구가 칸막이에 겹침)
 
     def check(self, f, center=None, size=None, ignore=()):
@@ -163,7 +172,7 @@ class State:
         if (m & others).any():
             return "overlap_object"
         moved = {**f, "center": [*(center or f["center"][:2]), f["center"][2]], "size": list(size or f["size"])}
-        if f["type"] not in LAYER and not p.reachable(seats + layout.seat_points(moved), others | m, AISLE / 2):
+        if f["type"] not in LAYER and not p.reachable(seats + ([] if _bench(f) else layout.seat_points(moved)), others | m, AISLE / 2):
             return "aisle_too_narrow"
         return None
 
@@ -173,19 +182,26 @@ class State:
                 return f
         return None
 
+    SET_TYPES = ("sofa", "armchair", "bar_table", "seat_single", "bar_stool")
+
     def group(self, f):
-        """바 테이블이면 딸린 바 스툴까지."""
-        if f["type"] != "bar_table":
+        """같이 움직이는 한 세트 (12.09): 바 테이블+스툴, 라운지(암체어+낮은 탁자), 소파 세트, 벽 벤치+앞 상판+맞은편 의자.
+        table_2·table_4 는 의자를 포함한 박스라 혼자. 세트 종류끼리 0.12 m 안에 붙은 것을 이어서 모음."""
+        if f["type"] == "table_4":  # 긴 공용 테이블 = 붙은 4인 두 개 (12.09)
+            fp = _box(f)
+            return [f] + [o for o in self.p.items if o is not f and o["type"] == "table_4" and fp.distance(_box(o)) < 0.05]
+        if f["type"] not in self.SET_TYPES:
             return [f]
-        a = math.radians(f.get("rot_z") or 0)
-        out = [f]
-        for o in self.p.items:
-            if o["type"] == "bar_stool":
-                dx, dy = o["center"][0] - f["center"][0], o["center"][1] - f["center"][1]
-                u = abs(dx * math.cos(a) + dy * math.sin(a))
-                v = abs(-dx * math.sin(a) + dy * math.cos(a))
-                if u <= f["size"][0] / 2 + 0.1 and v <= 0.8:
+        pool = [o for o in self.p.items if o["type"] in self.SET_TYPES]
+        poly = {o["id"]: _box(o) for o in pool}
+        out, todo = [f], [f]
+        while todo:
+            cur = todo.pop()
+            for o in pool:
+                low = min(cur["size"][2], o["size"][2]) <= 0.5 and "bar_table" in (cur["type"], o["type"])  # 낮은 탁자는 소파·암체어와 0.45 m 까지
+                if o not in out and poly[cur["id"]].distance(poly[o["id"]]) < (0.45 if low else 0.12):
                     out.append(o)
+                    todo.append(o)
         return out
 
     def is_fixed(self, target):
