@@ -1,6 +1,8 @@
 """vl_to_space.py 시험: 가상 방(공간 예시 S03 크기)에 카메라를 두고 점 지도를 직접 계산해, 답 → 3D 가 맞는지 본다.
 실제 매장 점 지도(혁준 2단계)가 오기 전 검사용. 실행: python -I -X utf8 test_vl_to_space.py
 """
+import contextlib
+import io
 import json
 import math
 import pathlib
@@ -144,7 +146,8 @@ class VLToSpace(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.dir = pathlib.Path(cls.tmp.name)
         make_store(cls.dir)
-        cls.vl, cls.space, cls.info = V.run(cls.dir, cls.dir / "space_before.json", cls.dir / "answers.jsonl")
+        cls.vl, cls.space, cls.info = V.run(cls.dir, cls.dir / "space_before.json", cls.dir / "answers.jsonl",
+                                            keep_single=False)  # 2장 이상만 (1장짜리는 VLToSpaceFallback 에서)
 
     @classmethod
     def tearDownClass(cls):
@@ -229,8 +232,8 @@ class VLToSpaceFallback(unittest.TestCase):
         cls.dir2 = pathlib.Path(cls.tmp2.name)
         make_store(cls.dir2)
         args = (cls.dir2, cls.dir2 / "space_before.json", cls.dir2 / "answers.jsonl")
-        cls.plain = V.run(*args)
-        cls.single = V.run(*args, keep_single=True)
+        cls.plain = V.run(*args, keep_single=False)
+        cls.single = V.run(*args)  # 기본값 = 1장 부착물 남김
 
     @classmethod
     def tearDownClass(cls):
@@ -256,9 +259,23 @@ class VLToSpaceFallback(unittest.TestCase):
             _, _, info = V.run(tmp, pathlib.Path(tmp) / "space_before.json", pathlib.Path(tmp) / "answers.jsonl")
         self.assertEqual(info["warnings"], [])
 
-    def test_single_view_dropped_by_default(self):
+    def test_single_view_dropped_with_no_keep_single(self):
         self.assertEqual(self.plain[2]["fixtures_kept"], len(TRUTH_FX))
         self.assertEqual(self.plain[2]["fixtures_dropped"], 1)  # 한 장에만 나온 헛잡음
+
+    def test_default_keeps_single_and_cli_flags(self):
+        self.assertEqual(self.single[2]["fixtures_kept"], len(TRUTH_FX) + 1)  # 기본값이 켜짐
+        out = {}
+        for flag in ("--no-keep-single", "--keep-single", None):
+            vl_path, space_path = self.dir2 / f"vl{flag}.json", self.dir2 / f"sp{flag}.json"
+            argv = ["merge", str(self.dir2), str(self.dir2 / "answers.jsonl"), "--space", str(self.dir2 / "space_before.json"),
+                    "--vl", str(vl_path), "--space-out", str(space_path)] + ([flag] if flag else [])
+            with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")):
+                V.main(argv)
+            out[flag] = len(json.loads(vl_path.read_text(encoding="utf-8"))["fixtures"])
+        self.assertEqual(out["--no-keep-single"], len(TRUTH_FX))
+        self.assertEqual(out["--keep-single"], len(TRUTH_FX) + 1)
+        self.assertEqual(out[None], len(TRUTH_FX) + 1)
 
     def test_single_view_kept_with_low_conf(self):
         vl, space, info = self.single
@@ -289,7 +306,7 @@ class VLToSpaceOriginal(unittest.TestCase):
         cls.dir = pathlib.Path(cls.tmp.name)
         make_store(cls.dir, orig=True)
         cls.views = make_store.views
-        cls.vl, cls.space, cls.info = V.run(cls.dir, None, cls.dir / "answers.jsonl")  # 공간 JSON 은 <ID>_space.json
+        cls.vl, cls.space, cls.info = V.run(cls.dir, None, cls.dir / "answers.jsonl", keep_single=False)  # 공간 JSON 은 <ID>_space.json
 
     @classmethod
     def tearDownClass(cls):

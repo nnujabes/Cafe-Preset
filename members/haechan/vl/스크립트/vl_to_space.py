@@ -165,9 +165,9 @@ def seen_in(points, pos, radius=SEE_M):
     return bool(len(p)) and bool((np.linalg.norm(p - pos, axis=1) <= radius).any())
 
 
-def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS, keep_single=False):
+def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS, keep_single=True):
     """사진마다 박스를 3D 로 옮기고 같은 물체를 묶는다. 반환: (VL 결과 fixtures, 버린 것 수)
-    keep_single: 1장에서만 본 것도 버리지 않고 views=1 로 남김. 스키마가 conf = views ÷ visible 이라 conf 를 따로 깎지 못함 →
+    keep_single (기본 켜짐): 1장에서만 본 것도 버리지 않고 views=1 로 남김. 스키마가 conf = views ÷ visible 이라 conf 를 따로 깎지 못함 →
     visible 을 최소 2로 셈 (conf ≤ 0.5, 2장 이상과 구분됨)"""
     hits = []  # (종류, 키프레임 번호, 위치)
     for i, f in enumerate(frames):
@@ -284,7 +284,7 @@ def materials(frames, answers, space):
 
 # ---------- 합치기 ----------
 
-def run(folder, space_path, answers_path, min_views=MIN_VIEWS, keep_single=False):
+def run(folder, space_path, answers_path, min_views=MIN_VIEWS, keep_single=True):
     store_id, frames = load_frames(folder)
     if space_path is None:
         space_path = pathlib.Path(folder) / f"{store_id}_space.json"
@@ -330,7 +330,9 @@ def main(argv=None):
     m.add_argument("--vl", required=True, help="VL 결과(④) 저장 경로")
     m.add_argument("--space-out", required=True, help="합친 공간 JSON 저장 경로")
     m.add_argument("--min-views", type=int, default=MIN_VIEWS)
-    m.add_argument("--keep-single", action="store_true", help="1장에서만 본 부착물도 views=1, conf ≤ 0.5 로 남김")
+    m.add_argument("--keep-single", dest="keep_single", action="store_true", default=True,
+                   help="1장에서만 본 부착물도 views=1, conf ≤ 0.5 로 남김 (기본 켜짐)")
+    m.add_argument("--no-keep-single", dest="keep_single", action="store_false", help="1장에서만 본 부착물은 버림")
     args = parser.parse_args(argv)
     if args.command == "requests":
         rows = requests(args.folder)
