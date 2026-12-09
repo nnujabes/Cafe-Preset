@@ -324,6 +324,11 @@ def apply(space, cand, ops):
             plan, why = st.move_plan(f, dx, dy)
             if plan is None:
                 _fail(res, op, why)
+                for vx, vy in ((-dx, -dy), (-dy, dx), (dy, -dx)):  # 12.09: 반대쪽·옆으로는 되는지 대안 (2개까지)
+                    alt, _ = st.move_plan(f, vx, vy)
+                    if alt and len(res["alternatives"]) < 2:
+                        (bx, by), _ = alt
+                        res["alternatives"].append({"ops": [{"op": "move", "target": tg, "dx": bx + 0.0, "dy": by + 0.0}], "effect": {"seats": 0}})
                 continue
             (ax, ay), pushed = plan
             for g in plan_items(st, f, pushed):
