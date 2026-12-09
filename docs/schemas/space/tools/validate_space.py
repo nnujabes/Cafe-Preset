@@ -27,11 +27,46 @@ def in_poly(pt, p):
     on_edge = any(abs(math.dist(p[i], pt) + math.dist(pt, p[(i+1) % len(p)]) - math.dist(p[i], p[(i+1) % len(p)])) < 1e-6 for i in range(len(p)))
     return c or on_edge
 def foot(f):
+    """바닥 사각형 꼭짓점 4개. rot_z는 아무 각도나 (시계 반대 +, 12.09: 비스듬한 벽 따라 놓은 가구)."""
     x, y = f["center"][0], f["center"][1]; w, d = f["size"][0], f["size"][1]
-    if round(f.get("rot_z", 0)) % 180 == 90: w, d = d, w
-    return (x - w/2, y - d/2, x + w/2, y + d/2)
-def ov(a, b): return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
-def corners(b): return [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
+    a = math.radians(f.get("rot_z") or 0); c, s = math.cos(a), math.sin(a)
+    if abs(s) < 1e-9 or abs(c) < 1e-9:  # 0·90·180·270: 반올림 오차 없이
+        if abs(c) < 1e-9: w, d = d, w
+        return corners((x - w/2, y - d/2, x + w/2, y + d/2))
+    return [(x + c*u - s*v, y + s*u + c*v) for u, v in ((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2))]
+def corners(b): return b if isinstance(b, list) else [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]
+def _clip(P, Q):
+    """볼록 다각형 P를 볼록 다각형 Q(시계 반대)로 자름."""
+    out = P
+    for i in range(len(Q)):
+        a, b = Q[i], Q[(i+1) % len(Q)]
+        inside = lambda p: (b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0]) >= -1e-12
+        def cross(p, q):
+            x1, y1, x2, y2 = p[0], p[1], q[0], q[1]
+            A1, B1 = b[1]-a[1], a[0]-b[0]; C1 = A1*a[0] + B1*a[1]
+            A2, B2 = y2-y1, x1-x2; C2 = A2*x1 + B2*y1
+            D = A1*B2 - A2*B1
+            return ((B2*C1 - B1*C2)/D, (A1*C2 - A2*C1)/D)
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j], src[(j+1) % len(src)]
+            if inside(q):
+                if not inside(p): out.append(cross(p, q))
+                out.append(q)
+            elif inside(p): out.append(cross(p, q))
+        if not out: return []
+    return out
+def _ccw(P): return P if sum(P[i][0]*P[(i+1) % len(P)][1] - P[(i+1) % len(P)][0]*P[i][1] for i in range(len(P))) > 0 else P[::-1]
+def ov(a, b):
+    """겹친 넓이 (사각형 또는 꼭짓점 목록)."""
+    R = _clip(_ccw(corners(a)), _ccw(corners(b)))
+    return poly_area(R) if len(R) >= 3 else 0.0
+def near_box(f, pt, m):
+    """점이 가구 박스(가장자리 m 만큼 넓힘) 안인지 (돌린 가구 포함)."""
+    a = math.radians(f.get("rot_z") or 0); c, s = math.cos(a), math.sin(a)
+    dx, dy = pt[0] - f["center"][0], pt[1] - f["center"][1]
+    u, v = c*dx + s*dy, -s*dx + c*dy
+    return abs(u) <= f["size"][0]/2 + m and abs(v) <= f["size"][1]/2 + m
 
 def check_space(s, name):
     r = s["room"]; P = r["polygon"]
@@ -153,8 +188,7 @@ def check_candidate(c, s, name):
         f = fid.get(st["furniture"])
         if f is None: err(f"[{name}] {st['id']}: 없는 가구 {st['furniture']}"); continue
         if st["seat_type"] != f["type"]: err(f"[{name}] {st['id']}: seat_type ≠ 가구 종류")
-        b = foot(f)
-        if not (b[0]-TOL <= st["pos"][0] <= b[2]+TOL and b[1]-TOL <= st["pos"][1] <= b[3]+TOL): err(f"[{name}] {st['id']}: 좌석이 가구 박스 밖")
+        if not near_box(f, st["pos"], TOL): err(f"[{name}] {st['id']}: 좌석이 가구 박스 밖")
         z = zone_of(st["pos"], s)
         if z != st["zone"]: err(f"[{name}] {st['id']}: zone은 우선순위상 {z}")
     exposed = s["surfaces"]["ceiling"] == "ceiling_exposed"; H = s["room"]["ceiling_h"]
@@ -197,8 +231,7 @@ def check_partitions(c, s, name, F):
         pts = [(w["p1"][0] + (w["p2"][0] - w["p1"][0]) * t / (n - 1), w["p1"][1] + (w["p2"][1] - w["p1"][1]) * t / (n - 1)) for t in range(n)]
         for f in F:
             if f["type"] in ("rug", "pendant_light"): continue
-            b = foot(f)
-            if any(b[0] - half < x < b[2] + half and b[1] - half < y < b[3] + half for x, y in pts):
+            if any(near_box(f, (x, y), half - 1e-9) for x, y in pts):
                 err(f"[{name}] {w['id']}: 가구와 겹침 {f['id']}")
 
 def main(argv):

@@ -4,7 +4,7 @@
 - 벽·기둥·카운터·쇼케이스와 겹치지 않음, 입구 앞·카운터 앞·다른 문 앞은 비움
 - 가구 사이 통로 AISLE(0.9m) 이상
 - 하나 놓을 때마다 "입구에서 모든 자리까지 통로로 갈 수 있는지" 확인 (못 가면 그 자리는 버림)
-- v1.9: 카운터 뒤가 넓으면 주방 가벽(partition.py)을 먼저 정하고 그 뒤는 비움. 스타일마다 간격·밀도·순서가 다름 (spec.STYLE_LAYOUT)
+- v1.9: 카운터 뒤가 넓으면 주방 벽(partition.py)을 먼저 정하고 그 뒤는 비움. 스타일마다 간격·밀도·순서가 다름 (spec.STYLE_LAYOUT)
 """
 import copy
 import math
@@ -14,17 +14,25 @@ import shapely
 from scipy import ndimage
 from shapely.geometry import Polygon, box
 
+import dividers as DV
 import partition as PT
 import zones as Z
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
-                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP)
+                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN)
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
 
 
 # ---------------------------------------------------------------- 격자
+CLUSTER_W = 0.1     # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더하는 벌점 (m 단위 점수)
+CLUSTER_CAP = 6.0   # 이 거리 넘으면 같은 벌점
+TURN_COST = 2.0     # 주 통로 ell: 한 번 꺾을 때 더하는 길이 (m)
+HOLE_FAR = 1.8      # 빈 곳 채우기: 가구·벽에서 이만큼 넘게 떨어진 바닥
+SPREAD_EXTRA = 60  # try_place 가 앞 자리 다음에 방 전체에서 더 볼 자리 수
+
+
 class Grid:
     def __init__(self, space, geoms, extra=()):
         self.room = Z.room_poly(space)
@@ -46,7 +54,8 @@ class Grid:
         self.keep = self.raster(keep)
         self.entrance = self.raster(geoms["entrance"]) & self.inside
         self.hard = ~self.inside | self.solid | self.keep
-        self.wall_dist = ndimage.distance_transform_edt(self.inside) * CELL  # 방 경계까지 (칸 중심 기준)
+        self.struct = np.zeros(self.X.shape, bool)  # 칸막이 (벽처럼 등을 댈 수 있음, dividers.py)
+        self.wall_dist = ndimage.distance_transform_edt(self.inside) * CELL  # 방 경계·칸막이까지 (칸 중심 기준)
 
     def raster(self, geoms):
         m = np.zeros(self.X.shape, bool)
@@ -67,16 +76,32 @@ def grow(mask, hw, hd, cval):
     return ndimage.maximum_filter(mask.astype(np.uint8), size=(2 * ky + 1, 2 * kx + 1), mode="constant", cval=cval) > 0
 
 
+def grow_geo(mask, hw, hd, barrier):
+    """grow 와 같지만 벽·칸막이(barrier)를 넘지 않음 (12.09: 칸막이 너머 가구와의 간격 때문에 반대편이 비던 것).
+    가로로 hw, 세로로 hd 만큼 차례로 넓힘."""
+    kx, ky = math.ceil(hw / CELL), math.ceil(hd / CELL)
+    free = ~barrier
+    out = mask.copy()
+    if kx:
+        out = ndimage.binary_dilation(out, structure=np.array([[1, 1, 1]], bool), iterations=kx, mask=free | mask)
+    if ky:
+        out = ndimage.binary_dilation(out, structure=np.array([[1], [1], [1]], bool), iterations=ky, mask=free | mask)
+    return out
+
+
 # ---------------------------------------------------------------- 좌석
 def seat_points(f):
     """가구 하나의 좌석 위치 (가구 사양표: 테이블 세트는 의자 포함 박스)."""
     t, (x, y, _), (w, d, _) = f["type"], f["center"], f["size"]
-    if t == "table_2":
+    if t == "table_2" and f.get("seats") == 1:  # 벤치 앞 상판: 맞은편 의자 하나 (벤치 쪽은 벤치 좌석)
+        local = [(w / 2 - 0.25, 0)]
+    elif t == "table_2":
         local = [(-(w / 2 - 0.25), 0), (w / 2 - 0.25, 0)]
     elif t == "table_4":
         local = [(sx * w / 4, sy * (d / 2 - 0.25)) for sy in (-1, 1) for sx in (-1, 1)]
-    elif t == "sofa":
-        local = [(-w / 4, 0), (w / 4, 0)]
+    elif t == "sofa":  # 긴 소파 = 벽 벤치: 0.6 m 마다 한 자리
+        k = max(2, int(w / 0.6 + 1e-6))
+        local = [((i + 0.5) * w / k - w / 2, 0) for i in range(k)]
     elif t in SEATS:
         local = [(0, 0)]
     else:
@@ -101,6 +126,15 @@ def area_type(f, zone):
 
 
 # ---------------------------------------------------------------- 배치
+def spread(cands, tries, extra=SPREAD_EXTRA):
+    """점수 좋은 자리 tries 개 + 나머지에서 고르게 extra 개 (12.09: 앞쪽 자리가 다 막히면 방 다른 곳도 봄)."""
+    head, rest = cands[:tries], cands[tries:]
+    if len(rest) > extra:
+        step = len(rest) / extra
+        rest = [rest[int(i * step)] for i in range(extra)]
+    return head + rest
+
+
 class Planner:
     def __init__(self, space, geoms, style_letter, obstacles=(), gap=AISLE):
         self.space, self.g, self.letter = space, Grid(space, geoms, obstacles), style_letter
@@ -109,6 +143,9 @@ class Planner:
         self.items = []   # 놓은 가구 (JSON 형태)
         self.seats = []   # (x, y)
         self.counter = {}
+        self.region = None  # 놓을 수 있는 곳을 더 좁힘 (빈 곳 채우기)
+        self.cluster_w = CLUSTER_W
+        self.cap = {}  # 종류별 최대 개수 (스타일: 라운지 암체어는 한 구역만)
         for o in space["objects"]:  # 지운 번호는 다시 안 씀 → 기존 최대 번호 다음부터
             t, n = o["id"].rsplit("_", 1)
             if n.isdigit():
@@ -162,13 +199,127 @@ class Planner:
             lo, hi = (mid, hi) if self.reachable(self.seats, self.furn, mid) else (lo, mid)
         return round(math.floor((2 * lo + CELL) / 0.05 + 1e-6) * 0.05, 2)  # 칸 크기만큼 보정
 
+    # ---- 주 통로 (12.08 혁준: 가장 중요)
+    def reserve_main(self, target, width=1.2, route="short"):
+        """입구 → 카운터 앞(target)까지 폭 width 의 길을 가구보다 먼저 비워 둠 (keep 에 넣음).
+        폭 width 로 못 지나가면 갈 수 있는 가장 넓은 폭으로. 반환: 비운 폭(m) 또는 None.
+        route: short = 가장 짧은 길 (8방향), ell = 꺾는 횟수가 적은 곧은 길 (4방향, 한 번 꺾을 때 TURN_COST m),
+        hug = 벽 가까이로 도는 길. 12.09: 길이 방 가운데를 비스듬히 가르면 양쪽에 가구가 못 들어가서 안으로 비교."""
+        if route == "short":
+            return self._main_bfs(target, width)
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import dijkstra
+        g = self.g
+        free = g.inside & ~g.solid
+        clear = ndimage.distance_transform_edt(free) * CELL
+        tj, ti = g.ij(*target)
+        for w in (width, 1.0, AISLE):
+            ok = clear >= w / 2 - 1e-9
+            ok |= g.entrance & free
+            if not ok[tj, ti]:
+                ok[tj, ti] = free[tj, ti]
+            js, is_ = np.nonzero(ok)
+            n = len(js)
+            idx = -np.ones(ok.shape, int)
+            idx[js, is_] = np.arange(n)
+            hug = 2.0 if route == "hug" else 0.0
+            cost = 1.0 + hug * np.maximum(clear - w / 2, 0.0)
+            dirs = ((0, 1), (1, 0), (0, -1), (-1, 0))
+            rows, cols, vals = [], [], []
+            for d, (dj, di) in enumerate(dirs):  # 같은 방향으로 한 칸 (노드 = 칸 × 방향)
+                j1, i1 = js + dj, is_ + di
+                m = (j1 >= 0) & (j1 < ok.shape[0]) & (i1 >= 0) & (i1 < ok.shape[1])
+                m[m] = ok[j1[m], i1[m]]
+                a, b = np.nonzero(m)[0], idx[j1[m], i1[m]]
+                rows.append(a * 4 + d)
+                cols.append(b * 4 + d)
+                vals.append((cost[js[a], is_[a]] + cost[j1[m], i1[m]]) / 2)
+            turn = TURN_COST / CELL
+            for d1 in range(4):  # 제자리에서 직각으로 꺾기
+                for d2 in ((d1 + 1) % 4, (d1 + 3) % 4):
+                    rows.append(np.arange(n) * 4 + d1)
+                    cols.append(np.arange(n) * 4 + d2)
+                    vals.append(np.full(n, turn))
+            G = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(4 * n, 4 * n)).tocsr()
+            src = idx[g.entrance & ok]
+            t = idx[tj, ti]
+            if len(src) == 0 or t < 0:
+                continue
+            src4 = (src[:, None] * 4 + np.arange(4)[None, :]).ravel()
+            dist, pred, _ = dijkstra(G, indices=src4, min_only=True, return_predecessors=True)
+            ends = t * 4 + np.arange(4)
+            e = ends[np.argmin(dist[ends])]
+            if not np.isfinite(dist[e]):
+                continue
+            path = np.zeros(ok.shape, bool)
+            while e >= 0:
+                c = e // 4
+                path[js[c], is_[c]] = True
+                e = pred[e]
+            k = math.ceil((w / 2) / CELL) + 1  # 12.09: 검사(reachable)는 반 칸 더 넓게 보므로 한 칸 여유
+            yy, xx = np.ogrid[-k:k + 1, -k:k + 1]
+            band = ndimage.binary_dilation(path, structure=(xx * xx + yy * yy) <= k * k) & g.inside
+            g.keep |= band
+            g.hard = ~g.inside | g.solid | g.keep
+            self.main_path = band
+            return w
+        return None
+
+    def _main_bfs(self, target, width):
+        """가장 짧은 길 (8방향 BFS, 칸 비용 같음 → 축 따라 곧게)."""
+        from collections import deque
+        g = self.g
+        free = g.inside & ~g.solid
+        clear = ndimage.distance_transform_edt(free) * CELL
+        tj, ti = g.ij(*target)
+        for w in (width, 1.0, AISLE):
+            ok = clear >= w / 2 - 1e-9
+            ok |= g.entrance & free
+            if not ok[tj, ti]:
+                ok[tj, ti] = free[tj, ti]
+            prev = -np.ones(ok.shape + (2,), int)
+            seen = np.zeros(ok.shape, bool)
+            q = deque()
+            for j, i in zip(*np.nonzero(g.entrance & ok)):
+                seen[j, i] = True
+                q.append((j, i))
+            found = False
+            while q:
+                j, i = q.popleft()
+                if (j, i) == (tj, ti):
+                    found = True
+                    break
+                for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                    nj, ni = j + dj, i + di
+                    if 0 <= nj < ok.shape[0] and 0 <= ni < ok.shape[1] and ok[nj, ni] and not seen[nj, ni]:
+                        seen[nj, ni] = True
+                        prev[nj, ni] = (j, i)
+                        q.append((nj, ni))
+            if not found:
+                continue
+            path = np.zeros(ok.shape, bool)
+            j, i = tj, ti
+            while j >= 0:
+                path[j, i] = True
+                j, i = prev[j, i]
+            k = math.ceil((w / 2) / CELL) + 1  # 12.09: 검사(reachable)는 반 칸 더 넓게 보므로 한 칸 여유
+            yy, xx = np.ogrid[-k:k + 1, -k:k + 1]
+            band = ndimage.binary_dilation(path, structure=(xx * xx + yy * yy) <= k * k) & g.inside
+            g.keep |= band
+            g.hard = ~g.inside | g.solid | g.keep
+            self.main_path = band
+            return w
+        return None
+
     # ---- 자리 찾기
-    def candidates(self, fw, fd, gap, wall=False, region=None):
+    def candidates(self, fw, fd, gap, wall=False, region=None, kind=None):
         """놓을 수 있는 중심 칸 목록을 점수 순서로."""
         g = self.g
-        ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow(self.furn, fw / 2 + gap, fd / 2 + gap, 0)
+        ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow_geo(self.furn, fw / 2 + gap, fd / 2 + gap, g.struct)
         if region is not None:
             ok &= region
+        if self.region is not None:  # 빈 곳 채우기 때만
+            ok &= self.region
         if wall:  # 벽에 붙임: 짧은 변 쪽 거리 = 경계까지 거리
             ok &= g.wall_dist - min(fw, fd) / 2 < CELL * 2 + 1e-6
         js, is_ = np.nonzero(ok)
@@ -184,6 +335,11 @@ class Planner:
             for cx, cy, _ in rows:
                 al |= (np.abs(X - cx) < CELL * 0.6) | (np.abs(Y - cy) < CELL * 0.6)
             score = score - ALIGN_BONUS * al
+        same = [f["center"] for f in self.items if kind and f["type"] == kind]
+        if same:  # 12.09 구역 묶기: 같은 종류 가까이 (전문 매장 사진: 소파석·테이블석·바석이 구역으로 모임)
+            X, Y = g.X[js, is_], g.Y[js, is_]
+            dmin = np.min([np.hypot(X - cx, Y - cy) for cx, cy, _ in same], axis=0)
+            score = score + self.cluster_w * np.minimum(dmin, CLUSTER_CAP)
         order = np.argsort(score)
         return [(int(js[o]), int(is_[o])) for o in order]
 
@@ -194,14 +350,14 @@ class Planner:
         for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
             if wall and fw < fd:  # 벽에 붙일 땐 긴 변이 벽을 따라
                 continue
-            for c in self.candidates(fw, fd, gap, wall)[:tries]:
+            for c in spread(self.candidates(fw, fd, gap, wall, kind=t), tries):
                 opts.append((c, rot, fw, fd))
         if wall:
             more = []
             for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
                 if fw >= fd:
                     continue
-                for c in self.candidates(fw, fd, gap, wall)[:tries]:
+                for c in spread(self.candidates(fw, fd, gap, wall, kind=t), tries):
                     more.append((c, rot, fw, fd))
             opts += more
         for (j, i), rot, fw, fd in opts:
@@ -229,6 +385,43 @@ class Planner:
             self.items.append(e)
         return True
 
+    def try_bench(self):
+        """유리 아닌 벽에 붙박이 벤치(sofa, 긴 것) + 앞에 상판 줄 (table_2, seats 1 = 맞은편 의자 하나).
+        카운터 벽·입구 벽은 피함. 긴 벽부터."""
+        walls = sorted(self.space["walls"], key=lambda w: -Z.wall_axes(w)[2])
+        glass = {o["wall"] for o in self.space["openings"] if o.get("type") in ("glass_front", "door")}
+        depth = BENCH_D + BENCH_SET_D
+        for wl in walls:
+            if wl["id"] in glass or wl.get("neighbor") == "inner":
+                continue
+            u, n, Lw = Z.wall_axes(wl)
+            if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
+                continue
+            horiz = abs(u[0]) > 0.5
+            band = self.g.raster([Z.wall_band(wl, depth + 0.1)])
+            for k in (4, 3, 2):
+                length = k * BENCH_PITCH
+                fw, fd = (length, depth) if horiz else (depth, length)
+                for j, i in self.candidates(fw, fd, self.gap, wall=True, region=band)[:30]:
+                    cx, cy = self.g.xy(j, i)
+                    bx, by = cx - n[0] * (depth / 2 - BENCH_D / 2), cy - n[1] * (depth / 2 - BENCH_D / 2)
+                    rb = round(math.degrees(math.atan2(-n[0], n[1]))) % 360  # 정면 = 방 안쪽
+                    bench = self.make("sofa", bx, by, rb, size=(length, BENCH_D, 0.85))
+                    bench["seats"] = 2 * k
+                    rt = round(math.degrees(math.atan2(n[1], n[0]))) % 360  # 상판 세트 -x = 벤치 쪽
+                    tx0, ty0 = cx + n[0] * (depth / 2 - BENCH_SET_D / 2), cy + n[1] * (depth / 2 - BENCH_SET_D / 2)
+                    tops = []
+                    for s in range(k):
+                        off = (s + 0.5) * BENCH_PITCH - length / 2
+                        t = self.make("table_2", tx0 + u[0] * off, ty0 + u[1] * off, rt, size=(BENCH_SET_D, 0.7, 0.8))
+                        t["seats"], t["top_size"] = 1, [0.6, 0.6]
+                        tops.append(t)
+                    if self.accept(bench, fw, fd, extra=tops, center=(cx, cy)):
+                        return [bench] + tops
+                    self.counter["sofa"] -= 1
+                    self.counter["table_2"] -= k
+        return None
+
     def try_bar(self):
         """유리 전면 벽에 바 테이블 + 바 스툴 (축과 나란한 벽만)."""
         walls = {w["id"]: w for w in self.space["walls"]}
@@ -237,6 +430,9 @@ class Planner:
             wl = walls[wid]
             u, n, L = Z.wall_axes(wl)
             if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
+                got = self.try_bar_slanted(wl)  # 12.09: 비스듬한 유리벽(모퉁이 매장)도 창가 바
+                if got:
+                    return got
                 continue
             horiz = abs(u[0]) > 0.5
             band = self.g.raster([Z.wall_band(wl, 1.2)])
@@ -265,6 +461,52 @@ class Planner:
         return None
 
 
+    def try_bar_slanted(self, wl):
+        """비스듬한 벽을 따라 바 테이블 + 스툴 (벽과 나란히 돌림). 격자 후보 대신 벽을 따라 0.3 m 씩 밀며 봄."""
+        g = self.g
+        u, n, L = Z.wall_axes(wl)
+        rot = round(math.degrees(math.atan2(u[1], u[0])), 1)
+        x0, y0 = wl["p1"]
+        depth = 0.5 + 0.45
+        near = ndimage.distance_transform_edt(~self.furn) * CELL
+        for length in (3.0, 2.4, 1.8, 1.2):
+            k = int(length / 0.6)
+            s = length / 2 + 0.2
+            while s <= L - length / 2 - 0.2 + 1e-9:
+                tx, ty = x0 + u[0] * s + n[0] * (0.25 + 0.03), y0 + u[1] * s + n[1] * (0.25 + 0.03)
+                cx, cy = tx + n[0] * (depth / 2 - 0.25), ty + n[1] * (depth / 2 - 0.25)
+                poly = Polygon([(cx + u[0] * a + n[0] * b, cy + u[1] * a + n[1] * b)
+                                for a, b in ((-length / 2, -depth / 2), (length / 2, -depth / 2), (length / 2, depth / 2), (-length / 2, depth / 2))])
+                s += 0.3
+                if not g.room.buffer(1e-6).contains(poly):
+                    continue
+                m = g.raster([poly])
+                if (m & g.hard).any() or (near[m] < AISLE).any():
+                    continue
+                bt = self.make("bar_table", tx, ty, rot, size=(length, 0.5, 1.05))
+                stools = []
+                for q in range(k):
+                    off = (q + 0.5) * length / k - length / 2
+                    stools.append(self.make("bar_stool", tx + u[0] * off + n[0] * 0.48, ty + u[1] * off + n[1] * 0.48, rot))
+                if self.accept_mask(bt, m, extra=stools):
+                    return [bt] + stools
+                self.counter["bar_table"] -= 1
+                self.counter["bar_stool"] -= k
+        return None
+
+    def accept_mask(self, f, m, extra=()):
+        """돌린 가구: 차지하는 칸(m)으로 통로만 확인하고 놓음."""
+        furn = self.furn | m
+        seats = self.seats + seat_points(f) + [p for e in extra for p in seat_points(e)]
+        if not self.reachable(seats, furn, AISLE / 2):
+            return False
+        self.furn = furn
+        self.items.append(f)
+        self.seats = seats
+        self.items += list(extra)
+        return True
+
+
 PATTERNS = {  # 후보 a: 머무는 방식별
     "long_work": ["bar", "bar", "table_2w", "table_2w", "table_2"],
     "meeting": ["table_4", "table_4", "table_2w"],
@@ -277,7 +519,7 @@ PATTERN_B = ["bar", "bar", "table_4", "table_2w", "table_4", "table_2"]
 PATTERN_C = ["sofa_w", "armchair", "armchair", "table_2w", "sofa_w", "table_2"]
 KIND = {"bar": None, "table_2w": ("table_2", True), "table_2": ("table_2", False), "table_4": ("table_4", False),
         "sofa_w": ("sofa", True), "armchair": ("armchair", False), "seat_single_w": ("seat_single", True)}
-KIND_SEATS = {"bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
+KIND_SEATS = {"bench": 4, "bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
 
 
 def fill(p, pattern, target):
@@ -303,11 +545,17 @@ def fill(p, pattern, target):
         idle = 0
         if kind == "bar":
             done = p.try_bar()
+        elif kind == "bench":
+            done = p.try_bench()
         else:
             t, wall = KIND[kind]
             done = p.try_place(t, wall=wall)
         if not done and kind in alive:
             alive.remove(kind)
+        if done and kind in p.cap and kind in alive:
+            t = KIND[kind][0] if KIND.get(kind) else kind
+            if sum(1 for f in p.items if f["type"] == t) >= p.cap[kind]:
+                alive.remove(kind)
 
 
 def decorate(p, plants, pendants):
@@ -352,11 +600,40 @@ def speakers(space):
     return out, new
 
 
+def fill_holes(p, pattern, target, far=HOLE_FAR):
+    """12.09: 스타일 간격으로 다 놓은 뒤에도 좌석이 모자라고 가구에서 far m 넘게 떨어진 빈 바닥이 있으면,
+    그 빈 곳에만 통로 0.9 m 간격으로 테이블을 더 놓음 (방 모양이 달라도 휑한 곳이 남지 않게)."""
+    if len(p.seats) >= target:
+        return 0
+    g = p.g
+    busy = ~g.inside | g.solid | p.furn
+    hole = (ndimage.distance_transform_edt(~busy) * CELL > far) & g.inside & ~g.keep
+    if not hole.any():
+        return 0
+    before = len(p.seats)
+    gap0, p.gap, p.region = p.gap, AISLE, hole
+    kinds = [k for k in pattern if k in ("table_2w", "table_2", "table_4", "sofa_w", "armchair")] or ["table_2"]
+    fill(p, list(dict.fromkeys(kinds)), target)
+    p.gap, p.region = gap0, None
+    return len(p.seats) - before
+
+
 def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=(), gap=AISLE,
-              partitions=()):
+              partitions=(), dividers=True, route="short", holes=True, cluster=None):
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
+    if cluster is not None:
+        p.cluster_w = cluster
+    p.cap = dict(STYLE_LAYOUT.get(style, {}).get("cap", {}))
+    if dividers:
+        DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
+    if geoms.get("counter"):  # 주 통로 1.2 m 를 가구보다 먼저 비움
+        c = geoms["counter"][0].centroid
+        p.main_w = p.reserve_main((c.x, c.y), route=route)
+        p.route = route
     fill(p, pattern, target)
+    if holes:
+        fill_holes(p, pattern, target)
     decorate(p, plants, pendants)
     fixed = []
     for o in space["objects"]:
@@ -383,9 +660,10 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
 def make_candidates(space, req, obstacles=()):
     """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모).
 
-    스타일 추천(recommend): 후보 a·b·c = 세 스타일, 각자 스타일 배치(간격·밀도·순서) + 머무는 방식(stay) 가구를 앞에.
+    스타일 추천(recommend): 후보 a·b·c = 세 스타일. 스타일마다 여러 안(가구 순서·칸막이·간격·좌석 수)을 만들어
+    공간에 맞는 점수가 가장 높은 안을 고름 (optimize.py). 머무는 방식(stay) 가구는 모든 안에서 앞에.
     스타일 하나: a = 기본, b = 촘촘(좌석 많이, 통로 0.9), c = 여유(좌석 적게, 소파·암체어 위주).
-    주방 가벽은 세 후보 모두 같음 (partitions)."""
+    주방 벽은 세 후보 모두 같음 (partitions)."""
     space = copy.deepcopy(space)
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
@@ -398,11 +676,17 @@ def make_candidates(space, req, obstacles=()):
     style = LEGACY_STYLE.get(style, style)
     lead = PATTERNS.get(stay, [])[:2] if stay else []  # 머무는 방식 가구를 먼저
     takeout = 0.6 if stay == "takeout" else 1.0
-    if style == "recommend":
-        plan = []
+    if style == "recommend":  # 12.08: 스타일마다 여러 안을 만들어 점수로 고름 (optimize.py)
+        import optimize as OPT
+        out = []
         for cid, st in zip("abc", RECOMMEND_STYLES):
             L = STYLE_LAYOUT[st]
-            plan.append((cid, st, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]))
+            target = round(want * L["density"] * takeout)
+            cand, info = OPT.best(space, geoms, cid, st, lead, target, obstacles, parts, area)
+            notes.append(f"후보 {cid} ({st}): 안 {info['tried']}개 중 '{info['name']}' 점수 {info['score']:.2f} "
+                         f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'카운터 없음' if info['main_ok'] is None else '1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
+            out.append(cand)
+        return space, out, notes
     else:
         L = STYLE_LAYOUT[style]
         plan = [("a", style, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]),

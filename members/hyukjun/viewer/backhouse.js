@@ -31,6 +31,36 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
   const H = spec.room.h, poly = spec.room.polygon;
   const eq = kit?.equipment;
   const hasShowcase = spec.objects.some((o) => o.type === 'showcase');
+  // C1이 정한 가벽 (공간 스키마 v1.9 partitions). 있으면 아래 카운터 뒤 규칙 대신 이것을 그림
+  const given = Array.isArray(spec.partitions) ? spec.partitions : null;
+  const segDist = (px, py, [ax, ay], [bx, by]) => {
+    const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+    return Math.hypot(px - ax - t * vx, py - ay - t * vy);
+  };
+  const nearWall = (pts, d) => (given || []).some((w) => pts.some(([x, y]) => segDist(x, y, w.p1, w.p2) < d));
+  for (const w of given || []) {
+    const [x1, y1] = w.p1, [x2, y2] = w.p2, L = Math.hypot(x2 - x1, y2 - y1);
+    if (L < 0.01) continue;
+    const ux = (x2 - x1) / L, uy = (y2 - y1) / L, r = Math.atan2(uy, ux);
+    const seg = (a, b, z0, z1, mat) => {
+      if (b - a < 0.01 || z1 - z0 < 0.01) return;
+      const m = box(b - a, z1 - z0, w.thickness, mat);
+      const t = (a + b) / 2;
+      m.position.copy(P(x1 + ux * t, y1 + uy * t, (z0 + z1) / 2));
+      m.rotation.y = r;
+      decor.add(m);
+    };
+    const d = w.door;
+    if (d) {
+      seg(0, d.offset - d.w / 2, 0, w.h, mats.wall);
+      seg(d.offset + d.w / 2, L, 0, w.h, mats.wall);
+      seg(d.offset - d.w / 2, d.offset + d.w / 2, d.h, w.h, mats.wall);
+      seg(d.offset - d.w / 2 + 0.02, d.offset + d.w / 2 - 0.02, 0, d.h - 0.02, mats.door);
+    } else seg(0, L, 0, w.h, mats.wall);
+    const nx = -uy * 0.6, ny = ux * 0.6;
+    blocked.push([[x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny], [x1 + nx, y1 + ny]]);
+    extras.push({ pts: [[x1 - nx / 6, y1 - ny / 6], [x2 - nx / 6, y2 - ny / 6], [x2 + nx / 6, y2 + ny / 6], [x1 + nx / 6, y1 + ny / 6]], color: '#2a2622', kind: 'partition' });
+  }
   for (const c of spec.objects.filter((o) => o.type === 'counter')) {
     const rot = c.rot_z, r = THREE.MathUtils.degToRad(rot);
     const f = [-Math.sin(r), Math.cos(r)], s = [Math.cos(r), Math.sin(r)];  // 정면(손님 쪽), 길이 방향
@@ -52,8 +82,15 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
     };
     // 바리스타 쪽(뒤)과 카운터 양 끝은 꾸밈 금지
     blocked.push(quad(-L / 2 - 1.0, L / 2 + 1.0, back - Math.min(gap, AISLE + 0.3), D / 2 + 0.6));
-    let partition = false;
-    if (gap >= AISLE + PART_T + KITCHEN_MIN) {  // 뒤가 넓음 → 가벽 세우고 그 뒤를 주방으로
+    let partition = !!given;
+    // 포스 쪽 = 주방 쪽 끝 (C1 옆 주방). 주방이 카운터 -lx 쪽이면 장비를 거울처럼
+    let side0 = 1;
+    if (given?.length) {
+      const near = given.map((w) => { const mx = (w.p1[0] + w.p2[0]) / 2 - cx, my = (w.p1[1] + w.p2[1]) / 2 - cy; return [Math.hypot(mx, my), mx * s[0] + my * s[1]]; })
+        .sort((a, b) => a[0] - b[0])[0];
+      side0 = near[1] < 0 ? -1 : 1;
+    }
+    if (!given && gap >= AISLE + PART_T + KITCHEN_MIN) {  // 뒤가 넓음 → 가벽 세우고 그 뒤를 주방으로
       const pl = back - AISLE - PART_T / 2;
       const len = Math.min(L + 2.0, 2 * Math.min(rayToPoly(poly, ...at(0, pl), s[0], s[1]), rayToPoly(poly, ...at(0, pl), -s[0], -s[1])));
       const dpos = len / 2 - 0.3 - DOOR_W / 2;  // 문: 한쪽 끝
@@ -64,7 +101,7 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       partition = true;
     }
     if (!eq) {
-      if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 가벽 없음` });
+      if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 주방 벽 없음` });
       continue;
     }
     // 카운터 위 (바리스타 쪽을 봄): 머신 · 그라인더 / 반대 끝 포스(손님 쪽)
@@ -75,23 +112,23 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       if (color) extras.push({ pts: quad(lx - w / 2, lx + w / 2, ly - d / 2, ly + d / 2), color, kind });
     };
     const jobs = [
-      onTop(eq.espresso, -L / 2 + 0.55, -0.05, behind, 'machine', '#7d8790', 0.75, 0.55),
-      onTop(eq.grinder, -L / 2 + 1.1, -0.1, behind, 'grinder', '#444', 0.25, 0.3),
-      onTop(eq.pos, L / 2 - 0.35, 0.05, behind, 'pos', '#444', 0.4, 0.3),
-      onTop('v2/a_cake', L / 2 - 0.9, 0.1, rot, null, null),
+      onTop(eq.espresso, side0 * (-L / 2 + 0.55), -0.05, behind, 'machine', '#7d8790', 0.75, 0.55),
+      onTop(eq.grinder, side0 * (-L / 2 + 1.1), -0.1, behind, 'grinder', '#444', 0.25, 0.3),
+      onTop(eq.pos, side0 * (L / 2 - 0.35), 0.05, behind, 'pos', '#444', 0.4, 0.3),
+      onTop('v2/a_cake', side0 * (L / 2 - 0.9), 0.1, rot, null, null),
     ];
     // 카운터 옆 (손님 쪽을 봄): 케이크 쇼케이스 · 음료 냉장고
     const side = async (path, lx, w, d, kind, color) => {
       const pts = quad(lx - w / 2, lx + w / 2, -d / 2, d / 2);
-      if (!pts.every(([x, y]) => inside(poly, x, y))) return;
+      if (!pts.every(([x, y]) => inside(poly, x, y)) || nearWall(pts, 0.3)) return;
       const [x, y] = at(lx, 0);
       await place(path, x, y, 0, rot, decor);
       extras.push({ pts, color, kind });
     };
-    if (!hasShowcase) jobs.push(side(eq.cake_display, L / 2 + 0.65, 1.2, 0.6, 'cake', '#d9c7a8'));
-    jobs.push(side(eq.fridge, -L / 2 - 0.45, 0.75, 0.75, 'fridge', '#9fb7c2'));
+    if (!hasShowcase) jobs.push(side(eq.cake_display, side0 * (L / 2 + 0.65), 1.2, 0.6, 'cake', '#d9c7a8'));
+    jobs.push(side(eq.fridge, side0 * (-L / 2 - 0.45), 0.75, 0.75, 'fridge', '#9fb7c2'));
     await Promise.all(jobs);
-    if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 가벽 없음` });
+    if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 주방 벽 없음` });
   }
   return { extras, blocked, decor };
 }

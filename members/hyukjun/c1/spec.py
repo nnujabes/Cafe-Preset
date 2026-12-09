@@ -44,24 +44,71 @@ RECOMMEND_STYLES = ["white_minimal", "vintage_industrial", "modern"]  # style=re
 # 스타일별 배치 (12.08 혁준: 스타일은 가구 위치·간격으로 달라 보여야 함). 조정 가능
 #   gap: 가구 사이 기본 간격 (통로 최소 AISLE 0.9는 모든 스타일 공통, 넓은 값은 기본값일 뿐)
 #   density: 목표 좌석 배율, pattern: 놓는 순서 (layout.KIND)
+#   cap: 종류별 최대 개수 (12.09 인테리어 기준: 라운지 암체어는 창가·구석 한 구역 4개까지, 흩뿌리지 않음)
 STYLE_LAYOUT = {
-    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"]},
+    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"],
+                      "cap": {"armchair": 4, "seat_single_w": 6}},
     "vintage_industrial": {"gap": 0.9, "density": 1.0, "pattern": ["bar", "table_4", "bar", "table_4", "table_2w"]},
-    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"]},
+    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"],
+               "cap": {"armchair": 4}},
 }
 
-# 주방 가벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
+# 소형 매장 (12.08 혁준: 소형 카페엔 칸막이 불필요) — 전용면적 SMALL_AREA ㎡ 미만이면 칸막이 없이
+# 가구로 구역: 창가 바(bar) + 벽 붙박이 벤치(bench, 2인 상판 줄) + 남는 곳 테이블
+SMALL_AREA = 80
+DIVIDER_MIN_AREA = 80
+SMALL_PATTERN = {
+    "white_minimal": ["bench", "bar", "table_2", "table_2w"],          # 흰 벤치
+    "vintage_industrial": ["bar", "bench", "table_4", "table_2"],      # 원목 창가 바 먼저
+    "modern": ["bench", "table_2", "armchair", "table_4"],             # 가죽 부스
+}
+BENCH_D = 0.55        # 벤치 깊이
+BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄
+BENCH_PITCH = 1.2     # 상판 간격 (상판 하나 = 벤치 2자리 + 맞은편 의자 1)
+
+# 손님 자리 구역 나누기 칸막이 (dividers.py, 가구 종류 partition). h 높이, opening 통로 폭, spine 가운데 등받이
+STYLE_DIVIDER = {
+    "white_minimal": {"h": 1.1, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
+    "vintage_industrial": {"h": 2.0, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
+    "modern": {"h": 2.2, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
+}
+
+# 주방 벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
 PART_T = 0.12          # 가벽 두께
 KITCHEN_MIN = 1.5      # 가벽 뒤 주방 최소 깊이
 BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)
 PART_DOOR = (0.9, 2.1) # 문 폭·높이
+BACKBAR_D = 0.65       # 백바 (카운터 뒤 벽쪽 작업대: 제빙기·테이블 냉장고·싱크·정수기) 깊이. 12.08 혁준: 주방 장비 고려
 PART_TO_WALL = 1.5     # 가벽 끝에서 옆 벽까지 이 거리 안이면 벽까지 잇고, 멀면 꺾어서 뒤 벽까지
 PART_MATERIAL = "wall_gypsum"
-SIDE_KITCHEN_W = (1.5, 3.2)  # 카운터 뒤가 좁을 때 옆 주방 폭: 최소, 옆 벽까지 잇는 최대 (2.0 폭 + 남는 틈 1.2 m 미만이면 벽까지)
-SIDE_KITCHEN_D = 1.8         # 옆 주방 깊이 (뒤 벽에서)
+SIDE_KITCHEN_W = (1.5, 3.2)  # 12.08: 옆 벽이 멀 때 폭 2.0 → 3.0 (SIDE_KITCHEN_W_FREE)
+SIDE_KITCHEN_W_FREE = 3.0
+_ = None  # 카운터 뒤가 좁을 때 옆 주방 폭: 최소, 옆 벽까지 잇는 최대 (2.0 폭 + 남는 틈 1.2 m 미만이면 벽까지)
+SIDE_KITCHEN_D = 2.2         # 옆 주방 깊이 (뒤 벽에서). 12.08: 1.8 → 2.2, 4도어 냉장고·2조 싱크·창고 선반 + 앞 0.8 m 가 들어가게
 
 # 스피커 (음향 스키마 v4.1 모델 이름, 높이 규칙은 공간 스키마 3장). 자동 배치는 음향(해찬 12.07) 몫
 SPEAKER_CEILING = "dm5c"
 SPEAKER_WALL = "dm3se"
 SPEAKER_POWER_W = 0.001
 SPEAKER_AREA = 30.0  # 기존 스피커가 없을 때 임시: 30㎡당 1대
+
+
+# 카페 바·주방 장비 (12.08 혁준: 정수기·제빙기 등 주방 장비를 고려). equipment.py 가 배치, 3D는 viewer/equip3d.js
+# 출처: 업소용 주방기기 업체 가이드(필수 = 머신·그라인더·제빙기·온수기·테이블 냉장/냉동고·쇼케이스·블렌더),
+#       바 동선(컵 → 추출 → 우유·얼음 → 시럽 → 픽업, 우유 냉장고는 머신 한 걸음 안), 제빙기는 테이블 냉장고 옆.
+# (종류, 이름, 폭, 깊이, 높이, 구역, 우선순위 1 = 꼭) — 구역: bar = 카운터 뒤 백바, kitchen = 가벽 안 주방
+EQUIP = [
+    ("table_fridge", "테이블 냉장고 (우유·재료)", 1.20, 0.65, 0.85, "bar", 1),
+    ("ice_maker", "제빙기 (언더형 50kg)", 0.60, 0.65, 0.85, "bar", 1),
+    ("bar_sink", "바 싱크 + 피처 린서", 0.60, 0.65, 0.85, "bar", 1),
+    ("water_station", "정수기 + 온수기", 0.60, 0.65, 0.85, "bar", 1),
+    ("blender_station", "블렌더 2대 작업대", 0.60, 0.65, 0.85, "bar", 2),
+    ("fridge_4door", "4도어 냉장고", 1.26, 0.80, 1.90, "kitchen", 1),
+    ("sink_2", "2조 싱크", 1.20, 0.60, 0.85, "kitchen", 1),
+    ("storage_shelf", "창고 선반 (원두·컵·박스)", 1.20, 0.45, 1.80, "kitchen", 1),
+    ("work_oven", "작업대 + 오븐", 0.90, 0.70, 0.85, "kitchen", 1),
+    ("dishwasher", "식기세척기", 0.60, 0.60, 0.85, "kitchen", 3),
+    ("freezer", "냉동고 (수직형)", 0.70, 0.75, 1.90, "kitchen", 3),
+    ("storage_shelf", "창고 선반 2", 1.20, 0.45, 1.80, "kitchen", 4),
+]
+EQUIP_FRONT = 0.8   # 장비 앞에 비울 폭 (문 열기·서서 일하기)

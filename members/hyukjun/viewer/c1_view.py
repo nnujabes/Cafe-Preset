@@ -1,0 +1,152 @@
+"""C1 배치 후보 → 3D 보기용 장면 (합성 설계도 형식).
+
+합성 상가 설계도 → 공간 JSON (synth_to_space) → C1 후보 a·b·c → 장면 3개.
+테이블 세트(table_2·table_4)는 상판 + 의자로 풀고, 소파·의자는 방 안쪽을 보게 돌림.
+C1이 제안한 주방 벽(partitions)은 그대로 넘겨 backhouse.js가 그림.
+
+쓰기: python c1_view.py [장면 id ...]   기본 synth_01096 synth_01069 synth_01111. 시험 공간: python c1_view.py T1 T2 T3 T4 T5
+출력: D:/cafe-preset/assets/c1view/<장면>_<후보>.json → 보기 주소 ?scene=c1:<장면>_<후보>&style=<스타일>
+"""
+import copy
+import json
+import math
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "c1"))
+import equipment as EQ  # noqa: E402
+import layout  # noqa: E402
+import partition as PT  # noqa: E402
+import synth_to_space  # noqa: E402
+import zones as Z  # noqa: E402
+from shapely.geometry import LineString, Point  # noqa: E402
+
+SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
+OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
+CHAIR = (0.45, 0.5, 0.8)
+STOOL = (0.4, 0.4, 0.75)
+
+
+def face(px, py, tx, ty):
+    """(px,py)에서 (tx,ty)를 보는 rot_z (rot 0 = 정면 +y)."""
+    return round(math.degrees(math.atan2(-(tx - px), ty - py)), 1)
+
+
+def local(f, u, v):
+    a = math.radians(f["rot_z"])
+    c, s = math.cos(a), math.sin(a)
+    return f["center"][0] + c * u - s * v, f["center"][1] + s * u + c * v
+
+
+def inward(room, f, walls=()):
+    """벽·칸막이 쪽에 붙은 가구: 정면이 방 안쪽(앞이 더 넓은 쪽)을 보게 rot_z 를 고름."""
+    best = None
+    for r in (f["rot_z"], f["rot_z"] + 180):
+        a = math.radians(r)
+        d = (-math.sin(a), math.cos(a))
+        p = (f["center"][0], f["center"][1])
+        far = PT.ray(room, p, d)
+        ray = LineString([p, (p[0] + d[0] * 50, p[1] + d[1] * 50)])
+        for w in walls:
+            hit = ray.intersection(w)
+            if not hit.is_empty:
+                far = min(far, Point(p).distance(hit))
+        if best is None or far > best[0]:
+            best = (far, r % 360)
+    return best[1]
+
+
+def to_objects(cand, room):
+    out = []
+
+    def add(t, model, x, y, size, rot, src):
+        out.append({"id": f"{src}_{len(out)}", "type": t, "model": model, "center": [round(x, 3), round(y, 3), size[2] / 2],
+                    "size": list(size), "rot_z": rot})
+
+    bars = [f for f in cand["furniture"] if f["type"] == "bar_table"]
+    walls = [Z.obj_poly(f).exterior for f in cand["furniture"] if f["type"] == "partition"]
+    for f in cand["furniture"]:
+        t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
+        if t in ("counter", "showcase"):
+            out.append({"id": f["id"], "type": t, "model": f"{t}_wood_1", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
+        elif t == "table_2" and f.get("seats") == 1:  # 벽 벤치 앞 상판: 벤치 쪽 끝에 상판, 맞은편 의자 하나
+            tx, ty = local(f, -w / 2 + 0.3, 0)
+            add("table", "table_round_1", tx, ty, (0.6, 0.6, 0.75), f["rot_z"], t)
+            px, py = local(f, w / 2 - 0.225, 0)
+            add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, tx, ty), t)
+        elif t == "sofa" and w >= 2.0:  # 벽 붙박이 벤치 (3D 모양은 style3d.buildBench)
+            out.append({"id": f["id"], "type": "bench", "model": "bench", "center": [cx, cy, h / 2], "size": [w, d, h],
+                        "rot_z": f["rot_z"]})
+        elif t in ("table_2", "table_4"):
+            (tw, td), th = f["top_size"] or ((0.7, 0.7) if t == "table_2" else (1.2, 0.8)), 0.75
+            add("table", "table_round_1" if t == "table_2" else "table_rect_1", cx, cy, (tw, td, th), f["rot_z"], t)
+            for px, py in layout.seat_points(f):
+                add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, cx, cy), t)
+        elif t == "bar_table":
+            add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f, walls), t)
+        elif t == "bar_stool":
+            b = min(bars, key=lambda q: math.dist(q["center"][:2], (cx, cy))) if bars else None
+            rot = face(cx, cy, b["center"][0], b["center"][1]) if b else 0
+            if b:  # 바 테이블 긴 변에 수직으로
+                rot = round(rot / 90) * 90
+            add("chair", "chair_stool_1", cx, cy, STOOL, rot, t)
+        elif t == "sofa":
+            add("sofa", "sofa_leather_1", cx, cy, (w, d, h), inward(room, f, walls), t)
+        elif t == "armchair":
+            add("armchair", "armchair_1", cx, cy, (w, d, h), inward(room, f, walls), t)
+        elif t == "seat_single":
+            add("chair", "chair_wood_1", cx, cy, CHAIR, inward(room, f, walls), t)
+        elif t == "partition":  # 구역 나누기 칸막이 (3D 모양은 style3d.buildDivider)
+            out.append({"id": f["id"], "type": "partition", "model": "partition", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
+        elif t == "shelf":
+            add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f, walls), t)
+    return out
+
+
+TEST_DIR = pathlib.Path("D:/cafe-preset/c1_test")  # 시험 공간 T1–T5 (c1/test_spaces.py)
+VIEW_ONLY = {"colors": {"wall": [0.85, 0.82, 0.76], "floor": [0.62, 0.64, 0.66], "ceiling": [0.9, 0.9, 0.9]},
+             "lights": {"kind": "downlight", "kelvin": 4000, "scale": 0.55, "sky": "day"}, "plan": "rect"}
+
+
+def load_spec(sid):
+    """합성 장면 id 또는 시험 공간(T1–T5). 시험 공간은 3D 보기에만 쓰는 값(색·조명)을 채움."""
+    if sid in TEST:
+        import test_spaces
+        spec = test_spaces.spaces()[sid]
+        for k, v in VIEW_ONLY.items():
+            spec.setdefault(k, copy.deepcopy(v))
+        if len(spec["room"]["polygon"]) != 4:
+            spec["plan"] = "L"
+        return spec
+    return json.loads((SPEC_DIR / f"{sid}.json").read_text(encoding="utf-8"))
+
+
+TEST = ("T1", "T2", "T3", "T4", "T5")
+
+
+def main(ids):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for sid in ids:
+        spec = load_spec(sid)
+        space = synth_to_space.convert(spec)
+        space2, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": None})
+        room = Z.room_poly(space2)
+        for c in cands:
+            v = copy.deepcopy(spec)
+            v["store_id"] = f"{sid}_{c['candidate_id']}"
+            v["objects"] = to_objects(c, room)
+            v["partitions"] = c.get("partitions", [])
+            v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
+            v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
+                       "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes}
+            p = OUT / f"{v['store_id']}.json"
+            p.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(p.name, c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
+        for n in notes + eq_notes:
+            print("  메모:", n)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main(sys.argv[1:] or ["synth_01096", "synth_01069", "synth_01111", "synth_01092", "synth_01102"])
