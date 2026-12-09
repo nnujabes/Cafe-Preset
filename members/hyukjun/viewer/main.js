@@ -607,20 +607,70 @@ function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   controls.update();
   drawPlan();
 }
+// 12.09: 카운터를 보는 눈높이 자리. 정면 2.2 m가 가구(음료 냉장고 등)에 막히면 각도·거리를 바꿔 빈 시선을 찾음
+const ray = new THREE.Raycaster();
+function clearSpot(spec, c, [fx, fy]) {
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+  const tgt = P(c[0], c[1], 1.1);
+  for (const d of [2.2, 3.0, 3.8]) {
+    for (const a of [0, 25, -25, 45, -45]) {
+      const r = THREE.MathUtils.degToRad(a);
+      const dx = fx * Math.cos(r) - fy * Math.sin(r), dy = fx * Math.sin(r) + fy * Math.cos(r);
+      const x = c[0] + dx * d, y = c[1] + dy * d;
+      if (!inside(spec.room.polygon, x, y)) continue;
+      const eye = P(x, y, EYE), dir = tgt.clone().sub(eye), len = dir.length();
+      ray.set(eye, dir.normalize()); ray.far = len;
+      const hit = ray.intersectObjects(meshes, false)[0];
+      if (!hit || hit.distance > len - 0.7) return [x, y];  // 처음 닿는 것이 카운터 근처면 트임
+    }
+  }
+  return null;
+}
+function openAhead(x, y, dx, dy) {  // 눈높이에서 앞으로 처음 닿는 것까지 거리 (m)
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+  const eye = P(x, y, EYE), dir = P(x + dx, y + dy, EYE).sub(eye).normalize();
+  ray.set(eye, dir); ray.far = 30;
+  // 가운데 줄기(화면 가운데 1/3)가 얼마나 멀리 트였나. 양옆은 1 m 안에 막힐 때만 셈 (칸막이가 옆으로 지나가는 건 괜찮음)
+  let near = 30;
+  for (const k of [-0.25, -0.12, 0, 0.12, 0.25]) {
+    const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), k);
+    ray.set(eye, d);
+    const h = ray.intersectObjects(meshes, false)[0];
+    if (h && (Math.abs(k) < 0.2 || h.distance < 1)) near = Math.min(near, h.distance);
+  }
+  return near;
+}
 function viewsOf(spec) {
   const v = [{ name: '전체 (위에서)', go: overview }];
   const ent = spec.openings.find((o) => o.is_entrance);
   if (ent) {
     const w = spec.walls.find((x) => x.id === ent.wall), f = wallFrame(spec, w);
     const x = f.x1 + f.dx * ent.offset - f.out[0] * 1.0, y = f.y1 + f.dy * ent.offset - f.out[1] * 1.0;
-    v.push({ name: '입구에서', go: () => goTo(x, y, Math.atan2(-f.out[1], -f.out[0])) });
+    v.push({ name: '입구에서', go: () => {
+      // 12.09: 입구 바로 앞이 막히면(카운터 옆 냉장고·벽 끝 등) 옆·안쪽으로 옮겨 트인 자리
+      const ix = -f.out[0], iy = -f.out[1];
+      let best = [x, y], far = -1;
+      for (const [s, d] of [[0, 0], [0.8, 0], [-0.8, 0], [1.6, 0], [-1.6, 0], [2.4, 0], [-2.4, 0], [0, 1], [0.8, 1], [-0.8, 1], [1.6, 1], [-1.6, 1]]) {
+        const px = x + f.dx * s + ix * d, py = y + f.dy * s + iy * d;
+        if (![[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => inside(spec.room.polygon, px + a, py + b))) continue;  // 벽에서 0.5 m 안쪽만
+        const o = openAhead(px, py, ix, iy);
+        if (o > far + 0.3) { best = [px, py]; far = o; }  // 가장 멀리 트인 자리 (비슷하면 입구 가까운 쪽)
+        if (o > 6) break;
+      }
+      goTo(best[0], best[1], Math.atan2(iy, ix));
+    } });
   }
   const cnt = spec.objects.find((o) => o.type === 'counter');
   if (cnt) {
     const r = THREE.MathUtils.degToRad(cnt.rot_z);
     const fx = -Math.sin(r), fy = Math.cos(r);  // 카운터 정면 방향
     const x = cnt.center[0] + fx * 2.2, y = cnt.center[1] + fy * 2.2;
-    if (inside(spec.room.polygon, x, y)) v.push({ name: '카운터 앞', go: () => goTo(x, y, Math.atan2(-fy, -fx)) });
+    if (inside(spec.room.polygon, x, y)) v.push({ name: '카운터 앞', go: () => {
+      const [px, py] = clearSpot(spec, cnt.center, [fx, fy]) || [x, y];
+      goTo(px, py, Math.atan2(cnt.center[1] - py, cnt.center[0] - px));
+    } });
   }
   const { ctr } = world;
   if (inside(spec.room.polygon, ctr[0], ctr[1])) v.push({ name: '가운데에서 안쪽', go: () => goTo(ctr[0], ctr[1], Math.PI / 2) });
@@ -804,7 +854,7 @@ $('scene').onchange = () => load($('scene').value, current.style);
 resize();
 load(startScene, startStyle, startMods).then(async () => {
   const v = Number(params.get('view') || 0);
-  if (v > 1) $('views').children[v - 1]?.click();
+  if (v > 1) setTimeout(() => $('views').children[v - 1]?.click(), 15000);  // 12.09: 가구 모델이 다 뜬 뒤에 시점 고름 (막힘 검사가 가구를 보게)
   if (params.get('cam')) {  // 확인용 카메라: cam=x,y,z,tx,ty,tz (spec 좌표, z 위)
     const [x, y, z, tx, ty, tz] = params.get('cam').split(',').map(Number);
     camera.position.set(x, z, -y);

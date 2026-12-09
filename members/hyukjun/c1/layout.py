@@ -26,7 +26,7 @@ ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single
 
 
 # ---------------------------------------------------------------- 격자
-CLUSTER_W = 0.25    # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더하는 벌점 (m 단위 점수)
+CLUSTER_W = 0.1     # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더하는 벌점 (m 단위 점수)
 CLUSTER_CAP = 6.0   # 이 거리 넘으면 같은 벌점
 TURN_COST = 2.0     # 주 통로 ell: 한 번 꺾을 때 더하는 길이 (m)
 HOLE_FAR = 1.8      # 빈 곳 채우기: 가구·벽에서 이만큼 넘게 떨어진 바닥
@@ -144,6 +144,8 @@ class Planner:
         self.seats = []   # (x, y)
         self.counter = {}
         self.region = None  # 놓을 수 있는 곳을 더 좁힘 (빈 곳 채우기)
+        self.cluster_w = CLUSTER_W
+        self.cap = {}  # 종류별 최대 개수 (스타일: 라운지 암체어는 한 구역만)
         for o in space["objects"]:  # 지운 번호는 다시 안 씀 → 기존 최대 번호 다음부터
             t, n = o["id"].rsplit("_", 1)
             if n.isdigit():
@@ -254,7 +256,7 @@ class Planner:
                 c = e // 4
                 path[js[c], is_[c]] = True
                 e = pred[e]
-            k = math.ceil((w / 2) / CELL)
+            k = math.ceil((w / 2) / CELL) + 1  # 12.09: 검사(reachable)는 반 칸 더 넓게 보므로 한 칸 여유
             yy, xx = np.ogrid[-k:k + 1, -k:k + 1]
             band = ndimage.binary_dilation(path, structure=(xx * xx + yy * yy) <= k * k) & g.inside
             g.keep |= band
@@ -300,7 +302,7 @@ class Planner:
             while j >= 0:
                 path[j, i] = True
                 j, i = prev[j, i]
-            k = math.ceil((w / 2) / CELL)
+            k = math.ceil((w / 2) / CELL) + 1  # 12.09: 검사(reachable)는 반 칸 더 넓게 보므로 한 칸 여유
             yy, xx = np.ogrid[-k:k + 1, -k:k + 1]
             band = ndimage.binary_dilation(path, structure=(xx * xx + yy * yy) <= k * k) & g.inside
             g.keep |= band
@@ -337,7 +339,7 @@ class Planner:
         if same:  # 12.09 구역 묶기: 같은 종류 가까이 (전문 매장 사진: 소파석·테이블석·바석이 구역으로 모임)
             X, Y = g.X[js, is_], g.Y[js, is_]
             dmin = np.min([np.hypot(X - cx, Y - cy) for cx, cy, _ in same], axis=0)
-            score = score + CLUSTER_W * np.minimum(dmin, CLUSTER_CAP)
+            score = score + self.cluster_w * np.minimum(dmin, CLUSTER_CAP)
         order = np.argsort(score)
         return [(int(js[o]), int(is_[o])) for o in order]
 
@@ -550,6 +552,10 @@ def fill(p, pattern, target):
             done = p.try_place(t, wall=wall)
         if not done and kind in alive:
             alive.remove(kind)
+        if done and kind in p.cap and kind in alive:
+            t = KIND[kind][0] if KIND.get(kind) else kind
+            if sum(1 for f in p.items if f["type"] == t) >= p.cap[kind]:
+                alive.remove(kind)
 
 
 def decorate(p, plants, pendants):
@@ -613,9 +619,12 @@ def fill_holes(p, pattern, target, far=HOLE_FAR):
 
 
 def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=(), gap=AISLE,
-              partitions=(), dividers=True, route="short", holes=True):
+              partitions=(), dividers=True, route="short", holes=True, cluster=None):
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
+    if cluster is not None:
+        p.cluster_w = cluster
+    p.cap = dict(STYLE_LAYOUT.get(style, {}).get("cap", {}))
     if dividers:
         DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
     if geoms.get("counter"):  # 주 통로 1.2 m 를 가구보다 먼저 비움

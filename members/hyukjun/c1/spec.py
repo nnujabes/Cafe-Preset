@@ -44,10 +44,13 @@ RECOMMEND_STYLES = ["white_minimal", "vintage_industrial", "modern"]  # style=re
 # 스타일별 배치 (12.08 혁준: 스타일은 가구 위치·간격으로 달라 보여야 함). 조정 가능
 #   gap: 가구 사이 기본 간격 (통로 최소 AISLE 0.9는 모든 스타일 공통, 넓은 값은 기본값일 뿐)
 #   density: 목표 좌석 배율, pattern: 놓는 순서 (layout.KIND)
+#   cap: 종류별 최대 개수 (12.09 인테리어 기준: 라운지 암체어는 창가·구석 한 구역 4개까지, 흩뿌리지 않음)
 STYLE_LAYOUT = {
-    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"]},
+    "white_minimal": {"gap": 1.15, "density": 0.75, "pattern": ["table_2w", "table_2", "seat_single_w", "table_2w", "armchair"],
+                      "cap": {"armchair": 4, "seat_single_w": 6}},
     "vintage_industrial": {"gap": 0.9, "density": 1.0, "pattern": ["bar", "table_4", "bar", "table_4", "table_2w"]},
-    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"]},
+    "modern": {"gap": 1.0, "density": 0.85, "pattern": ["sofa_w", "table_4", "sofa_w", "armchair", "table_2"],
+               "cap": {"armchair": 4}},
 }
 
 # 소형 매장 (12.08 혁준: 소형 카페엔 칸막이 불필요) — 전용면적 SMALL_AREA ㎡ 미만이면 칸막이 없이

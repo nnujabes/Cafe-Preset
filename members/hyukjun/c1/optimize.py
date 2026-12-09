@@ -106,21 +106,22 @@ def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
     vs = variants(style, lead, area)
     tried = []
 
-    def run(name, pat, dv, gp, dens, route):
+    def run(name, pat, dv, gp, dens, route, cluster=None):
         t = max(1, round(target * dens))
         cand, p = layout.candidate(space, space["zones"], geoms, cid, style, pat, t, 0, False, obstacles,
-                                   L["gap"] + gp, parts, dividers=dv, route=route)
+                                   L["gap"] + gp, parts, dividers=dv, route=route, cluster=cluster)
         sc, main_ok, win = score(cand, p, space, geoms, style, target, area)
-        rn = ROUTE_NAME[route]
-        tried.append((sc, cand, {"name": name + (f" {rn}" if rn else ""), "score": sc, "main_ok": main_ok, "window": win}))
+        rn = ROUTE_NAME[route] + (" 묶기 없음" if cluster == 0 else "")
+        tried.append((sc, cand, {"name": name + (f" {rn.strip()}" if rn.strip() else ""), "score": sc, "main_ok": main_ok, "window": win}))
 
     for v in vs:
         run(*v, "short")
-    if geoms.get("counter"):
-        first = sorted(range(len(vs)), key=lambda k: -tried[k][0])[:REFINE_TOP]
-        for k in first:
+    first = sorted(range(len(vs)), key=lambda k: -tried[k][0])[:REFINE_TOP]
+    for k in first:
+        if geoms.get("counter"):
             for route in ("ell", "hug"):
                 run(*vs[k], route)
+        run(*vs[k], "short", cluster=0)  # 구역 묶기가 좌석을 너무 깎는 방(기둥 많은 곳 등)이면 묶기 없는 안이 이김
     top = max(tried, key=lambda r: r[0])
     top[2]["tried"] = len(tried)
     return top[1], top[2]
