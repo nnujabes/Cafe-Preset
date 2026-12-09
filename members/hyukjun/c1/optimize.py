@@ -132,9 +132,13 @@ def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
         rn = ROUTE_NAME[route] + (" 묶기 없음" if cluster == 0 else "")
         tried.append((sc, cand, {"name": name + (f" {rn.strip()}" if rn.strip() else ""), "score": sc, "main_ok": main_ok, "window": win}))
 
+    # 12.09: 폭 5 m 안 되는 좁은 매장은 주 통로를 한쪽 벽에 (가운데 길이면 양쪽 다 벽 벤치가 못 들어감, T1)
+    x0, y0, x1, y1 = Z.room_poly(space).bounds
+    routes = ("short", "hug") if min(x1 - x0, y1 - y0) < 5.0 and geoms.get("counter") else ("short",)
     for v in vs:
-        run(*v, "short")
-    first = sorted(range(len(vs)), key=lambda k: -tried[k][0])[:REFINE_TOP]
+        for r in routes:
+            run(*v, r)
+    first = sorted(range(len(vs)), key=lambda k: -tried[k * len(routes)][0])[:REFINE_TOP]
     for k in first:
         if geoms.get("counter"):
             for route in ("ell", "hug"):

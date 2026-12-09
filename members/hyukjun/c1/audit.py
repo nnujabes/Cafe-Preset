@@ -11,6 +11,7 @@
 | 좌석 통로 | 모든 좌석까지 0.9 m (min_aisle) | 보조 통로 91 cm, 휠체어 915 mm |
 | 입구 앞 | 문 앞 1.5 m × (문 폭 + 0.4 m)에 가구 없음 | 들어오자마자 막히지 않게, 피난 |
 | 다른 문 앞 | 0.9 m 비움 | 피난·배송 |
+| 카운터 문 가림 | 카운터와 뒤 바리스타 쪽이 어느 문 앞 0.9 m도 덮지 않음 | 혁준 12.09, 피난·배송 |
 | 주문 줄 | 카운터 앞 1.2 m × (카운터 폭 − 0.6 m)에 좌석 가구가 0.1 ㎡ 넘게 안 들어옴 | 주문·픽업 대기 |
 | 카운터 안쪽 | 카운터 뒤 0.9 m에 좌석 없음 | 직원 작업 동선 |
 | 좌석 채움 | 목표의 60% 이상 | 매출 |
@@ -21,7 +22,9 @@
 | 휠체어·유모차 | 테이블 옆 1.0 m 안에 지름 1.5 m 빈 바닥이 한 곳 이상 (의자 하나 빼면 다가감) | 실무 기준 (12.09) |
 | 테이블 없는 자리 | 1인 의자·암체어·소파에서 0.6 m 안에 탁자(2인·4인·바·낮은 탁자) | 실제 카페 도면: 모든 자리에 탁자 (12.09) |
 | 스타일 차이 | 세 안의 좌석 가구 구성이 서로 다름 | 추천 3안이 확실히 달라 보여야 함 |
-| 값 어긋남 | 배치기가 적은 통로 폭·좌석 수 = 후보 JSON에서 다시 잰 값 | 검사의 검사 |
+| 스타일 특징 | 33 ㎡ 이상이면 화이트 = 벽 벤치나 2인 6석 이상, 빈티지 = 바나 공용 테이블, 모던 = 라운지·소파 세트 | 사례 도면 (plans/20261209_배치_평가.md) |
+| 의자 방향 | 3D로 바꾼 장면에서 모든 의자·암체어가 가장 가까운 상판 쪽 (45° 안) | 혁준 12.09 |
+| 값 어긋남 | 배치기가 적은 통로 폭이 다시 잰 값보다 넓지 않음, 좌석 수 같음 | 검사의 검사 |
 
 검사는 배치기 안의 값을 쓰지 않고 후보·공간 JSON만 보고 다시 잼.
 검사의 검사: python audit.py --selftest T2,T5 → 정상 후보에 문제를 하나씩 넣어 그 검사가 잡는지
@@ -49,11 +52,15 @@ import layout  # noqa: E402
 import optimize as O  # noqa: E402
 import run_c1  # noqa: E402
 import synth_to_space  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "viewer"))
+import c1_view as C1V  # noqa: E402
+import check_facing as CF  # noqa: E402
 import test_spaces as TS  # noqa: E402
 import validate_space as VS  # noqa: E402
 
 OUT = pathlib.Path("D:/cafe-preset/c1_audit")
 SYNTH = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
+TSET = pathlib.Path("D:/cafe-preset/c1_testset/v1")  # 고정 시험 세트 (공간 JSON)
 SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table", "bar_stool", "chair", "bench", "table")
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
 
@@ -227,6 +234,12 @@ def audit_cand(sp, space, cand, tg, glazing):
         if hit:
             bad.append(("입구 앞" if ent else "다른 문 앞", ", ".join(hit[:3])))
     cnt = next((o for o in space["objects"] if o["type"] == "counter"), None)
+    if cnt:  # 12.09 혁준 "계산대가 문을 가리면?": 카운터 + 뒤 바리스타 쪽이 문 앞을 덮으면 걸림
+        _, back_ = counter_rects(cnt)
+        body_ = foot_poly(cnt).union(back_)
+        for op in sp["openings"]:
+            if op["type"] == "door" and body_.intersection(front_rect(sp, op, 0.9, 0.2).intersection(room)).area > 0.02:
+                bad.append(("카운터 문 가림", op.get("id", "door")))
     if cnt is not None:
         q, back = counter_rects(cnt)
         hit = [f["id"] for f in seatf if foot_poly(f).intersection(q).area > 0.1]  # 모서리 스침은 괜찮음 (12.09 검사의 검사: 29건 중 대부분 0.03–0.06 ㎡)
@@ -257,6 +270,25 @@ def audit_cand(sp, space, cand, tg, glazing):
         fr = sum(1 for q in cand["seats"] if facing(q)) / n
         if fr < layout.FACE_MIN:
             bad.append(("마주 보는 자리", f"{fr:.0%} (기준 {layout.FACE_MIN:.0%})"))
+    # 스타일 특징 (12.09 사례 기준)
+    kinds = {}
+    for f in movable:
+        kinds[f["type"]] = kinds.get(f["type"], 0) + 1
+    st = cand.get("style")
+    if area >= 33 and n >= 6:
+        lack = {"white_minimal": not (any(f["type"] == "sofa" and f["size"][1] <= 0.6 for f in movable) or kinds.get("table_2", 0) >= 3),
+                "vintage_industrial": not (kinds.get("bar_stool", 0) or kinds.get("table_4", 0) >= 2),
+                "modern": not (kinds.get("armchair", 0) or any(f["type"] == "sofa" and f["size"][1] > 0.6 for f in movable))}.get(st)
+        if lack:
+            bad.append(("스타일 특징", f"{st} 주 가구 없음"))
+    # 의자 방향: 3D 보기와 같은 변환(c1_view.to_objects) 뒤 검사
+    try:
+        objs = C1V.to_objects(cand, room)
+        nf, badf = CF.check_objects(objs)
+        if badf:
+            bad.append(("의자 방향", f"{len(badf)}/{nf} 어긋남 {badf[:2]}"))
+    except Exception as e:  # noqa: BLE001
+        bad.append(("의자 방향", f"검사 실패 {e!r}"[:80]))
     tops = [foot_poly(f) for f in movable if f["type"] in ("table_2", "table_4", "bar_table")]
     if m.get("turn") is False and n >= 6:
         bad.append(("휠체어·유모차", "테이블 옆에 지름 1.5 m 빈 곳 없음"))
@@ -268,10 +300,17 @@ def audit_cand(sp, space, cand, tg, glazing):
 
 
 def mix_of(cand):
+    """좌석 구성 (12.09: 손님이 보는 묶음으로 — 벽 벤치, 라운지(암체어·소파 세트), 바, 2인, 4인·공용). 20% 넘는 묶음."""
+    F = {f["id"]: f for f in cand["furniture"]}
     kinds = {}
-    for f in cand["furniture"]:
-        if f.get("seats") and f["type"] not in ("counter", "showcase"):
-            kinds[f["type"]] = kinds.get(f["type"], 0) + f["seats"]
+    for q in cand["seats"]:
+        f = F.get(q["furniture"])
+        if f is None:
+            continue
+        t = f["type"]
+        g = ("bench" if (t == "sofa" and f["size"][1] <= 0.6) or t == "seat_single" else
+             "lounge" if t in ("armchair", "sofa") else "bar" if t == "bar_stool" else t)
+        kinds[g] = kinds.get(g, 0) + 1
     n = max(len(cand["seats"]), 1)
     return tuple(sorted(k for k, v in kinds.items() if v >= 0.2 * n)), kinds
 
@@ -311,7 +350,7 @@ def check(name, sp):
         p = keep.get(id(cand))
         bad, m = audit_cand(sp, space, cand, tg, glazing)
         # 배치기가 스스로 말한 값과 다시 잰 값이 다르면 그것도 문제 (검사의 검사)
-        if cand["metrics"]["min_aisle_m"] is not None and m["min_aisle"] is not None and abs(cand["metrics"]["min_aisle_m"] - m["min_aisle"]) > 0.051:
+        if cand["metrics"]["min_aisle_m"] is not None and m["min_aisle"] is not None and cand["metrics"]["min_aisle_m"] - m["min_aisle"] > 0.051:  # 배치기가 더 넓다고 말할 때만 (좁게 잰 것은 안전)
             bad.append(("값 어긋남", f"min_aisle 배치기 {cand['metrics']['min_aisle_m']} · 다시 잼 {m['min_aisle']}"))
         if cand["metrics"]["seats"] != len(cand["seats"]):
             bad.append(("값 어긋남", f"metrics.seats {cand['metrics']['seats']} ≠ 좌석 {len(cand['seats'])}"))
@@ -442,6 +481,7 @@ def main():
     ap.add_argument("--synth", type=int, default=12)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", default="")
+    ap.add_argument("--add", default="", help="합성 상가 id 더하기 (쉼표)")
     ap.add_argument("--selftest", default="")
     a = ap.parse_args()
     if a.selftest:
@@ -459,8 +499,17 @@ def main():
     files = sorted(SYNTH.glob("synth_*.json"))
     for f in random.Random(7).sample(files, min(a.synth, len(files))):
         sps[f.stem] = json.loads(f.read_text(encoding="utf-8"))
+    for sid in filter(None, a.add.split(",")):
+        sps[sid] = json.loads((SYNTH / f"{sid}.json").read_text(encoding="utf-8"))
     if a.only:
         sps = {k: v for k, v in sps.items() if k.startswith(tuple(a.only.split(",")))}
+    # 12.09 고정 시험 세트: 같은 공간으로 매번 비교 (무작위는 씨앗 고정). 공간 JSON 을 남겨 둠
+    TSET.mkdir(parents=True, exist_ok=True)
+    for k, v in sps.items():
+        f = TSET / f"{k}.json"
+        if not f.exists():
+            f.write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+    (TSET / "목록.txt").write_text(chr(10).join(sorted(sps)), encoding="utf-8")
     t0 = time.time()
     with Pool(a.jobs) as pool:
         recs = pool.map(job, list(sps.items()), chunksize=1)
@@ -478,7 +527,7 @@ def report(recs, sec):
              f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
-    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "스타일 차이"]
+    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "스타일 특징", "스타일 차이"]
     for k in order:
         v = kinds.get(k, [])
         ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])
