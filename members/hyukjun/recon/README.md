@@ -1,0 +1,39 @@
+# 공간 앞단: 영상 → 점구름 → SpatialLM 입력 (혁준)
+
+서비스 앞단과 학습 데이터 변환이 **같은 코드**를 씁니다 (12.04 결정: 학습용 코드 = 서비스 코드).
+지금까지 PC1 `D:\cafe-preset\recon_tools`·WSL `~/work/tools`에만 있던 것을 옮겨 둡니다. 실행 환경은 WSL(Ubuntu) + MASt3R-SLAM·SpatialLM conda 환경.
+
+## 서비스 흐름
+
+```
+영상.mp4 → recon_auto.sh (k20 → k25 → base, 덮은 비율로 다시 찍기 판단)
+        → filter_conf.py (신뢰도 3 초과만)
+        → align_for_spatiallm.py (z 위·벽 축·바닥 0, 천장 안전장치)
+        → SpatialLM (inference.py) → 벽·문·창·가구
+```
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `recon_auto.sh` | 자동 복원. `single_thread` + 키프레임 기준 0.2(k20) → 0.25(k25) → 기본. 영상 80% 못 덮으면 `retake: 1` |
+| `run_exp.py` | MASt3R-SLAM 실행 감싸기: 메모리 절약(HALF·BUF), 점마다 신뢰도 저장(`SAVE_CONF=1`), 멈춤·오류 대비, **`SAVE_KF=1`이면 키프레임마다 점 지도·신뢰도·사진 저장 (12.09)** |
+| `exp_cfg/*.yaml` | 복원 설정 3개 (MASt3R-SLAM `config/sub2.yaml` 상속) |
+| `filter_conf.py` | 신뢰도 기준으로 점 거르기 (서비스 3) |
+| `align_for_spatiallm.py` | SpatialLM 입력 좌표 맞추기. `align()` 함수를 학습 변환도 씀 |
+| `to_spatiallm_svc.py` | 합성·ScanNet++ 복원 → 학습 장면 (서비스와 같은 align) |
+| `pack_train.py` | 학습 묶음 (train/val, ScanNet++ train ×3 반복) |
+
+## VL 2단계 파일 (공간 스키마 v1.9 6장, 12.09, 해찬 요청)
+
+실제 매장 영상 → 키프레임 점 지도(공간 JSON 좌표) + 보이는 벽 ID + VL 전 공간 JSON.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `recon_kf.sh` | `recon_auto.sh`와 같고 `SAVE_KF=1`로 키프레임 점 지도까지 남김 |
+| `vl2_prep.py` | 서비스 align을 점구름·키프레임 점 지도에 같이 적용, 원본 프레임 짝 찾기 |
+| `vl2_queue.sh` | 여러 매장 차례로 (복원 → prep → SpatialLM) |
+| `vl2_space.py` | SpatialLM 결과 → 공간 JSON(주 출입구 벽 y = 0으로 돌림) + 점 지도 변환 + 키프레임별 보이는 벽 + `validate_space.py` 검사 |
+| `vl2_after.sh` | 대기열이 끝난 매장부터 `vl2_space.py` |
+
+- 신뢰도 지도 값은 0–1이 아니라 1 이상(MASt3R 평균 신뢰도). 3 이하는 점 지도에서 `NaN`.
+- SpatialLM이 문을 못 찾으면 첫 카메라 위치에서 가장 가까운 바깥 벽에 추정 문(`conf` 0.1) + `entrance_uncertain`.
+- 7매장(S101–S107) 모두 검사 통과 (12.09).

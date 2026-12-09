@@ -1,0 +1,4 @@
+inherit: "config/sub2.yaml"
+single_thread: True
+tracking:
+  match_frac_thresh: 0.25
