@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 
 import partition as PT
 import zones as Z
-from spec import BACKBAR_D, BARISTA_AISLE, EQUIP, EQUIP_FRONT
+from spec import BACKBAR_D, BARISTA_AISLE, EQUIP, EQUIP_FRONT, KITCHEN_WALLS
 
 STEP = 0.05
 
@@ -139,8 +139,17 @@ def place(space, cand):
         sgn = 1 if (k.x - c[0]) * u[0] + (k.y - c[1]) * u[1] >= 0 else -1
     machine_end = -sgn
     out = []
+    fronts = []  # 모든 문 앞 (입구 1.5 m, 다른 문 0.9 m)
+    walls = {w["id"]: w for w in space["walls"]}
+    for op in space["openings"]:
+        if op.get("type") == "door":
+            fronts.append(Z.wall_band(walls[op["wall"]], 1.5 if op.get("is_entrance") else 0.9, op["offset"] - op["w"] / 2 - 0.2, op["offset"] + op["w"] / 2 + 0.2))
     bar_items = [e for e in EQUIP if e[5] == "bar"]
     kit_items = [e for e in EQUIP if e[5] == "kitchen"]
+    if not KITCHEN_WALLS:  # 12.09 혁준: 창고 없음 → 창고 장비(4도어·2조 싱크·오븐·선반) 빼고, 음료 냉장고는 백바 끝
+        kit_items = []
+        bar_items = bar_items + [("drink_fridge", "음료 냉장고 (유리문)", 0.75, 0.65, 1.9, "bar", 2)]
+    span = L / 2 + (0.3 if not KITCHEN_WALLS else 0.0)  # 백바는 카운터 양끝 0.3 m 까지
 
     # 1) 백바: 카운터 뒷면에서 b 방향으로 벽(또는 주방 벽)까지
     back_c = (c[0] + b[0] * D / 2, c[1] + b[1] * D / 2)
@@ -156,15 +165,22 @@ def place(space, cand):
         x = -machine_end * (-L / 2)  # 머신 끝 lx
         x = machine_end * L / 2
         lx = x
+        x = machine_end * span
+        lx = x
         for kind, name, w, d, h, _, pr in bar_items:
             l0 = lx - machine_end * w  # 머신 끝에서 안쪽으로
-            if min(lx, l0) < -L / 2 - 1e-6 or max(lx, l0) > L / 2 + 1e-6:
+            if min(lx, l0) < -span - 1e-6 or max(lx, l0) > span + 1e-6:
                 moved.append((kind, name, w, d, h, "kitchen", pr + 1))
                 continue
             mid = (lx + l0) / 2
             dist = reach - d / 2
             px = c[0] + u[0] * mid + b[0] * (D / 2 + dist)
             py = c[1] + u[1] * mid + b[1] * (D / 2 + dist)
+            body = Z.obj_poly({"center": [px, py], "size": [w, d], "rot_z": _rot(f)})
+            if any(body.intersection(q).area > 0.02 for q in fronts):  # 12.09: 문 앞이면 건너뜀
+                moved.append((kind, name, w, d, h, "kitchen", pr + 1))
+                lx = l0
+                continue
             out.append({"kind": kind, "name": name, "center": [round(px, 3), round(py, 3), round(h / 2, 3)],
                         "size": [w, d, h], "rot_z": _rot(f), "region": "bar"})
             lx = l0
@@ -173,7 +189,18 @@ def place(space, cand):
         out.append({"kind": "wall_shelf", "name": "벽 선반", "center": [round(c[0] + b[0] * (D / 2 + reach - 0.15), 3),
                     round(c[1] + b[1] * (D / 2 + reach - 0.15), 3), 1.6], "size": [round(min(L, 2.4), 3), 0.3, 0.6],
                     "rot_z": _rot(f), "region": "bar"})
-        notes.append(f"백바 {len([q for q in out if q['region'] == 'bar']) - 1}개 (카운터 뒤 {reach:.2f} m)")
+        # 백바에 못 들어간 정수기·블렌더는 카운터 위 (손님 반대쪽 끝)
+        top = o["center"][2] + o["size"][2] / 2
+        k = 0
+        for kind, name, w, d, h, _, pr in [m for m in moved if m[0] in ("water_station", "blender_station")]:
+            mid = -machine_end * (L / 2 - 0.25 - k * 0.4)
+            px, py = c[0] + u[0] * mid + b[0] * 0.1, c[1] + u[1] * mid + b[1] * 0.1
+            out.append({"kind": kind, "name": name + " (카운터 위)", "center": [round(px, 3), round(py, 3), round(top + 0.25, 3)],
+                        "size": [0.3 if kind == "water_station" else 0.35, 0.35, 0.5], "rot_z": _rot(b), "region": "on_counter"})
+            k += 1
+        left = [m[1] for m in moved if m[0] not in ("water_station", "blender_station")]
+        notes.append(f"백바 {len([q for q in out if q['region'] == 'bar']) - 1}개 (카운터 뒤 {reach:.2f} m)"
+                     + (f", 못 놓음: {', '.join(left)}" if left else ""))
     else:
         # 백바 자리 없음 → 카운터 아래(바리스타 쪽에서 문을 엶): 머신 끝부터 테이블 냉장고 → 제빙기 → 싱크,
         # 정수기·블렌더는 카운터 위 끝. 카운터 길이가 모자라면 주방으로
@@ -203,6 +230,8 @@ def place(space, cand):
                      + (f", 주방으로: {', '.join(m[1] for m in moved)}" if moved else ""))
 
     # 2) 주방
+    if not KITCHEN_WALLS:
+        return out, notes + ["창고·주방 벽 없음 (12.09 혁준)"]
     if not kits:
         if moved or kit_items:
             notes.append("주방 벽 없음 → 주방 장비를 놓지 않음 (C1 메모, 점검은 사장님 답 기준)")

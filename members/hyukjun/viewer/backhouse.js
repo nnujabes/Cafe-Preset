@@ -125,8 +125,11 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       await place(path, x, y, 0, rot, decor);
       extras.push({ pts, color, kind });
     };
-    if (!hasShowcase) jobs.push(side(eq.cake_display, side0 * (L / 2 + 0.65), 1.2, 0.6, 'cake', '#d9c7a8'));
-    jobs.push(side(eq.fridge, side0 * (-L / 2 - 0.45), 0.75, 0.75, 'fridge', '#9fb7c2'));
+    // 12.09: C1 장면은 쇼케이스·음료 냉장고를 C1이 놓음 (문 앞 검사), 여기서는 더하지 않음
+    if (!spec.c1) {
+      if (!hasShowcase) jobs.push(side(eq.cake_display, side0 * (L / 2 + 0.65), 1.2, 0.6, 'cake', '#d9c7a8'));
+      jobs.push(side(eq.fridge, side0 * (-L / 2 - 0.45), 0.75, 0.75, 'fridge', '#9fb7c2'));
+    }
     await Promise.all(jobs);
     if (!partition) extras.push({ note: `카운터 뒤 ${gap.toFixed(2)} m → 주방 벽 없음` });
   }

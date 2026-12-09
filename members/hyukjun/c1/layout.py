@@ -520,7 +520,7 @@ class Planner:
         for rot, (fw, fd) in ((0, (2 * w, d)), (90, (d, 2 * w))):
             for j, i in spread(self.candidates(fw, fd, self.gap, kind="table_4"), 40):
                 x, y = self.g.xy(j, i)
-                ux, uy = (w / 2, 0) if rot == 0 else (0, w / 2)
+                ux, uy = (w / 2 + 0.002, 0) if rot == 0 else (0, w / 2 + 0.002)  # 반올림 겹침 막기 (12.09)
                 a = self.make("table_4", x - ux, y - uy, rot)
                 b = self.make("table_4", x + ux, y + uy, rot)
                 if self.accept(a, fw, fd, extra=[b], center=(x, y)):
@@ -773,7 +773,7 @@ def _fill_rows(p, t, target, sc=1.0):
                         j, i = g.ij(x, y)
                         if 0 <= j < ok.shape[0] and 0 <= i < ok.shape[1] and ok[j, i]:
                             if comm:
-                                ux, uy = (w4 / 2, 0) if rot == 0 else (0, w4 / 2)
+                                ux, uy = (w4 / 2 + 0.002, 0) if rot == 0 else (0, w4 / 2 + 0.002)  # 반올림 겹침 막기 (12.09)
                                 f = p.make("table_4", x - ux, y - uy, rot)
                                 f2 = p.make("table_4", x + ux, y + uy, rot)
                                 okk = p.accept(f, fw, fd, extra=[f2], center=(x, y))

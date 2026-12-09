@@ -11,7 +11,7 @@
 | 좌석 통로 | 모든 좌석까지 0.9 m (min_aisle) | 보조 통로 91 cm, 휠체어 915 mm |
 | 입구 앞 | 문 앞 1.5 m × (문 폭 + 0.4 m)에 가구 없음 | 들어오자마자 막히지 않게, 피난 |
 | 다른 문 앞 | 0.9 m 비움 | 피난·배송 |
-| 카운터 문 가림 | 카운터와 뒤 바리스타 쪽이 어느 문 앞 0.9 m도 덮지 않음 | 혁준 12.09, 피난·배송 |
+| 카운터 문 가림 | 카운터·뒤 바리스타 쪽·쇼케이스·백바 장비가 어느 문 앞(입구 1.5 m, 다른 문 0.9 m)도 덮지 않음 | 혁준 12.09, 피난·배송 |
 | 주문 줄 | 카운터 앞 1.2 m × (카운터 폭 − 0.6 m)에 좌석 가구가 0.1 ㎡ 넘게 안 들어옴 | 주문·픽업 대기 |
 | 카운터 안쪽 | 카운터 뒤 0.9 m에 좌석 없음 | 직원 작업 동선 |
 | 좌석 채움 | 목표의 60% 이상 | 매출 |
@@ -52,6 +52,8 @@ import layout  # noqa: E402
 import optimize as O  # noqa: E402
 import run_c1  # noqa: E402
 import synth_to_space  # noqa: E402
+import equipment as EQ  # noqa: E402
+import zones as Z  # noqa: E402
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "viewer"))
 import c1_view as C1V  # noqa: E402
 import check_facing as CF  # noqa: E402
@@ -240,6 +242,18 @@ def audit_cand(sp, space, cand, tg, glazing):
         for op in sp["openings"]:
             if op["type"] == "door" and body_.intersection(front_rect(sp, op, 0.9, 0.2).intersection(room)).area > 0.02:
                 bad.append(("카운터 문 가림", op.get("id", "door")))
+        # 쇼케이스·바 장비(음료 냉장고 등)도 문 앞을 덮으면 안 됨 (12.09 혁준 "아직도 문을 가리는데")
+        try:
+            eqs, _ = EQ.place(space, cand)
+        except Exception:  # noqa: BLE001
+            eqs = []
+        others = [Z.obj_poly(e) for e in eqs if e["region"] not in ("on_counter", "under_counter") and e["kind"] != "wall_shelf"]
+        others += [foot_poly(o) for o in space["objects"] if o["type"] == "showcase"]
+        for op in sp["openings"]:
+            if op["type"] == "door":
+                fr = front_rect(sp, op, 1.5 if op.get("is_entrance") else 0.9, 0.2).intersection(room)
+                if any(q.intersection(fr).area > 0.02 for q in others):
+                    bad.append(("카운터 문 가림", f"{op.get('id', 'door')} (장비·쇼케이스)"))
     if cnt is not None:
         q, back = counter_rects(cnt)
         hit = [f["id"] for f in seatf if foot_poly(f).intersection(q).area > 0.1]  # 모서리 스침은 괜찮음 (12.09 검사의 검사: 29건 중 대부분 0.03–0.06 ㎡)
