@@ -211,6 +211,75 @@ class VLToSpace(unittest.TestCase):
 
 
 
+class VLToSpaceFallback(unittest.TestCase):
+    """보완 2가지: 면을 본 장이 0장이면 답 전체로 투표(conf 낮춤), 1장에서만 본 부착물을 낮은 conf 로 남김"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = pathlib.Path(cls.tmp.name)
+        space = make_store(cls.dir)
+        h = space["room"]["ceiling_h"]
+        for f in cls.dir.glob("S03_????.npy"):  # 천장 점을 모두 지움 (어두운 노출 천장처럼)
+            p = np.load(f).astype(np.float32)
+            p[np.abs(p[..., 2] - h) <= V.FLOOR_Z] = np.nan
+            np.save(f, p.astype(np.float16))
+        cls.base = V.run(cls.dir, cls.dir / "space_before.json", cls.dir / "answers.jsonl")
+        cls.tmp2 = tempfile.TemporaryDirectory()  # 천장 점을 안 지운 매장 (천장에 붙은 부착물 시험용)
+        cls.dir2 = pathlib.Path(cls.tmp2.name)
+        make_store(cls.dir2)
+        args = (cls.dir2, cls.dir2 / "space_before.json", cls.dir2 / "answers.jsonl")
+        cls.plain = V.run(*args)
+        cls.single = V.run(*args, keep_single=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+        cls.tmp2.cleanup()
+
+    def test_ceiling_vote_without_points(self):
+        vl, _, info = self.base
+        self.assertEqual(info["ceiling_seen"], 0)
+        self.assertEqual(vl["surfaces"]["ceiling"], "ceiling_exposed")
+        self.assertEqual(vl["surfaces"]["ceiling_conf"], V.NO_POINTS_CONF)  # 모두 같은 답 1.0 × 0.5
+        self.assertTrue(any("surface_no_points: ceiling" in w for w in info["warnings"]), info["warnings"])
+        self.assertFalse(any("floor" in w for w in info["warnings"]))  # 바닥은 점이 있어 그대로
+
+    def test_floor_unchanged_when_seen(self):
+        vl, _, _ = self.base
+        self.assertEqual(vl["surfaces"]["floor"], "floor_decotile")
+        self.assertEqual(vl["surfaces"]["floor_conf"], 1.0)
+
+    def test_no_warning_in_normal_store(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_store(pathlib.Path(tmp))
+            _, _, info = V.run(tmp, pathlib.Path(tmp) / "space_before.json", pathlib.Path(tmp) / "answers.jsonl")
+        self.assertEqual(info["warnings"], [])
+
+    def test_single_view_dropped_by_default(self):
+        self.assertEqual(self.plain[2]["fixtures_kept"], len(TRUTH_FX))
+        self.assertEqual(self.plain[2]["fixtures_dropped"], 1)  # 한 장에만 나온 헛잡음
+
+    def test_single_view_kept_with_low_conf(self):
+        vl, space, info = self.single
+        self.assertEqual(info["fixtures_kept"], len(TRUTH_FX) + 1)
+        self.assertEqual(info["fixtures_dropped"], 0)
+        one = [f for f in vl["fixtures"] if f["views"] == 1]
+        self.assertEqual(len(one), 1)
+        self.assertLessEqual(one[0]["conf"], 0.5)
+        self.assertEqual(one[0]["conf"], round(1 / one[0]["visible"], 2))  # 스키마 규칙 conf = views ÷ visible
+        for f in vl["fixtures"]:
+            if f["views"] >= 2:
+                self.assertEqual(f["conf"], round(f["views"] / f["visible"], 2))  # 2장 이상은 그대로
+        self.assertEqual(len([f for f in space["fixtures"] if f["source"] == "vl"]), len(TRUTH_FX) + 1)
+
+    def test_validate_space_with_single(self):
+        path = self.dir2 / "space_single.json"
+        V.write_json(path, self.single[1])
+        done = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(done.returncode, 0, (done.stdout or "") + (done.stderr or ""))
+
+
 class VLToSpaceOriginal(unittest.TestCase):
     """#89 형식: 원본 프레임 기준 박스 → scale·crop 으로 키프레임 화소, 신뢰도 ≤ 3 화소 버림"""
 

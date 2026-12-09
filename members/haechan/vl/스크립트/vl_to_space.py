@@ -50,6 +50,7 @@ from vl_eval import FIXTURES, MATERIALS, loosen, norm, parse_answer, prompt_for 
 MERGE_M = {"sprinkler": 0.5, "detector": 0.5, "speaker": 0.6, "extinguisher": 0.8, "exit_sign": 0.8,
            "aircon": 1.0, "vent": 0.8}  # 같은 물체로 묶는 거리
 MIN_VIEWS = 2       # 서로 다른 사진 몇 장에서 나와야 남기나
+NO_POINTS_CONF = 0.5  # 면이 점 지도에 안 보여 VL 답 전체로 투표할 때 conf 에 곱함
 SEE_M = 0.3         # 이 거리 안에 점이 있으면 그 키프레임에서 "보였다"
 SURF_SHARE = 0.05   # 화면의 이만큼 이상이면 그 면·벽이 보였다
 WALL_M = 0.15       # 벽 선분에서 이 거리 안의 점 = 그 벽
@@ -164,8 +165,10 @@ def seen_in(points, pos, radius=SEE_M):
     return bool(len(p)) and bool((np.linalg.norm(p - pos, axis=1) <= radius).any())
 
 
-def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS):
-    """사진마다 박스를 3D 로 옮기고 같은 물체를 묶는다. 반환: (VL 결과 fixtures, 버린 것 수)"""
+def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS, keep_single=False):
+    """사진마다 박스를 3D 로 옮기고 같은 물체를 묶는다. 반환: (VL 결과 fixtures, 버린 것 수)
+    keep_single: 1장에서만 본 것도 버리지 않고 views=1 로 남김. 스키마가 conf = views ÷ visible 이라 conf 를 따로 깎지 못함 →
+    visible 을 최소 2로 셈 (conf ≤ 0.5, 2장 이상과 구분됨)"""
     hits = []  # (종류, 키프레임 번호, 위치)
     for i, f in enumerate(frames):
         for kind, box in answers.get(f["name"], {}).get("boxes", []):
@@ -185,12 +188,13 @@ def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS):
     out, dropped, count = [], 0, collections.Counter()
     for g in sorted(groups, key=lambda g: (FIXTURES.index(g["type"]), -len(g["hits"]))):
         views = len({i for i, _ in g["hits"]})
-        if views < min_views:
+        single = views < min_views
+        if single and not (keep_single and views == 1):
             dropped += 1
             continue
         pos = np.median([p for _, p in g["hits"]], axis=0)
         pos[2] = min(float(pos[2]), ceiling_h)
-        visible = max(views, sum(seen_in(f["points"], pos) for f in frames))
+        visible = max(views, sum(seen_in(f["points"], pos) for f in frames), MIN_VIEWS if single else 0)
         n = count[g["type"]]
         count[g["type"]] += 1
         out.append({"id": f"{g['type']}_{n}", "type": g["type"], "pos": [round(float(v), 2) for v in pos],
@@ -236,8 +240,21 @@ def materials(frames, answers, space):
            for s in ("floor", "wall", "ceiling")}
     floor_seen = [f["name"] for f in frames if share(f["points"], lambda p: np.abs(p[:, 2]) <= FLOOR_Z) >= SURF_SHARE]
     ceil_seen = [f["name"] for f in frames if share(f["points"], lambda p: np.abs(p[:, 2] - h) <= FLOOR_Z) >= SURF_SHARE]
+    warnings = []
     floor, floor_conf = vote(per["floor"], floor_seen)
     ceiling, ceiling_conf = vote(per["ceiling"], ceil_seen)
+    # 그 면을 본 키프레임이 0장 (점 지도에 없음, 예: 어두운 노출 천장) → 답 전체로 투표, conf 는 낮춤
+    for key in ("floor", "ceiling"):
+        if (floor_seen if key == "floor" else ceil_seen):
+            continue
+        answered = [f["name"] for f in frames if per[key].get(f["name"])]
+        mat, conf = vote(per[key], answered)
+        if mat is not None:
+            warnings.append(f"surface_no_points: {key} (답 {len(answered)}장으로 투표, conf × {NO_POINTS_CONF})")
+            if key == "floor":
+                floor, floor_conf = mat, round(conf * NO_POINTS_CONF, 2)
+            else:
+                ceiling, ceiling_conf = mat, round(conf * NO_POINTS_CONF, 2)
     wall_votes = collections.defaultdict(collections.Counter)
     for f in frames:
         answer = per["wall"][f["name"]]
@@ -261,13 +278,13 @@ def materials(frames, answers, space):
         v = wall_votes.get(w["id"])
         walls.append({"id": w["id"], "material": max(sorted(v), key=lambda m: v[m]) if v else None})
     return ({"floor": floor, "ceiling": ceiling, "floor_conf": floor_conf, "ceiling_conf": ceiling_conf},
-            walls, {"floor_seen": len(floor_seen), "ceiling_seen": len(ceil_seen),
+            walls, {"floor_seen": len(floor_seen), "ceiling_seen": len(ceil_seen), "warnings": warnings,
                     "wall_votes": {k: dict(v) for k, v in wall_votes.items()}})
 
 
 # ---------- 합치기 ----------
 
-def run(folder, space_path, answers_path, min_views=MIN_VIEWS):
+def run(folder, space_path, answers_path, min_views=MIN_VIEWS, keep_single=False):
     store_id, frames = load_frames(folder)
     if space_path is None:
         space_path = pathlib.Path(folder) / f"{store_id}_space.json"
@@ -276,7 +293,7 @@ def run(folder, space_path, answers_path, min_views=MIN_VIEWS):
         raise SystemExit(f"매장이 다름: transforms {store_id}, 공간 JSON {space['meta']['store_id']}")
     answers = read_answers(answers_path)
     surfaces, walls, info = materials(frames, answers, space)
-    fx, dropped = fixtures(frames, answers, space["room"]["ceiling_h"], min_views)
+    fx, dropped = fixtures(frames, answers, space["room"]["ceiling_h"], min_views, keep_single)
     vl = {"surfaces": surfaces, "walls": walls, "fixtures": fx}
     info.update({"frames": len(frames), "answered": sum(f["name"] in answers for f in frames),
                  "fixtures_kept": len(fx), "fixtures_dropped": dropped})
@@ -313,13 +330,14 @@ def main(argv=None):
     m.add_argument("--vl", required=True, help="VL 결과(④) 저장 경로")
     m.add_argument("--space-out", required=True, help="합친 공간 JSON 저장 경로")
     m.add_argument("--min-views", type=int, default=MIN_VIEWS)
+    m.add_argument("--keep-single", action="store_true", help="1장에서만 본 부착물도 views=1, conf ≤ 0.5 로 남김")
     args = parser.parse_args(argv)
     if args.command == "requests":
         rows = requests(args.folder)
         pathlib.Path(args.out).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
         print(f"질문 {len(rows)}개 → {args.out}")
         return
-    vl, space, info = run(args.folder, args.space, args.answers, args.min_views)
+    vl, space, info = run(args.folder, args.space, args.answers, args.min_views, args.keep_single)
     write_json(args.vl, vl)
     write_json(args.space_out, space)
     print(json.dumps(info, ensure_ascii=False))
