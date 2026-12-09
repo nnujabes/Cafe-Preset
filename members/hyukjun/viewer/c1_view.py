@@ -17,6 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "c1"))
 import equipment as EQ  # noqa: E402
 import layout  # noqa: E402
+from spec import table_shape  # noqa: E402
 import partition as PT  # noqa: E402
 import synth_to_space  # noqa: E402
 import zones as Z  # noqa: E402
@@ -57,6 +58,9 @@ def inward(room, f, walls=()):
     return best[1]
 
 
+TOP_MODEL = {"round": "table_round_1", "square": "table_rect_1"}  # 12.09 곡선·직선 섞기 (spec.SHAPE)
+
+
 def to_objects(cand, room):
     out = []
 
@@ -64,7 +68,7 @@ def to_objects(cand, room):
         out.append({"id": f"{src}_{len(out)}", "type": t, "model": model, "center": [round(x, 3), round(y, 3), size[2] / 2],
                     "size": list(size), "rot_z": rot})
 
-    bars = [f for f in cand["furniture"] if f["type"] == "bar_table"]
+    bars = [f for f in cand["furniture"] if f["type"] == "bar_table" and f["size"][2] >= 0.8]
     walls = [Z.obj_poly(f).exterior for f in cand["furniture"] if f["type"] == "partition"]
     for f in cand["furniture"]:
         t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
@@ -80,9 +84,16 @@ def to_objects(cand, room):
                         "rot_z": f["rot_z"]})
         elif t in ("table_2", "table_4"):
             (tw, td), th = f["top_size"] or ((0.7, 0.7) if t == "table_2" else (1.2, 0.8)), 0.75
-            add("table", "table_round_1" if t == "table_2" else "table_rect_1", cx, cy, (tw, td, th), f["rot_z"], t)
+            add("table", TOP_MODEL[table_shape(cand["style"], f)], cx, cy, (tw, td, th), f["rot_z"], t)
             for px, py in layout.seat_points(f):
                 add("chair", "chair_wood_1", px, py, CHAIR, face(px, py, cx, cy), t)
+        elif t == "sofa" and d <= 0.6:  # 12.09: 벽 벤치 한 칸 (sofa 2석, 깊이 BENCH_D)
+            out.append({"id": f["id"], "type": "bench", "model": "bench", "center": [cx, cy, h / 2], "size": [w, d, h],
+                        "rot_z": f["rot_z"]})
+        elif t == "bar_table" and 0.6 <= h < 0.85:  # 12.09: 벽 벤치 앞 상판 (앉는 높이), 모양은 spec.SHAPE
+            add("table", TOP_MODEL[table_shape(cand["style"], f)], cx, cy, (w, d, 0.75), f["rot_z"], t)
+        elif t == "bar_table" and h < 0.6:  # 12.09: 소파·암체어 앞 낮은 탁자
+            add("table", "table_coffee_1", cx, cy, (w, d, h), f["rot_z"], t)
         elif t == "bar_table":
             add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f, walls), t)
         elif t == "bar_stool":

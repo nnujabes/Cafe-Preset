@@ -49,7 +49,8 @@
         "floor": {
           "material": "floor_concrete",
           "look": "smooth",
-          "texture": "Concrete031", "brighten": 1.8,
+          "texture": "Concrete031",
+          "brighten": 1.8,
           "color": "light_beige"
         },
         "wall": {
@@ -84,40 +85,56 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_wood_w",
+            "v3/seat_single_fabric_w",
             "v2/w_chair_boucle",
             "v2/w_chair_scandi",
             "v2/w_chair_japanese"
           ],
           "armchair": [
+            "v3/armchair_fabric_w",
+            "v3/armchair_linen_w",
             "v2/w_armchair_boucle"
           ],
           "sofa": [
+            "v3/sofa_linen_w",
+            "v3/sofa_fabric_w",
             "v2/w_sofa_white",
             "v2/w_sofa_grey"
           ],
           "bar_stool": [
+            "v3/bar_stool_wood_w",
+            "v3/bar_stool_fabric_w",
             "bar_stool_B"
           ],
           "table_2": [
+            "v3/table_2_marble_w",
+            "v3/table_2_oak_w",
             "v2/w_table_tulip",
             "v2/w_table_round_wood"
           ],
           "table_4": [
+            "v3/table_4_oak_w",
+            "v3/table_4_birch_w",
             "table_4_A"
           ],
           "bar_table": [
+            "v3/bar_table_oak_w",
+            "v3/bar_table_marble_w",
             "bar_table_A"
           ],
           "shelf": [
+            "v3/shelf_oak_w",
+            "v3/shelf_birch_w",
             "v2/w_shelf_tall"
           ]
         },
-        "pendant": "v2/w_pendant_cone",
+        "pendant": "v3/pendant_light_glass_w",
         "equipment": {
-          "espresso": "v2/w_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
           "fridge": "v2/a_fridge_display"
         },
         "wall_floor": [
@@ -144,7 +161,9 @@
           "frames": 0,
           "plants": 2
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_w",
+        "communal": "v3/communal_w"
       }
     },
     "vintage_industrial": {
@@ -211,41 +230,62 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_bentwood_i",
+            "v3/seat_single_metal_i",
             "v2/i_chair_tolix",
             "seat_single_B"
           ],
           "armchair": [
+            "v3/armchair_leather_i",
+            "v3/armchair_fabric_i",
             "v2/i_armchair_chesterfield",
             "v2/i_armchair_old"
           ],
           "sofa": [
+            "v3/sofa_leather_i",
+            "v3/sofa_fabric_i",
             "v2/i_sofa_chesterfield"
           ],
           "bar_stool": [
+            "v3/bar_stool_metal_i",
+            "v3/bar_stool_wood_i",
             "v2/i_stool_crank",
             "v2/i_stool_tolix"
           ],
           "table_2": [
+            "v3/table_2_wood_i",
+            "v3/table_2_steel_i",
             "v2/i_table_4_iron"
           ],
           "table_4": [
+            "v3/table_4_wood_i",
+            "v3/table_4_steel_i",
             "v2/i_table_4_iron"
           ],
           "bar_table": [
+            "v3/bar_table_wood_i",
+            "v3/bar_table_steel_i",
             "bar_table_A"
           ],
           "shelf": [
+            "v3/shelf_metal_i",
+            "v3/shelf_wood_i",
             "v2/i_bookcase",
             "v2/i_shelf_cubic"
           ]
         },
-        "pendant": "v2/i_pendant_cage",
-        "pendants": {"_note": "12.08 혁준: 테이블 위 = 법랑 돔(코드, style3d.buildEnamelPendant), 바 테이블 위 = 에디슨 전구 3개, 케이지는 카운터 위 포인트 2개만", "table": "enamel", "bar": "v2/i_pendant_bulb", "accent": "v2/i_pendant_cage"},
+        "pendant": "v3/pendant_light_metal_i",
+        "pendants": {
+          "_note": "12.08 혁준: 테이블 위 = 법랑 돔(코드, style3d.buildEnamelPendant), 바 테이블 위 = 에디슨 전구 3개, 케이지는 카운터 위 포인트 2개만",
+          "table": "v3/pendant_light_metal_i",
+          "bar": "v3/pendant_light_glass_i",
+          "accent": "v3/pendant_light_glass_i"
+        },
         "equipment": {
-          "espresso": "v2/i_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
           "fridge": "v2/a_fridge_display"
         },
         "wall_floor": [
@@ -281,7 +321,9 @@
           "frames": 2,
           "plants": 4
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_i",
+        "communal": "v3/communal_i"
       }
     },
     "modern": {
@@ -348,40 +390,56 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_leather_m",
+            "v3/seat_single_walnut_m",
             "v2/m_chair_shell",
             "v2/m_chair_leather",
             "v2/m_chair_walnut",
             "v2/m_chair_upholstered"
           ],
           "armchair": [
+            "v3/armchair_leather_m",
+            "v3/armchair_velvet_m",
             "v2/m_armchair_lounge"
           ],
           "sofa": [
+            "v3/sofa_leather_m",
+            "v3/sofa_velvet_m",
             "v2/m_sofa_leather",
             "v2/m_sofa_charcoal"
           ],
           "bar_stool": [
+            "v3/bar_stool_leather_m",
+            "v3/bar_stool_metal_m",
             "v2/m_stool_black"
           ],
           "table_2": [
+            "v3/table_2_walnut_m",
+            "v3/table_2_marble_m",
             "v2/m_table_marble_brass"
           ],
           "table_4": [
+            "v3/table_4_walnut_m",
+            "v3/table_4_concrete_m",
             "table_4_B"
           ],
           "bar_table": [
+            "v3/bar_table_walnut_m",
+            "v3/bar_table_steel_m",
             "bar_table_B"
           ],
           "shelf": [
+            "v3/shelf_metal_m",
+            "v3/shelf_walnut_m",
             "v2/m_sideboard_walnut"
           ]
         },
-        "pendant": "v2/m_pendant_drum",
+        "pendant": "v3/pendant_light_metal_m",
         "equipment": {
-          "espresso": "v2/m_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
           "fridge": "v2/a_fridge_display"
         },
         "wall_floor": [
@@ -408,7 +466,9 @@
           "frames": 3,
           "plants": 3
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_m",
+        "communal": "v3/communal_m"
       }
     }
   },

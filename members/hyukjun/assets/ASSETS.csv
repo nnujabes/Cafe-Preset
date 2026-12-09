@@ -154,3 +154,7 @@ models/v2/ton_arm33.glb,model,https://www.ton.eu/en/33-armchair-ode-to-woodbendi
 models/v2/ton_bar822.glb,model,https://www.ton.eu/en/822-barstool-a-touch-of-scandinavia,"TON a.s. (822 Barstool, 3D export 311823)","제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","GLB 그대로, 질감 1K로 줄임, 정면 -y (원본 D:/cafe-preset/raw/ton)",2026-12-08
 models/v2/ton_chair2.glb,model,https://www.ton.eu/en/2-chair-minimalism-at-its-best,"TON a.s. (2 Chair, 3D export 311002)","제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","GLB 그대로, 질감 1K로 줄임, 정면 -y (원본 D:/cafe-preset/raw/ton)",2026-12-08
 models/v2/ch_*_w.glb · ch_*_m.glb · ch825_*_t.glb,model,https://www.carlhansen.com/en/collection,Carl Hansen & Søn (위 ch_ 모델에서 만듦),"제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","질감 없던 모델에 우리 재질(oak·walnut·leather·rattan·steel, CC0)을 부품별로 입힘, w=오크·밝은 천 / m=월넛·코냑 가죽",2026-12-08
+materials/boucle/,material,https://polyhaven.com/a/wool_boucle,"colormass, Rico Cilliers",CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/cognac/,material,https://polyhaven.com/a/fabric_leather_02,Rob Tuytel,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/cane/,material,https://ambientcg.com/view?id=Wicker008A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/chrome/,material,-,Cafe-Preset,own,three.js 값만,2026-12-09

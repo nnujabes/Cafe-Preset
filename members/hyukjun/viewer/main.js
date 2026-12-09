@@ -99,7 +99,7 @@ function loadModel(name) {
   }));
 }
 
-// 가구 재질 16종 (assets/materials/<이름>/)
+// 가구 재질 (assets/materials/<이름>/, 12.09부터 gen/tex 보정본 23종 + 예전 것)
 function furnMaterial(name, tint) {
   return once(`fm:${name}:${tint ?? ''}`, async () => {
     if (name === 'glass') {
@@ -116,7 +116,7 @@ function furnMaterial(name, tint) {
       metalness: has('metalness') ? 1 : 0,
       roughness: 1,
     });
-    if (name === 'brass') m.color.set(0xd9b87a);
+    // 12.09: brass 질감에 이미 색이 있음 (gen/tex 보정본) → 색을 다시 곱하지 않음
     if (tint) m.color.set(tint);
     return m;
   });
@@ -405,6 +405,16 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    if (kind === 'bench' && kit?.bench) {  // 12.09: 벤치 한 칸(1.2 m) 모델을 길이만큼 이어 붙임
+      const sz = await sizeOf(kit.bench), L = o.size[0], cnt = Math.max(1, Math.round(L / sz.w));
+      const a = THREE.MathUtils.degToRad(o.rot_z || 0), seg = L / cnt;
+      for (let i = 0; i < cnt; i++) {
+        const u = -L / 2 + seg * (i + 0.5);
+        await placeNative(kit.bench, o.center[0] + Math.cos(a) * u, o.center[1] + Math.sin(a) * u, 0, o.rot_z || 0, group, seg / sz.w);
+      }
+      n++;
+      return;
+    }
     if (kind === 'bench') {  // C1 벽 붙박이 벤치
       group.add(await buildBench(o, preset ? styleKey : 'modern', s3));
       n++;
@@ -422,7 +432,7 @@ async function build(spec, styleKey, mods = []) {
       if (c) { group.add(c); n++; return; }
     }
     const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display : kit.furniture[kind]?.[0]);
-    if (kp && kp.startsWith('v2/') || kind === 'showcase' && kp) {
+    if (kp && /^v[23]\//.test(kp) || kind === 'showcase' && kp) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
       else {
         const sz = await sizeOf(kp);
@@ -479,6 +489,13 @@ async function build(spec, styleKey, mods = []) {
           c.position.copy(P(x, y, (H + z0 + bs.h) / 2));
           group.add(c);
         }
+      } else if (kit.pendants.table && kit.pendants.table !== 'enamel') {  // 12.09: 모델 펜던트
+        const ts = await sizeOf(kit.pendants.table), z0 = top - ts.h;
+        const p = await placeNative(kit.pendants.table, t.center[0], t.center[1], z0, 0, group);
+        p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
+        c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+        group.add(c);
       } else if (kit.pendants.table === 'enamel') {
         const e = buildEnamelPendant(warm);
         e.position.copy(P(t.center[0], t.center[1], top));

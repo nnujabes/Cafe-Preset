@@ -17,6 +17,9 @@
 | 너무 빽빽 | 평당 좌석이 12평 이하 0.9, 그 위 1.5 아래 | 실제 카페 평면 10곳 (plans/20261209_실제카페_평면_좌석.md) |
 | 빈 땅 | 가구·고정 물체에서 2 m 넘게 떨어진 바닥(입구·카운터 앞 빼고)이 6% 아래 | 휑해 보이지 않게 |
 | 창가 | 유리·창이 있으면 창가 좌석 1석 이상 | 창가가 가장 인기 |
+| 마주 보는 자리 | 좌석의 60% 이상이 탁자를 사이에 두고 사람과 마주 봄 (바·소파 세트는 나란히) | 혁준 12.09, 카페 손님은 2인이 가장 많음 |
+| 휠체어·유모차 | 테이블 옆 1.0 m 안에 지름 1.5 m 빈 바닥이 한 곳 이상 (의자 하나 빼면 다가감) | 실무 기준 (12.09) |
+| 테이블 없는 자리 | 1인 의자·암체어·소파에서 0.6 m 안에 탁자(2인·4인·바·낮은 탁자) | 실제 카페 도면: 모든 자리에 탁자 (12.09) |
 | 스타일 차이 | 세 안의 좌석 가구 구성이 서로 다름 | 추천 3안이 확실히 달라 보여야 함 |
 | 값 어긋남 | 배치기가 적은 통로 폭·좌석 수 = 후보 JSON에서 다시 잰 값 | 검사의 검사 |
 
@@ -180,6 +183,8 @@ def measure(space, cand):
     movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase", "pendant_light", "rug")]
     p.furn = p.g.raster([foot_poly(f) for f in movable]) if movable else p.furn
     p.seats = [tuple(q["pos"]) for q in cand["seats"]]
+    bench = {f["id"] for f in movable if f["type"] == "sofa" and f["size"][1] <= 0.6}  # 벽 벤치 칸 (상판 사이로 앉음)
+    p.inner_pts = {tuple(q["pos"]) for q in cand["seats"] if q["furniture"] in bench}
     out = {"main_ok": None, "min_aisle": p.min_aisle()}
     if geoms.get("counter"):
         c = geoms["counter"][0].centroid
@@ -189,6 +194,12 @@ def measure(space, cand):
     dist = ndimage.distance_transform_edt(~(g.solid | p.furn)) * layout.CELL
     free = g.inside & ~g.keep
     out["hole"] = float((free & (dist > 2.0)).sum()) / max(float(g.inside.sum()), 1)
+    # 휠체어: 지름 1.5 m 원이 들어가는 빈 바닥(입구·카운터 앞 빼고)이 테이블 상판에서 1.0 m 안에
+    turn = (dist >= 0.75) & g.inside & ~g.keep
+    tabs = [f for f in movable if f["type"] in ("table_2", "table_4") or (f["type"] == "bar_table" and 0.6 <= f["size"][2] < 0.85)]
+    if tabs:
+        near = ndimage.distance_transform_edt(~p.g.raster([foot_poly(f) for f in tabs])) * layout.CELL
+        out["turn"] = bool((turn & (near <= 1.0 + 0.75)).any())
     return out
 
 
@@ -236,6 +247,23 @@ def audit_cand(sp, space, cand, tg, glazing):
     win = sum(1 for x in cand["seats"] if x["zone"] == "window")
     if glazing and win == 0 and n >= 6:
         bad.append(("창가", "창가 좌석 0"))
+    fid = {f["id"]: f for f in movable}
+    def facing(q):
+        f = fid.get(q["furniture"])
+        if f is None:
+            return False
+        return f["type"] in ("table_2", "table_4", "seat_single", "armchair") or (f["type"] == "sofa" and f["size"][1] <= 0.6)
+    if n >= 6:
+        fr = sum(1 for q in cand["seats"] if facing(q)) / n
+        if fr < layout.FACE_MIN:
+            bad.append(("마주 보는 자리", f"{fr:.0%} (기준 {layout.FACE_MIN:.0%})"))
+    tops = [foot_poly(f) for f in movable if f["type"] in ("table_2", "table_4", "bar_table")]
+    if m.get("turn") is False and n >= 6:
+        bad.append(("휠체어·유모차", "테이블 옆에 지름 1.5 m 빈 곳 없음"))
+    lone = [f["id"] for f in movable if f["type"] in ("seat_single", "armchair", "sofa")
+            and not any(foot_poly(f).distance(t) <= 0.6 for t in tops)]
+    if lone:
+        bad.append(("테이블 없는 자리", ", ".join(lone[:3])))
     return bad, m
 
 
@@ -364,10 +392,23 @@ def selftest(name="T2"):
     def m_win(c):
         for q in c["seats"]:
             q["zone"] = "inner"
+    def m_lone(c):
+        x, y = c["seats"][0]["pos"]
+        tops = [foot_poly(f) for f in c["furniture"] if f["type"] in ("table_2", "table_4", "bar_table")]
+        for dx in (0, 1.5, -1.5, 3, -3):
+            for dy in (0, 1.5, -1.5, 3, -3):
+                if all(Point(x + dx, y + dy).distance(t) > 1.2 for t in tops):
+                    add(c, "armchair", x + dx, y + dy)
+                    return
+        add(c, "armchair", x, y + 50)
+    def m_face(c):
+        for q in c["seats"]:
+            q["furniture"] = "none"
     def m_metric(c):
         c["metrics"]["min_aisle_m"] = 3.0
     tests = [("형식", m_dup), ("주 통로", m_main), ("좌석 통로", m_ring), ("입구 앞", m_door), ("주문 줄", m_queue),
-             ("카운터 안쪽", m_behind), ("좌석 채움", m_few), ("너무 빽빽", m_dense), ("빈 땅", m_empty), ("창가", m_win)]
+             ("카운터 안쪽", m_behind), ("좌석 채움", m_few), ("너무 빽빽", m_dense), ("빈 땅", m_empty), ("창가", m_win),
+             ("테이블 없는 자리", m_lone), ("마주 보는 자리", m_face)]
     rows = [f"검사의 검사 ({name} 후보 a, 정상일 때 걸린 것: {sorted(b0) or '없음'})", "", "| 넣은 문제 | 잡아야 할 검사 | 잡음 | 새로 걸린 것 |", "|---|---|---|---|"]
     ok_all = True
     for want, fn in tests:
@@ -437,7 +478,7 @@ def report(recs, sec):
              f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
-    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "스타일 차이"]
+    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "스타일 차이"]
     for k in order:
         v = kinds.get(k, [])
         ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])

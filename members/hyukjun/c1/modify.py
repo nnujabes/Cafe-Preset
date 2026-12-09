@@ -349,9 +349,9 @@ def apply(space, cand, ops):
                 new_ids = []
                 while len(p.seats) - before < want:
                     left = want - (len(p.seats) - before)
-                    f = st.place("table_2") if left >= 2 else None
+                    f = st.place("table_2")  # 12.09: 1석이 남아도 2인 테이블 (탁자 없는 의자는 두지 않음)
                     if not isinstance(f, dict):
-                        f = st.place("seat_single", wall=True)
+                        f = st.place("table_2", wall=True)
                     if not isinstance(f, dict):
                         break
                     new_ids.append(f["id"])

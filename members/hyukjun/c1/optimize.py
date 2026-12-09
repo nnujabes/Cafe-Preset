@@ -37,10 +37,8 @@ def variants(style, lead, area):
     k = len(base)
     for r in (1, 2):  # 다른 가구부터 시작
         pats.append((f"{base[r % k]} 먼저", base[r:] + base[:r]))
-    if "bar" not in base:
-        pats.append(("창가 바 더함", ["bar"] + base))
-    if "bench" not in base:  # 12.09: 벽 붙박이 벤치 + 2인 상판 줄은 큰 매장에서도 (전문 매장 사진에 가장 흔함)
-        pats.append(("벽 벤치 더함", ["bench"] + base))
+    if style == "vintage_industrial" and "communal" not in base and not small:  # 창가 바·공용 테이블은 빈티지 주 가구
+        pats.append(("공용 테이블 더함", ["communal"] + base))
     out = []
     divs = (False,) if small else (True, False)
     for (pn, pat), dv, (gn, gp), dens in itertools.product(pats, divs, (("", 0.0), (" 여유", 0.15)), (1.0, 0.9)):
