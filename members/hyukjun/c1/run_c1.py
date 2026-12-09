@@ -59,11 +59,41 @@ def draw(path, space, cand):
                 pa = (ax + (bx - ax) * s0 / L, ay + (by - ay) * s0 / L)
                 pb = (ax + (bx - ax) * s1 / L, ay + (by - ay) * s1 / L)
                 d.line([at(*pa), at(*pb)], fill=(40, 40, 40), width=max(3, int(w["thickness"] * s)))
+    from spec import table_shape
+    style = cand.get("style")
     for f in cand["furniture"]:
         if f["type"] == "pendant_light":
             continue
+        t = f["type"]
+        if t in ("table_2", "table_4"):  # 12.09: 세트 박스 대신 상판 + 의자 (곡선 스타일은 둥근 상판)
+            tw, td = f.get("top_size") or ((0.7, 0.7) if t == "table_2" else (1.2, 0.8))
+            r = math.radians(f["rot_z"] or 0)
+            top = {"center": f["center"], "size": [tw, td, 0.75], "rot_z": f["rot_z"]}
+            for q in layout.seat_points(f):
+                cx, cy = at(*q)
+                d.rectangle([cx - 12, cy - 12, cx + 12, cy + 12], fill=COLOR["seat_single"], outline=(40, 40, 40))
+            if table_shape(style, f) == "round":
+                cx, cy = at(f["center"][0], f["center"][1])
+                rr = min(tw, td) / 2 * s if t == "table_2" else None
+                if rr:
+                    d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=COLOR[t], outline=(40, 40, 40))
+                else:
+                    a_, b_ = tw / 2 * s, td / 2 * s
+                    if round(f["rot_z"] or 0) % 180 == 90:
+                        a_, b_ = b_, a_
+                    d.ellipse([cx - a_, cy - b_, cx + a_, cy + b_], fill=COLOR[t], outline=(40, 40, 40))
+            else:
+                d.polygon([at(*p) for p in list(Z.obj_poly(top).exterior.coords)], fill=COLOR[t], outline=(40, 40, 40))
+            continue
+        if t == "bar_table" and f["size"][2] < 0.85 and table_shape(style, f) == "round":
+            cx, cy = at(f["center"][0], f["center"][1])
+            a_, b_ = f["size"][0] / 2 * s, f["size"][1] / 2 * s
+            if round(f["rot_z"] or 0) % 180 == 90:
+                a_, b_ = b_, a_
+            d.ellipse([cx - a_, cy - b_, cx + a_, cy + b_], fill=COLOR[t], outline=(40, 40, 40))
+            continue
         pts = [at(*p) for p in list(Z.obj_poly(f).exterior.coords)]
-        d.polygon(pts, fill=COLOR.get(f["type"], (200, 200, 200)), outline=(40, 40, 40))
+        d.polygon(pts, fill=COLOR.get(t, (200, 200, 200)), outline=(40, 40, 40))
     for f in cand["furniture"]:
         if f["type"] == "pendant_light":
             cx, cy = at(f["center"][0], f["center"][1])

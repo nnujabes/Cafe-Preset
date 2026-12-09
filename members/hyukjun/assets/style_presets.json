@@ -49,17 +49,17 @@
         "floor": {
           "material": "floor_concrete",
           "look": "smooth",
-          "texture": "Concrete031", "brighten": 1.8,
-          "color": "light_beige"
+          "texture": "CP_MicroCementLight",
+          "color": null
         },
         "wall": {
           "material": "wall_paint",
-          "texture": "PaintedPlaster017",
+          "texture": "CP_PlasterWarmWhite",
           "color": "white"
         },
         "ceiling": {
           "material": "ceiling_gypsum",
-          "texture": "PaintedPlaster017",
+          "texture": "CP_PlasterWarmWhite",
           "color": "white"
         }
       },
@@ -84,43 +84,61 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_wood_w",
+            "v3/seat_single_fabric_w",
             "v2/w_chair_boucle",
             "v2/w_chair_scandi",
             "v2/w_chair_japanese"
           ],
           "armchair": [
+            "v3/armchair_fabric_w",
+            "v3/armchair_linen_w",
             "v2/w_armchair_boucle"
           ],
           "sofa": [
+            "v3/sofa_linen_w",
+            "v3/sofa_fabric_w",
             "v2/w_sofa_white",
             "v2/w_sofa_grey"
           ],
           "bar_stool": [
+            "v3/bar_stool_wood_w",
+            "v3/bar_stool_fabric_w",
             "bar_stool_B"
           ],
           "table_2": [
+            "v3/table_2_marble_w",
+            "v3/table_2_oak_w",
             "v2/w_table_tulip",
             "v2/w_table_round_wood"
           ],
           "table_4": [
+            "v3/table_4_oak_w",
+            "v3/table_4_birch_w",
             "table_4_A"
           ],
           "bar_table": [
+            "v3/bar_table_oak_w",
+            "v3/bar_table_marble_w",
             "bar_table_A"
           ],
           "shelf": [
+            "v3/shelf_oak_w",
+            "v3/shelf_birch_w",
             "v2/w_shelf_tall"
           ]
         },
-        "pendant": "v2/w_pendant_cone",
+        "pendant": "v3/pendant_light_glass_w",
         "equipment": {
-          "espresso": "v2/w_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
-          "fridge": "v2/a_fridge_display"
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_oak_w",
+          "v3/shelf_birch_w",
           "v2/w_shelf_low",
           "v2/w_bench_cushion"
         ],
@@ -144,7 +162,13 @@
           "frames": 0,
           "plants": 2
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_w",
+        "communal": "v3/communal_w",
+        "coffee": "v3/coffee_table_oak_w",
+        "table_2_round": "v3/table_2_marble_w",
+        "table_2_square": "v3/table_2_oak_w",
+        "_shape_note": "12.09 곡선·직선 섞기 (c1/spec.SHAPE): 둥근·각진 2인 상판, 소파·암체어 앞 낮은 탁자"
       }
     },
     "vintage_industrial": {
@@ -176,18 +200,18 @@
       "finish": {
         "floor": {
           "material": "floor_concrete",
-          "texture": "Concrete034",
+          "texture": "CP_ConcreteWorn",
           "color": null
         },
         "wall": {
           "material": "wall_brick",
-          "texture": "Bricks085",
+          "texture": "CP_BrickAged",
           "color": null
         },
         "ceiling": {
           "material": "ceiling_exposed",
-          "texture": "Concrete030",
-          "color": "black"
+          "texture": "CP_ConcreteCharcoal",
+          "color": null
         }
       },
       "furniture_colors": [
@@ -211,44 +235,67 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_bentwood_i",
+            "v3/seat_single_metal_i",
             "v2/i_chair_tolix",
             "seat_single_B"
           ],
           "armchair": [
+            "v3/armchair_leather_i",
+            "v3/armchair_fabric_i",
             "v2/i_armchair_chesterfield",
             "v2/i_armchair_old"
           ],
           "sofa": [
+            "v3/sofa_leather_i",
+            "v3/sofa_fabric_i",
             "v2/i_sofa_chesterfield"
           ],
           "bar_stool": [
+            "v3/bar_stool_metal_i",
+            "v3/bar_stool_wood_i",
             "v2/i_stool_crank",
             "v2/i_stool_tolix"
           ],
           "table_2": [
+            "v3/table_2_wood_i",
+            "v3/table_2_steel_i",
             "v2/i_table_4_iron"
           ],
           "table_4": [
+            "v3/table_4_wood_i",
+            "v3/table_4_steel_i",
             "v2/i_table_4_iron"
           ],
           "bar_table": [
+            "v3/bar_table_wood_i",
+            "v3/bar_table_steel_i",
             "bar_table_A"
           ],
           "shelf": [
+            "v3/shelf_metal_i",
+            "v3/shelf_wood_i",
             "v2/i_bookcase",
             "v2/i_shelf_cubic"
           ]
         },
-        "pendant": "v2/i_pendant_cage",
-        "pendants": {"_note": "12.08 혁준: 테이블 위 = 법랑 돔(코드, style3d.buildEnamelPendant), 바 테이블 위 = 에디슨 전구 3개, 케이지는 카운터 위 포인트 2개만", "table": "enamel", "bar": "v2/i_pendant_bulb", "accent": "v2/i_pendant_cage"},
+        "pendant": "v3/pendant_light_metal_i",
+        "pendants": {
+          "_note": "12.08 혁준: 테이블 위 = 법랑 돔(코드, style3d.buildEnamelPendant), 바 테이블 위 = 에디슨 전구 3개, 케이지는 카운터 위 포인트 2개만",
+          "table": "v3/pendant_light_metal_i",
+          "bar": "v3/pendant_light_glass_i",
+          "accent": "v3/pendant_light_glass_i"
+        },
         "equipment": {
-          "espresso": "v2/i_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
-          "fridge": "v2/a_fridge_display"
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_metal_i",
+          "v3/shelf_wood_i",
           "v2/i_bookcase",
           "v2/i_shelf_wall",
           "v2/i_shelf_cubic",
@@ -281,7 +328,13 @@
           "frames": 2,
           "plants": 4
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_i",
+        "communal": "v3/communal_i",
+        "coffee": "v3/coffee_table_iron_i",
+        "table_2_round": "v3/table_2_steel_i",
+        "table_2_square": "v3/table_2_wood_i",
+        "_shape_note": "12.09 곡선·직선 섞기 (c1/spec.SHAPE): 둥근·각진 2인 상판, 소파·암체어 앞 낮은 탁자"
       }
     },
     "modern": {
@@ -313,18 +366,18 @@
       "finish": {
         "floor": {
           "material": "floor_wood",
-          "texture": "WoodFloor064",
+          "texture": "CP_WoodWalnutFloor",
           "color": null
         },
         "wall": {
           "material": "wall_wood",
-          "texture": "Planks023A",
+          "texture": "CP_PanelWalnut",
           "color": null
         },
         "ceiling": {
           "material": "ceiling_exposed",
-          "texture": "Concrete030",
-          "color": "black"
+          "texture": "CP_ConcreteCharcoal",
+          "color": null
         }
       },
       "furniture_colors": [
@@ -348,43 +401,61 @@
       "kit": {
         "furniture": {
           "seat_single": [
+            "v3/seat_single_leather_m",
+            "v3/seat_single_walnut_m",
             "v2/m_chair_shell",
             "v2/m_chair_leather",
             "v2/m_chair_walnut",
             "v2/m_chair_upholstered"
           ],
           "armchair": [
+            "v3/armchair_leather_m",
+            "v3/armchair_velvet_m",
             "v2/m_armchair_lounge"
           ],
           "sofa": [
+            "v3/sofa_leather_m",
+            "v3/sofa_velvet_m",
             "v2/m_sofa_leather",
             "v2/m_sofa_charcoal"
           ],
           "bar_stool": [
+            "v3/bar_stool_leather_m",
+            "v3/bar_stool_metal_m",
             "v2/m_stool_black"
           ],
           "table_2": [
+            "v3/table_2_walnut_m",
+            "v3/table_2_marble_m",
             "v2/m_table_marble_brass"
           ],
           "table_4": [
+            "v3/table_4_walnut_m",
+            "v3/table_4_concrete_m",
             "table_4_B"
           ],
           "bar_table": [
+            "v3/bar_table_walnut_m",
+            "v3/bar_table_steel_m",
             "bar_table_B"
           ],
           "shelf": [
+            "v3/shelf_metal_m",
+            "v3/shelf_walnut_m",
             "v2/m_sideboard_walnut"
           ]
         },
-        "pendant": "v2/m_pendant_drum",
+        "pendant": "v3/pendant_light_metal_m",
         "equipment": {
-          "espresso": "v2/m_espresso",
-          "grinder": "v2/a_grinder",
-          "pos": "v2/a_pos",
-          "cake_display": "v2/a_cake_display",
-          "fridge": "v2/a_fridge_display"
+          "espresso": "v3/espresso_machine",
+          "grinder": "v3/grinder",
+          "pos": "v3/pos",
+          "cake_display": "v3/cake_showcase",
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_metal_m",
+          "v3/shelf_walnut_m",
           "v2/m_sideboard_walnut",
           "v2/m_sideboard_teak"
         ],
@@ -408,66 +479,250 @@
           "frames": 3,
           "plants": 3
         },
-        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀"
+        "_note": "3D 보기 키트 (보기 전용 decor 레이어). 경로 = assets/models/<값>.glb. 가구는 목록 첫째를 씀 12.09: v3 = GPT 이미지 보고 Blender로 짠 모델 (assets/gen), 목록 첫째가 기본",
+        "bench": "v3/bench_m",
+        "communal": "v3/communal_m",
+        "coffee": "v3/coffee_table_marble_m",
+        "table_2_round": "v3/table_2_walnut_m",
+        "table_2_square": "v3/table_2_walnut_sq_m",
+        "_shape_note": "12.09 곡선·직선 섞기 (c1/spec.SHAPE): 둥근·각진 2인 상판, 소파·암체어 앞 낮은 탁자"
       }
     }
   },
   "spec_model_files": {
     "_note": "이슈 #57: 명세 ID 54개(docs/id_spec models, A.X 학습 기준, 바꾸지 않음) → 3D 파일(D:/cafe-preset/assets/models/<file>.glb)과 재질(assets/materials/<material>). 파일은 나중에 바꿔도 됨(트리포·제조사 모델). 같은 파일을 두 ID가 같이 쓰면 재질로 구분. 명세에 없는 키트 소품(벤치·칠판·부스·공통 장비)은 styles.*.kit 이름 그대로. 검사: check_spec_models.py. 12.08: 최종 가구 세트(Carl Hansen·TON 공식 3D)로 16개 바꿈, source = 제조사·제품",
-    "seat_single_wood_w": {"file": "v2/w_chair_wishbone", "material": "wood", "source": "Carl Hansen CH24"},
-    "seat_single_fabric_w": {"file": "v2/w_chair_boucle", "material": "fabric"},
-    "seat_single_bentwood_i": {"file": "v2/ton_chair18", "material": "bentwood", "source": "TON 18"},
-    "seat_single_metal_i": {"file": "v2/i_chair_tolix", "material": "metal"},
-    "seat_single_leather_m": {"file": "v2/m_chair_leather", "material": "leather"},
-    "seat_single_walnut_m": {"file": "v2/ch_ch20_m", "material": "walnut", "source": "Carl Hansen CH20"},
-    "armchair_fabric_w": {"file": "v2/ch_ch07_w", "material": "fabric", "source": "Carl Hansen CH07"},
-    "armchair_linen_w": {"file": "v2/ch_ch71_w", "material": "linen", "source": "Carl Hansen CH71"},
-    "armchair_leather_i": {"file": "v2/i_armchair_chesterfield", "material": "leather"},
-    "armchair_fabric_i": {"file": "v2/i_armchair_old", "material": "fabric"},
-    "armchair_leather_m": {"file": "v2/ch_ch71_m", "material": "leather", "source": "Carl Hansen CH71"},
-    "armchair_velvet_m": {"file": "v2/m_armchair_lounge", "material": "velvet"},
-    "sofa_linen_w": {"file": "v2/ch_ch102_w", "material": "linen", "source": "Carl Hansen CH102"},
-    "sofa_fabric_w": {"file": "v2/ch_ch163_w", "material": "fabric", "source": "Carl Hansen CH163"},
-    "sofa_leather_i": {"file": "v2/i_sofa_chesterfield", "material": "leather"},
-    "sofa_fabric_i": {"file": "v2/i_sofa_chesterfield", "material": "fabric"},
-    "sofa_leather_m": {"file": "v2/ch_ch163_m", "material": "leather", "source": "Carl Hansen CH163"},
-    "sofa_velvet_m": {"file": "v2/m_sofa_charcoal", "material": "velvet"},
-    "table_2_marble_w": {"file": "v2/w_table_tulip", "material": "marble"},
-    "table_2_oak_w": {"file": "v2/w_table_round_wood", "material": "oak"},
-    "table_2_wood_i": {"file": "v2/i_table_4_iron", "material": "wood"},
-    "table_2_steel_i": {"file": "v2/i_table_4_iron", "material": "steel"},
-    "table_2_walnut_m": {"file": "v2/m_table_marble_brass", "material": "walnut"},
-    "table_2_marble_m": {"file": "v2/m_table_marble_brass", "material": "marble"},
-    "table_4_oak_w": {"file": "v2/ch_ch327_w", "material": "oak", "source": "Carl Hansen CH327"},
-    "table_4_birch_w": {"file": "v2/ch_ch327_w", "material": "birch", "source": "Carl Hansen CH327"},
-    "table_4_wood_i": {"file": "v2/i_table_4_iron", "material": "wood"},
-    "table_4_steel_i": {"file": "v2/i_table_4_iron", "material": "steel"},
-    "table_4_walnut_m": {"file": "v2/ch_ch327_m", "material": "walnut", "source": "Carl Hansen CH327"},
-    "table_4_concrete_m": {"file": "table_4_B", "material": "concrete"},
-    "bar_stool_wood_w": {"file": "v2/ch_ch56_w", "material": "wood", "source": "Carl Hansen CH56"},
-    "bar_stool_fabric_w": {"file": "bar_stool_B", "material": "fabric"},
-    "bar_stool_metal_i": {"file": "v2/i_stool_tolix", "material": "metal"},
-    "bar_stool_wood_i": {"file": "v2/ton_bar18", "material": "wood", "source": "TON 18 Barstool"},
-    "bar_stool_leather_m": {"file": "v2/m_stool_black", "material": "leather"},
-    "bar_stool_metal_m": {"file": "v2/m_stool_black", "material": "metal"},
-    "bar_table_oak_w": {"file": "bar_table_A", "material": "oak"},
-    "bar_table_marble_w": {"file": "bar_table_A", "material": "marble"},
-    "bar_table_wood_i": {"file": "bar_table_A", "material": "wood"},
-    "bar_table_steel_i": {"file": "bar_table_A", "material": "steel"},
-    "bar_table_walnut_m": {"file": "bar_table_B", "material": "walnut"},
-    "bar_table_steel_m": {"file": "bar_table_B", "material": "steel"},
-    "shelf_oak_w": {"file": "v2/ch825_oak_t", "material": "oak", "source": "Carl Hansen CH825"},
-    "shelf_birch_w": {"file": "v2/w_shelf_tall", "material": "birch"},
-    "shelf_metal_i": {"file": "v2/i_shelf_wall", "material": "metal"},
-    "shelf_wood_i": {"file": "v2/i_bookcase", "material": "wood"},
-    "shelf_walnut_m": {"file": "v2/ch825_walnut_t", "material": "walnut", "source": "Carl Hansen CH825"},
-    "shelf_metal_m": {"file": "v2/m_sideboard_teak", "material": "metal"},
-    "pendant_light_glass_w": {"file": "v2/w_pendant_cone", "material": "glass"},
-    "pendant_light_rattan_w": {"file": "v2/w_pendant_cone", "material": "rattan"},
-    "pendant_light_metal_i": {"file": "v2/i_pendant_cage", "material": "metal"},
-    "pendant_light_glass_i": {"file": "v2/i_pendant_bulb", "material": "glass"},
-    "pendant_light_metal_m": {"file": "v2/m_pendant_drum", "material": "metal"},
-    "pendant_light_brass_m": {"file": "v2/m_pendant_line_brass", "material": "brass"}
+    "seat_single_wood_w": {
+      "file": "v2/w_chair_wishbone",
+      "material": "wood",
+      "source": "Carl Hansen CH24"
+    },
+    "seat_single_fabric_w": {
+      "file": "v2/w_chair_boucle",
+      "material": "fabric"
+    },
+    "seat_single_bentwood_i": {
+      "file": "v2/ton_chair18",
+      "material": "bentwood",
+      "source": "TON 18"
+    },
+    "seat_single_metal_i": {
+      "file": "v2/i_chair_tolix",
+      "material": "metal"
+    },
+    "seat_single_leather_m": {
+      "file": "v2/m_chair_leather",
+      "material": "leather"
+    },
+    "seat_single_walnut_m": {
+      "file": "v2/ch_ch20_m",
+      "material": "walnut",
+      "source": "Carl Hansen CH20"
+    },
+    "armchair_fabric_w": {
+      "file": "v2/ch_ch07_w",
+      "material": "fabric",
+      "source": "Carl Hansen CH07"
+    },
+    "armchair_linen_w": {
+      "file": "v2/ch_ch71_w",
+      "material": "linen",
+      "source": "Carl Hansen CH71"
+    },
+    "armchair_leather_i": {
+      "file": "v2/i_armchair_chesterfield",
+      "material": "leather"
+    },
+    "armchair_fabric_i": {
+      "file": "v2/i_armchair_old",
+      "material": "fabric"
+    },
+    "armchair_leather_m": {
+      "file": "v2/ch_ch71_m",
+      "material": "leather",
+      "source": "Carl Hansen CH71"
+    },
+    "armchair_velvet_m": {
+      "file": "v2/m_armchair_lounge",
+      "material": "velvet"
+    },
+    "sofa_linen_w": {
+      "file": "v2/ch_ch102_w",
+      "material": "linen",
+      "source": "Carl Hansen CH102"
+    },
+    "sofa_fabric_w": {
+      "file": "v2/ch_ch163_w",
+      "material": "fabric",
+      "source": "Carl Hansen CH163"
+    },
+    "sofa_leather_i": {
+      "file": "v2/i_sofa_chesterfield",
+      "material": "leather"
+    },
+    "sofa_fabric_i": {
+      "file": "v2/i_sofa_chesterfield",
+      "material": "fabric"
+    },
+    "sofa_leather_m": {
+      "file": "v2/ch_ch163_m",
+      "material": "leather",
+      "source": "Carl Hansen CH163"
+    },
+    "sofa_velvet_m": {
+      "file": "v2/m_sofa_charcoal",
+      "material": "velvet"
+    },
+    "table_2_marble_w": {
+      "file": "v2/w_table_tulip",
+      "material": "marble"
+    },
+    "table_2_oak_w": {
+      "file": "v2/w_table_round_wood",
+      "material": "oak"
+    },
+    "table_2_wood_i": {
+      "file": "v2/i_table_4_iron",
+      "material": "wood"
+    },
+    "table_2_steel_i": {
+      "file": "v2/i_table_4_iron",
+      "material": "steel"
+    },
+    "table_2_walnut_m": {
+      "file": "v2/m_table_marble_brass",
+      "material": "walnut"
+    },
+    "table_2_marble_m": {
+      "file": "v2/m_table_marble_brass",
+      "material": "marble"
+    },
+    "table_4_oak_w": {
+      "file": "v2/ch_ch327_w",
+      "material": "oak",
+      "source": "Carl Hansen CH327"
+    },
+    "table_4_birch_w": {
+      "file": "v2/ch_ch327_w",
+      "material": "birch",
+      "source": "Carl Hansen CH327"
+    },
+    "table_4_wood_i": {
+      "file": "v2/i_table_4_iron",
+      "material": "wood"
+    },
+    "table_4_steel_i": {
+      "file": "v2/i_table_4_iron",
+      "material": "steel"
+    },
+    "table_4_walnut_m": {
+      "file": "v2/ch_ch327_m",
+      "material": "walnut",
+      "source": "Carl Hansen CH327"
+    },
+    "table_4_concrete_m": {
+      "file": "table_4_B",
+      "material": "concrete"
+    },
+    "bar_stool_wood_w": {
+      "file": "v2/ch_ch56_w",
+      "material": "wood",
+      "source": "Carl Hansen CH56"
+    },
+    "bar_stool_fabric_w": {
+      "file": "bar_stool_B",
+      "material": "fabric"
+    },
+    "bar_stool_metal_i": {
+      "file": "v2/i_stool_tolix",
+      "material": "metal"
+    },
+    "bar_stool_wood_i": {
+      "file": "v2/ton_bar18",
+      "material": "wood",
+      "source": "TON 18 Barstool"
+    },
+    "bar_stool_leather_m": {
+      "file": "v2/m_stool_black",
+      "material": "leather"
+    },
+    "bar_stool_metal_m": {
+      "file": "v2/m_stool_black",
+      "material": "metal"
+    },
+    "bar_table_oak_w": {
+      "file": "bar_table_A",
+      "material": "oak"
+    },
+    "bar_table_marble_w": {
+      "file": "bar_table_A",
+      "material": "marble"
+    },
+    "bar_table_wood_i": {
+      "file": "bar_table_A",
+      "material": "wood"
+    },
+    "bar_table_steel_i": {
+      "file": "bar_table_A",
+      "material": "steel"
+    },
+    "bar_table_walnut_m": {
+      "file": "bar_table_B",
+      "material": "walnut"
+    },
+    "bar_table_steel_m": {
+      "file": "bar_table_B",
+      "material": "steel"
+    },
+    "shelf_oak_w": {
+      "file": "v2/ch825_oak_t",
+      "material": "oak",
+      "source": "Carl Hansen CH825"
+    },
+    "shelf_birch_w": {
+      "file": "v2/w_shelf_tall",
+      "material": "birch"
+    },
+    "shelf_metal_i": {
+      "file": "v2/i_shelf_wall",
+      "material": "metal"
+    },
+    "shelf_wood_i": {
+      "file": "v2/i_bookcase",
+      "material": "wood"
+    },
+    "shelf_walnut_m": {
+      "file": "v2/ch825_walnut_t",
+      "material": "walnut",
+      "source": "Carl Hansen CH825"
+    },
+    "shelf_metal_m": {
+      "file": "v2/m_sideboard_teak",
+      "material": "metal"
+    },
+    "pendant_light_glass_w": {
+      "file": "v2/w_pendant_cone",
+      "material": "glass"
+    },
+    "pendant_light_rattan_w": {
+      "file": "v2/w_pendant_cone",
+      "material": "rattan"
+    },
+    "pendant_light_metal_i": {
+      "file": "v2/i_pendant_cage",
+      "material": "metal"
+    },
+    "pendant_light_glass_i": {
+      "file": "v2/i_pendant_bulb",
+      "material": "glass"
+    },
+    "pendant_light_metal_m": {
+      "file": "v2/m_pendant_drum",
+      "material": "metal"
+    },
+    "pendant_light_brass_m": {
+      "file": "v2/m_pendant_line_brass",
+      "material": "brass"
+    }
   },
   "model_materials": {
     "_note": "모델 ID {종류}_{재질}_{스타일 글자} 에 쓸 재질 (ID 명세 1.3을 바꿀 요청안). 9종 × 3스타일 × 2 = 54",

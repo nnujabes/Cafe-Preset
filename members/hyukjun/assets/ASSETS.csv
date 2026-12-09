@@ -154,3 +154,83 @@ models/v2/ton_arm33.glb,model,https://www.ton.eu/en/33-armchair-ode-to-woodbendi
 models/v2/ton_bar822.glb,model,https://www.ton.eu/en/822-barstool-a-touch-of-scandinavia,"TON a.s. (822 Barstool, 3D export 311823)","제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","GLB 그대로, 질감 1K로 줄임, 정면 -y (원본 D:/cafe-preset/raw/ton)",2026-12-08
 models/v2/ton_chair2.glb,model,https://www.ton.eu/en/2-chair-minimalism-at-its-best,"TON a.s. (2 Chair, 3D export 311002)","제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","GLB 그대로, 질감 1K로 줄임, 정면 -y (원본 D:/cafe-preset/raw/ton)",2026-12-08
 models/v2/ch_*_w.glb · ch_*_m.glb · ch825_*_t.glb,model,https://www.carlhansen.com/en/collection,Carl Hansen & Søn (위 ch_ 모델에서 만듦),"제조사 공식 다운로드(제품 페이지 3D 파일, 따로 적힌 이용 조건 없음) · 비상업 학교 프로젝트","질감 없던 모델에 우리 재질(oak·walnut·leather·rattan·steel, CC0)을 부품별로 입힘, w=오크·밝은 천 / m=월넛·코냑 가죽",2026-12-08
+materials/boucle/,material,https://polyhaven.com/a/wool_boucle,"colormass, Rico Cilliers",CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/cognac/,material,https://polyhaven.com/a/fabric_leather_02,Rob Tuytel,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/cane/,material,https://ambientcg.com/view?id=Wicker008A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
+materials/chrome/,material,-,Cafe-Preset,own,three.js 값만,2026-12-09
+models/v3/coffee_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 oak·white_lacquer (CC0, materials 줄 참고)",2026-12-09
+models/v3/coffee_table_iron_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 reclaimed·iron (CC0)",2026-12-09
+models/v3/coffee_table_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 marble_black·brass (CC0)",2026-12-09
+models/v3/table_2_walnut_sq_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 walnut·black_steel (CC0)",2026-12-09
+models/v3/armchair_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/armchair_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/armchair_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/armchair_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/armchair_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/armchair_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_stool_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_steel_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bar_table_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bench_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bench_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/bench_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/cake_showcase.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/communal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/communal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/communal_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/drink_fridge.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/espresso_machine.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/grinder.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_brass_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_glass_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_glass_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pendant_light_rattan_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/pos.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_bentwood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/seat_single_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/shelf_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/sofa_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_2_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_concrete_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/table_4_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+textures/CP_MicroCementLight/,texture,https://ambientcg.com/view?id=Concrete031,ambientCG,CC0,"Concrete031 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09
+textures/CP_PlasterWarmWhite/,texture,https://ambientcg.com/view?id=PaintedPlaster017,ambientCG,CC0,"PaintedPlaster017 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_paint 안의 스타일 질감",2026-12-09
+textures/CP_ConcreteWorn/,texture,https://ambientcg.com/view?id=Concrete034,ambientCG,CC0,"Concrete034 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09
+textures/CP_BrickAged/,texture,https://ambientcg.com/view?id=Bricks085,ambientCG,CC0,"Bricks085 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_brick 안의 스타일 질감",2026-12-09
+textures/CP_ConcreteCharcoal/,texture,https://ambientcg.com/view?id=Concrete030,ambientCG,CC0,"Concrete030 색만 바꿈 (gen/fin_tex.py), VL 라벨 ceiling_exposed 안의 스타일 질감",2026-12-09
+textures/CP_WoodWalnutFloor/,texture,https://ambientcg.com/view?id=WoodFloor064,ambientCG,CC0,"WoodFloor064 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_wood 안의 스타일 질감",2026-12-09
+textures/CP_PanelWalnut/,texture,https://ambientcg.com/view?id=Planks023A,ambientCG,CC0,"Planks023A 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_wood 안의 스타일 질감",2026-12-09

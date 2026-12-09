@@ -131,6 +131,7 @@ class State:
                 continue
             p.furn |= p.g.raster([_box(f)])
             p.seats += layout.seat_points(f)
+        p.g.hard = ~p.g.inside | p.g.solid | p.g.keep  # 12.09: 칸막이를 올린 뒤 못 놓는 칸도 다시 (안 하면 새 가구가 칸막이에 겹침)
 
     def check(self, f, center=None, size=None, ignore=()):
         """f 를 center·size 로 두면 되는지 → None(됨) 또는 실패 사유."""
@@ -348,9 +349,9 @@ def apply(space, cand, ops):
                 new_ids = []
                 while len(p.seats) - before < want:
                     left = want - (len(p.seats) - before)
-                    f = st.place("table_2") if left >= 2 else None
+                    f = st.place("table_2")  # 12.09: 1석이 남아도 2인 테이블 (탁자 없는 의자는 두지 않음)
                     if not isinstance(f, dict):
-                        f = st.place("seat_single", wall=True)
+                        f = st.place("table_2", wall=True)
                     if not isinstance(f, dict):
                         break
                     new_ids.append(f["id"])

@@ -19,7 +19,8 @@ import partition as PT
 import zones as Z
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
-                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN)
+                  SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN,
+                  QUEUE_DEPTH, LOW_H, LOW_W, seat_target)
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
@@ -30,7 +31,24 @@ CLUSTER_W = 0.1     # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더�
 CLUSTER_CAP = 6.0   # 이 거리 넘으면 같은 벌점
 TURN_COST = 2.0     # 주 통로 ell: 한 번 꺾을 때 더하는 길이 (m)
 HOLE_FAR = 1.8      # 빈 곳 채우기: 가구·벽에서 이만큼 넘게 떨어진 바닥
+BENCH_P = 0.9  # 벽 벤치 한 사람 폭 = 상판 간격 (상판 0.6 + 사이 0.3)
+BAR_SHARE = 0.35  # 바(나란히 앉는 자리)는 좌석의 이만큼까지 — 나머지는 마주 보는 자리 (12.09 혁준)
+FACE_MIN = 0.6  # 마주 보는 자리 최소 비율 (audit)
+ROW_GAP = 0.6  # 같은 줄 이웃 테이블 세트 사이 (지나가지 않는 쪽)
+BENCH_SHARE = 0.4  # 벽 벤치 한 줄이 가져갈 좌석 몫 (사례: 벤치 줄 + 가운데 테이블이 함께)
+PICKUP_SIDE = 0.6  # 카운터 양끝 옆 픽업·셀프바 여유 (m)
 SPREAD_EXTRA = 60  # try_place 가 앞 자리 다음에 방 전체에서 더 볼 자리 수
+
+
+def queue_poly(cnt, depth=QUEUE_DEPTH):
+    """카운터 앞 주문·픽업 대기 (12.09 혁준 조사: 1.5–2 m). 카운터 정면 = rot_z 기준 (−sin, cos)."""
+    r = math.radians(cnt.get("rot_z") or 0)
+    fx, fy = -math.sin(r), math.cos(r)
+    tx, ty = fy, -fx
+    (x, y), (w, d) = cnt["center"][:2], cnt["size"][:2]
+    w = w + 2 * PICKUP_SIDE  # 12.09 동선: 주문 → 옆으로 비켜 픽업·셀프바 (카운터 끝 옆까지 비움)
+    a = [(x + fx * d / 2 + tx * s * w / 2, y + fy * d / 2 + ty * s * w / 2) for s in (-1, 1)]
+    return shapely.Polygon(a + [(px + fx * depth, py + fy * depth) for px, py in a[::-1]])
 
 
 class Grid:
@@ -46,7 +64,7 @@ class Grid:
         self.inside = shapely.contains_xy(self.room, self.X, self.Y)
         solid = [Z.column_poly(c) for c in space["columns"]] + [Z.obj_poly(o) for o in space["objects"] if o["type"] in FIXED]
         self.solid = self.raster(solid + list(extra))  # 기둥·고정 물체·점유 지도의 모르는 물체
-        keep = geoms["entrance"] + geoms["counter"]
+        keep = geoms["entrance"] + geoms["counter"] + [queue_poly(o) for o in space["objects"] if o["type"] == "counter"]
         walls = {w["id"]: w for w in space["walls"]}
         for o in space["openings"]:  # 주 출입구가 아닌 문 앞
             if o.get("type") == "door" and not o.get("is_entrance"):
@@ -99,8 +117,8 @@ def seat_points(f):
         local = [(-(w / 2 - 0.25), 0), (w / 2 - 0.25, 0)]
     elif t == "table_4":
         local = [(sx * w / 4, sy * (d / 2 - 0.25)) for sy in (-1, 1) for sx in (-1, 1)]
-    elif t == "sofa":  # 긴 소파 = 벽 벤치: 0.6 m 마다 한 자리
-        k = max(2, int(w / 0.6 + 1e-6))
+    elif t == "sofa":  # 소파·벽 벤치 칸: seats 만큼 고르게 (없으면 0.6 m 마다)
+        k = f.get("seats") or max(2, int(w / 0.6 + 1e-6))
         local = [((i + 0.5) * w / k - w / 2, 0) for i in range(k)]
     elif t in SEATS:
         local = [(0, 0)]
@@ -146,6 +164,9 @@ class Planner:
         self.region = None  # 놓을 수 있는 곳을 더 좁힘 (빈 곳 채우기)
         self.cluster_w = CLUSTER_W
         self.cap = {}  # 종류별 최대 개수 (스타일: 라운지 암체어는 한 구역만)
+        self.stagger = False  # 가운데 줄 엇갈림 (곡선 느낌)
+        self.flow = (0.0, 0.0)  # 입구 → 카운터 방향 (reserve_main)
+        self.inner_pts = set()  # 통로 확인에서 빼는 자리 (벽 벤치)
         for o in space["objects"]:  # 지운 번호는 다시 안 씀 → 기존 최대 번호 다음부터
             t, n = o["id"].rsplit("_", 1)
             if n.isdigit():
@@ -172,6 +193,8 @@ class Planner:
     # ---- 통로 확인
     def reachable(self, seats, furn, r):
         g = self.g
+        if self.inner_pts:  # 벽 벤치 자리는 빼고 (상판 사이로 들어가 앉음)
+            seats = [q for q in seats if (round(q[0], 3), round(q[1], 3)) not in self.inner_pts]
         free = g.inside & ~g.solid & ~furn
         walk = ndimage.distance_transform_edt(free) * CELL - CELL / 2 >= r - 1e-9
         lab, _ = ndimage.label(walk)
@@ -189,6 +212,7 @@ class Planner:
         return True
 
     def min_aisle(self):
+        """벽 벤치 자리(inner_pts)는 빼고 잼: 상판 사이로 들어가 앉음, 맞은편 의자가 통로에 닿으면 됨 (12.09)."""
         if not self.seats:
             return None
         lo, hi = 0.0, 1.5
@@ -205,6 +229,10 @@ class Planner:
         폭 width 로 못 지나가면 갈 수 있는 가장 넓은 폭으로. 반환: 비운 폭(m) 또는 None.
         route: short = 가장 짧은 길 (8방향), ell = 꺾는 횟수가 적은 곧은 길 (4방향, 한 번 꺾을 때 TURN_COST m),
         hug = 벽 가까이로 도는 길. 12.09: 길이 방 가운데를 비스듬히 가르면 양쪽에 가구가 못 들어가서 안으로 비교."""
+        ej, ei = np.nonzero(self.g.entrance)
+        if len(ej):  # 12.09 동선: 입구 → 카운터 방향 (가운데 줄 방향을 여기에 맞춤)
+            ex, ey = self.g.xy(int(ej.mean()), int(ei.mean()))
+            self.flow = (target[0] - ex, target[1] - ey)
         if route == "short":
             return self._main_bfs(target, width)
         from scipy.sparse import coo_matrix
@@ -368,15 +396,22 @@ class Planner:
             self.counter[t] -= 1  # 번호 되돌림
         return None
 
-    def accept(self, f, fw, fd, extra=(), center=None):
+    def accept(self, f, fw, fd, extra=(), center=None, inner=()):
+        """inner: 통로 확인을 빼는 가구 (벽 벤치: 상판 사이로 들어가 앉음, 맞은편 의자가 통로에 닿으면 됨)."""
         x, y = center or (f["center"][0], f["center"][1])  # 묶음(바 테이블 + 스툴)은 묶음 중심
         poly = box(x - fw / 2, y - fd / 2, x + fw / 2, y + fd / 2)
         if not self.g.room.buffer(1e-6).contains(poly):
             return False
         m = self.g.raster([poly])
         furn = self.furn | m
-        seats = self.seats + seat_points(f) + [p for e in extra for p in seat_points(e)]
-        if not self.reachable(seats, furn, AISLE / 2):
+        ids = {id(e) for e in inner}
+        for e in inner:
+            self.inner_pts.update(seat_points(e))
+        check = [p for e in [f, *extra] if id(e) not in ids for p in seat_points(e)]
+        seats = self.seats + [p for e in [f, *extra] for p in seat_points(e)]
+        if not self.reachable(self.seats + check, furn, AISLE / 2):
+            for e in inner:
+                self.inner_pts.difference_update(seat_points(e))
             return False
         self.furn = furn
         self.items.append(f)
@@ -385,12 +420,17 @@ class Planner:
             self.items.append(e)
         return True
 
-    def try_bench(self):
-        """유리 아닌 벽에 붙박이 벤치(sofa, 긴 것) + 앞에 상판 줄 (table_2, seats 1 = 맞은편 의자 하나).
-        카운터 벽·입구 벽은 피함. 긴 벽부터."""
+    def try_bench(self, most=8):
+        """벽 붙박이 벤치 + 앞 2인 상판 줄 (12.09 사례: Luma·Sipply·Mitte·Osom·OOP — 긴 벽을 따라 가장 흔함).
+        상판 하나 = 벤치 1명 + 맞은편 의자 1명이 마주 봄. 검사 규칙(validate_space)에 맞게
+        벤치 칸 = sofa(2석, 폭 2 × BENCH_P) 앞에 상판(의자 없는 bar_table 0.6, 높이 0.75) 2개 + 맞은편 seat_single 2개.
+        most = 칸 수 상한. 유리·문 벽, 안쪽 이웃 벽은 피함. 긴 벽부터, 칸 수는 많은 것부터."""
         walls = sorted(self.space["walls"], key=lambda w: -Z.wall_axes(w)[2])
         glass = {o["wall"] for o in self.space["openings"] if o.get("type") in ("glass_front", "door")}
-        depth = BENCH_D + BENCH_SET_D
+        cw, cd, _ = SIZE["seat_single"]
+        top = 0.6
+        seg = 2 * BENCH_P
+        depth = BENCH_D + 0.05 + top + 0.05 + cd
         for wl in walls:
             if wl["id"] in glass or wl.get("neighbor") == "inner":
                 continue
@@ -398,28 +438,116 @@ class Planner:
             if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
                 continue
             horiz = abs(u[0]) > 0.5
-            band = self.g.raster([Z.wall_band(wl, depth + 0.1)])
-            for k in (4, 3, 2):
-                length = k * BENCH_PITCH
+            band = self.g.raster([Z.wall_band(wl, depth / 2 + 0.08)]) & ~self.g.raster([Z.wall_band(wl, depth / 2 - 0.08)])
+            for k in range(min(5, most, int(Lw / seg)), 0, -1):
+                length = k * seg
                 fw, fd = (length, depth) if horiz else (depth, length)
-                for j, i in self.candidates(fw, fd, self.gap, wall=True, region=band)[:30]:
+                for j, i in self.candidates(fw, fd, self.gap, region=band)[:20]:
                     cx, cy = self.g.xy(j, i)
-                    bx, by = cx - n[0] * (depth / 2 - BENCH_D / 2), cy - n[1] * (depth / 2 - BENCH_D / 2)
+                    wx, wy = cx - n[0] * depth / 2, cy - n[1] * depth / 2  # 벽 위 점
                     rb = round(math.degrees(math.atan2(-n[0], n[1]))) % 360  # 정면 = 방 안쪽
-                    bench = self.make("sofa", bx, by, rb, size=(length, BENCH_D, 0.85))
-                    bench["seats"] = 2 * k
-                    rt = round(math.degrees(math.atan2(n[1], n[0]))) % 360  # 상판 세트 -x = 벤치 쪽
-                    tx0, ty0 = cx + n[0] * (depth / 2 - BENCH_SET_D / 2), cy + n[1] * (depth / 2 - BENCH_SET_D / 2)
-                    tops = []
-                    for s in range(k):
-                        off = (s + 0.5) * BENCH_PITCH - length / 2
-                        t = self.make("table_2", tx0 + u[0] * off, ty0 + u[1] * off, rt, size=(BENCH_SET_D, 0.7, 0.8))
-                        t["seats"], t["top_size"] = 1, [0.6, 0.6]
-                        tops.append(t)
-                    if self.accept(bench, fw, fd, extra=tops, center=(cx, cy)):
-                        return [bench] + tops
-                    self.counter["sofa"] -= 1
-                    self.counter["table_2"] -= k
+                    rc = round(math.degrees(math.atan2(n[0], -n[1]))) % 360  # 의자 정면 = 벽 쪽 (벤치 사람과 마주 봄)
+                    grp, sofas = [], []
+                    for s_ in range(k):
+                        off = (s_ + 0.5) * seg - length / 2
+                        ox, oy = wx + u[0] * off, wy + u[1] * off
+                        b = self.make("sofa", ox + n[0] * BENCH_D / 2, oy + n[1] * BENCH_D / 2, rb, size=(seg - 0.02, BENCH_D, 0.85))
+                        grp.append(b)
+                        sofas.append(b)
+                        for h in (-0.5, 0.5):  # 벤치 두 자리 앞에 하나씩
+                            px, py = ox + u[0] * h * BENCH_P, oy + u[1] * h * BENCH_P
+                            dt = BENCH_D + 0.05 + top / 2
+                            t = self.make("bar_table", px + n[0] * dt, py + n[1] * dt, rb, size=(top, top, 0.75))
+                            t["top_size"], t["top_h"] = [top, top], 0.75
+                            dc = depth - cd / 2
+                            grp += [t, self.make("seat_single", px + n[0] * dc, py + n[1] * dc, rc)]
+                    if self.accept(grp[0], fw, fd, extra=grp[1:], center=(cx, cy), inner=sofas):
+                        self.n_bench = getattr(self, "n_bench", 0) + 1
+                        return grp
+                    self.counter["sofa"] -= k
+                    self.counter["bar_table"] -= 2 * k
+                    self.counter["seat_single"] -= 2 * k
+        return None
+
+    def try_communal(self):
+        """공용 테이블: 4인 세트 둘을 긴 변으로 붙인 8인 (12.09, 실제 매장: 긴 공용 테이블이 4인 세트보다 흔함)."""
+        w, d, _ = SIZE["table_4"]
+        for rot, (fw, fd) in ((0, (2 * w, d)), (90, (d, 2 * w))):
+            for j, i in spread(self.candidates(fw, fd, self.gap, kind="table_4"), 40):
+                x, y = self.g.xy(j, i)
+                ux, uy = (w / 2, 0) if rot == 0 else (0, w / 2)
+                a = self.make("table_4", x - ux, y - uy, rot)
+                b = self.make("table_4", x + ux, y + uy, rot)
+                if self.accept(a, fw, fd, extra=[b], center=(x, y)):
+                    return [a, b]
+                self.counter["table_4"] -= 2
+        return None
+
+    def far_first(self, cands, n=40):
+        """입구·카운터에서 먼 자리부터 (12.09 동선: 라운지·소파는 조용한 안쪽, 드나드는 길에서 떨어짐)."""
+        if not cands:
+            return []
+        g = self.g
+        pts = np.argwhere(g.keep)
+        if len(pts) == 0:
+            return cands[:n]
+        cj, ci = pts.mean(axis=0)
+        js = np.array([c[0] for c in cands]); is_ = np.array([c[1] for c in cands])
+        order = np.argsort(-np.hypot(js - cj, is_ - ci))
+        return [cands[k] for k in order[:n]]
+
+    def low_table(self, x, y, rot, w, d):
+        """소파·암체어 앞 낮은 탁자 (12.09: 테이블 없는 자리를 두지 않음). 형식은 의자 없는 bar_table, 높이 LOW_H."""
+        t = self.make("bar_table", x, y, rot, size=(w, d, LOW_H))
+        t["top_h"] = LOW_H
+        return t
+
+    def try_lounge(self):
+        """라운지: 암체어 둘이 낮은 탁자를 사이에 두고 마주 봄 (실제 도면: OOP Coffee 안쪽 라운지)."""
+        aw, ad, _ = SIZE["armchair"]
+        tw = LOW_W
+        L = 2 * aw + tw + 0.1
+        off = aw / 2 + tw / 2 + 0.05
+        for rot in (0, 90):
+            fw, fd = (L, ad) if rot == 0 else (ad, L)
+            ux, uy = (1, 0) if rot == 0 else (0, 1)
+            for j, i in self.far_first(self.candidates(fw, fd, self.gap, kind="armchair")):
+                x, y = self.g.xy(j, i)
+                a = self.make("armchair", x - ux * off, y - uy * off, (rot - 90) % 360)
+                t = self.low_table(x, y, rot, tw, tw)
+                c = self.make("armchair", x + ux * off, y + uy * off, (rot + 90) % 360)
+                if self.accept(a, fw, fd, extra=[t, c], center=(x, y)):
+                    return [a, t, c]
+                self.counter["armchair"] -= 2
+                self.counter["bar_table"] -= 1
+        return None
+
+    def try_sofa_set(self):
+        """소파 세트: 벽에 등을 댄 소파 + 앞 낮은 탁자 (유리·문 벽 아님, 긴 벽부터)."""
+        sw, sd, _ = SIZE["sofa"]
+        td = 0.5
+        depth = sd + 0.35 + td
+        walls = sorted(self.space["walls"], key=lambda w: -Z.wall_axes(w)[2])
+        glass = {o["wall"] for o in self.space["openings"] if o.get("type") in ("glass_front", "door")}
+        for wl in walls:
+            if wl["id"] in glass or wl.get("neighbor") == "inner":
+                continue
+            u, n, Lw = Z.wall_axes(wl)
+            if abs(u[0]) > 1e-6 and abs(u[1]) > 1e-6:
+                continue
+            horiz = abs(u[0]) > 0.5
+            # 묶음 중심이 이 벽에서 depth/2 (등이 벽에 닿음). 옆 벽에 붙은 칸이 '벽 가까움'으로 잡히지 않게
+            band = self.g.raster([Z.wall_band(wl, depth / 2 + 0.08)]) & ~self.g.raster([Z.wall_band(wl, depth / 2 - 0.08)])
+            fw, fd = (sw, depth) if horiz else (depth, sw)
+            for j, i in self.far_first(self.candidates(fw, fd, self.gap, region=band, kind="sofa"), 30):
+                cx, cy = self.g.xy(j, i)
+                rs = round(math.degrees(math.atan2(-n[0], n[1]))) % 360  # 정면 = 방 안쪽
+                sofa = self.make("sofa", cx - n[0] * (depth / 2 - sd / 2), cy - n[1] * (depth / 2 - sd / 2), rs)
+                t = self.low_table(cx + n[0] * (depth / 2 - td / 2), cy + n[1] * (depth / 2 - td / 2), rs, 0.9, td)
+                if self.accept(sofa, fw, fd, extra=[t], center=(cx, cy)):
+                    return [sofa, t]
+                self.counter["sofa"] -= 1
+                self.counter["bar_table"] -= 1
         return None
 
     def try_bar(self):
@@ -507,25 +635,160 @@ class Planner:
         return True
 
 
-PATTERNS = {  # 후보 a: 머무는 방식별
-    "long_work": ["bar", "bar", "table_2w", "table_2w", "table_2"],
-    "meeting": ["table_4", "table_4", "table_2w"],
-    "date": ["table_2w", "sofa_w", "table_2"],
-    "takeout": ["bar", "bar", "seat_single_w"],
-    "dessert": ["table_2", "armchair", "table_2w"],
-    None: ["bar", "table_2w", "table_4", "table_2"],
+PATTERNS = {  # 후보 a: 머무는 방식별 (12.09: 혼자 놓인 의자·암체어 없음, 모든 자리에 탁자)
+    "long_work": ["bar", "bar", "table_2w", "table_2"],
+    "meeting": ["communal", "table_4", "table_2w"],
+    "date": ["table_2w", "sofa_set", "table_2"],
+    "takeout": ["bar", "bar", "table_2w"],
+    "dessert": ["table_2", "lounge", "table_2w"],
+    None: ["bar", "table_2w", "communal", "table_2"],
 }
-PATTERN_B = ["bar", "bar", "table_4", "table_2w", "table_4", "table_2"]
-PATTERN_C = ["sofa_w", "armchair", "armchair", "table_2w", "sofa_w", "table_2"]
+PATTERN_B = ["bar", "bar", "communal", "table_2w", "table_2"]
+PATTERN_C = ["sofa_set", "lounge", "table_2w", "table_2"]
 KIND = {"bar": None, "table_2w": ("table_2", True), "table_2": ("table_2", False), "table_4": ("table_4", False),
         "sofa_w": ("sofa", True), "armchair": ("armchair", False), "seat_single_w": ("seat_single", True)}
-KIND_SEATS = {"bench": 4, "bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1, "seat_single_w": 1}
+KIND_SEATS = {"communal": 8, "bench": 4, "bar": 3, "table_2w": 2, "table_2": 2, "table_4": 4, "sofa_w": 2, "armchair": 1,
+              "seat_single_w": 1, "lounge": 2, "sofa_set": 2}
+ROWS = ("table_2", "table_4")  # 가운데는 곧은 줄로 (fill_rows)
+
+
+def kind_count(p, kind):
+    if kind == "bench":
+        return getattr(p, "n_bench", 0)
+    t = {"communal": "table_4", "lounge": "armchair", "sofa_set": "sofa"}.get(kind) or (KIND[kind][0] if KIND.get(kind) else kind)
+    n = sum(1 for f in p.items if f["type"] == t)
+    return n // 2 if kind in ("communal", "lounge") else n
+
+
+def fill_rows(p, t, target):
+    """좌석이 남으면 줄 간격을 넓혀 매장 전체에 고르게 펼침 (한쪽에 몰리고 안쪽이 비지 않게)."""
+    if len(p.seats) >= target:
+        return 0
+    snap = (p.furn.copy(), list(p.items), list(p.seats), dict(p.counter))
+    best = None
+    for sc in (1.0, 1.2, 1.45, 1.75, 2.1):
+        p.furn, p.items, p.seats, p.counter = snap[0].copy(), list(snap[1]), list(snap[2]), dict(snap[3])
+        n = _fill_rows(p, t, target, sc)
+        got = len(p.seats)
+        if best is None or got >= min(target, best[0]):  # 목표를 채우는 가장 넓은 간격
+            if best is None or got >= target or got > best[0]:
+                best = (got, (p.furn.copy(), list(p.items), list(p.seats), dict(p.counter)), n)
+        if got < target and best[0] >= target:
+            break
+    p.furn, p.items, p.seats, p.counter = best[1]
+    return best[2]
+
+
+def _fill_rows(p, t, target, sc=1.0):
+    """12.09 실제 도면 (OOP Coffee·El Moro·Be.Re): 가운데 테이블은 벽과 나란한 곧은 줄, 같은 간격.
+    p.stagger 면 줄마다 반 칸 엇갈림 (곡선·부드러운 느낌, 화이트). 4가지(방향 2 × 회전 2)를 해 보고 좌석이 많은 것."""
+    if len(p.seats) >= target:
+        return 0
+    g = p.g
+    comm = t == "communal"  # 공용 테이블 = 4인 세트 둘을 긴 변으로 붙임
+    w4 = SIZE["table_4"][0]
+    w, d = (2 * w4, SIZE["table_4"][1]) if comm else SIZE[t][:2]
+    x0, y0, x1, y1 = g.room.bounds
+    snap = (p.furn.copy(), list(p.items), list(p.seats), dict(p.counter))
+    best = None
+    for rot in (0, 90):
+        fw, fd = (w, d) if rot == 0 else (d, w)
+        ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow_geo(p.furn, fw / 2 + p.gap, fd / 2 + p.gap, g.struct) & g.inside
+        if p.region is not None:
+            ok &= p.region
+        if not ok.any():
+            continue
+        chair_x = (t == "table_2") == (rot == 0)  # 의자가 x 방향 끝에 있음
+        for row_x in (True, False):  # 줄이 x 방향 (촘촘) / y 방향
+            # 같은 줄 이웃 세트 사이: 의자 등–등 0.6 m, 상판 옆–옆 0.6 m (Robson 외 2011: 15–30 cm는 불편, 60 cm부터 괜찮음)
+            tight_x = (fw + ROW_GAP) * sc
+            tight_y = (fd + ROW_GAP) * sc
+            px, py = (tight_x, fd + p.gap * sc) if row_x else (fw + p.gap * sc, tight_y)
+            p.furn, p.items, p.seats, p.counter = snap[0].copy(), list(snap[1]), list(snap[2]), dict(snap[3])
+            js, is_ = np.nonzero(ok)
+            X, Y = g.X[js, is_], g.Y[js, is_]
+            n = 0
+            # 줄 좌표: 첫 줄은 놓을 수 있는 가장 앞 (row_x: y 최소)
+            v0, v1 = (Y.min(), Y.max()) if row_x else (X.min(), X.max())
+            k = 0
+            v = v0
+            while v <= v1 + 1e-6 and len(p.seats) < target:
+                line = np.abs((Y if row_x else X) - v) < CELL * 0.51
+                if line.any():
+                    us = np.sort((X if row_x else Y)[line])
+                    step = px if row_x else py
+                    run = us[-1] - us[0]
+                    u = us[0] + (run - math.floor(run / step + 1e-9) * step) / 2  # 줄을 가운데로
+                    if p.stagger and k % 2:
+                        u += step / 2 if u + step / 2 <= us[0] + run - math.floor(run / step) * step + step / 2 else -step / 2
+                        u = max(u, us[0])
+                    placed_row = 0
+                    while u <= us[-1] + 1e-6 and len(p.seats) < target:
+                        x, y = (u, v) if row_x else (v, u)
+                        j, i = g.ij(x, y)
+                        if 0 <= j < ok.shape[0] and 0 <= i < ok.shape[1] and ok[j, i]:
+                            if comm:
+                                ux, uy = (w4 / 2, 0) if rot == 0 else (0, w4 / 2)
+                                f = p.make("table_4", x - ux, y - uy, rot)
+                                f2 = p.make("table_4", x + ux, y + uy, rot)
+                                okk = p.accept(f, fw, fd, extra=[f2], center=(x, y))
+                                if not okk:
+                                    p.counter["table_4"] -= 2
+                            else:
+                                f = p.make(t, x, y, rot)
+                                okk = p.accept(f, fw, fd)
+                                if not okk:
+                                    p.counter[t] -= 1
+                            if okk:
+                                n += 1
+                                placed_row += 1
+                                u += step
+                                continue
+                        u += CELL * 2
+                    k += 1
+                    v += (py if row_x else px) if placed_row else CELL * 2
+                else:
+                    v += CELL * 2
+            fx, fy = getattr(p, "flow", (0.0, 0.0))
+            along = (abs(fx) >= abs(fy)) == row_x if (fx or fy) else ((x1 - x0) >= (y1 - y0)) == row_x
+            score = (len(p.seats) + 2 * along, along)  # 12.09 동선: 줄 사이 통로가 입구→카운터 흐름과 나란하면 좌석 2개 값
+            if best is None or score > best[0]:
+                best = (score, (p.furn.copy(), list(p.items), list(p.seats), dict(p.counter)), n)
+    if best is None:
+        p.furn, p.items, p.seats, p.counter = snap
+        return 0
+    p.furn, p.items, p.seats, p.counter = best[1]
+    return best[2]
 
 
 def fill(p, pattern, target):
-    """패턴을 돌려 가며 놓기. 남은 좌석보다 큰 종류는 건너뜀, 더 못 놓는 종류는 뺌.
-    한 바퀴 동안 아무것도 시도하지 못하면(남은 좌석보다 큰 종류만 남음) 멈춤."""
-    alive = list(dict.fromkeys(pattern + ["table_2w"]))  # 12.08: 남는 구석에 1인 의자를 흩뿌리지 않음 (패턴에 있을 때만)
+    """패턴 순서대로: 벽·창 가구(바, 소파 세트, 벽 2인)와 공용 테이블·라운지는 하나씩,
+    가운데 테이블(table_2·table_4)은 처음 나올 때 곧은 줄로 한 번에 (fill_rows). 혼자 놓는 의자는 없음 (12.09)."""
+    # 12.09 실제 도면 순서: 창가 바·소파 세트·공용 테이블·라운지 → 가운데 곧은 줄 → 남으면 벽 2인
+    special = [k for k in pattern if k not in ROWS and k != "table_2w"]
+    rows = [k for k in pattern if k in ROWS]
+    pattern = list(dict.fromkeys(special)) + list(dict.fromkeys(rows)) + ["table_2w"]
+    for kind in list(dict.fromkeys(special)):
+        if kind == "communal":  # 공용 테이블도 줄 맞춤 (가운데, 여러 개면 한 줄로)
+            fill_rows(p, "communal", min(target, len(p.seats) + 8 * p.cap.get("communal", 1)))
+            continue
+        while len(p.seats) < target:
+            if KIND_SEATS[kind] > target - len(p.seats) + 1:
+                break
+            used = sum(1 for f in p.items if f["type"] == "seat_single") * 2  # 벤치 자리 = 맞은편 의자 × 2
+            room = min(math.ceil((target - len(p.seats)) / 4), int((BENCH_SHARE * target - used) / 4))  # 벤치는 전체 좌석의 40%까지
+            if kind == "bench" and room < 1:
+                break
+            if kind == "bar" and sum(1 for f in p.items if f["type"] == "bar_stool") + 3 > BAR_SHARE * target:
+                break  # 12.09 혁준: 마주 보는 자리가 있어야 함 → 바는 좌석의 BAR_SHARE까지
+            got = {"bar": p.try_bar, "bench": lambda: p.try_bench(room), "communal": p.try_communal, "lounge": p.try_lounge,
+                   "sofa_set": p.try_sofa_set}[kind]() if kind in ("bar", "bench", "communal", "lounge", "sofa_set")                 else p.try_place(*KIND[kind])
+            if not got or (kind in p.cap and kind_count(p, kind) >= p.cap[kind]):
+                break
+    for kind in dict.fromkeys(rows):
+        fill_rows(p, KIND[kind][0], target)
+    alive = ["table_2w", "table_2"]
+    pattern = ["table_2w", "table_2"]
     k, idle = 0, 0
     while alive and len(p.seats) < target and idle <= len(pattern) + len(alive):
         kind = pattern[k % len(pattern)] if k < 4 * len(pattern) else alive[k % len(alive)]
@@ -534,10 +797,8 @@ def fill(p, pattern, target):
             idle += 1
             continue
         left = target - len(p.seats)
-        if KIND_SEATS[kind] > left + (1 if kind == "bar" else 0) and kind != "seat_single_w":
-            if left <= 1 and "seat_single_w" in alive:
-                kind = "seat_single_w"
-            elif left <= 2 and "table_2w" in alive and kind != "table_2w":
+        if KIND_SEATS[kind] > left + 1:  # 1석 넘침까지는 괜찮음
+            if "table_2w" in alive and kind != "table_2w":
                 kind = "table_2w"
             else:
                 idle += 1
@@ -546,16 +807,24 @@ def fill(p, pattern, target):
         if kind == "bar":
             done = p.try_bar()
         elif kind == "bench":
-            done = p.try_bench()
+            done = p.try_bench(max(1, min(math.ceil((target - len(p.seats)) / 4), int(BENCH_SHARE * target / 4))))
+        elif kind == "communal":
+            done = p.try_communal()
+        elif kind == "lounge":
+            done = p.try_lounge()
+        elif kind == "sofa_set":
+            done = p.try_sofa_set()
+        elif kind in ROWS:
+            done = fill_rows(p, KIND[kind][0], target) > 0
+            if kind in alive:
+                alive.remove(kind)  # 줄은 한 번에
         else:
             t, wall = KIND[kind]
             done = p.try_place(t, wall=wall)
         if not done and kind in alive:
             alive.remove(kind)
-        if done and kind in p.cap and kind in alive:
-            t = KIND[kind][0] if KIND.get(kind) else kind
-            if sum(1 for f in p.items if f["type"] == t) >= p.cap[kind]:
-                alive.remove(kind)
+        if done and kind in p.cap and kind in alive and kind_count(p, kind) >= p.cap[kind]:
+            alive.remove(kind)
 
 
 def decorate(p, plants, pendants):
@@ -612,10 +881,37 @@ def fill_holes(p, pattern, target, far=HOLE_FAR):
         return 0
     before = len(p.seats)
     gap0, p.gap, p.region = p.gap, AISLE, hole
-    kinds = [k for k in pattern if k in ("table_2w", "table_2", "table_4", "sofa_w", "armchair")] or ["table_2"]
+    kinds = [k for k in pattern if k in ("table_2w", "table_2", "table_4")] or ["table_2"]
     fill(p, list(dict.fromkeys(kinds)), target)
     p.gap, p.region = gap0, None
     return len(p.seats) - before
+
+
+def plant_holes(p, far=1.2, most=6):
+    """12.09: 좌석을 다 놓고도 가구에서 far m 넘게 떨어진 빈 바닥이 남으면 큰 화분으로 채움 (플랜테리어, 혁준 조사:
+    30평 이상은 파티션·플랜테리어로 구역). 가장 휑한 곳부터, 통로는 막지 않음 (accept)."""
+    g = p.g
+    n = 0
+    for _ in range(most * 3):
+        if n >= most:
+            break
+        busy = ~g.inside | g.solid | p.furn
+        dist = ndimage.distance_transform_edt(~busy) * CELL
+        dist[~g.inside | g.keep] = 0
+        near = (g.wall_dist <= 0.8) | (ndimage.distance_transform_edt(~(g.solid | g.struct)) * CELL <= 0.8)
+        dist[~near] = 0  # 12.09: 바닥 한가운데 화분 하나는 어색함 → 벽·기둥·칸막이 옆만
+        j, i = np.unravel_index(np.argmax(dist), dist.shape)
+        if dist[j, i] <= far:
+            break
+        x, y = g.xy(j, i)
+        f = p.make("plant", x, y, 0)
+        w, d, _ = SIZE["plant"]
+        if p.accept(f, w, d):
+            n += 1
+        else:
+            p.counter["plant"] -= 1
+            g.keep[max(0, j - 2):j + 3, max(0, i - 2):i + 3] = True  # 못 놓는 자리는 다시 안 봄
+    return n
 
 
 def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, pendants=False, obstacles=(), gap=AISLE,
@@ -625,6 +921,7 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
     if cluster is not None:
         p.cluster_w = cluster
     p.cap = dict(STYLE_LAYOUT.get(style, {}).get("cap", {}))
+    p.stagger = STYLE_LAYOUT.get(style, {}).get("stagger", False)
     if dividers:
         DV.add(p, space, style, geoms)  # 구역 나누기 칸막이 먼저
     if geoms.get("counter"):  # 주 통로 1.2 m 를 가구보다 먼저 비움
@@ -634,6 +931,7 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
     fill(p, pattern, target)
     if holes:
         fill_holes(p, pattern, target)
+        plant_holes(p)
     decorate(p, plants, pendants)
     fixed = []
     for o in space["objects"]:
@@ -670,7 +968,7 @@ def make_candidates(space, req, obstacles=()):
     parts, blocked, notes = PT.plan(space)
     obstacles = list(obstacles) + blocked + PT.inner_walls(space)
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
-    want = req.get("seats") or round(area / AREA_PER_SEAT)
+    want = req.get("seats") or seat_target(area)  # 12.09: 평수별 평당 좌석 (실제 카페 평면 기준)
     stay = (req.get("purpose") or {}).get("stay")
     style = req.get("style") or "recommend"
     style = LEGACY_STYLE.get(style, style)
