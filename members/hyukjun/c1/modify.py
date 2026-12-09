@@ -44,6 +44,25 @@ def _msg(reason, idx=0):
     return m
 
 
+def _same(kind):
+    """same_model 문장: (모델)·(스타일) 중 하나만 (ID 명세 v2.2: replace = 모델, set_style = 스타일)."""
+    m = MSG["same_model"]
+    i, j = m.find("(모델)"), m.find("(스타일)")
+    if i < 0 or j < 0:
+        return m
+    return (m[i + 4:j] if kind == "model" else m[j + 5:]).strip()
+
+
+def _fixed(st, tg):
+    """고정 물체 거절 문장: 물체별 (ID 명세 v1.9·v2.2 reject_sentences.fixed_object, 장비 = equipment)."""
+    rs = (IDS.get("reject_sentences") or {}).get("fixed_object") or {}
+    o = st.find(tg) if tg else None
+    t = (o or {}).get("type") or (tg or "").rsplit("_", 1)[0]
+    if t not in rs and tg and not o and any(e.get("id") == tg for e in st.space.get("equipment", [])):
+        t = "equipment"
+    return rs.get(t) or (rs.get("column") if (tg or "").startswith("column") else None) or MSG["fixed_object"]
+
+
 def _oor(kind, idx):
     return MSG["out_of_range"][kind][idx]
 
@@ -171,6 +190,8 @@ class State:
     def is_fixed(self, target):
         if target.startswith(("counter", "showcase", "column")):
             return True
+        if any(e.get("id") == target for e in self.space.get("equipment", [])):  # 주방·바 장비 (ID 명세 v2.2 equipment)
+            return True
         return any(o["id"] == target and o["type"] in FIXED for o in self.space["objects"])
 
     def place(self, t, near=None, wall=False):
@@ -216,7 +237,7 @@ def apply(space, cand, ops):
         k = op.get("op")
         tg = op.get("target")
         if k in ("move", "remove", "resize", "replace") and tg and st.is_fixed(tg):
-            _fail(res, op, "fixed_object")
+            _fail(res, op, "fixed_object", _fixed(st, tg))
             continue
 
         if k == "move":
@@ -290,7 +311,7 @@ def apply(space, cand, ops):
                 _fail(res, op, "no_space")
                 continue
             if f.get("model") == new:
-                _fail(res, op, "same_model")
+                _fail(res, op, "same_model", _same("model"))
                 continue
             f["model"] = new
             changed_ids.add(f["id"])
@@ -363,7 +384,7 @@ def apply(space, cand, ops):
             val = LEGACY_STYLE.get(val, val)
             if val:
                 if val == cand["style"]:
-                    _fail(res, op, "same_model")
+                    _fail(res, op, "same_model", _same("style"))
                     continue
                 letter = STYLE_LETTER[val]
                 cand["style"] = val
@@ -382,7 +403,7 @@ def apply(space, cand, ops):
             else:
                 f = st.find(tg)
                 if not f:
-                    _fail(res, op, "fixed_object" if tg and st.is_fixed(tg) else "no_space")
+                    _fail(res, op, *(("fixed_object", _fixed(st, tg)) if tg and st.is_fixed(tg) else ("no_space",)))
                     continue
                 f["color"] = op["value"]
                 changed_ids.add(f["id"])

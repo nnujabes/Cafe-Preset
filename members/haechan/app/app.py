@@ -125,13 +125,22 @@ _jobs: dict[str, dict[str, Any]] = {}
 _seq = {"store": 0, "job": 0}
 
 
-class ApiError(Exception):
-    """표준 오류 응답 {"error": {"code", "detail"}}."""
+REASON_ORDER = "order"  # not_ready: 순서가 맞지 않음 (분석 전에 점검 등)
+REASON_WARMING = "warming"  # not_ready: 모듈이 켜지는 중 (법령 검색 등)
 
-    def __init__(self, status_code: int, code: str, detail: str) -> None:
+
+class ApiError(Exception):
+    """표준 오류 응답 {"error": {"code", "reason", "detail"}} (API 문서 v0.3 5.4).
+
+    reason 은 같은 code 에 경우가 둘 이상일 때만: not_ready 의 order(순서)·warming(켜지는 중).
+    사장님께 보일 문장은 화면이 code·reason 으로 고름 (static/messages.js, 이슈 #79).
+    """
+
+    def __init__(self, status_code: int, code: str, detail: str, reason: str | None = None) -> None:
         self.status_code = status_code
         self.code = code
         self.detail = detail
+        self.reason = reason
 
 
 class LawSearchRequest(BaseModel):
@@ -172,7 +181,7 @@ class SurfaceEditRequest(BaseModel):
 async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
-        content={"error": {"code": exc.code, "detail": exc.detail}},
+        content={"error": {"code": exc.code, "reason": exc.reason, "detail": exc.detail}},
     )
 
 
@@ -180,7 +189,7 @@ async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
 async def handle_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = exc.errors()
     detail = errors[0].get("msg", "요청 값이 올바르지 않아요") if errors else "요청 값이 올바르지 않아요"
-    return JSONResponse(status_code=422, content={"error": {"code": "bad_input", "detail": detail}})
+    return JSONResponse(status_code=422, content={"error": {"code": "bad_input", "reason": None, "detail": detail}})
 
 
 # ---------- 공통 ----------
@@ -288,6 +297,12 @@ def _store_view(store: dict[str, Any]) -> dict[str, Any]:
 
 # ---------- 화면 ----------
 
+@app.get("/static/messages.js", include_in_schema=False)
+def messages_js() -> FileResponse:
+    """화면 공통 사장님용 오류·진행 문장 (이슈 #79, ID 명세 v2.2 예정)."""
+    return FileResponse(STATIC_DIR / "messages.js", media_type="text/javascript")
+
+
 def _page(name: str) -> Callable[[], FileResponse]:
     def handler() -> FileResponse:
         return FileResponse(STATIC_DIR / name)
@@ -388,7 +403,7 @@ def post_store_analyze(store_id: str) -> dict[str, str]:
     with _lock:
         store = _get_store(store_id)
         if store["video"] is None:
-            raise ApiError(409, "not_ready", "영상을 먼저 올려 주세요")
+            raise ApiError(409, "not_ready", "영상을 먼저 올려 주세요", REASON_ORDER)
         if store["state"] == "analyzing":
             raise ApiError(409, "busy", "이미 분석 중이에요")
         job_id = _new_job(ANALYZE_STEPS[0])
@@ -404,7 +419,7 @@ def get_store_space(store_id: str) -> dict[str, Any]:
     with _lock:
         store = _get_store(store_id)
         if store["space"] is None:
-            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요", REASON_ORDER)
         return store["space"]
 
 
@@ -453,7 +468,7 @@ def _surfaces_view(store: dict[str, Any]) -> dict[str, Any]:
 def _space_ready_store(store_id: str) -> dict[str, Any]:
     store = _get_store(store_id)
     if store["space"] is None:
-        raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+        raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요", REASON_ORDER)
     return store
 
 
@@ -539,7 +554,7 @@ def get_store_checkup(store_id: str) -> dict[str, Any]:
     with _lock:
         store = _get_store(store_id)
         if store["space"] is None:
-            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요")
+            raise ApiError(409, "not_ready", "분석이 아직 안 끝났어요", REASON_ORDER)
         space = copy.deepcopy(store["space"])
         space["user_input"] = dict(store["user_input"])
         if store["building"] is not None:
@@ -599,7 +614,7 @@ def post_law_search(store_id: str, payload: LawSearchRequest) -> dict[str, Any]:
         raise ApiError(500, "module_failed", f"lawsearch 준비 실패: {app.state.lawsearch_warmup_error}")
     # 준비 전에 search() 를 부르면 끝날 때까지 기다리므로 먼저 ready() 를 봄 (병수 #64)
     if not mod.ready():
-        raise ApiError(409, "not_ready", "법령 검색을 준비하고 있어요")
+        raise ApiError(409, "not_ready", "법령 검색을 준비하고 있어요", REASON_WARMING)
     try:
         result = mod.search(query)
     except Exception as exc:  # noqa: BLE001

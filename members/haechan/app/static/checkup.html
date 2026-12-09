@@ -286,6 +286,7 @@
     <p><a class="back" id="back-link" href="#">매장 정보 고치기</a> · <a class="back" id="material-link" href="#">재질 다시 보기</a></p>
   </main>
 
+  <script src="/static/messages.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
     const summaryEl = document.getElementById("summary");
@@ -336,8 +337,7 @@
         const res = await fetch(`/stores/${encodeURIComponent(storeId)}/checkup`);
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) {
-          const code = data && data.error && data.error.code;
-          showError(code === "not_ready" ? "영상 분석이 끝나면 볼 수 있어요." : "점검 목록을 불러오지 못했어요.");
+          showError(CafeMessages.errorText(data, "점검 목록을 불러오지 못했어요."));
           return;
         }
         messageEl.hidden = true;
@@ -410,8 +410,7 @@
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) {
-          const code = data && data.error && data.error.code;
-          setLawStatus(code === "not_ready" ? "준비 중이에요. 잠시 뒤 다시 해 주세요." : "검색하지 못했어요. 다시 해 볼까요?", true);
+          setLawStatus(CafeMessages.errorText(data, "검색하지 못했어요. 다시 해 볼까요?"), true);
           return;
         }
         const results = (data.results || []).slice(0, 5);
