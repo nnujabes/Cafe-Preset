@@ -1,0 +1,127 @@
+"""스타일 추천 최적화 (12.08 혁준: 항상 같은 배치가 아니라 공간에 맞춰 최적화한 3스타일).
+
+스타일마다 여러 안을 만들고 점수가 가장 높은 안을 그 스타일 후보로 씀.
+- 안 바꾸는 것: 가구 놓는 순서(어느 가구부터), 칸막이 세움/안 세움, 간격(기본/+0.15 m), 좌석 목표(×0.9/×1.0)
+- 점수 (높을수록 좋음, 숫자는 조정 가능 W):
+  1. 좌석: 목표에 가까울수록 (모자란 만큼 감점)
+  2. 주 통로: 입구 → 카운터 앞 1.2 m 는 배치 전에 비워 둠 (layout.reserve_main). 길 모양(짧은·곧은·벽 쪽)도 안으로 비교
+  3. 가장 좁은 통로가 1.0 m 이상이면 가점
+  4. 창가 자리: 창가 구역 좌석 비율 (창이 큰 매장일수록 효과가 큼)
+  5. 빈 구멍: 가구에서 2.5 m 넘게 떨어진 빈 바닥 비율 감점 (휑해 보임)
+  7. 구역 묶기: 좌석 가구의 가장 가까운 이웃이 같은 종류인 비율 (소파석·테이블석·바석이 섞여 흩어지지 않게)
+  6. 스타일 맞춤: 화이트 = 여유(좌석당 면적), 빈티지 = 바·벤치 자리 비율, 모던 = 소파·암체어 자리 비율
+"""
+import itertools
+
+import numpy as np
+from scipy import ndimage
+
+import layout
+import zones as Z
+from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT
+
+MAIN_AISLE = 1.2
+W = {"seats": 4.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0}
+MAX_VARIANTS = 8
+REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수
+ROUTE_NAME = {"short": "", "ell": "곧은 통로", "hug": "벽 쪽 통로"}
+
+
+def variants(style, lead, area):
+    """(이름, 패턴, 칸막이, 간격 더함, 좌석 배율) 목록."""
+    L = STYLE_LAYOUT[style]
+    small = area < SMALL_AREA
+    base = SMALL_PATTERN[style] if small else L["pattern"]
+    pats = [("기본 순서", base)]
+    k = len(base)
+    for r in (1, 2):  # 다른 가구부터 시작
+        pats.append((f"{base[r % k]} 먼저", base[r:] + base[:r]))
+    if "bar" not in base:
+        pats.append(("창가 바 더함", ["bar"] + base))
+    if "bench" not in base:  # 12.09: 벽 붙박이 벤치 + 2인 상판 줄은 큰 매장에서도 (전문 매장 사진에 가장 흔함)
+        pats.append(("벽 벤치 더함", ["bench"] + base))
+    out = []
+    divs = (False,) if small else (True, False)
+    for (pn, pat), dv, (gn, gp), dens in itertools.product(pats, divs, (("", 0.0), (" 여유", 0.15)), (1.0, 0.9)):
+        name = pn + ("" if small else (" 칸막이" if dv else " 칸막이 없음")) + gn + ("" if dens == 1.0 else " 좌석 −10%")
+        out.append((name, lead + pat, dv, gp, dens))
+    # 기본안을 먼저 두고, 나머지는 고르게 뽑아 MAX_VARIANTS 개로
+    if len(out) > MAX_VARIANTS:
+        step = len(out) / MAX_VARIANTS
+        out = [out[int(i * step)] for i in range(MAX_VARIANTS)]
+    return out
+
+
+SEAT_TYPES = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table")
+
+
+def zoning(furniture):
+    """구역 묶임 정도 0–1: 좌석 가구마다 가장 가까운 좌석 가구가 같은 종류인 비율 (12.09, 전문 매장 사진 기준)."""
+    fs = [f for f in furniture if f["type"] in SEAT_TYPES]
+    if len(fs) < 3:
+        return 1.0
+    P = np.array([f["center"][:2] for f in fs])
+    D = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
+    np.fill_diagonal(D, np.inf)
+    nn = D.argmin(axis=1)
+    return float(np.mean([fs[i]["type"] == fs[j]["type"] for i, j in enumerate(nn)]))
+
+
+def score(cand, p, space, geoms, style, target, area):
+    m = cand["metrics"]
+    n = m["seats"]
+    s = {}
+    s["seats"] = -abs(n - target) / max(target, 1)
+    tgt = None
+    if geoms.get("counter"):
+        c = geoms["counter"][0].centroid
+        tgt = (c.x, c.y)
+    main_ok = p.reachable([tgt], p.furn, MAIN_AISLE / 2) if tgt else None  # 카운터 없으면 확인 안 함
+    s["main"] = 1.0 if main_ok in (True, None) else 0.0
+    s["aisle"] = 1.0 if (m["min_aisle_m"] or 0) >= 1.0 else 0.0
+    win = sum(1 for q in cand["seats"] if q["zone"] == "window")
+    s["window"] = win / max(n, 1)
+    g = p.g
+    busy = ~g.inside | g.solid | p.furn
+    dist = ndimage.distance_transform_edt(~busy) * CELL
+    s["hole"] = -float((g.inside & (dist > 2.5)).sum()) / max(float(g.inside.sum()), 1)
+    kinds = {}
+    for f in cand["furniture"]:
+        kinds[f["type"]] = kinds.get(f["type"], 0) + f.get("seats", 0)
+    s["zone"] = zoning(cand["furniture"])
+    if style == "white_minimal":
+        s["style"] = min(1.0, (area / max(n, 1)) / 4.0)                  # 좌석당 4㎡면 만점
+    elif style == "vintage_industrial":
+        s["style"] = (kinds.get("bar_stool", 0) + kinds.get("sofa", 0)) / max(n, 1)
+    else:
+        s["style"] = (kinds.get("sofa", 0) + kinds.get("armchair", 0)) / max(n, 1)
+    total = sum(W[k] * v for k, v in s.items())
+    return total, main_ok, win
+
+
+def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
+    """1단계: 안 MAX_VARIANTS 개 (주 통로 = 가장 짧은 길). 2단계: 점수 상위 REFINE_TOP 개를 주 통로 모양만 바꿔 다시
+    (ell 곧은 길, hug 벽 쪽 길). 12.09: 방 모양(ㄱ자·기둥·사선 벽)에 따라 좋은 길이 달라서."""
+    L = STYLE_LAYOUT[style]
+    vs = variants(style, lead, area)
+    tried = []
+
+    def run(name, pat, dv, gp, dens, route, cluster=None):
+        t = max(1, round(target * dens))
+        cand, p = layout.candidate(space, space["zones"], geoms, cid, style, pat, t, 0, False, obstacles,
+                                   L["gap"] + gp, parts, dividers=dv, route=route, cluster=cluster)
+        sc, main_ok, win = score(cand, p, space, geoms, style, target, area)
+        rn = ROUTE_NAME[route] + (" 묶기 없음" if cluster == 0 else "")
+        tried.append((sc, cand, {"name": name + (f" {rn.strip()}" if rn.strip() else ""), "score": sc, "main_ok": main_ok, "window": win}))
+
+    for v in vs:
+        run(*v, "short")
+    first = sorted(range(len(vs)), key=lambda k: -tried[k][0])[:REFINE_TOP]
+    for k in first:
+        if geoms.get("counter"):
+            for route in ("ell", "hug"):
+                run(*vs[k], route)
+        run(*vs[k], "short", cluster=0)  # 구역 묶기가 좌석을 너무 깎는 방(기둥 많은 곳 등)이면 묶기 없는 안이 이김
+    top = max(tried, key=lambda r: r[0])
+    top[2]["tried"] = len(tried)
+    return top[1], top[2]

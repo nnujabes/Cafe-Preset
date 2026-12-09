@@ -1,0 +1,454 @@
+"""배치 최적화 전문가 점검 (12.09 혁준: 어떤 공간이 와도 문제가 없나).
+
+공간 = 시험 공간 T1–T5 + 극단 공간 E1–E12 + 무작위 공간 R00– + 합성 상가 일부.
+공간마다 추천 3안(화이트·빈티지·모던)을 만들고 아래를 검사. 걸린 안은 평면 그림을 남김.
+
+| 검사 | 기준 | 근거 |
+|---|---|---|
+| 형식 | validate_space.py 통과 (겹침·벽 밖·좌석 수) | 팀 규칙 |
+| 멈춤 | 예외 없이 끝남, 공간 하나 120 s 안 | 서비스 |
+| 주 통로 | 입구 → 카운터 앞 1.2 m | 카페 주 통로 107–122 cm |
+| 좌석 통로 | 모든 좌석까지 0.9 m (min_aisle) | 보조 통로 91 cm, 휠체어 915 mm |
+| 입구 앞 | 문 앞 1.5 m × (문 폭 + 0.4 m)에 가구 없음 | 들어오자마자 막히지 않게, 피난 |
+| 다른 문 앞 | 0.9 m 비움 | 피난·배송 |
+| 주문 줄 | 카운터 앞 1.2 m × (카운터 폭 − 0.6 m)에 좌석 가구가 0.1 ㎡ 넘게 안 들어옴 | 주문·픽업 대기 |
+| 카운터 안쪽 | 카운터 뒤 0.9 m에 좌석 없음 | 직원 작업 동선 |
+| 좌석 채움 | 목표의 60% 이상 | 매출 |
+| 너무 빽빽 | 좌석당 1.3 ㎡ 이상 | 카페 좌석당 1.4–2.0 ㎡ |
+| 빈 땅 | 가구·고정 물체에서 2 m 넘게 떨어진 바닥(입구·카운터 앞 빼고)이 6% 아래 | 휑해 보이지 않게 |
+| 창가 | 유리·창이 있으면 창가 좌석 1석 이상 | 창가가 가장 인기 |
+| 스타일 차이 | 세 안의 좌석 가구 구성이 서로 다름 | 추천 3안이 확실히 달라 보여야 함 |
+| 값 어긋남 | 배치기가 적은 통로 폭·좌석 수 = 후보 JSON에서 다시 잰 값 | 검사의 검사 |
+
+검사는 배치기 안의 값을 쓰지 않고 후보·공간 JSON만 보고 다시 잼.
+검사의 검사: python audit.py --selftest T2,T5 → 정상 후보에 문제를 하나씩 넣어 그 검사가 잡는지
+
+쓰기: python audit.py [--rand N] [--synth N] [--jobs K]  → D:/cafe-preset/c1_audit/ (보고.md, 걸린 안 그림)
+"""
+import argparse
+import copy
+import json
+import math
+import pathlib
+import random
+import sys
+import time
+import traceback
+from multiprocessing import Pool
+
+from shapely.geometry import Point, Polygon, box
+from shapely import affinity
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[2] / "docs/schemas/space/tools"))
+import layout  # noqa: E402
+import optimize as O  # noqa: E402
+import run_c1  # noqa: E402
+import synth_to_space  # noqa: E402
+import test_spaces as TS  # noqa: E402
+import validate_space as VS  # noqa: E402
+
+OUT = pathlib.Path("D:/cafe-preset/c1_audit")
+SYNTH = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
+SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table", "bar_stool", "chair", "bench", "table")
+STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
+
+
+# ---------- 공간 ----------
+def S(name, poly, openings, objects, columns=(), street=(0,)):
+    return TS.spec(name, 0, poly, openings, objects, columns, street)
+
+
+def edge_spaces():
+    g, d, c, col, w = TS.glass, TS.door, TS.counter, TS.col, TS.window
+    out = {}
+    out["E01_아주작음_20"] = S("E01", [[0, 0], [4, 0], [4, 5], [0, 5]], [g("wall_0", 1.2, 2.0), d("wall_0", 3.1, 1.0)], [c(2.0, 5 - 1.0 - 0.35, 180, 1.8)])
+    out["E02_아주좁음_2.8x12"] = S("E02", [[0, 0], [2.8, 0], [2.8, 12], [0, 12]], [d("wall_0", 1.4, 1.0)], [c(1.4, 12 - 1.0 - 0.35, 180, 1.8)])
+    out["E03_아주큼_20x18"] = S("E03", [[0, 0], [20, 0], [20, 18], [0, 18]], [g("wall_0", 10, 18), d("wall_0", 10, 1.8), w("wall_1", 9, 6), w("wall_3", 9, 6, 1)],
+                               [c(10, 18 - 1.0 - 0.35, 180, 3.5)], [TS.col(i, x, y) for i, (x, y) in enumerate([(5, 6), (10, 6), (15, 6), (5, 12), (10, 12), (15, 12)])])
+    out["E04_아주깊음_6x25"] = S("E04", [[0, 0], [6, 0], [6, 25], [0, 25]], [g("wall_0", 3, 5), d("wall_0", 1.2, 1.2)], [c(3, 25 - 1.0 - 0.35, 180, 2.4)])
+    out["E05_입구옆카운터"] = S("E05", [[0, 0], [10, 0], [10, 8], [0, 8]], [g("wall_0", 6, 7), d("wall_0", 1.0, 1.2)], [c(1.35, 3.0, 270, 2.4)])
+    out["E06_창없음"] = S("E06", [[0, 0], [8, 0], [8, 9], [0, 9]], [d("wall_0", 4, 1.2)], [c(4, 9 - 1.0 - 0.35, 180, 2.4)])
+    out["E07_기둥9개"] = S("E07", [[0, 0], [12, 0], [12, 12], [0, 12]], [g("wall_0", 6, 10), d("wall_0", 6, 1.6)], [c(6, 12 - 1.0 - 0.35, 180, 2.6)],
+                          [col(k, 3 + 3 * (k % 3), 3 + 3 * (k // 3), 0.5) for k in range(9)])
+    out["E08_ㄷ자"] = S("E08", [[0, 0], [14, 0], [14, 10], [10, 10], [10, 4], [4, 4], [4, 10], [0, 10]],
+                       [g("wall_0", 7, 12), d("wall_0", 7, 1.6)], [c(2.0, 10 - 1.0 - 0.35, 180, 2.0)])
+    out["E09_사선벽2개"] = S("E09", [[0, 0], [9, 0], [12, 6], [9, 12], [0, 12]],
+                         [g("wall_0", 4.5, 8), d("wall_0", 2, 1.2), g("wall_1", 3.3, 5, 1), w("wall_2", 3.3, 3)], [c(1.35, 7, 270, 2.4)], street=(0, 1))
+    out["E10_카운터오른쪽벽가운데"] = S("E10", [[0, 0], [9, 0], [9, 14], [0, 14]], [g("wall_0", 4.5, 8), d("wall_0", 4.5, 1.4)], [c(9 - 1.35, 7, 90, 3.0)])
+    out["E11_ㄱ자_좁은팔입구"] = S("E11", [[0, 0], [4, 0], [4, 6], [12, 6], [12, 12], [0, 12]],
+                              [g("wall_0", 2, 3.6), d("wall_0", 2, 1.2), w("wall_3", 4, 6)], [c(10, 12 - 1.0 - 0.35, 180, 2.4)])
+    out["E12_문가장자리_작은방"] = S("E12", [[0, 0], [6, 0], [6, 7], [0, 7]], [g("wall_0", 2.5, 4.4), d("wall_0", 5.3, 1.0)], [c(1.35, 4.5, 270, 2.0)])
+    return out
+
+
+def rand_space(k):
+    r = random.Random(1000 + k)
+    W, D = round(r.uniform(4, 16), 1), round(r.uniform(5, 18), 1)
+    shape = r.choice(["rect", "rect", "L", "trap", "notch"])
+    poly = [[0, 0], [W, 0], [W, D], [0, D]]
+    if shape == "L":
+        cx, cy = round(W * r.uniform(0.4, 0.7), 1), round(D * r.uniform(0.4, 0.7), 1)
+        poly = [[0, 0], [W, 0], [W, cy], [cx, cy], [cx, D], [0, D]] if r.random() < 0.5 else [[0, 0], [W, 0], [W, D], [cx, D], [cx, cy], [0, cy]]
+    elif shape == "trap":
+        poly = [[0, 0], [W, 0], [round(W + r.uniform(1, 4), 1), D], [0, D]]
+    elif shape == "notch":  # 뒤 가운데 계단실
+        a, b = round(W * 0.35, 1), round(W * 0.65, 1)
+        poly = [[0, 0], [W, 0], [W, D], [b, D], [b, D - 2.5], [a, D - 2.5], [a, D], [0, D]]
+    P = Polygon(poly)
+    dw = r.choice([1.0, 1.2, 1.6])
+    dx = round(r.uniform(dw / 2 + 0.3, W - dw / 2 - 0.3), 2)
+    ops = [TS.door("wall_0", dx, dw)]
+    if r.random() < 0.8:
+        gw = round(W * r.uniform(0.4, 0.9), 1)
+        ops.append(TS.glass("wall_0", W / 2, gw))
+    # 카운터: 뒤 벽 / 왼쪽 벽 / 오른쪽 벽
+    for _ in range(30):
+        cw = round(r.uniform(1.8, min(3.2, W - 1.0)), 1) if W > 3 else 1.8
+        where = r.choice(["back", "left", "right"])
+        ymax = max(y for x, y in poly if x <= 0.01) if where == "left" else max(y for x, y in poly if x >= W - 0.01) if where == "right" else None
+        if where == "back":
+            xs = [x for x, y in poly if y >= D - 0.01]
+            cx = round(r.uniform(min(xs) + cw / 2 + 0.2, max(xs) - cw / 2 - 0.2), 2) if max(xs) - min(xs) > cw + 0.5 else (min(xs) + max(xs)) / 2
+            cand = TS.counter(cx, D - 1.35, 180, cw)
+        elif where == "left":
+            cand = TS.counter(1.35, round(r.uniform(2.5, ymax - cw / 2 - 0.3), 2) if ymax > 3.5 else ymax / 2, 270, cw)
+        else:
+            cand = TS.counter(W - 1.35, round(r.uniform(2.5, ymax - cw / 2 - 0.3), 2) if ymax > 3.5 else ymax / 2, 90, cw)
+        fx, fy = -math.sin(math.radians(cand["rot_z"])), math.cos(math.radians(cand["rot_z"]))
+        cx, cy = cand["center"][:2]
+        if P.buffer(-0.1).contains(foot_poly(cand).buffer(0.6)) or P.contains(Polygon(foot_poly(cand)).buffer(0.05)):
+            if P.contains(affinity.translate(foot_poly(cand), fx * 1.2, fy * 1.2)):
+                break
+    cols = []
+    for i in range(r.choice([0, 0, 1, 2, 4])):
+        for _ in range(20):
+            x, y = round(r.uniform(1.5, W - 1.5), 2), round(r.uniform(2.5, D - 3), 2)
+            if P.contains(box(x - 1, y - 1, x + 1, y + 1)) and not foot_poly(cand).buffer(1.2).intersects(box(x - .3, y - .3, x + .3, y + .3)):
+                cols.append(TS.col(i, x, y))
+                break
+    return S(f"R{k:02d}", poly, ops, [cand], cols)
+
+
+def foot_poly(f):
+    return Polygon(VS.foot(f))
+
+
+# ---------- 검사 ----------
+def wall_frame(sp, wid):
+    w = next(x for x in sp["walls"] if x["id"] == wid)
+    (x1, y1), (x2, y2) = w["p1"], w["p2"]
+    L = math.hypot(x2 - x1, y2 - y1)
+    dx, dy = (x2 - x1) / L, (y2 - y1) / L
+    inn = (-dy, dx)  # 다각형 반시계 → 왼쪽이 안
+    if not Polygon(sp["room"]["polygon"]).exterior.is_ccw:
+        inn = (dy, -dx)
+    return (x1, y1), (dx, dy), inn
+
+
+def front_rect(sp, op, depth, extra):
+    (x1, y1), (dx, dy), (ix, iy) = wall_frame(sp, op["wall"])
+    cx, cy = x1 + dx * op["offset"], y1 + dy * op["offset"]
+    hw = op["w"] / 2 + extra / 2
+    pts = [(cx - dx * hw, cy - dy * hw), (cx + dx * hw, cy + dy * hw)]
+    return Polygon(pts + [(pts[1][0] + ix * depth, pts[1][1] + iy * depth), (pts[0][0] + ix * depth, pts[0][1] + iy * depth)])
+
+
+def counter_rects(cnt):
+    r = math.radians(cnt["rot_z"])
+    fx, fy = -math.sin(r), math.cos(r)
+    w, d = cnt["size"][0], cnt["size"][1]
+    x, y = cnt["center"][:2]
+    tx, ty = fy, -fx  # 카운터 길이 방향
+
+    def rect(off0, off1, ww):
+        a = [(x + fx * off0 + tx * s * ww / 2, y + fy * off0 + ty * s * ww / 2) for s in (-1, 1)]
+        return Polygon(a + [(px + fx * (off1 - off0), py + fy * (off1 - off0)) for px, py in a[::-1]])
+    return rect(d / 2 + 0.05, d / 2 + 1.2, max(w - 0.6, 1.0)), rect(-d / 2 - 0.05, -d / 2 - 0.9, w)  # 주문 줄 = 카운터 가운데 (양끝 0.3 m 뺌)
+
+
+def measure(space, cand):
+    """후보 JSON만 보고 다시 계산 (배치기 안의 값을 믿지 않음, 12.09 검증의 검증)."""
+    import numpy as np
+    from scipy import ndimage
+    import partition as PT
+    import zones as Z
+    geoms = Z.zone_geoms(space)
+    _, blocked, _ = PT.plan(space)
+    p = layout.Planner(space, geoms, "w", list(blocked) + PT.inner_walls(space))
+    movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase", "pendant_light", "rug")]
+    p.furn = p.g.raster([foot_poly(f) for f in movable]) if movable else p.furn
+    p.seats = [tuple(q["pos"]) for q in cand["seats"]]
+    out = {"main_ok": None, "min_aisle": p.min_aisle()}
+    if geoms.get("counter"):
+        c = geoms["counter"][0].centroid
+        out["main_ok"] = bool(p.reachable([(c.x, c.y)], p.furn, O.MAIN_AISLE / 2))
+    g = p.g
+    # 빈 땅 = 앉을 가구·고정 물체에서 2 m 넘게 떨어진 바닥 (벽·기둥은 빼고 잼: 기둥 많은 방도 텅 비면 잡히게, 12.09 검사의 검사)
+    dist = ndimage.distance_transform_edt(~(g.solid | p.furn)) * layout.CELL
+    free = g.inside & ~g.keep
+    out["hole"] = float((free & (dist > 2.0)).sum()) / max(float(g.inside.sum()), 1)
+    return out
+
+
+def audit_cand(sp, space, cand, tg, glazing):
+    """후보 하나 검사 → [(검사, 내용)]. 배치기 값 없이 후보·공간 JSON만 씀."""
+    bad = []
+    room = Polygon(space["room"]["polygon"])
+    area = space["room"]["area_m2"]
+    VS.errs.clear()
+    VS.check_candidate(cand, space, cand["candidate_id"])
+    bad += [("형식", e) for e in VS.errs[:3]]
+    movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase")]
+    seatf = [f for f in movable if f.get("seats", 0) > 0 or f["type"] in SEAT_FURN]
+    m = measure(space, cand)
+    if m["main_ok"] is False:
+        bad.append(("주 통로", "입구→카운터 1.2 m 안 됨"))
+    if m["min_aisle"] is not None and m["min_aisle"] < 0.9 - 1e-6:
+        bad.append(("좌석 통로", f"가장 좁은 곳 {m['min_aisle']} m"))
+    for op in sp["openings"]:
+        if op["type"] != "door":
+            continue
+        ent = op.get("is_entrance")
+        r = front_rect(sp, op, 1.5 if ent else 0.9, 0.4 if ent else 0.2).intersection(room)
+        hit = [f["id"] for f in movable if f["type"] not in ("pendant_light",) and foot_poly(f).intersection(r).area > 0.02]
+        if hit:
+            bad.append(("입구 앞" if ent else "다른 문 앞", ", ".join(hit[:3])))
+    cnt = next((o for o in space["objects"] if o["type"] == "counter"), None)
+    if cnt is not None:
+        q, back = counter_rects(cnt)
+        hit = [f["id"] for f in seatf if foot_poly(f).intersection(q).area > 0.1]  # 모서리 스침은 괜찮음 (12.09 검사의 검사: 29건 중 대부분 0.03–0.06 ㎡)
+        if hit:
+            bad.append(("주문 줄", ", ".join(hit[:3])))
+        hit = [x["id"] for x in cand["seats"] if back.buffer(0).contains(Point(x["pos"]))]
+        if hit:
+            bad.append(("카운터 안쪽", f"좌석 {len(hit)}개"))
+    n = len(cand["seats"])
+    if tg and n < 0.6 * tg:
+        bad.append(("좌석 채움", f"{n}/{tg} = {n / tg:.0%}"))
+    if n and area / n < 1.3:
+        bad.append(("너무 빽빽", f"좌석당 {area / n:.2f} ㎡"))
+    if m["hole"] > 0.06:
+        bad.append(("빈 땅", f"바닥의 {m['hole']:.0%}"))
+    win = sum(1 for x in cand["seats"] if x["zone"] == "window")
+    if glazing and win == 0 and n >= 6:
+        bad.append(("창가", "창가 좌석 0"))
+    return bad, m
+
+
+def mix_of(cand):
+    kinds = {}
+    for f in cand["furniture"]:
+        if f.get("seats") and f["type"] not in ("counter", "showcase"):
+            kinds[f["type"]] = kinds.get(f["type"], 0) + f["seats"]
+    n = max(len(cand["seats"]), 1)
+    return tuple(sorted(k for k, v in kinds.items() if v >= 0.2 * n)), kinds
+
+
+def check(name, sp):
+    t0 = time.time()
+    rec = {"name": name, "problems": [], "rows": []}
+    try:
+        space0 = synth_to_space.convert(copy.deepcopy(sp))
+        keep = {}
+        orig = O.score
+
+        def sc(cand, p, *a):
+            keep[id(cand)] = p
+            return orig(cand, p, *a)
+        O.score = sc
+        try:
+            space, cands, notes = layout.make_candidates(space0, {"style": "recommend", "purpose": {}, "seats": None})
+        finally:
+            O.score = orig
+    except Exception:
+        rec["problems"].append(("멈춤", "-", traceback.format_exc().strip().splitlines()[-1]))
+        rec["sec"] = round(time.time() - t0)
+        return rec
+    rec["sec"] = round(time.time() - t0)
+    if rec["sec"] > 120:
+        rec["problems"].append(("시간", "-", f"{rec['sec']} s"))
+    area = space["room"]["area_m2"]
+    room = Polygon(space["room"]["polygon"])
+    import zones as Z
+    geoms = Z.zone_geoms(space)
+    glazing = any(o["type"] in ("glass_front", "window") for o in sp["openings"])
+    targets = [int(n.split("(좌석 ")[1].split("/")[1].split(",")[0]) for n in notes if n.startswith("후보")]
+    mix = []
+    for cand, tg in zip(cands, targets):
+        cid = cand["candidate_id"]
+        p = keep.get(id(cand))
+        bad, m = audit_cand(sp, space, cand, tg, glazing)
+        # 배치기가 스스로 말한 값과 다시 잰 값이 다르면 그것도 문제 (검사의 검사)
+        if cand["metrics"]["min_aisle_m"] is not None and m["min_aisle"] is not None and abs(cand["metrics"]["min_aisle_m"] - m["min_aisle"]) > 0.051:
+            bad.append(("값 어긋남", f"min_aisle 배치기 {cand['metrics']['min_aisle_m']} · 다시 잼 {m['min_aisle']}"))
+        if cand["metrics"]["seats"] != len(cand["seats"]):
+            bad.append(("값 어긋남", f"metrics.seats {cand['metrics']['seats']} ≠ 좌석 {len(cand['seats'])}"))
+        mx, kinds = mix_of(cand)
+        mix.append(mx)
+        n = len(cand["seats"])
+        rec["rows"].append({"cid": cid, "seats": n, "target": tg, "aisle": m["min_aisle"], "kinds": kinds, "main_w": getattr(p, "main_w", None)})
+        for k, v in bad:
+            rec["problems"].append((k, f"{cid} {STYLE_NAME[cid]}", v))
+        if bad:
+            OUT.mkdir(parents=True, exist_ok=True)
+            try:
+                run_c1.draw(OUT / f"{name}_{cid}.png", space, cand)
+            except Exception:
+                pass
+    if len(set(mix)) < len(mix):
+        rec["problems"].append(("스타일 차이", "-", f"주 좌석 구성 같음: {mix}"))
+    return rec
+
+
+def selftest(name="T2"):
+    """검사의 검사: 정상 후보에 일부러 문제를 하나씩 넣고, 그 검사가 잡는지 (잡아야 할 것 = 기대 이름)."""
+    allsp = TS.spaces() | edge_spaces()
+    name = next(k for k in allsp if k.startswith(name))
+    sp = allsp[name]
+    space, cands, notes = layout.make_candidates(synth_to_space.convert(copy.deepcopy(sp)), {"style": "recommend", "purpose": {}, "seats": None})
+    tg = int([n for n in notes if n.startswith("후보")][0].split("(좌석 ")[1].split("/")[1].split(",")[0])
+    glazing = any(o["type"] in ("glass_front", "window") for o in sp["openings"])
+    base = cands[0]
+    b0 = {k for k, _ in audit_cand(sp, space, base, tg, glazing)[0]}
+    import zones as Z
+    geoms = Z.zone_geoms(space)
+    cnt = next(o for o in space["objects"] if o["type"] == "counter")
+    ent = next(o for o in sp["openings"] if o.get("is_entrance"))
+    (x1, y1), (dx, dy), (ix, iy) = wall_frame(sp, ent["wall"])
+    ex, ey = x1 + dx * ent["offset"] + ix * 0.8, y1 + dy * ent["offset"] + iy * 0.8
+    r = math.radians(cnt["rot_z"]); fx, fy = -math.sin(r), math.cos(r)
+    cx, cy = cnt["center"][:2]
+    P = layout.Planner(space, geoms, "w")
+
+    def add(c, t, x, y, rot=0, size=None):
+        f = P.make(t, x, y, rot, size)
+        f["id"] = f"{t}_{900 + len(c['furniture'])}"
+        c["furniture"].append(f)
+        for q in layout.seat_points(f):
+            c["seats"].append({"id": f"s_{len(c['seats']) + 1:02d}", "pos": list(q), "zone": "inner", "area_type": "inner", "furniture": f["id"], "seat_type": t})
+        return f
+
+    def m_dup(c):
+        f = next(f for f in c["furniture"] if f["type"] in ("table_2", "table_4"))
+        c["furniture"].append(copy.deepcopy(f))
+    def m_main(c):
+        k = geoms["counter"][0].centroid
+        for dxx in (-1.6, 0, 1.6):
+            for dyy in (-1.6, 0, 1.6):
+                add(c, "table_4", k.x + dxx, k.y + dyy)
+    def m_ring(c):
+        x, y = c["seats"][0]["pos"]
+        for ddx, ddy, rot in ((0, 0.9, 0), (0, -0.9, 0), (0.9, 0, 90), (-0.9, 0, 90)):
+            add(c, "sofa", x + ddx, y + ddy, rot, (2.2, 0.3, 0.8))
+    def m_door(c):
+        add(c, "table_2", ex, ey)
+    def m_queue(c):
+        add(c, "table_2", cx + fx * (cnt["size"][1] / 2 + 0.6), cy + fy * (cnt["size"][1] / 2 + 0.6))
+    def m_behind(c):
+        c["seats"].append({"id": "s_99", "pos": [cx - fx * (cnt["size"][1] / 2 + 0.45), cy - fy * (cnt["size"][1] / 2 + 0.45)], "zone": "counter", "area_type": "inner", "furniture": c["furniture"][-1]["id"], "seat_type": "table_2"})
+    def m_few(c):
+        keep_ids = {f["id"] for f in c["furniture"] if f.get("seats")}
+        cut = set(list(keep_ids)[: int(len(keep_ids) * 0.6)])
+        c["furniture"] = [f for f in c["furniture"] if f["id"] not in cut]
+        c["seats"] = [q for q in c["seats"] if q["furniture"] not in cut]
+    def m_dense(c):
+        c["seats"] += [dict(c["seats"][0], id=f"s_x{i}") for i in range(int(space["room"]["area_m2"]))]
+    def m_empty(c):
+        first = next(f for f in c["furniture"] if f.get("seats"))
+        c["furniture"] = [f for f in c["furniture"] if f["type"] in ("counter", "showcase") or f is first]
+        c["seats"] = [q for q in c["seats"] if q["furniture"] == first["id"]]
+    def m_win(c):
+        for q in c["seats"]:
+            q["zone"] = "inner"
+    def m_metric(c):
+        c["metrics"]["min_aisle_m"] = 3.0
+    tests = [("형식", m_dup), ("주 통로", m_main), ("좌석 통로", m_ring), ("입구 앞", m_door), ("주문 줄", m_queue),
+             ("카운터 안쪽", m_behind), ("좌석 채움", m_few), ("너무 빽빽", m_dense), ("빈 땅", m_empty), ("창가", m_win)]
+    rows = [f"검사의 검사 ({name} 후보 a, 정상일 때 걸린 것: {sorted(b0) or '없음'})", "", "| 넣은 문제 | 잡아야 할 검사 | 잡음 | 새로 걸린 것 |", "|---|---|---|---|"]
+    ok_all = True
+    for want, fn in tests:
+        c = copy.deepcopy(base)
+        fn(c)
+        got = {k for k, _ in audit_cand(sp, space, c, tg, glazing)[0]}
+        hit = want in got and want not in b0
+        ok_all &= hit
+        rows.append(f"| {fn.__name__[2:]} | {want} | {'O' if hit else 'X'} | {', '.join(sorted(got - b0)) or '-'} |")
+    # 값 어긋남·스타일 차이 (check 안에서 쓰는 식 그대로)
+    c = copy.deepcopy(base); m_metric(c)
+    hit = abs(c["metrics"]["min_aisle_m"] - measure(space, c)["min_aisle"]) > 0.051
+    rows.append(f"| metric | 값 어긋남 | {'O' if hit else 'X'} | - |"); ok_all &= hit
+    mx = [mix_of(base)[0]] * 3
+    hit = len(set(mx)) < len(mx)
+    rows.append(f"| same3 | 스타일 차이 | {'O' if hit else 'X'} | - |"); ok_all &= hit
+    rows.append("")
+    rows.append(f"결과: {'모두 잡음' if ok_all else '못 잡은 검사 있음'}")
+    print(chr(10).join(rows))
+    return rows
+
+
+def job(a):
+    name, sp = a
+    return check(name, sp)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rand", type=int, default=20)
+    ap.add_argument("--synth", type=int, default=12)
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--selftest", default="")
+    a = ap.parse_args()
+    if a.selftest:
+        rows = []
+        for nm in a.selftest.split(","):
+            rows += selftest(nm) + [""]
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "검사의검사.md").write_text(chr(10).join(rows), encoding="utf-8")
+        return
+    sps = {}
+    sps.update(TS.spaces())
+    sps.update(edge_spaces())
+    for k in range(a.rand):
+        sps[f"R{k:02d}"] = rand_space(k)
+    files = sorted(SYNTH.glob("synth_*.json"))
+    for f in random.Random(7).sample(files, min(a.synth, len(files))):
+        sps[f.stem] = json.loads(f.read_text(encoding="utf-8"))
+    if a.only:
+        sps = {k: v for k, v in sps.items() if k.startswith(tuple(a.only.split(",")))}
+    t0 = time.time()
+    with Pool(a.jobs) as pool:
+        recs = pool.map(job, list(sps.items()), chunksize=1)
+    report(recs, time.time() - t0)
+
+
+def report(recs, sec):
+    OUT.mkdir(parents=True, exist_ok=True)
+    kinds = {}
+    for r in recs:
+        for k, who, v in r["problems"]:
+            kinds.setdefault(k, []).append((r["name"], who, v))
+    n_c = sum(len(r["rows"]) for r in recs)
+    lines = [f"# C1 배치 전문가 점검 ({time.strftime('%m.%d %H:%M')})", "",
+             f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
+             f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
+             "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
+    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "스타일 차이"]
+    for k in order:
+        v = kinds.get(k, [])
+        ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])
+        lines.append(f"| {k} | {len(v)} | {ex} |")
+    lines += ["", "## 공간별", "", "| 공간 | ㎡ | 시간 s | 화이트 | 빈티지 | 모던 | 문제 |", "|---|---|---|---|---|---|---|"]
+    for r in recs:
+        cells = [f"{x['seats']}/{x['target']}" for x in r["rows"]] or ["-"] * 3
+        lines.append(f"| {r['name']} | | {r.get('sec', '')} | " + " | ".join(cells) + f" | {'; '.join(f'{k}({b})' for k, b, _ in r['problems'])} |")
+    (OUT / "보고.md").write_text("\n".join(lines), encoding="utf-8")
+    (OUT / "보고.json").write_text(json.dumps(recs, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print("\n".join(lines[:22]))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

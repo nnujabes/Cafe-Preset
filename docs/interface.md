@@ -15,7 +15,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.2 (12.09) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.9 (12.08)` |
-| 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.1 (12.08) |
+| 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
 | 6 | 스타일 정의표 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | 12.05 초안 예정 |
@@ -74,6 +74,10 @@
 | 12.08 | 3 | v1.1 | 모델 이름을 ID 명세 v2.0으로 (w·i·m, 54개), 3D 모양은 스타일 키트 모델. 크기·좌석 값 그대로 | 혁준 |
 | 12.08 | 7 | v0.2 | 공간 스키마 v1.9 반영: 크기 보정 `furniture`·`area_check_ratio`(0.7–1.3 밖이면 `area_mismatch`), 고친 표시 `source`(`vl`·`user`), 후보 `partitions[]`, `neighbor` `inner`, 스타일 ID v2.0. 재질 확인 `GET`·`PUT …/space/surfaces`, 법령 검색 `POST …/law/search` 주소 추가. 참조 ID 명세 v2.1·공간 v1.9·음향 v4.3·점검 v0.5 | 해찬 |
 | 12.08 | 4 | v4.4 | 값만 추가 (형식 그대로): 공간 v1.9 주방 가벽 `partitions[]`은 양면 반사면(기본 `wall_gypsum`)·직접음 가림(문 자리 비움)·스피커 자동 배치 장애물(가벽 뒤 주방 빼고), `walls[].neighbor` `inner`는 양면·가림 (values.md 1-2, 이슈 #71). `partitions`가 없으면 결과 그대로 | 해찬 |
+| 12.08 | 2 | v1.9 | 문장만 (형식 그대로): 주방 가벽 규칙에 백바 0.65 m (카운터 뒤 0.9 + 0.65 에 가벽), 옆 주방 기본 3.0×2.2 m (장비가 들어가게). 바·주방 장비는 3D 보기용 | 혁준 |
+| 12.08 | 3 | v1.2 | `partition` 구역 칸막이: 길이 방에 맞춤(1.5 m 이상), 높이 스타일별 1.1/2.0/2.2 m, 옮기기·빼기 가능 | 혁준 |
+| 12.08 | 2 | v1.9 | 문장만: 새 벽 이름 "주방 가벽" → "주방 벽"(가구 `partition` "가벽"과 헷갈림), 주방 벽 없을 때 점검은 사장님 답 기준 | 혁준 |
+| 12.09 | 2 | v1.9 | 검사 도구만 (형식 그대로): `validate_space.py`가 `rot_z` 아무 각도의 가구를 돌린 사각형으로 검사 (방 밖·겹침·좌석·주방 벽). 문서에는 원래 아무 각도 허용 | 혁준 |
 | 12.08 | 7 | v0.3 | 오류에 `reason` 추가: `not_ready` = `order`·`warming` (#79), 단계 담당 C4 혁준 (#81), 참조 음향 v4.4 | 해찬 |
 | 12.08 | 1 | v2.1 | 문장만: 머리말의 기준을 통합 ID 시트(xlsx) → 이 문서(md)로. 시트는 더 고치지 않음 (이슈 #55). 형식·json 그대로 | 병수 |
 | 12.09 | 1 | v2.2 | 기존 JSON 통과, 추가만: 스타일 정의표 기준 혁준으로(0장, 4장 2번 → 정의표 v1.0 6장, 이슈 #81), 고정 물체 거절 `equipment`(주방·바 장비, #81), `same_model` 스타일 문장(#82), 오류 문장 3.6·진행 문장 3.7(#79, API v0.3). json `error_sentences`·`step_sentences` | 병수 |

@@ -240,6 +240,7 @@
           ]
         },
         "pendant": "v2/i_pendant_cage",
+        "pendants": {"_note": "12.08 혁준: 테이블 위 = 법랑 돔(코드, style3d.buildEnamelPendant), 바 테이블 위 = 에디슨 전구 3개, 케이지는 카운터 위 포인트 2개만", "table": "enamel", "bar": "v2/i_pendant_bulb", "accent": "v2/i_pendant_cage"},
         "equipment": {
           "espresso": "v2/i_espresso",
           "grinder": "v2/a_grinder",

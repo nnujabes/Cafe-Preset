@@ -10,7 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBackOfHouse } from './backhouse.js';
+import { buildEquipment } from './equip3d.js';
 import { placeKit } from './decor.js';
+import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -18,6 +20,10 @@ const SCENES = [
   { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },
   { id: 'synth_01111', name: '직사각형 · 카운터 없음 (synth_01111)' },
   { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
+  // C1 배치 후보 (c1_view.py): 주방 벽 + 스타일별 배치, 소품 없음 (추천 화면)
+  ...['synth_01096', 'synth_01069', 'synth_01111'].flatMap((id) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `C1 ${id.slice(6)} 후보 ${c}` }))),
+  // 배치 최적화 시험 공간 (c1/test_spaces.py → c1_view.py T1 … T5)
+  ...[['T1', '좁고 긴'], ['T2', '넓고 얕은'], ['T3', 'ㄱ자'], ['T4', '기둥 4개'], ['T5', '사다리꼴']].flatMap(([id, n]) => ['a', 'b', 'c'].map((c) => ({ id: `c1:${id}_${c}`, name: `시험 ${id} ${n} 후보 ${c}` }))),
 ];
 const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];
 const STYLE_NAME = { spec: '합성 정답', white_minimal: '화이트 미니멀', vintage_industrial: '빈티지 인더스트리얼', modern: '모던' };
@@ -371,7 +377,18 @@ async function build(spec, styleKey, mods = []) {
     top: await furnMaterial(preset ? preset.counter.top : 'birch'),
   };
   const kit = preset?.kit;
-  const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeNative, inside);
+  // 스타일 붙박이 (style3d.js): 카운터·냉장고·천장 조명
+  const warm0 = kelvin(preset?.light.kelvin ?? 3500);
+  const s3 = { furn: furnMaterial, wall: mats.wall, warm: warm0 };
+  const placeBH = async (path, x, y, z0, rot, parent, sx) => {
+    if (preset && path === kit?.equipment.fridge) { const f = await buildFridge(styleKey, x, y, z0, rot, s3); parent.add(f); return f; }
+    return placeNative(path, x, y, z0, rot, parent, sx);
+  };
+  const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
+  for (const e of spec.equipment || []) {  // 바·주방 장비 (c1/equipment.py)
+    const m = buildEquipment(e);
+    if (m) (bh?.decor || group).add(m);
+  }
   const extras = bh.extras;
 
   // 가구
@@ -388,6 +405,22 @@ async function build(spec, styleKey, mods = []) {
   let n = 0;
   const jobs = spec.objects.map(async (o) => {
     const kind = kindOf(o);
+    if (kind === 'bench') {  // C1 벽 붙박이 벤치
+      group.add(await buildBench(o, preset ? styleKey : 'modern', s3));
+      n++;
+      return;
+    }
+    if (kind === 'partition') {  // C1 구역 칸막이
+      const d = preset ? await buildDivider(o, styleKey, s3) : null;
+      group.add(d || box(o.size[0], o.size[2], 0.1, mats.wall));
+      if (!d) group.children.at(-1).position.copy(P(o.center[0], o.center[1], o.size[2] / 2)), group.children.at(-1).rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+      n++;
+      return;
+    }
+    if (kind === 'counter' && preset) {
+      const c = await buildCounter(o, styleKey, s3);
+      if (c) { group.add(c); n++; return; }
+    }
     const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display : kit.furniture[kind]?.[0]);
     if (kp && kp.startsWith('v2/') || kind === 'showcase' && kp) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
@@ -433,6 +466,35 @@ async function build(spec, styleKey, mods = []) {
   const pSize = kit ? await sizeOf(kit.pendant) : null;
   for (const t of tables) {
     const top = H - 0.6;
+    if (kit?.pendants) {  // 자리별 펜던트 (빈티지: 테이블 법랑 돔, 바 테이블 전구 3개)
+      const isBar = /bar/.test(t.model || '');
+      if (isBar && kit.pendants.bar) {
+        const bs = await sizeOf(kit.pendants.bar);
+        const a = THREE.MathUtils.degToRad(t.rot_z || 0), L = t.size[0];
+        for (const u of [-L / 3, 0, L / 3]) {
+          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = top - 0.25 - bs.h;
+          const p = await placeNative(kit.pendants.bar, x, y, z0, 0, group);
+          p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - z0 - bs.h, 6), cord);
+          c.position.copy(P(x, y, (H + z0 + bs.h) / 2));
+          group.add(c);
+        }
+      } else if (kit.pendants.table === 'enamel') {
+        const e = buildEnamelPendant(warm);
+        e.position.copy(P(t.center[0], t.center[1], top));
+        group.add(e);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
+        c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+        group.add(c);
+      }
+      if (pl < 8) {
+        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+        L.position.copy(P(t.center[0], t.center[1], top - 0.3));
+        group.add(L);
+        pl++;
+      }
+      continue;
+    }
     if (kit) {  // 키트 펜던트: 제 크기, 아래 끝 = 천장 - 0.6 - 높이
       const z0 = top - pSize.h;
       const p = await placeNative(kit.pendant, t.center[0], t.center[1], z0, 0, group);
@@ -462,9 +524,27 @@ async function build(spec, styleKey, mods = []) {
     }
   }
 
+  if (kit?.pendants?.accent) {  // 포인트 펜던트: 카운터 위 2개
+    const ac = await sizeOf(kit.pendants.accent);
+    for (const c0 of spec.objects.filter((o) => o.type === 'counter')) {
+      const a = THREE.MathUtils.degToRad(c0.rot_z || 0);
+      for (const u of [-c0.size[0] / 4, c0.size[0] / 4]) {
+        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = H - 0.9 - ac.h;
+        const p = await placeNative(kit.pendants.accent, x, y, z0, 0, group);
+        p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+        const cc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.9, 6), cord);
+        cc.position.copy(P(x, y, H - 0.45));
+        group.add(cc);
+      }
+    }
+  }
+  if (preset) group.add(buildCeilingLights(spec, styleKey, warm, inside));
+
   // 꾸밈: 벽 앞 선반·벽 선반·액자·벽등·식물·소품 (decor.js)
   const poly = spec.room.polygon;
-  extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
+  // C1 추천 화면은 소품 없이 (12.08 혁준: 공간 분리·가구 배치·마감·조명 먼저, 소품은 고른 뒤). ?decor=1 이면 넣음
+  if (!spec.c1 || new URLSearchParams(location.search).get('decor') === '1')
+    extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
   await Promise.all(jobs);
 
   // 빛
@@ -527,20 +607,70 @@ function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   controls.update();
   drawPlan();
 }
+// 12.09: 카운터를 보는 눈높이 자리. 정면 2.2 m가 가구(음료 냉장고 등)에 막히면 각도·거리를 바꿔 빈 시선을 찾음
+const ray = new THREE.Raycaster();
+function clearSpot(spec, c, [fx, fy]) {
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+  const tgt = P(c[0], c[1], 1.1);
+  for (const d of [2.2, 3.0, 3.8]) {
+    for (const a of [0, 25, -25, 45, -45]) {
+      const r = THREE.MathUtils.degToRad(a);
+      const dx = fx * Math.cos(r) - fy * Math.sin(r), dy = fx * Math.sin(r) + fy * Math.cos(r);
+      const x = c[0] + dx * d, y = c[1] + dy * d;
+      if (!inside(spec.room.polygon, x, y)) continue;
+      const eye = P(x, y, EYE), dir = tgt.clone().sub(eye), len = dir.length();
+      ray.set(eye, dir.normalize()); ray.far = len;
+      const hit = ray.intersectObjects(meshes, false)[0];
+      if (!hit || hit.distance > len - 0.7) return [x, y];  // 처음 닿는 것이 카운터 근처면 트임
+    }
+  }
+  return null;
+}
+function openAhead(x, y, dx, dy) {  // 눈높이에서 앞으로 처음 닿는 것까지 거리 (m)
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+  const eye = P(x, y, EYE), dir = P(x + dx, y + dy, EYE).sub(eye).normalize();
+  ray.set(eye, dir); ray.far = 30;
+  // 가운데 줄기(화면 가운데 1/3)가 얼마나 멀리 트였나. 양옆은 1 m 안에 막힐 때만 셈 (칸막이가 옆으로 지나가는 건 괜찮음)
+  let near = 30;
+  for (const k of [-0.25, -0.12, 0, 0.12, 0.25]) {
+    const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), k);
+    ray.set(eye, d);
+    const h = ray.intersectObjects(meshes, false)[0];
+    if (h && (Math.abs(k) < 0.2 || h.distance < 1)) near = Math.min(near, h.distance);
+  }
+  return near;
+}
 function viewsOf(spec) {
   const v = [{ name: '전체 (위에서)', go: overview }];
   const ent = spec.openings.find((o) => o.is_entrance);
   if (ent) {
     const w = spec.walls.find((x) => x.id === ent.wall), f = wallFrame(spec, w);
     const x = f.x1 + f.dx * ent.offset - f.out[0] * 1.0, y = f.y1 + f.dy * ent.offset - f.out[1] * 1.0;
-    v.push({ name: '입구에서', go: () => goTo(x, y, Math.atan2(-f.out[1], -f.out[0])) });
+    v.push({ name: '입구에서', go: () => {
+      // 12.09: 입구 바로 앞이 막히면(카운터 옆 냉장고·벽 끝 등) 옆·안쪽으로 옮겨 트인 자리
+      const ix = -f.out[0], iy = -f.out[1];
+      let best = [x, y], far = -1;
+      for (const [s, d] of [[0, 0], [0.8, 0], [-0.8, 0], [1.6, 0], [-1.6, 0], [2.4, 0], [-2.4, 0], [0, 1], [0.8, 1], [-0.8, 1], [1.6, 1], [-1.6, 1]]) {
+        const px = x + f.dx * s + ix * d, py = y + f.dy * s + iy * d;
+        if (![[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => inside(spec.room.polygon, px + a, py + b))) continue;  // 벽에서 0.5 m 안쪽만
+        const o = openAhead(px, py, ix, iy);
+        if (o > far + 0.3) { best = [px, py]; far = o; }  // 가장 멀리 트인 자리 (비슷하면 입구 가까운 쪽)
+        if (o > 6) break;
+      }
+      goTo(best[0], best[1], Math.atan2(iy, ix));
+    } });
   }
   const cnt = spec.objects.find((o) => o.type === 'counter');
   if (cnt) {
     const r = THREE.MathUtils.degToRad(cnt.rot_z);
     const fx = -Math.sin(r), fy = Math.cos(r);  // 카운터 정면 방향
     const x = cnt.center[0] + fx * 2.2, y = cnt.center[1] + fy * 2.2;
-    if (inside(spec.room.polygon, x, y)) v.push({ name: '카운터 앞', go: () => goTo(x, y, Math.atan2(-fy, -fx)) });
+    if (inside(spec.room.polygon, x, y)) v.push({ name: '카운터 앞', go: () => {
+      const [px, py] = clearSpot(spec, cnt.center, [fx, fy]) || [x, y];
+      goTo(px, py, Math.atan2(cnt.center[1] - py, cnt.center[0] - px));
+    } });
   }
   const { ctr } = world;
   if (inside(spec.room.polygon, ctr[0], ctr[1])) v.push({ name: '가운데에서 안쪽', go: () => goTo(ctr[0], ctr[1], Math.PI / 2) });
@@ -658,7 +788,7 @@ function renderInfo(spec, b) {
 async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
-  const spec = await getJSON(`${SPEC_DIR}/${id}.json`);
+  const spec = await getJSON(id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`);
   const keepView = current.spec && current.spec.store_id === id ? (walk ? { ...walk } : 'over') : null;
   current = { spec, style: styleKey, mods };
   const b = await build(spec, styleKey, styleKey === 'spec' ? [] : mods);
@@ -716,14 +846,21 @@ const startMods = (params.get('mods') || '').split(',').filter(Boolean);
 startMods.forEach((k) => { const i = $('mods').querySelector(`input[value="${k}"]`); if (i) i.checked = true; });
 if (params.get('ao') === '0') $('ao').checked = false;
 const startScene = params.get('scene') || SCENES[0].id;
-const startStyle = params.get('style') || 'white_minimal';
+const C1_STYLE = { a: 'white_minimal', b: 'vintage_industrial', c: 'modern' };  // 추천: 후보 a·b·c = 세 스타일
+const startStyle = params.get('style') || (startScene.startsWith('c1:') ? C1_STYLE[startScene.slice(-1)] : 'white_minimal');
 $('scene').value = startScene;
 [...$('styles').children].forEach((x) => x.classList.toggle('on', x.dataset.k === startStyle));
 $('scene').onchange = () => load($('scene').value, current.style);
 resize();
 load(startScene, startStyle, startMods).then(async () => {
   const v = Number(params.get('view') || 0);
-  if (v > 1) $('views').children[v - 1]?.click();
+  if (v > 1) setTimeout(() => $('views').children[v - 1]?.click(), 15000);  // 12.09: 가구 모델이 다 뜬 뒤에 시점 고름 (막힘 검사가 가구를 보게)
+  if (params.get('cam')) {  // 확인용 카메라: cam=x,y,z,tx,ty,tz (spec 좌표, z 위)
+    const [x, y, z, tx, ty, tz] = params.get('cam').split(',').map(Number);
+    camera.position.set(x, z, -y);
+    controls.target.set(tx, tz, -ty);
+    controls.update();
+  }
   if (params.get('m6')) {  // M6 조건 이미지 (m6.js)
     const { runM6 } = await import('./m6.js');
     const li = $('views').children[Math.max(0, v - 1)];

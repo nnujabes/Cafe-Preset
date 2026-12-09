@@ -19,7 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 VALIDATE = HERE.parents[2] / "docs" / "schemas" / "space" / "tools" / "validate_space.py"
 COLOR = {"table_2": (196, 160, 110), "table_4": (176, 130, 80), "bar_table": (140, 100, 60), "bar_stool": (220, 190, 140),
          "sofa": (120, 150, 190), "armchair": (150, 175, 205), "seat_single": (230, 200, 150), "plant": (110, 170, 110),
-         "counter": (90, 90, 90), "showcase": (130, 130, 130)}
+         "counter": (90, 90, 90), "showcase": (130, 130, 130), "partition": (60, 120, 60)}
 ZONE_COLOR = {"entrance": (255, 210, 210), "counter": (255, 235, 200), "column_side": (230, 230, 255), "window": (210, 240, 255)}
 
 
@@ -47,7 +47,7 @@ def draw(path, space, cand):
         d.line([at(*a), at(*b)], fill=col, width=6 if o["type"] == "door" else 4)
     for c in space["columns"]:
         d.polygon([at(*p) for p in list(Z.column_poly(c).exterior.coords)], fill=(60, 60, 60))
-    for w in cand.get("partitions", []):  # v1.9 주방 가벽 (문은 빈칸)
+    for w in cand.get("partitions", []):  # v1.9 주방 벽 (문은 빈칸)
         (ax, ay), (bx, by) = w["p1"], w["p2"]
         L = math.hypot(bx - ax, by - ay)
         cuts = [(0.0, L)]
