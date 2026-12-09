@@ -436,6 +436,7 @@ async function build(spec, styleKey, mods = []) {
     const small = o.size[0] <= 0.8 && o.size[1] <= 0.8;
     const kp = kit && (kind === 'showcase' ? kit.equipment.cake_display
       : o.model === 'table_coffee_1' ? kit.coffee
+      : o.model === 'table_communal' ? kit.communal || kit.furniture.table_4?.[0]
       : o.model === 'table_round_1' ? kit.table_2_round || kit.furniture.table_2?.[0]
       : o.model === 'table_rect_1' && small ? kit.table_2_square || kit.furniture.table_2?.[0]
       : kit.furniture[kind]?.[0]);

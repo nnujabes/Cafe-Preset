@@ -134,9 +134,11 @@
           "grinder": "v3/grinder",
           "pos": "v3/pos",
           "cake_display": "v3/cake_showcase",
-          "fridge": "v2/a_fridge_display"
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_oak_w",
+          "v3/shelf_birch_w",
           "v2/w_shelf_low",
           "v2/w_bench_cushion"
         ],
@@ -289,9 +291,11 @@
           "grinder": "v3/grinder",
           "pos": "v3/pos",
           "cake_display": "v3/cake_showcase",
-          "fridge": "v2/a_fridge_display"
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_metal_i",
+          "v3/shelf_wood_i",
           "v2/i_bookcase",
           "v2/i_shelf_wall",
           "v2/i_shelf_cubic",
@@ -447,9 +451,11 @@
           "grinder": "v3/grinder",
           "pos": "v3/pos",
           "cake_display": "v3/cake_showcase",
-          "fridge": "v2/a_fridge_display"
+          "fridge": "v3/drink_fridge"
         },
         "wall_floor": [
+          "v3/shelf_metal_m",
+          "v3/shelf_walnut_m",
           "v2/m_sideboard_walnut",
           "v2/m_sideboard_teak"
         ],
