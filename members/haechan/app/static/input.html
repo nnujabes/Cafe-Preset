@@ -253,6 +253,7 @@
     <section id="result-box" class="result-box" hidden></section>
   </main>
 
+  <script src="/static/messages.js"></script>
   <script>
     const formEl = document.getElementById("address-form");
     const addressInputEl = document.getElementById("address-input");
@@ -516,7 +517,7 @@
           stopPolling();
           setLoading(false);
           clearResult();
-          renderFailedResult("조회에 실패했어요. 다시 해 볼까요?");
+          renderFailedResult(CafeMessages.JOB_FAILED_TEXT);
         }
       } catch (_err) {
         stopPolling();
@@ -535,7 +536,7 @@
       }
 
       stopPolling();
-      setLoading(true, "건축물대장을 확인하고 있어요 (최대 20초)");
+      setLoading(true, `${CafeMessages.stepText("building")} (최대 20초)`);
 
       try {
         const id = await ensureStore();
@@ -545,7 +546,7 @@
           body: JSON.stringify(lookup ? { address, lookup } : { address }),
         });
         if (!res.ok) {
-          throw new Error("입력 전송 실패");
+          throw new Error(CafeMessages.errorText(await res.json().catch(() => null), ""));
         }
         const data = await res.json();
         const jobId = data.job_id;
@@ -555,11 +556,11 @@
             pollJob(jobId);
           }, 1000);
         }
-      } catch (_err) {
+      } catch (err) {
         stopPolling();
         setLoading(false);
         clearResult();
-        renderFailedResult("조회에 실패했어요. 다시 해 볼까요?");
+        renderFailedResult(err.message || "조회에 실패했어요. 다시 해 볼까요?");
       }
     }
 

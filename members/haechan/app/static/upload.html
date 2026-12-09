@@ -374,6 +374,7 @@
     </section>
   </main>
 
+  <script src="/static/messages.js"></script>
   <script>
     // 화면 단계 ↔ API 5.2 영상 분석 단계(step)
     const STAGES = [
@@ -460,7 +461,8 @@
         const mark = el("span", "stage-mark", String(i + 1));
         mark.setAttribute("aria-hidden", "true");
         const body = el("div");
-        body.append(el("div", "stage-name", stage.name), el("div", "stage-desc", stage.desc));
+        const desc = el("div", "stage-desc", stage.desc);
+        body.append(el("div", "stage-name", stage.name), desc);
         if (stage.id === "upload") {
           const bar = el("div", "bar");
           bar.append(el("div", "bar-fill"));
@@ -469,7 +471,7 @@
         const state = el("span", "stage-state", "대기");
         li.append(mark, body, state);
         stagesEl.append(li);
-        stageEls[stage.id] = { li, mark, state, index: i };
+        stageEls[stage.id] = { li, mark, state, desc, index: i, baseDesc: stage.desc };
       });
     }
 
@@ -484,9 +486,12 @@
     function showServerStep(step, status) {
       const current = STAGES.findIndex((s) => s.steps.includes(step));
       STAGES.forEach((stage, i) => {
+        stageEls[stage.id].desc.textContent = stageEls[stage.id].baseDesc;
         if (stage.id === "upload" || i < current || status === "done") {
           setStage(stage.id, "done", "완료");
         } else if (i === current) {
+          // 진행 중인 단계는 서버 step 문장(#79)으로 바꿔 보임
+          stageEls[stage.id].desc.textContent = CafeMessages.stepText(step) || stageEls[stage.id].baseDesc;
           if (status === "failed") setStage(stage.id, "failed", "실패");
           else if (status === "queued") setStage(stage.id, "active", "차례 기다림");
           else setStage(stage.id, "active", "진행 중");
@@ -548,7 +553,7 @@
         } else if (job.status === "failed") {
           stopPolling();
           nextRowEl.hidden = true;
-          showResult("분석이 멈췄어요. 영상을 다시 올려 볼까요?", true);
+          showResult(CafeMessages.JOB_FAILED_TEXT, true);
         }
       } catch (_err) {
         stopPolling();
@@ -567,8 +572,7 @@
       const res = await fetch(`/stores/${encodeURIComponent(storeId)}/analyze`, { method: "POST" });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) {
-        const detail = data && data.error && data.error.detail;
-        throw new Error(detail || "분석을 시작하지 못했어요");
+        throw new Error(CafeMessages.errorText(data, "분석을 시작하지 못했어요. 다시 올려 볼까요?"));
       }
       watchJob(data.job_id);
     }
@@ -601,15 +605,14 @@
         } catch (_err) {}
         if (xhr.status !== 200 || !data) {
           setStage("upload", "failed", "실패");
-          const detail = data && data.error && data.error.detail;
-          showResult(detail ? `${detail}.` : "업로드에 실패했어요. 다시 올려 볼까요?", true);
+          showResult(CafeMessages.errorText(data, "업로드에 실패했어요. 다시 올려 볼까요?"), true);
           return;
         }
         setStage("upload", "done", "완료");
         try {
           await startAnalyze();
         } catch (err) {
-          showResult(`${err.message}.`, true);
+          showResult(err.message, true);
         }
       });
       xhr.addEventListener("error", () => {

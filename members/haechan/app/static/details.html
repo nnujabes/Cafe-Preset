@@ -268,6 +268,7 @@
     </form>
   </main>
 
+  <script src="/static/messages.js"></script>
   <script>
     // 점검 결과 형식 v0.4 2.3 질문 문구·값 (문구는 그대로 씀)
     const QUESTIONS = [
@@ -437,12 +438,12 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user_input: answers }),
         });
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw new Error(CafeMessages.errorText(await res.json().catch(() => null), ""));
         saved = true;
         setStatus("저장했어요.", "done");
         await loadStore(false);
-      } catch (_err) {
-        setStatus("저장하지 못했어요. 다시 해 볼까요?", "error");
+      } catch (err) {
+        setStatus(err.message || "저장하지 못했어요. 다시 해 볼까요?", "error");
       } finally {
         saveBtnEl.disabled = false;
       }
