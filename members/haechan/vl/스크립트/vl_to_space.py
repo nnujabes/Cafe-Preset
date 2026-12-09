@@ -1,10 +1,12 @@
 """M3 VL 답 → 공간 JSON (3D 위치·재질 투표). GPU 를 쓰지 않는다.
 
-입력 (공간 스키마 6장 "VL에 주는 파일", 매장 하나):
-  <키프레임 폴더>/transforms.json   키프레임 목록 (image, width, height, walls)
-  <키프레임 폴더>/<image 이름>.npy   점 지도 (높이 × 너비 × 3, 공간 JSON 좌표 m, 못 믿는 화소 NaN)
-  <키프레임 폴더>/<image 이름>_conf.npy  점 신뢰도 (없으면 모두 믿음)
-  VL 전 공간 JSON (surfaces 값·walls[].material 은 null, fixtures 는 빈 목록)
+입력 (공간 스키마 6장 "VL에 주는 파일", 매장 하나. 혁준 vl2_space.py(#89) 가 만드는 폴더 그대로):
+  <키프레임 폴더>/transforms.json   conf_threshold(없으면 3.0), keyframes[] (image, original, orig_width, orig_height,
+                                    width, height, scale, crop_x, crop_y, walls(많이 보인 순), valid_ratio …)
+  <키프레임 폴더>/<ID>_0000.jpg / _orig.jpg  키프레임(원본을 scale 로 줄이고 (crop_x, crop_y) 에서 width×height 자름) / 원본
+  <키프레임 폴더>/<ID>_0000.npy      점 지도 (키프레임 크기 × 3, float16, 공간 JSON 좌표 m, 못 믿는 화소 NaN)
+  <키프레임 폴더>/<ID>_0000_conf.npy 점 신뢰도 (MASt3R 값 1 이상). conf ≤ conf_threshold 인 화소는 버림 (#89 와 같게)
+  <키프레임 폴더>/<ID>_space.json    VL 전 공간 JSON (surfaces 값·walls[].material 은 null, fixtures 는 빈 목록)
   답 파일 (vl_run.py 형식, 한 줄 {"id", "output"}). id 는 "<키프레임 이름(확장자 뺌)>_m" (재질 질문) /
   "_f" (부착물 질문). requests 명령이 같은 id 로 질문 파일을 만든다.
 
@@ -12,17 +14,24 @@
   VL 결과 (음향VL 스키마 ④ vl_result) 와, 그것을 합친 공간 JSON (*_source = "vl")
 
 방법:
-  - 부착물: 박스(0~1000) 가운데 절반 안의 점 지도 값의 중앙값 = 3D 위치. 같은 종류끼리 가까운 것(MERGE_M)을
+  - 박스 좌표: requests 는 원본(original)을 보냄 → 박스(0~1000)는 원본 기준. 원본 화소 × scale − crop = 키프레임 화소로
+    바꾼 뒤 점 지도를 읽음. 키프레임 밖 부분은 잘라 내고, 다 나가면 그 박스는 버림. original 이 없으면 키프레임 기준.
+  - 부착물: 박스 가운데 절반 안의 점 지도 값의 중앙값 = 3D 위치. 같은 종류끼리 가까운 것(MERGE_M)을
     여러 장에서 묶고, 서로 다른 사진 MIN_VIEWS 장 이상에서 나온 것만 남김 (한 장에만 나온 것은 헛잡음으로 봄).
     visible = 점 지도에 그 위치 근처(SEE_M) 점이 있는 키프레임 수, conf = views ÷ visible.
   - 바닥·천장: 그 면이 보인 키프레임(점 지도의 SURF_SHARE 이상이 바닥 높이·천장 높이)에서 낸 답으로 투표.
     conf = 이긴 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수. null 답은 표를 주지 않음.
   - 벽: 키프레임마다 점 지도로 화면에서 가장 넓게 보인 벽(열림 부분 뺌)을 찾고, 그 사진의 벽 답을 그 벽에 투표.
     그 벽이 화면의 SURF_SHARE 보다 작게 보이면 투표 안 함. transforms 의 walls 가 있으면 그 안에서만 고름.
+    면·벽 비율은 키프레임(점 지도) 기준인데 답은 원본을 보고 낸 것: 원본이 좌우로 조금 더 넓어 키프레임 밖 벽을 보고
+    답했을 수 있음. 가장 넓은 벽은 보통 키프레임 안에도 크게 있어 그대로 씀 (실제 매장에서 어긋나면 crop 비율을 봄).
 
-실행 (데이터/비전음향 폴더나 아무 곳에서):
-  python -I vl_to_space.py requests <키프레임 폴더> --out requests.jsonl
-  python -I vl_to_space.py merge <키프레임 폴더> <VL 전 공간.json> <답.jsonl> --vl vl_result.json --space space.json
+실행 순서 (GPU 는 2번만):
+  1. python -I vl_to_space.py requests <키프레임 폴더> --out requests.jsonl
+  2. vl_run.py 로 답 받기 (질문 파일만 바꿔서)
+  3. python vl_to_space.py merge <키프레임 폴더> <답.jsonl> --vl vl_result.json --space-out space.json [--space VL전.json]
+     (--space 를 안 주면 <키프레임 폴더>/<store_id>_space.json)
+  4. python docs/schemas/space/tools/validate_space.py space.json
 """
 import argparse
 import collections
@@ -45,7 +54,7 @@ SEE_M = 0.3         # 이 거리 안에 점이 있으면 그 키프레임에서 
 SURF_SHARE = 0.05   # 화면의 이만큼 이상이면 그 면·벽이 보였다
 WALL_M = 0.15       # 벽 선분에서 이 거리 안의 점 = 그 벽
 FLOOR_Z = 0.1       # 바닥 높이 ± 이 값 = 바닥 점, 천장도 같은 폭
-MIN_CONF = 0.5      # 점 신뢰도 지도가 있으면 이 값 이상만 씀 (지도 값 범위는 혁준 2단계에서 확인 필요)
+CONF_THRESHOLD = 3.0  # transforms.json 에 conf_threshold 가 없을 때. 신뢰도 ≤ 이 값이면 버림 (#89 vl2_prep 과 같음)
 
 
 def read_lines(path):
@@ -62,6 +71,7 @@ def load_frames(folder):
     """transforms.json 과 점 지도. 반환: [{"name", "walls", "points": (H, W, 3) float32, NaN = 못 믿음}]"""
     folder = pathlib.Path(folder)
     meta = json.loads((folder / "transforms.json").read_text(encoding="utf-8"))
+    threshold = meta.get("conf_threshold", CONF_THRESHOLD)
     frames = []
     for k in meta["keyframes"]:
         stem = pathlib.Path(k["image"]).stem
@@ -71,9 +81,30 @@ def load_frames(folder):
         pts = np.load(npy).astype(np.float32)
         conf_path = folder / f"{stem}_conf.npy"
         if conf_path.is_file():
-            pts[np.load(conf_path) < MIN_CONF] = np.nan
-        frames.append({"name": stem, "walls": k.get("walls"), "points": pts})
+            pts[np.load(conf_path) <= threshold] = np.nan
+        # 답의 박스가 원본 기준이면 키프레임으로 바꿀 값 (requests 가 원본을 보낼 때와 같은 조건)
+        orig = None
+        if k.get("original"):
+            if not (k.get("orig_width") and k.get("orig_height")):
+                raise SystemExit(f"{k['image']}: original 이 있는데 orig_width/orig_height 가 없음 (박스를 키프레임으로 못 바꿈)")
+            orig = (k["orig_width"], k["orig_height"], k.get("scale", 1.0), k.get("crop_x", 0.0), k.get("crop_y", 0.0))
+        frames.append({"name": stem, "walls": k.get("walls"), "points": pts, "orig": orig})
     return meta.get("store_id"), frames
+
+
+def to_keyframe(box, frame):
+    """원본 기준 박스(0~1000) → 키프레임 기준(0~1000). 키프레임 밖은 잘라 냄, 다 나가면 None. 원본이 없으면 그대로."""
+    if frame["orig"] is None:
+        return box
+    ow, oh, s, cx, cy = frame["orig"]
+    h, w = frame["points"].shape[:2]
+    x1, x2 = (v / 1000 * ow * s - cx for v in (box[0], box[2]))
+    y1, y2 = (v / 1000 * oh * s - cy for v in (box[1], box[3]))
+    x1, x2 = max(min(x1, x2), 0), min(max(x1, x2), w)
+    y1, y2 = max(min(y1, y2), 0), min(max(y1, y2), h)
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return [x1 / w * 1000, y1 / h * 1000, x2 / w * 1000, y2 / h * 1000]
 
 
 def requests(folder):
@@ -138,7 +169,8 @@ def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS):
     hits = []  # (종류, 키프레임 번호, 위치)
     for i, f in enumerate(frames):
         for kind, box in answers.get(f["name"], {}).get("boxes", []):
-            pos = box_point(f["points"], box)
+            box = to_keyframe(box, f)
+            pos = None if box is None else box_point(f["points"], box)
             if pos is not None:
                 hits.append((kind, i, pos))
     groups = []  # 같은 종류, 가까운 것끼리 (평균 위치와 비교해 붙임)
@@ -237,6 +269,8 @@ def materials(frames, answers, space):
 
 def run(folder, space_path, answers_path, min_views=MIN_VIEWS):
     store_id, frames = load_frames(folder)
+    if space_path is None:
+        space_path = pathlib.Path(folder) / f"{store_id}_space.json"
     space = json.loads(pathlib.Path(space_path).read_text(encoding="utf-8"))
     if store_id and store_id != space["meta"]["store_id"]:
         raise SystemExit(f"매장이 다름: transforms {store_id}, 공간 JSON {space['meta']['store_id']}")
@@ -274,8 +308,8 @@ def main(argv=None):
     r.add_argument("--out", required=True)
     m = sub.add_parser("merge", help="답 → VL 결과 + 공간 JSON")
     m.add_argument("folder")
-    m.add_argument("space")
     m.add_argument("answers")
+    m.add_argument("--space", help="VL 전 공간 JSON. 없으면 <폴더>/<store_id>_space.json")
     m.add_argument("--vl", required=True, help="VL 결과(④) 저장 경로")
     m.add_argument("--space-out", required=True, help="합친 공간 JSON 저장 경로")
     m.add_argument("--min-views", type=int, default=MIN_VIEWS)

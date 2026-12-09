@@ -31,7 +31,7 @@
 | `스크립트/vl_run.py` | 평가 사진에 모델 답 받기 (`--adapter` 로 LoRA 얹기) |
 | `스크립트/vl_train.py` | LoRA / QLoRA 학습, 검증 손실 기록 |
 | `스크립트/vl_to_space.py` | VL 답 → 공간 JSON: 박스를 점 지도로 3D 위치로 옮기고 여러 장에서 합침(2장 이상만), 바닥·천장·벽 재질 투표, VL 결과(④)와 `*_source: vl` 공간 JSON 출력 (GPU 안 씀). `requests` 로 키프레임 폴더의 질문 파일도 만듦 |
-| `스크립트/test_vl_to_space.py` | 위 코드 시험: 가상 방에 카메라 7대를 두고 점 지도를 계산해 위치·투표·`validate_space.py` 통과 확인. 실제 매장 점 지도(공간 스키마 6장, 혁준 2단계)는 아직 없음 |
+| `스크립트/test_vl_to_space.py` | 위 코드 시험 15개: 가상 방에 카메라 7대를 두고 점 지도를 계산해 위치·투표·`validate_space.py` 통과 확인. #89 형식(원본 기준 박스 + scale·crop, 신뢰도 ≤ 3 버림)도 시험 |
 | `스크립트/make_m3_dms.py` | 사람이 확인한 재질 라벨 → 학습 묶음 |
 | `스크립트/make_m3_fixtures.py` | 소방 부착물 데이터 → 학습 묶음 |
 | `학습기록/<이름>/run.json` | 학습 설정 (v2a 는 `log.jsonl` 에 학습·검증 손실도 있음. v1 손실 기록은 4080 PC 에만 있음) |
@@ -55,3 +55,24 @@ python -I -X utf8 스크립트/vl_train.py --quant 4bit --name qwen3vl4b_qlora_v
 python -I -X utf8 스크립트/vl_run.py --model Qwen/Qwen3-VL-4B-Instruct --quant 4bit --adapter 학습/qwen3vl4b_qlora_v2a/adapter_final
 python -I 스크립트/vl_eval.py score 평가/baseline_v1/답_<이름>.jsonl --name <이름>
 ```
+
+### VL 2단계: 매장 키프레임 → 공간 JSON (#89 형식)
+
+혁준 `members/hyukjun/recon/vl2_space.py` 가 만드는 폴더를 그대로 씀. 매장 사진·키프레임·점 지도는 저장소에 넣지 않음.
+
+| 파일 | 내용 |
+| --- | --- |
+| `<ID>_0000.jpg` / `_orig.jpg` | 키프레임 / 원본 프레임. 원본을 `scale` 로 줄이고 `(crop_x, crop_y)` 에서 `width×height` 를 자른 것이 키프레임 |
+| `<ID>_0000.npy` | 점 지도 (키프레임 크기, float16, 공간 JSON 좌표 m) |
+| `<ID>_0000_conf.npy` | 신뢰도 (1 이상). `conf_threshold`(없으면 3.0) 이하 화소는 버림 |
+| `transforms.json` | `conf_threshold`, `keyframes[]` (image, original, orig_width/height, width/height, scale, crop_x/y, walls, valid_ratio …) |
+| `<ID>_space.json` | VL 전 공간 JSON |
+
+VL 질문은 원본 프레임으로 보냄 → 박스(0~1000)는 원본 기준 → `원본 화소 × scale − crop` 으로 키프레임 화소로 바꾼 뒤 점 지도를 읽음 (키프레임 밖은 잘라 내고, 다 나가면 버림).
+
+실행 순서 (GPU 는 2번만):
+
+1. `python -I 스크립트/vl_to_space.py requests <폴더> --out requests.jsonl`
+2. `vl_run.py` 로 답 받기 (v2a 어댑터)
+3. `python 스크립트/vl_to_space.py merge <폴더> <답.jsonl> --vl vl_result.json --space-out space.json` (`--space` 를 안 주면 `<폴더>/<ID>_space.json`)
+4. `python docs/schemas/space/tools/validate_space.py space.json`

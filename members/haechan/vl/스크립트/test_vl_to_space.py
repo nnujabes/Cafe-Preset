@@ -20,6 +20,7 @@ EXAMPLE = REPO / "docs" / "schemas" / "space" / "examples" / "space_S03.json"
 VALIDATE = REPO / "docs" / "schemas" / "space" / "tools" / "validate_space.py"
 W, H = 72, 128  # 점 지도 크기 (실제 288×512 의 1/4, 시험을 빠르게)
 FOV = math.radians(70)  # 세로 화각
+CONF_ROWS = 12  # #89 형식 시험에서 신뢰도를 낮게 둔 아래 줄 수
 
 
 def before_vl():
@@ -31,18 +32,27 @@ def before_vl():
     return s
 
 
-def camera(pos, yaw_deg, pitch_deg):
-    """반환: 화소마다 광선 방향 (H, W, 3). yaw 0 = +y(안쪽), 시계 반대 +, pitch + = 위"""
+# 원본 프레임 → 키프레임 (#89 vl2_prep 과 같은 관계): 원본을 S 로 줄인 뒤 (CX, CY) 에서 W×H 자름
+OW, OH, S, CX, CY = 1080, 1920, 0.08, 7.0, 13.0  # 줄인 크기 86.4×153.6 → 72×128 자름
+
+
+def camera(pos, yaw_deg, pitch_deg, orig=False):
+    """반환: 키프레임 화소마다 광선 방향 (H, W, 3). yaw 0 = +y(안쪽), 시계 반대 +, pitch + = 위.
+    orig=True 면 카메라 화면 = 원본 프레임(OW×OH), 키프레임은 그 일부 (project 도 원본 기준 0~1000)"""
     yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
     fwd = np.array([-math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch)])
     right = np.array([math.cos(yaw), math.sin(yaw), 0.0])
     up = np.cross(right, fwd)
-    f = (H / 2) / math.tan(FOV / 2)
-    u = (np.arange(W) + 0.5 - W / 2) / f
-    v = (np.arange(H) + 0.5 - H / 2) / f
+    sw, sh = (OW, OH) if orig else (W, H)
+    f = (sh / 2) / math.tan(FOV / 2)
+    xs, ys = np.arange(W) + 0.5, np.arange(H) + 0.5
+    if orig:
+        xs, ys = (xs + CX) / S, (ys + CY) / S
+    u = (xs - sw / 2) / f
+    v = (ys - sh / 2) / f
     uu, vv = np.meshgrid(u, v)
     d = fwd[None, None] + uu[..., None] * right[None, None] - vv[..., None] * up[None, None]
-    return np.array(pos, float), d / np.linalg.norm(d, axis=2, keepdims=True), (fwd, right, up, f)
+    return np.array(pos, float), d / np.linalg.norm(d, axis=2, keepdims=True), (fwd, right, up, f, sw, sh)
 
 
 def point_map(origin, dirs, room_w, room_d, h):
@@ -59,16 +69,16 @@ def point_map(origin, dirs, room_w, room_d, h):
 
 def project(point, origin, basis):
     """3D 점 → 0~1000 화면 좌표. 카메라 뒤면 None"""
-    fwd, right, up, f = basis
+    fwd, right, up, f, sw, sh = basis
     d = np.array(point) - origin
     z = d @ fwd
     if z <= 0.1:
         return None
-    x = W / 2 + f * (d @ right) / z
-    y = H / 2 - f * (d @ up) / z
-    if not (0 <= x < W and 0 <= y < H):
+    x = sw / 2 + f * (d @ right) / z
+    y = sh / 2 - f * (d @ up) / z
+    if not (0 <= x < sw and 0 <= y < sh):
         return None
-    return x / W * 1000, y / H * 1000
+    return x / sw * 1000, y / sh * 1000
 
 
 # 정답: 바닥 데코타일, 천장 노출, 벽 wall_1 벽돌·wall_3 페인트, 부착물 4개
@@ -79,33 +89,52 @@ CAMS = [([3.6, 2.0, 1.5], 0, 25), ([3.6, 3.0, 1.5], -60, 20), ([3.6, 4.0, 1.5], 
         ([2.0, 5.0, 1.5], -40, 35), ([5.0, 4.0, 1.5], 20, 30), ([3.6, 7.0, 1.5], -90, 10), ([4.5, 10.0, 1.5], -120, 10)]
 
 
-def make_store(folder, noise=True):
+def make_store(folder, noise=True, orig=False):
+    """orig=True: #89 형식 (원본 기준 박스, scale·crop, 신뢰도 지도, conf_threshold, <ID>_space.json)"""
     s = before_vl()
     room_w, room_d, h = 7.2, 11.5, s["room"]["ceiling_h"]
     frames, answers = [], []
+    views = [0] * len(TRUTH_FX)  # orig: 정답 부착물이 키프레임 안에 들어온 장 수
     for k, (pos, yaw, pitch) in enumerate(CAMS):
         name = f"S03_{k:04d}"
-        origin, dirs, basis = camera(pos, yaw, pitch)
+        origin, dirs, basis = camera(pos, yaw, pitch, orig)
         pts = point_map(origin, dirs, room_w, room_d, h)
+        frame = {"image": f"{name}.jpg", "width": W, "height": H, "walls": None}
+        if orig:
+            conf = np.full((H, W), 5.0, np.float32)
+            conf[-CONF_ROWS:] = np.linspace(1.0, 3.0, CONF_ROWS)[:, None]  # 아래 줄은 신뢰도 1~3 → 버려야 함
+            np.save(folder / f"{name}_conf.npy", conf)
+            pts = pts.copy()
+            pts[-CONF_ROWS:, :3] = 0.0  # 버려지지 않으면 엉뚱한 위치(원점)가 섞이도록
+            frame.update({"original": f"{name}_orig.jpg", "orig_width": OW, "orig_height": OH,
+                          "scale": S, "crop_x": CX, "crop_y": CY})
         np.save(folder / f"{name}.npy", pts.astype(np.float16))
-        frames.append({"image": f"{name}.jpg", "width": W, "height": H, "walls": None})
+        frames.append(frame)
         boxes = []
-        for kind, p in TRUTH_FX:
+        for j, (kind, p) in enumerate(TRUTH_FX):
             c = project(p, origin, basis)
+            if c and orig:
+                kx, ky = c[0] / 1000 * OW * S - CX, c[1] / 1000 * OH * S - CY
+                views[j] += (0 <= kx < W and 0 <= ky < H)
             if c:
                 half = 12 if kind == "exit_sign" else 8
                 boxes.append({"label": kind, "bbox": [c[0] - half, c[1] - half, c[0] + half, c[1] + half]})
         if noise and k == 2:  # 한 장에만 나온 헛잡음 → 버려야 함
             boxes.append({"label": "detector", "bbox": [480, 470, 520, 520]})
         # 그 사진에서 가장 넓게 보인 벽의 재질로 답함 (시험 정답 만들기용, 코드와 같은 계산)
-        wall_share = {w["id"]: V.wall_pixels(pts.reshape(-1, 3), w, s["openings"]).sum() for w in s["walls"]}
+        good = pts[:-CONF_ROWS] if orig else pts
+        wall_share = {w["id"]: V.wall_pixels(good.reshape(-1, 3), w, s["openings"]).sum() for w in s["walls"]}
         top = max(wall_share, key=wall_share.get)
         answers.append({"id": f"{name}_m", "output": json.dumps(
             {"floor": "floor_decotile", "wall": WALL_TRUTH[top], "ceiling": "ceiling_exposed"})})
         answers.append({"id": f"{name}_f", "output": "```json\n" + json.dumps({"objects": boxes}) + "\n```"})
-    (folder / "transforms.json").write_text(json.dumps({"store_id": "S03", "keyframes": frames}), encoding="utf-8")
-    (folder / "space_before.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    meta = {"store_id": "S03", "keyframes": frames}
+    if orig:
+        meta["conf_threshold"] = 3.0
+    (folder / "transforms.json").write_text(json.dumps(meta), encoding="utf-8")
+    (folder / ("S03_space.json" if orig else "space_before.json")).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     (folder / "answers.jsonl").write_text("".join(json.dumps(a) + "\n" for a in answers), encoding="utf-8")
+    make_store.views = views
     return s
 
 
@@ -179,6 +208,64 @@ class VLToSpace(unittest.TestCase):
                 V.load_frames(self.dir)
         finally:
             (self.dir / "x.npy").rename(self.dir / "S03_0000.npy")
+
+
+
+class VLToSpaceOriginal(unittest.TestCase):
+    """#89 형식: 원본 프레임 기준 박스 → scale·crop 으로 키프레임 화소, 신뢰도 ≤ 3 화소 버림"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = pathlib.Path(cls.tmp.name)
+        make_store(cls.dir, orig=True)
+        cls.views = make_store.views
+        cls.vl, cls.space, cls.info = V.run(cls.dir, None, cls.dir / "answers.jsonl")  # 공간 JSON 은 <ID>_space.json
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_positions_from_original_boxes(self):
+        # 원본 박스는 화면 밖(잘린 곳)에도 있음 → 키프레임 안에 2장 이상 들어온 것만 나와야 함
+        got = {(f["type"], tuple(f["pos"])) for f in self.vl["fixtures"]}
+        expect = [fx for fx, v in zip(TRUTH_FX, self.views) if v >= V.MIN_VIEWS]
+        self.assertGreaterEqual(len(expect), 3)
+        self.assertLess(len(expect), len(TRUTH_FX))  # 잘린 곳에만 걸친 것이 버려지는지도 봄
+        for kind, p in expect:
+            near = [f for f in self.vl["fixtures"] if f["type"] == kind and math.dist(f["pos"], p) < 0.2]
+            self.assertEqual(len(near), 1, f"{kind} {p} → {got}")
+        self.assertEqual(len(self.vl["fixtures"]), len(expect), got)
+
+    def test_low_conf_dropped(self):
+        _, frames = V.load_frames(self.dir)
+        for f in frames:
+            low = f["points"][-CONF_ROWS:]
+            self.assertTrue(np.isnan(low).all())
+            self.assertFalse(np.isnan(f["points"][:-CONF_ROWS]).any())
+
+    def test_box_mapping(self):
+        _, frames = V.load_frames(self.dir)
+        f = frames[0]
+        # 키프레임 왼쪽 위 화소의 원본 좌표 → 0~1000
+        x0, y0 = CX / S / OW * 1000, CY / S / OH * 1000
+        x1, y1 = (CX + W) / S / OW * 1000, (CY + H) / S / OH * 1000
+        got = V.to_keyframe([x0, y0, x1, y1], f)
+        for a, b in zip(got, [0, 0, 1000, 1000]):
+            self.assertAlmostEqual(a, b, places=3)
+        self.assertIsNone(V.to_keyframe([0, 0, x0 * 0.9, 50], f))  # 키프레임 밖 (왼쪽 자른 곳)
+        part = V.to_keyframe([x0 * 0.5, y0, x0 + 50, y0 + 50], f)  # 반쯤 걸침 → 잘라 냄
+        self.assertEqual(part[0], 0)
+
+    def test_without_original_unchanged(self):
+        f = {"orig": None, "points": np.zeros((H, W, 3))}
+        self.assertEqual(V.to_keyframe([1, 2, 3, 4], f), [1, 2, 3, 4])
+
+    def test_validate_space(self):
+        path = self.dir / "space_after.json"
+        V.write_json(path, self.space)
+        done = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(done.returncode, 0, (done.stdout or "") + (done.stderr or ""))
 
 
 if __name__ == "__main__":
