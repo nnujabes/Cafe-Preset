@@ -119,6 +119,9 @@ for ln in section("3.3 ").splitlines():
 t33 = tables(section("3.3 "))
 if t33: rs["fixed_object"] = {code(r[0])[0]: r[1] for r in t33[0][1:]}  # v1.9 물체별 한 문장
 J["reject_sentences"] = rs
+if re.search(r"^### 3\.6 ", md, re.M):  # v2.2
+    J["error_sentences"] = {code(r[0])[0]: r[2] for r in tables(section("3.6 "))[0][1:]}
+    J["step_sentences"] = {code(r[0])[0]: r[1] for r in tables(section("3.7 "))[0][1:]}
 s34 = section("3.4 ")
 J["confirm_question"] = {"format": re.search(r'"(\{위치\}[^"]+)"', s34).group(1), "conf_below": 0.5, "views_below": 3}
 assert len(J["models"]) == 54, len(J["models"])  # v2.0
