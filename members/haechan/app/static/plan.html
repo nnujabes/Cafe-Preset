@@ -378,6 +378,64 @@
       color: #1e3a5f;
       font-weight: 600;
     }
+    /* 법령 찾기·점검 (작은 박스) */
+    .law-form {
+      display: flex;
+      gap: 8px;
+    }
+    .law-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 14px;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      color: #1c1917;
+    }
+    .small {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #78716c;
+    }
+    .small.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .items {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+    }
+    .items li {
+      padding: 6px 0;
+      border-top: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .items summary {
+      cursor: pointer;
+    }
+    .items p {
+      margin: 4px 0 0;
+      color: #57534e;
+    }
+    .badge {
+      margin-left: 8px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #fbf0e1;
+      color: #92400e;
+    }
+    .badge.is-ok {
+      background: #eef2f7;
+      color: #1e3a5f;
+    }
+    .law-text {
+      white-space: pre-wrap;
+    }
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -398,14 +456,12 @@
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>매장 정보</li>
-      <li><span class="step-num">4</span>재질 확인</li>
-      <li><span class="step-num">5</span>점검</li>
-      <li aria-current="step"><span class="step-num">6</span>배치</li>
+      <li><span class="step-num">3</span>분석 결과</li>
+      <li aria-current="step"><span class="step-num">4</span>추천</li>
     </ol>
     <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
     <h1>배치 후보</h1>
-    <p class="lead" id="lead">원하는 카페를 말씀해 주시면 스타일 3가지로 배치를 만들어요.</p>
+    <p class="lead" id="lead">스타일 3가지로 배치를 만들어요.</p>
 
     <div class="columns">
       <div>
@@ -443,6 +499,25 @@
           <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
           <p class="caption" id="plan-caption"></p>
         </section>
+
+        <section class="panel">
+          <h2>법령 찾기·사전 점검</h2>
+          <form class="law-form" id="law-form">
+            <label class="visually-hidden" for="law-query">궁금한 것</label>
+            <input id="law-query" type="search" maxlength="200" placeholder="예: 주차장이 꼭 있어야 하나요?" autocomplete="off" />
+            <button class="primary-btn" type="submit" id="law-btn">찾기</button>
+          </form>
+          <p class="small">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설). 이 결과는 허가 판단이 아닌 사전 점검이에요.</p>
+          <p class="small" id="law-status" hidden></p>
+          <ul class="items" id="law-items"></ul>
+          <h3 id="check-title">사전 점검</h3>
+          <p class="small" id="check-count"></p>
+          <ul class="items" id="check-items"></ul>
+          <h3 id="ask-title" hidden>직접 확인할 것</h3>
+          <ul class="items" id="ask-items"></ul>
+          <h3 id="ref-title" hidden>참고</h3>
+          <ul class="items" id="ref-items"></ul>
+        </section>
       </div>
 
       <div>
@@ -456,7 +531,7 @@
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="acoustic-panel" hidden>
           <h2>음향</h2>
           <p class="stale-note" id="stale-note" hidden>배치가 바뀌었는데 음향은 아직 예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
           <div class="stat-row">
@@ -476,7 +551,7 @@
       </div>
     </div>
 
-    <p><a class="back" id="checkup-link" href="#">점검 목록으로</a></p>
+    <p><a class="back" id="material-link" href="#">분석 결과 다시 보기</a></p>
   </main>
 
   <script src="/static/messages.js"></script>
@@ -507,7 +582,7 @@
     const logs = {}; // 보기마다 대화 {nodes, options}
 
     const base = `/stores/${encodeURIComponent(storeId)}`;
-    if (storeId) $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}`;
+    if (storeId) $("material-link").href = `/material?store=${encodeURIComponent(storeId)}`;
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -579,7 +654,7 @@
       $("chat-input").disabled = !c && !asking;
       $("send-btn").disabled = busy || (!c && !asking);
       $("lead").textContent = asking
-        ? "원하는 카페를 말씀해 주시면 스타일 3가지로 배치를 만들어요."
+        ? "스타일 3가지로 배치를 만들어요."
         : "스타일을 골라 보고, 분위기나 가구를 말로 바꿔 보세요.";
     }
 
@@ -602,7 +677,6 @@
       renderChat();
       const c = candidates.find((x) => x.candidate_id === id);
       $("detail-title").textContent = c ? c.style_name : "빈 공실";
-      $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}${c ? `&candidate=${id}` : ""}`;
       candidate = null;
       if (c) {
         const { ok, data } = await api(`${base}/candidates/${id}`);
@@ -610,6 +684,7 @@
       }
       renderObjects();
       show3d();
+      loadCheckup();
       await loadAcoustic();
     }
 
@@ -750,21 +825,28 @@
         renderSegs();
         loadAcoustic();
       });
+      $("mode-seg").hidden = view === "empty";
       $("occ-seg").hidden = mode !== "sound" || view === "empty";
+      $("acoustic-panel").hidden = view === "empty";
     }
 
+    // 음향은 추천 받은 후보에만
     async function loadAcoustic() {
       const asked = view;
-      const url = view === "empty" ? `${base}/empty/acoustic` : `${base}/candidates/${view}/acoustic?occupancy=${occupancy}`;
-      const { ok, data } = await api(url);
+      if (view === "empty") {
+        heat = null;
+        renderSegs();
+        drawPlan();
+        return;
+      }
+      const { ok, data } = await api(`${base}/candidates/${view}/acoustic?occupancy=${occupancy}`);
       if (asked !== view) return; // 그사이 다른 보기를 고름
       heat = ok ? data.heatmap : null;
       if (!ok) {
         $("rt60-value").textContent = "-";
         $("rt60-sub").textContent = "";
         $("spread-value").textContent = "-";
-        const noData = view === "empty" && data && data.error && data.error.code === "not_found";
-        $("warn-list").replaceChildren(el("li", "", noData ? "예시 매장은 빈 공실 음향이 없어요." : CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")));
+        $("warn-list").replaceChildren(el("li", "", CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")));
         $("stale-note").hidden = true;
       } else {
         const sum = data.summary;
@@ -773,10 +855,8 @@
         const over = rt > sum.rt60_limit;
         $("rt60-sub").textContent = over ? `목표 ${sum.rt60_limit}초보다 길어요` : `목표 ${sum.rt60_limit}초 안이에요`;
         $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
-        $("spread-value").textContent = view !== "empty" && sum.seats ? `${sum.seats.spread}dB` : "-";
-        // 빈 공실은 손님이 없어 손님 상태별 경고를 한 번만 보임
-        const warnings = view === "empty" ? data.warning_texts.slice(0, 1) : data.warning_texts;
-        $("warn-list").replaceChildren(...warnings.map((t) => el("li", "", t)));
+        $("spread-value").textContent = sum.seats ? `${sum.seats.spread}dB` : "-";
+        $("warn-list").replaceChildren(...data.warning_texts.map((x) => el("li", "", x)));
         $("stale-note").hidden = !data.stale;
       }
       renderSegs();
@@ -818,7 +898,7 @@
         points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
         ctx.closePath();
       };
-      const sound = mode === "sound" && heat;
+      const sound = mode === "sound" && view !== "empty" && heat;
 
       path(poly);
       ctx.fillStyle = "#fff";
@@ -894,7 +974,7 @@
         const occName = OCC.find(([id]) => id === heat.occupancy)[1];
         $("plan-caption").textContent = `${occName} 음악 크기 (바닥에서 ${heat.height}m, ${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
       } else {
-        $("plan-caption").textContent = mode === "sound" ? "이 보기는 음향 결과가 없어요." : "아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.";
+        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : "아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.";
       }
     }
 
@@ -1015,6 +1095,134 @@
       }
     }
 
+    // ---------- 사전 점검 (고른 후보 기준, 병수 checkup 문장 그대로) ----------
+    // 사장님 답을 묻지 않으므로 답이 필요한 항목은 판정 대신 확인할 질문(점검 형식 v0.4 2.3)을 보임
+    const ASK = {
+      toilet: "화장실은 어디에 있나요?",
+      kitchen_partition: "조리하는 공간이 따로 나뉘어 있나요?",
+      water_supply: "물은 상수도로 쓰시나요?",
+      accessibility: "출입구에 문턱이나 계단이 있나요?",
+    };
+
+    function checkItem(item) {
+      const li = el("li");
+      const details = el("details");
+      const head = el("summary", "", item.name);
+      const ok = item.status_ax === "확인됨";
+      head.append(el("span", ok ? "badge is-ok" : "badge", item.status_ax));
+      details.append(head, el("p", "", item.reason));
+      if (item.note) details.append(el("p", "", item.note));
+      if (item.statute) details.append(el("p", "", item.statute));
+      li.append(details);
+      return li;
+    }
+
+    function askItem(item) {
+      const li = el("li", "", item.name);
+      li.append(el("p", "", ASK[item.id]));
+      if (item.statute) li.append(el("p", "", item.statute));
+      return li;
+    }
+
+    let checkAsked = 0;
+    async function loadCheckup() {
+      const turn = ++checkAsked;
+      const c = candidates.find((x) => x.candidate_id === view);
+      const { ok, data } = await api(`${base}/checkup${c ? `?candidate_id=${view}` : ""}`);
+      if (turn !== checkAsked) return;
+      $("check-title").textContent = c ? `사전 점검 · ${c.style_name}` : "사전 점검";
+      const items = ok ? data.items : [];
+      const asks = items.filter((i) => ASK[i.id]);
+      const checks = items.filter((i) => !i.display_only && !ASK[i.id]);
+      const refs = items.filter((i) => i.display_only);
+      $("check-count").textContent = ok
+        ? `확인 필요 ${checks.filter((i) => i.status_ax !== "확인됨").length}개 · 직접 확인할 것 ${asks.length}개. 누르면 이유가 보여요.`
+        : CafeMessages.errorText(data, "점검 목록을 불러오지 못했어요.");
+      $("check-items").replaceChildren(...checks.map(checkItem));
+      $("ask-items").replaceChildren(...asks.map(askItem));
+      $("ref-items").replaceChildren(...refs.map(checkItem));
+      $("ask-title").hidden = !asks.length;
+      $("ref-title").hidden = !refs.length;
+    }
+
+    // ---------- 법령 찾기 (이슈 #64): 찾은 조문만 보여 주고 답을 만들지 않음 ----------
+    function setLawStatus(text, isError = false) {
+      $("law-status").textContent = text;
+      $("law-status").className = isError ? "small is-error" : "small";
+      $("law-status").hidden = !text;
+    }
+
+    function lawItem(r) {
+      const li = el("li");
+      li.append(el("strong", "", r.law));
+      if (r.where) li.append(el("p", "", r.where));
+      // 요지 문장 틀은 병수 #64 답대로. best(유사도)는 확인용이라 안 보임
+      if (r.summary) li.append(el("p", "", `"${r.summary}"는 취지의 내용이에요.`));
+      if (r.text) {
+        const details = el("details");
+        details.append(el("summary", "", "원문 보기"), el("p", "law-text", r.text));
+        li.append(details);
+      }
+      return li;
+    }
+
+    $("law-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = $("law-query").value.trim();
+      if (!query) {
+        setLawStatus("궁금한 것을 적어 주세요.", true);
+        return;
+      }
+      $("law-btn").disabled = true;
+      $("law-items").replaceChildren();
+      setLawStatus("찾고 있어요");
+      try {
+        const { ok, data } = await api(`${base}/law/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+        if (!ok || !data) {
+          setLawStatus(CafeMessages.errorText(data, "검색하지 못했어요. 다시 해 볼까요?"), true);
+          return;
+        }
+        const results = (data.results || []).slice(0, 5);
+        if (!data.found || results.length === 0) {
+          setLawStatus("찾지 못했어요.");
+          return;
+        }
+        setLawStatus(data.source === "mock" ? "시험용 가짜 검색 결과예요." : "관련 있을 수 있는 조문");
+        $("law-items").replaceChildren(...results.map(lawItem));
+      } catch (_err) {
+        setLawStatus("검색하지 못했어요. 다시 해 볼까요?", true);
+      } finally {
+        $("law-btn").disabled = false;
+      }
+    });
+
+    // ---------- 바로 추천 ----------
+    // 후보가 없으면 묻지 않고 스타일 3안을 만듦. 실패하면 대화로 만들 수 있음
+    async function recommend() {
+      busy = true;
+      $("send-btn").disabled = true;
+      $("cards").inert = true;
+      showProgress("배치 후보를 만들고 있어요.");
+      try {
+        const { ok, data } = await api(`${base}/recommend`, { method: "POST" });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "추천을 만들지 못했어요."));
+        await waitJob(data.job_id);
+        await loadCandidates("a");
+      } catch (err) {
+        addMsg("app", err.message || "추천을 만들지 못했어요.", { error: true });
+        addMsg("app", "원하는 카페를 말씀해 주시면 다시 만들어 볼게요.");
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+        renderChat();
+      }
+    }
+
     $("chat-form").addEventListener("submit", (e) => {
       e.preventDefault();
       send($("chat-input").value);
@@ -1022,7 +1230,9 @@
 
     renderSegs();
     renderCards();
-    loadCandidates();
+    loadCandidates().then(() => {
+      if (storeId && space && !candidates.length) recommend();
+    });
   </script>
 </body>
 </html>

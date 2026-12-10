@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>재질·부착물 확인</title>
+  <title>분석 결과</title>
   <style>
     * {
       box-sizing: border-box;
@@ -118,105 +118,12 @@
       font-weight: 600;
       vertical-align: 2px;
     }
-    select {
-      width: 176px;
-      padding: 8px 12px;
-      font-family: inherit;
-      font-size: 14px;
-      color: #1c1917;
-      background: #ffffff;
-      border: 1px solid rgba(28, 25, 23, 0.16);
-      border-radius: 8px;
-    }
-    select:focus-visible {
-      outline: 2px solid #1e3a5f;
-      outline-offset: 2px;
-    }
     .fx-row {
       grid-template-columns: 1fr auto;
-    }
-    .toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .toggle input {
-      width: 18px;
-      height: 18px;
-      accent-color: #1e3a5f;
     }
     .tag-check {
       background: #fbf0e1;
       color: #92400e;
-    }
-    .choice {
-      display: inline-flex;
-      gap: 12px;
-      margin: 0;
-      padding: 0;
-      border: none;
-    }
-    .choice legend {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
-    .fx-row.is-unanswered .choice {
-      padding: 4px 8px;
-      border-radius: 8px;
-      outline: 2px solid #92400e;
-    }
-    .fx-row.is-removed .row-value {
-      color: #78716c;
-      text-decoration: line-through;
-    }
-    .add-title {
-      margin: 16px 0 8px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    .option {
-      position: relative;
-    }
-    .option input {
-      position: absolute;
-      opacity: 0;
-      width: 1px;
-      height: 1px;
-    }
-    .chip {
-      display: inline-block;
-      padding: 8px 12px;
-      font-size: 14px;
-      background: #ffffff;
-      border: 1px solid rgba(28, 25, 23, 0.16);
-      border-radius: 8px;
-      cursor: pointer;
-      transition: border-color 150ms ease-out, background-color 150ms ease-out;
-    }
-    .chip:hover {
-      border-color: rgba(28, 25, 23, 0.4);
-    }
-    .option input:focus-visible + .chip {
-      outline: 2px solid #1e3a5f;
-      outline-offset: 2px;
-    }
-    .option input:checked + .chip {
-      border-color: #1e3a5f;
-      background: #eef2f7;
-      color: #1e3a5f;
-      font-weight: 600;
     }
     .message {
       margin: 0;
@@ -234,15 +141,6 @@
       gap: 12px;
       flex-wrap: wrap;
       margin-top: 24px;
-    }
-    .status {
-      margin: 0;
-      font-size: 14px;
-      color: #57534e;
-    }
-    .status.is-error {
-      color: #991b1b;
-      font-weight: 600;
     }
     button {
       padding: 12px 16px;
@@ -340,23 +238,16 @@
       .row.fx-row {
         grid-template-columns: 1fr auto;
       }
-      .row select {
-        grid-column: 1 / -1;
-        width: 100%;
-      }
-      .swatch {
-        width: 40px;
-        height: 40px;
-      }
-      button {
-        width: 100%;
-      }
     }
-    @media (prefers-reduced-motion: reduce) {
-      .chip,
-      button {
-        transition: none;
-      }
+    .link-btn {
+      display: inline-block;
+      margin-left: auto;
+      padding: 10px 20px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e3a5f;
+      border-radius: 8px;
+      text-decoration: none;
     }
   </style>
 </head>
@@ -365,17 +256,15 @@
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>매장 정보</li>
-      <li aria-current="step"><span class="step-num">4</span>재질 확인</li>
-      <li><span class="step-num">5</span>점검</li>
-      <li><span class="step-num">6</span>배치</li>
+      <li aria-current="step"><span class="step-num">3</span>분석 결과</li>
+      <li><span class="step-num">4</span>추천</li>
     </ol>
-    <h1>재질·부착물 확인</h1>
-    <p class="lead">영상에서 찾은 결과예요. 틀린 것만 고쳐 주세요.</p>
+    <h1>재질·부착물 분석 결과</h1>
+    <p class="lead">영상에서 찾은 결과예요. 바꾸고 싶은 재질은 추천을 받은 뒤 말로 해 주세요.</p>
 
     <p class="message" id="message">불러오고 있어요</p>
 
-    <form id="edit-form" hidden>
+    <div id="result-body" hidden>
       <section class="panel">
         <h2>바닥·천장</h2>
         <ul class="rows" id="surface-rows"></ul>
@@ -387,15 +276,12 @@
       <section class="panel">
         <h2>부착물</h2>
         <ul class="rows" id="fixture-rows"></ul>
-        <p class="add-title" id="add-title">놓친 것이 있으면 골라 주세요</p>
-        <div class="chips" id="add-chips" role="group" aria-labelledby="add-title"></div>
       </section>
 
       <div class="actions">
-        <p class="status" id="status-text" role="status">고친 것 없음</p>
-        <button type="submit" id="submit-btn">확인 끝, 점검 보기</button>
+        <a class="link-btn" id="next-link" href="#">추천 받기</a>
       </div>
-    </form>
+    </div>
   </main>
 
   <script src="/static/messages.js"></script>
@@ -412,13 +298,11 @@
     const OTHER_LABEL = "목록에 없음";
 
     const messageEl = document.getElementById("message");
-    const formEl = document.getElementById("edit-form");
+    const bodyEl = document.getElementById("result-body");
     const surfaceRowsEl = document.getElementById("surface-rows");
     const wallRowsEl = document.getElementById("wall-rows");
     const fixtureRowsEl = document.getElementById("fixture-rows");
-    const addChipsEl = document.getElementById("add-chips");
-    const statusTextEl = document.getElementById("status-text");
-    const submitBtnEl = document.getElementById("submit-btn");
+    if (storeId) document.getElementById("next-link").href = `/plan?store=${encodeURIComponent(storeId)}`;
 
     let view = null;
 
@@ -439,8 +323,8 @@
       return conf === null || conf === undefined ? null : Math.round(conf * 100);
     }
 
-    // 한 줄 = 견본 · 이름(고쳤으면 표시) · 바꾸기 목록
-    function materialRow({ key, title, value, conf, source, options }) {
+    // 한 줄 = 견본 · 이름 · 사진에서 본 비율 (읽기 전용)
+    function materialRow({ title, value, conf, source, options }) {
       const li = el("li", "row");
       const sw = el("span", `swatch ${SWATCH[value] || ""}`);
       sw.setAttribute("aria-hidden", "true");
@@ -450,24 +334,11 @@
       if (source === "user") valueEl.append(el("span", "tag", "고침"));
       body.append(valueEl);
       const p = pct(conf);
-      if (source !== "user" && p !== null) {
-        const meta = el("div", conf < LOW_CONF ? "row-meta is-low" : "row-meta",
-          conf < LOW_CONF ? `사진 ${p}%에서 이 재질 · 확인해 주세요` : `사진 ${p}%에서 이 재질`);
-        body.append(meta);
+      if (source !== "user" && p !== null && value) {
+        body.append(el("div", conf < LOW_CONF ? "row-meta is-low" : "row-meta",
+          conf < LOW_CONF ? `사진 ${p}%에서 이 재질 · 확실하지 않아요` : `사진 ${p}%에서 이 재질`));
       }
-      const select = document.createElement("select");
-      select.name = key;
-      select.setAttribute("aria-label", `${title} 재질 바꾸기`);
-      select.append(new Option(value === null || value === undefined ? "모르겠어요" : "맞아요", ""));
-      for (const [id, name] of Object.entries(options)) {
-        if (id !== value) select.append(new Option(`${name}(으)로 바꾸기`, id));
-      }
-      if (value !== view.options.other) select.append(new Option(`${OTHER_LABEL}`, view.options.other));
-      select.addEventListener("change", () => {
-        sw.className = `swatch ${SWATCH[select.value || value] || ""}`;
-        refreshStatus();
-      });
-      li.append(sw, body, select);
+      li.append(sw, body);
       return li;
     }
 
@@ -475,60 +346,26 @@
       const li = el("li", "row fx-row");
       const body = el("div");
       const valueEl = el("div", "row-value", view.options.fixtures[fx.type] || fx.type);
-      if (fx.source === "user") valueEl.append(el("span", "tag", "더함"));
+      // 감지기·스프링클러는 VL 이 찾았어도 현장 확인이 필요함
+      if (fx.needs_check) valueEl.append(el("span", "tag tag-check", "직접 확인해 주세요"));
       body.append(valueEl);
       if (fx.source !== "user" && fx.visible) {
         const low = fx.conf !== null && fx.conf < LOW_CONF;
         body.append(el("div", low ? "row-meta is-low" : "row-meta",
-          `보인 사진 ${fx.visible}장 중 ${fx.views}장에서 찾음${low ? " · 확인해 주세요" : ""}`));
+          `보인 사진 ${fx.visible}장 중 ${fx.views}장에서 찾음${low ? " · 확실하지 않아요" : ""}`));
       }
-      if (fx.needs_check) {
-        // 감지기·스프링클러: VL 이 찾았어도 사장님이 "있어요"·"없어요"를 꼭 고름
-        valueEl.append(el("span", "tag tag-check", "확인 필요"));
-        const group = el("fieldset", "choice");
-        group.dataset.fixture = fx.id;
-        group.append(el("legend", "", `${view.options.fixtures[fx.type] || fx.type} 있는지 확인`));
-        for (const [value, text] of [["confirm", "있어요"], ["remove", "없어요"]]) {
-          const label = el("label", "toggle");
-          const radio = document.createElement("input");
-          radio.type = "radio";
-          radio.name = `check:${fx.id}`;
-          radio.value = value;
-          radio.addEventListener("change", () => {
-            li.classList.remove("is-unanswered");
-            li.classList.toggle("is-removed", value === "remove");
-            refreshStatus();
-          });
-          label.append(radio, text);
-          group.append(label);
-        }
-        li.append(body, group);
-        return li;
-      }
-      const label = el("label", "toggle");
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = true;
-      box.name = "keep";
-      box.value = fx.id;
-      box.addEventListener("change", () => {
-        li.classList.toggle("is-removed", !box.checked);
-        refreshStatus();
-      });
-      label.append(box, "있어요");
-      li.append(body, label);
+      li.append(body);
       return li;
     }
 
     function render() {
       surfaceRowsEl.replaceChildren(
-        materialRow({ key: "floor", title: "바닥", value: view.floor.value, conf: view.floor.conf, source: view.floor.source, options: view.options.floor }),
-        materialRow({ key: "ceiling", title: "천장", value: view.ceiling.value, conf: view.ceiling.conf, source: view.ceiling.source, options: view.options.ceiling })
+        materialRow({ title: "바닥", value: view.floor.value, conf: view.floor.conf, source: view.floor.source, options: view.options.floor }),
+        materialRow({ title: "천장", value: view.ceiling.value, conf: view.ceiling.conf, source: view.ceiling.source, options: view.options.ceiling })
       );
       wallRowsEl.replaceChildren(
         ...view.walls.map((w, i) =>
           materialRow({
-            key: `wall:${w.id}`,
             title: [`벽 ${i + 1}`, NEIGHBOR[w.neighbor]].filter(Boolean).join(" · "),
             value: w.value, conf: w.conf, source: w.source, options: view.options.wall,
           })
@@ -536,93 +373,7 @@
       );
       fixtureRowsEl.replaceChildren(...view.fixtures.map(fixtureRow));
       if (view.fixtures.length === 0) fixtureRowsEl.append(el("li", "row fx-row", "찾은 부착물이 없어요."));
-      addChipsEl.replaceChildren(
-        ...Object.entries(view.options.fixtures).map(([id, name]) => {
-          const wrap = el("span", "option");
-          const input = document.createElement("input");
-          input.type = "checkbox";
-          input.name = "add";
-          input.id = `add-${id}`;
-          input.value = id;
-          const label = el("label", "chip", name);
-          label.htmlFor = input.id;
-          input.addEventListener("change", refreshStatus);
-          wrap.append(input, label);
-          return wrap;
-        })
-      );
-      refreshStatus();
     }
-
-    function collectEdits() {
-      const body = { walls: {}, fixtures: { remove: [], add: [], confirm: [] } };
-      let count = 0;
-      const unanswered = [];
-      for (const group of formEl.querySelectorAll("fieldset.choice")) {
-        const picked = group.querySelector("input:checked");
-        if (!picked) unanswered.push(group);
-        else if (picked.value === "remove") {
-          body.fixtures.remove.push(group.dataset.fixture);
-          count += 1;
-        } else body.fixtures.confirm.push(group.dataset.fixture);
-      }
-      for (const select of formEl.querySelectorAll("select")) {
-        if (!select.value) continue;
-        count += 1;
-        if (select.name.startsWith("wall:")) body.walls[select.name.slice(5)] = select.value;
-        else body[select.name] = select.value;
-      }
-      for (const box of formEl.querySelectorAll('input[name="keep"]')) {
-        if (!box.checked) {
-          body.fixtures.remove.push(box.value);
-          count += 1;
-        }
-      }
-      for (const box of formEl.querySelectorAll('input[name="add"]:checked')) {
-        body.fixtures.add.push(box.value);
-        count += 1;
-      }
-      return { body, count, unanswered };
-    }
-
-    function setStatus(text, isError) {
-      statusTextEl.textContent = text;
-      statusTextEl.className = isError ? "status is-error" : "status";
-    }
-
-    function refreshStatus() {
-      const { count, unanswered } = collectEdits();
-      const parts = [count === 0 ? "고친 것 없음" : `고친 것 ${count}개`];
-      if (unanswered.length > 0) parts.push(`확인할 것 ${unanswered.length}개 남음`);
-      setStatus(parts.join(" · "));
-      submitBtnEl.textContent = count === 0 ? "확인 끝, 점검 보기" : "고친 것 저장하고 점검 보기";
-    }
-
-    formEl.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const { body, unanswered } = collectEdits();
-      const next = `/checkup?store=${encodeURIComponent(storeId)}`;
-      if (unanswered.length > 0) {
-        unanswered.forEach((group) => group.closest("li").classList.add("is-unanswered"));
-        setStatus("감지기·스프링클러가 정말 있는지 \"있어요\" 또는 \"없어요\"를 골라 주세요.", true);
-        unanswered[0].querySelector("input").focus();
-        return;
-      }
-      // 고친 것이 없어도 저장: 공간 JSON 에 고친 표시(vl·user)를 적음
-      submitBtnEl.disabled = true;
-      try {
-        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/space/surfaces`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (!res.ok) throw new Error(CafeMessages.errorText(await res.json().catch(() => null), ""));
-        location.href = next;
-      } catch (err) {
-        setStatus(err.message || "저장하지 못했어요. 다시 해 볼까요?", true);
-        submitBtnEl.disabled = false;
-      }
-    });
 
     async function load() {
       if (!storeId) {
@@ -640,7 +391,7 @@
         }
         view = data;
         messageEl.hidden = true;
-        formEl.hidden = false;
+        bodyEl.hidden = false;
         render();
       } catch (_err) {
         messageEl.textContent = "결과를 불러오지 못했어요.";

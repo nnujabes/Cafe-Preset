@@ -60,10 +60,8 @@ if os.environ.get("CAFEPRESET_LAWSEARCH") == "real" and lawsearch is None:
 PAGES = {
     "/": "input.html",
     "/upload": "upload.html",
-    "/details": "details.html",
-    "/checkup": "checkup.html",
-    "/material": "material.html",  # 재질·부착물 확인·수정 (분석 뒤)
-    "/plan": "plan.html",  # 배치 후보 a·b·c, 음향 히트맵, 대화로 고치기 (가짜)
+    "/material": "material.html",  # 재질·부착물 분석 결과 (읽기 전용)
+    "/plan": "plan.html",  # 스타일 3안, 3D·음향·대화, 법령·점검 박스
 }
 
 # API 5.2 영상 분석 단계
@@ -901,7 +899,7 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
 
 
 def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Callable[[str], None]) -> dict[str, Any]:
-    """C1 수정 실행 → 바뀐 후보 음향 다시 (API 4.2). 점검은 점검 화면에서 지금 후보로 계산."""
+    """C1 수정 실행 → 바뀐 후보 음향 다시 (API 4.2). 점검은 배치 화면이 지금 후보로 다시 부름."""
     step("layout")
     with _lock:
         store = _stores[store_id]
@@ -1000,6 +998,42 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
     finally:
         with _lock:
             _stores[store_id]["chat_job_id"] = None
+
+
+def _run_recommend_job(job_id: str, store_id: str, delay: float) -> None:
+    def step(name: str) -> None:
+        with _lock:
+            _jobs[job_id].update(status="running", step=name)
+        time.sleep(delay)
+
+    try:
+        result = {"intent": "requirements", **_make_layout(store_id, {}, step)}
+        with _lock:
+            _jobs[job_id].update(status="done", result=result)
+    except Exception as exc:  # noqa: BLE001
+        with _lock:
+            _jobs[job_id].update(status="failed", error=f"recommend: {exc}")
+    finally:
+        with _lock:
+            _stores[store_id]["chat_job_id"] = None
+
+
+@app.post("/stores/{store_id}/recommend")
+def post_recommend(store_id: str) -> dict[str, str]:
+    """말 없이 바로 스타일 3안 (좌석 수·손님은 C1 기본값). 만드는 중에 다시 부르면 같은 job_id."""
+    with _lock:
+        store = _space_ready_store(store_id)
+        running = store["chat_job_id"]
+        if running is not None:
+            if running == store.get("recommend_job_id"):
+                return {"job_id": running}
+            raise ApiError(409, "busy", "앞의 말을 아직 처리하고 있어요")
+        if store["candidates"]:
+            raise ApiError(409, "stale", "후보가 이미 있어요")
+        job_id = _new_job("layout")
+        store["chat_job_id"] = store["recommend_job_id"] = job_id
+    _start(_run_recommend_job, job_id, store_id, float(app.state.chat_delay))
+    return {"job_id": job_id}
 
 
 @app.get("/ax")

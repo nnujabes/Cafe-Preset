@@ -9,12 +9,12 @@ pip install fastapi uvicorn httpx python-multipart
 ```bash
 python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 ```
-`http://localhost:8000/` → 주소 → 영상(`/upload`) → 매장 정보(`/details`) → 재질 확인(`/material`) → 점검(`/checkup`).
+`http://localhost:8000/` → 주소 → 영상(`/upload`) → 분석 결과(`/material`) → 추천(`/plan`).
 
 - 건축물대장: 환경변수 `JUSO_API_KEY`·`BLD_API_KEY`가 둘 다 있으면 실제 조회, 없으면 가짜 조회. `CAFEPRESET_LOOKUP=real|mock`으로 강제 (`real`인데 환경변수가 없으면 `building.py`가 저장소 루트 `.env`를 읽음)
 - 영상 분석은 아직 가짜: `quality → recon → detect → vl → merge` 단계를 지나고 결과는 `docs/schemas/space/examples/space_S03.json` 복사본. 파일 이름에 "오류"가 있으면 `recon`에서 멈춤
-- 재질 확인: VL 결과(지금은 예시)의 바닥·천장·벽 재질과 부착물을 보여 주고 틀린 것만 고침 (혁준 12.07). 선택지는 `docs/id_spec/cafepreset_id_spec.json` 그대로. 저장은 임시로 `PUT /stores/{s}/space/surfaces` (API 문서 "정할 것"). 사장님이 고쳤는지 표시는 혁준이 정한 v1.9 이름(`floor_source`·`ceiling_source`, `walls[].material_source`, `fixtures[].source`)을 `app.py` 상수에 모아 둠. v1.9 가 main 에 들어오면 `WRITE_SOURCE_TO_SPACE = True` 로 공간 JSON 에 씀
-- 점검: 병수 `checkup.run()`에 예시 공간 JSON + 사장님 입력 + 건축물대장 값을 넣어 돌림
+- 분석 결과: VL 결과(예시 또는 미리 계산)의 바닥·천장·벽 재질과 부착물을 보여 주기만 함. 재질은 추천 뒤 말로 바꿈. `PUT /stores/{s}/space/surfaces` 는 남아 있지만 화면에서 안 씀
+- 점검: 병수 `checkup.run()` 결과를 추천 화면의 작은 박스에 보임. 매장 정보를 묻지 않아 `user_input` 은 null → 화장실·조리장 구획·급수·출입구 문턱은 판정 대신 "직접 확인할 것"으로 보임
 - 외부 CDN 없음 (글꼴은 시스템 글꼴)
 
 ## 미리 복원해 둔 매장 (실제 모듈 연결)
@@ -60,11 +60,12 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 | 자리 | 내용 |
 | --- | --- |
 | 왼쪽 위 | 보기 선택 4개: 빈 공실, 화이트 미니멀, 빈티지 인더스트리얼, 모던 |
-| 왼쪽 가운데 | 대화. 빈 공실에서는 원하는 카페를 말하고, 스타일을 고르면 그 안을 이어서 고침 (대화는 스타일마다 따로) |
-| 왼쪽 아래 | 2D 도면. `도면` / `음향` 전환 |
+| 왼쪽 가운데 | 대화. 스타일을 고르면 그 안을 말로 이어서 고침 (대화는 스타일마다 따로) |
+| 왼쪽 아래 | 2D 도면(`도면` / `음향` 전환), 법령 찾기·사전 점검 |
 | 오른쪽 | 3D 보기(혁준 viewer), 울림 시간·경고 |
 
-- 빈 공실 음향: `GET /stores/{s}/empty/acoustic` (미리 복원해 둔 매장만)
+- 화면에 들어오면 `POST /stores/{s}/recommend` 로 묻지 않고 바로 3안을 만듦 (좌석·손님은 C1 기본값). 실패하면 대화로 만들 수 있음
+- 음향은 추천 뒤 후보에만 보임 (`GET /stores/{s}/empty/acoustic` 은 남아 있지만 화면에서 안 씀)
 
 ## 3D 보기
 

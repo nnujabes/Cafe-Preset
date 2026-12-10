@@ -74,9 +74,8 @@ class PagesTest(AppTestBase):
         expect = {
             "/": "허가 판단이 아닌 사전 점검이에요",
             "/upload": "매장 영상 올리기",
-            "/details": "매장 정보 입력",
-            "/checkup": "허가 판단이 아닌 사전 점검이에요",
-            "/material": "재질·부착물 확인",
+            "/material": "재질·부착물 분석 결과",
+            "/plan": "배치 후보",
         }
         for path, text in expect.items():
             res = self.client.get(path)
@@ -84,17 +83,17 @@ class PagesTest(AppTestBase):
             self.assertIn(text, res.text, path)
             self.assertNotIn("cdn.jsdelivr", res.text, path)
 
-    def test_details_page_uses_checkup_v04_questions(self) -> None:
-        text = self.client.get("/details").text
-        for q in (
-            "화장실은 어디에 있나요?",
-            "조리하는 공간이 따로 나뉘어 있나요?",
-            "물은 상수도로 쓰시나요?",
-            "출입구에 문턱이나 계단이 있나요?",
-            "매장이 있는 시·군·구를 알려 주세요.",
-        ):
-            self.assertIn(q, text)
-
+    def test_removed_pages_and_read_only_material(self) -> None:
+        for path in ("/details", "/checkup"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        material = self.client.get("/material").text
+        self.assertIn("추천 받기", material)
+        self.assertNotIn("PUT", material)
+        self.assertNotIn("<select", material)
+        plan = self.client.get("/plan").text
+        for text in ("/recommend", "/law/search", "/checkup", "직접 확인할 것"):
+            self.assertIn(text, plan)
+        self.assertNotIn("empty/acoustic", plan)
 
 
 class MessagesTest(AppTestBase):
@@ -107,7 +106,7 @@ class MessagesTest(AppTestBase):
         for key in ("not_found", "bad_input", "stale", "busy", "not_ready:order", "not_ready:warming",
                     "read_only", "module_failed", "building", "merge", "mood_image"):
             self.assertIn(key, res.text)
-        for page in ("/", "/upload", "/details", "/material", "/checkup"):
+        for page in ("/", "/upload", "/material", "/plan"):
             self.assertIn('<script src="/static/messages.js"></script>', self.client.get(page).text, page)
 
     def test_error_has_reason(self) -> None:
@@ -441,6 +440,17 @@ class PlanTest(AppTestBase):
         err = self._chat(store_id, "20석").json()["error"]
         self.assertEqual((err["code"], err["reason"]), ("not_ready", "order"))
         self.assertEqual(self._chat(self._analyzed_store(), "  ").status_code, 422)
+
+    def test_recommend_makes_three_without_talking(self) -> None:
+        store_id = self._analyzed_store()
+        res = self.client.post(f"/stores/{store_id}/recommend")
+        self.assertEqual(res.status_code, 200, res.text)
+        job = self._wait_for_job(res.json()["job_id"])
+        self.assertEqual(job["status"], "done", job)
+        cands = self.client.get(f"/stores/{store_id}/candidates").json()["candidates"]
+        self.assertEqual([c["candidate_id"] for c in cands], ["a", "b", "c"])
+        self.assertEqual(self.client.post(f"/stores/{store_id}/recommend").json()["error"]["code"], "stale")
+        self.assertEqual(self.client.post("/stores/missing/recommend").status_code, 404)
 
     def test_no_candidates_yet_is_empty_list(self) -> None:
         store_id = self._analyzed_store()
