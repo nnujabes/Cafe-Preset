@@ -17,6 +17,7 @@ from shapely.geometry import Polygon, box
 import dividers as DV
 import partition as PT
 import strategy as ST
+import rules as R
 import counter_place as CP
 import zones as Z
 from rules import DOOR_SIDE, FACE_MIN as _FM  # noqa: F401 (12.10 rules.py)
@@ -1021,7 +1022,13 @@ def make_candidates(space, req, obstacles=()):
     space, cnote = CP.ensure(space)  # 12.09: 빈 상가면 카운터부터 정함
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
-    parts, blocked, notes = PT.plan(space)
+    pet = "pet" in ((req.get("purpose") or {}).get("extras") or [])
+    parts, blocked, notes = PT.plan(space, pet=pet)
+    area_l = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
+    if area_l >= R.EVAC_AREA:  # 12.10 법령 알림 (숫자 판정은 병수 법령 숫자 #97 받은 뒤)
+        notes.append(f"영업장 {area_l:.0f} ㎡: 100 ㎡ 이상이면 피난통로 등 안전시설 확인 (식품위생법 시행규칙 별표14 8.나.1)라), 1층·주출입구가 땅에 닿으면 예외 있음)")
+    if area_l >= R.ACCESS_AREA:
+        notes.append(f"영업장 {area_l:.0f} ㎡: 50 ㎡ 이상 카페는 주출입구 접근로·턱 없애기·출입문 폭 의무 (장애인등편의법 시행령 별표2 3호나목)")
     notes = ["매장 판정: " + ST.classify(space)["note"]] + list(notes)  # 12.10 세부 규칙표
     if cnote:
         notes = [cnote] + list(notes)

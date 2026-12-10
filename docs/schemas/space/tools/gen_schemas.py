@@ -118,7 +118,7 @@ FURN_ITEM = obj({
 space["required"].remove("user_input")  # v1.1 선택 필드
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.9 (ID 명세 v2.1)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.10 (ID 명세 v2.2)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
@@ -136,7 +136,7 @@ candidate = {
   "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
   # v1.9 선택: C1이 새로 세우자고 제안하는 벽 (주방 가벽). 천장까지, 문 하나. 후보 a·b·c에 같은 값
   "partitions": {"type": "array", "items": obj({
-      "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen"]},
+      "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen", "pet_gate"]},  # pet_gate: v1.10
       "p1": XY, "p2": XY, "h": POS, "thickness": POS, "material": {"enum": WALL},
       "door": nul(obj({"offset": NONNEG, "w": POS, "h": POS}))})},
  })

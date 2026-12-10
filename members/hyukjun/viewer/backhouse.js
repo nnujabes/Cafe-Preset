@@ -56,7 +56,7 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       seg(d.offset + d.w / 2, L, 0, w.h, mats.wall);
       seg(d.offset - d.w / 2, d.offset + d.w / 2, d.h, w.h, mats.wall);
       seg(d.offset - d.w / 2 + 0.02, d.offset + d.w / 2 - 0.02, 0, d.h - 0.02, mats.door);
-    } else seg(0, L, 0, w.h, mats.wall);
+    } else seg(0, L, 0, w.h, w.kind === 'pet_gate' ? mats.door : mats.wall);  // 12.10 반려동물 낮은 문 = 문 재질
     const nx = -uy * 0.6, ny = ux * 0.6;
     blocked.push([[x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny], [x1 + nx, y1 + ny]]);
     extras.push({ pts: [[x1 - nx / 6, y1 - ny / 6], [x2 - nx / 6, y2 - ny / 6], [x2 + nx / 6, y2 + ny / 6], [x1 + nx / 6, y1 + ny / 6]], color: '#2a2622', kind: 'partition' });
