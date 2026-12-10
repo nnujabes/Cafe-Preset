@@ -12,6 +12,7 @@ M5 = os.path.join(ROOT, "data", "M5")
 CACHE = os.path.join(M5, "embed_cache.npz")
 MIN_SIM = 0.52  # 12.08: 범위 안 100문항 중 2개를 못 찾고, 범위 밖 24문항 중 4개는 조문을 보여 줌 (data/M5/calib_scope.py)
 # 12.08: 평가 100문항 Recall@5 93.0 → 92.5, 평균 개수 4.90 → 3.18, 범위 밖 24문항에 보이는 조문 0.83 → 0.38개 (data/M5/cut_eval.py)
+# 12.10: 조문 90 → 95개 (장애인등편의법 시행규칙 별표 1, 다중이용업소법). 같은 기준(q096 정답 1개 추가)으로 Recall 92.0 → 91.7, 정답 1개 이상 93 → 93, 범위 밖 24문항에 보이는 조문 0.38 → 0.38개. 기준값은 그대로
 MIN_ITEM = 0.50
 MAX_GAP = 0.07
 _state, _lock = {}, threading.Lock()
