@@ -31,7 +31,7 @@
 | `스크립트/vl_run.py` | 평가 사진에 모델 답 받기 (`--adapter` 로 LoRA 얹기) |
 | `스크립트/vl_train.py` | LoRA / QLoRA 학습, 검증 손실 기록 |
 | `스크립트/vl_to_space.py` | VL 답 → 공간 JSON: 박스를 점 지도로 3D 위치로 옮기고 여러 장에서 합침(2장 이상만), 바닥·천장·벽 재질 투표, VL 결과(④)와 `*_source: vl` 공간 JSON 출력 (GPU 안 씀). `requests` 로 키프레임 폴더의 질문 파일도 만듦 |
-| `스크립트/test_vl_to_space.py` | 위 코드 시험 22개: 가상 방에 카메라 7대를 두고 점 지도를 계산해 위치·투표·`validate_space.py` 통과 확인. #89 형식(원본 기준 박스 + scale·crop, 신뢰도 ≤ 3 버림)도 시험 |
+| `스크립트/test_vl_to_space.py` | 위 코드 시험 24개: 가상 방에 카메라 7대를 두고 점 지도를 계산해 위치·투표·`validate_space.py` 통과 확인. #89 형식(원본 기준 박스 + scale·crop, 신뢰도 ≤ 3 버림)도 시험 |
 | `스크립트/make_m3_dms.py` | 사람이 확인한 재질 라벨 → 학습 묶음 |
 | `스크립트/make_m3_fixtures.py` | 소방 부착물 데이터 → 학습 묶음 |
 | `학습기록/<이름>/run.json` | 학습 설정 (v2a 는 `log.jsonl` 에 학습·검증 손실도 있음. v1 손실 기록은 4080 PC 에만 있음) |
@@ -77,4 +77,4 @@ VL 질문은 원본 프레임으로 보냄 → 박스(0~1000)는 원본 기준 �
 3. `python 스크립트/vl_to_space.py merge <폴더> <답.jsonl> --vl vl_result.json --space-out space.json` (`--space` 를 안 주면 `<폴더>/<ID>_space.json`)
 4. `python docs/schemas/space/tools/validate_space.py space.json`
 
-보완 (12.09): 바닥·천장을 본 키프레임이 0장이면(점 지도에 없음, 예: 어두운 노출 천장) 그 면에 대한 VL 답 전체로 투표하고 conf를 × 0.5로 낮춤 (merge 출력 `warnings` 에 `surface_no_points`). 1장에서만 본 부착물도 `views` = 1, conf ≤ 0.5 로 남김 (스키마가 `conf = views ÷ visible` 이라 `visible` 을 최소 2로 셈). **기본 켜짐** (해찬 결정 12.09), 끄려면 `merge --no-keep-single` — 앱은 conf·views 로 걸러서 보여 줄 수 있음.
+보완 (12.09): 바닥·천장을 본 키프레임이 0장이면(점 지도에 없음, 예: 어두운 노출 천장) 그 면에 대한 VL 답 전체로 투표하고 conf를 × 0.5로 낮춤 (merge 출력 `warnings` 에 `surface_no_points`). 1장에서만 본 부착물도 `views` = 1, conf ≤ 0.5 로 남김 (스키마가 `conf = views ÷ visible` 이라 `visible` 을 최소 2로 셈). **기본 켜짐** (해찬 결정 12.09), 끄려면 `merge --no-keep-single` — 앱은 conf·views 로 걸러서 보여 줄 수 있음. 단 **환기구(vent)는 1장짜리를 남기지 않음** (12.10 결정, 매장 7곳에서 1장 환기구 31개 중 28개가 헛잡음).

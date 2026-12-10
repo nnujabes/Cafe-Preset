@@ -290,6 +290,31 @@ class VLToSpaceFallback(unittest.TestCase):
                 self.assertEqual(f["conf"], round(f["views"] / f["visible"], 2))  # 2장 이상은 그대로
         self.assertEqual(len([f for f in space["fixtures"] if f["source"] == "vl"]), len(TRUTH_FX) + 1)
 
+    def test_single_view_vent_dropped(self):
+        """환기구만: 1장짜리는 버리고, 2장 이상은 남김. 다른 종류의 1장짜리는 그대로 남음"""
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp)
+            make_store(d, noise=False)
+            rows = [json.loads(x) for x in (d / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
+            for r in rows:  # 3번째 장(번호 2)에만 환기구 1개와 감지기 1개 추가
+                if r["id"] == "S03_0002_f":
+                    boxes = json.loads(r["output"].split("\n", 1)[1].rsplit("\n", 1)[0])["objects"]
+                    boxes += [{"label": "vent", "bbox": [300, 470, 340, 520]}, {"label": "detector", "bbox": [660, 470, 700, 520]}]
+                    r["output"] = json.dumps({"objects": boxes})
+            (d / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            vl, _, info = V.run(d, d / "space_before.json", d / "answers.jsonl")
+        kinds = [(f["type"], f["views"]) for f in vl["fixtures"]]
+        self.assertNotIn("vent", [k for k, _ in kinds], kinds)
+        self.assertIn(("detector", 1), kinds)
+        self.assertEqual(info["fixtures_dropped"], 1)
+
+    def test_two_view_vent_kept(self):
+        frames = [{"name": f"f{i}", "points": np.full((H, W, 3), 2.0, np.float32), "orig": None} for i in range(2)]
+        answers = {f["name"]: {"boxes": [("vent", [400, 400, 600, 600])]} for f in frames}
+        out, dropped = V.fixtures(frames, answers, 3.3)
+        self.assertEqual([(f["type"], f["views"]) for f in out], [("vent", 2)])
+        self.assertEqual(dropped, 0)
+
     def test_validate_space_with_single(self):
         path = self.dir2 / "space_single.json"
         V.write_json(path, self.single[1])
