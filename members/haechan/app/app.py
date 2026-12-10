@@ -20,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
+import axlink
 import lawsearch_mock
 import lookup_mock
 import pipeline
@@ -123,6 +124,8 @@ app.state.chat_delay = 0.6  # 가짜 대화 단계마다 대기
 app.state.lookup_mode = os.environ.get("CAFEPRESET_LOOKUP", "auto")
 # 법령 검색 auto: 병수 모듈·조문 파일·모델·sentence-transformers 가 다 있으면 실제, 아니면 가짜 / real / mock
 app.state.lawsearch_mode = os.environ.get("CAFEPRESET_LAWSEARCH", "auto")
+# 대화(A.X) auto: llama-server 가 켜져 있으면 실제, 아니면 가짜 / real / mock
+app.state.ax_mode = os.environ.get("CAFEPRESET_AX", "auto")
 app.state.lawsearch_warmup_delay = 1.0  # 가짜 준비 시간
 app.state.lawsearch_warmup_error = None  # 실제 모듈 준비 실패 이유 (있으면 검색 때 500)
 
@@ -358,6 +361,7 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "acoustic": {},  # 후보 id → 음향을 계산한 때의 후보 (낡음 판단용)
             "chat_history": [],
             "chat_job_id": None,
+            "ax_chat": None,  # A.X 대화 기록 {"stage", "history", "first"}
             "precomputed": None,  # 미리 복원해 둔 매장 ID. 있으면 배치·음향을 실제로 계산
             "plan_space": None,  # C1 이 구역을 채운 공간 JSON (실제 계산용)
         }
@@ -425,6 +429,7 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["acoustic"] = {}
         store["precomputed"] = None
         store["plan_space"] = None
+        store["ax_chat"] = None
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -478,7 +483,7 @@ def post_precomputed(store_id: str, payload: PrecomputedRequest) -> dict[str, st
         if store["state"] == "analyzing" or store["chat_job_id"] is not None:
             raise ApiError(409, "busy", "다른 작업을 하는 중이에요")
         job_id = _new_job("vl")
-        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None,
+        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat=None,
                      precomputed=payload.id, analyze_job_id=job_id, state="analyzing")
     _start(_run_precomputed_job, job_id, store_id, payload.id)
     return {"job_id": job_id}
@@ -714,8 +719,9 @@ def _acoustic_stale(store: dict[str, Any], cid: str) -> bool:
 
 
 def _plan_space(store: dict[str, Any]) -> dict[str, Any]:
-    """음향·그림에 쓰는 공간: 지금 재질(사장님이 고친 것 포함) + C1 이 채운 구역."""
-    return {**store["space"], "zones": (store["plan_space"] or store["space"]).get("zones", [])}
+    """배치·음향·그림에 쓰는 공간: C1 이 채운 구역·카운터 + 지금 재질(사장님이 고친 것 포함)."""
+    now = {k: store["space"][k] for k in ("meta", "walls", "surfaces", "fixtures", "lighting", "building") if k in store["space"]}
+    return {**(store["plan_space"] or store["space"]), **now}
 
 
 def _acoustic_of(store: dict[str, Any], done: dict[str, Any], occupancy: str) -> dict[str, Any]:
@@ -809,6 +815,117 @@ def get_candidate_plan(store_id: str, cid: str) -> Response:
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+AX_MORE = {"intent": "clarify", "target": None, "field": "value", "question": "조금 더 자세히 말씀해 주시겠어요?", "options": []}
+
+
+def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, Any], str]:
+    """사장님 말 → intent JSON. 반환: (intent, "real" | "mock"). A.X 호출은 잠금 밖에서."""
+    ax = axlink.client(app.state.ax_mode)
+    with _lock:
+        has = bool(store["candidates"])
+        if ax is not None:
+            stage = f"modify:{payload.candidate_id}" if has else "requirements"
+            chat = store["ax_chat"]
+            if chat is None or chat["stage"] != stage:  # 보는 후보가 바뀌면 새 대화
+                first = None
+                if has:
+                    cand = store["candidates"][payload.candidate_id]
+                    first = (cand["style"], cand["metrics"]["seats"])  # "현재" 줄은 첫 턴 값 (ID 명세 2.1)
+                chat = {"stage": stage, "history": [], "first": first}
+            if has:
+                cand = store["candidates"][payload.candidate_id]
+                objects = axlink.object_list(cand, _plan_space(store).get("zones", []))
+                system = ax.sys_modify(*chat["first"], objects, selected=payload.selected_object)
+            else:
+                system = ax.sys_requirements(axlink.space_line(store["space"]))
+            history = list(chat["history"])
+    if ax is None:
+        return plan_mock.understand(payload.message, has, payload.selected_object), "mock"
+    answer = ax.ask(system, history, payload.message)
+    intent = answer["final"]
+    wrong_stage = "requirements" if has else "modify"
+    if not isinstance(intent, dict) or intent.get("intent") in (None, wrong_stage):
+        intent = dict(AX_MORE)
+    with _lock:
+        store["ax_chat"] = {**chat, "history": answer["history"][-axlink.HISTORY_MAX[chat["stage"].split(":")[0]]:]}
+    return intent, "real"
+
+
+def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], None]) -> dict[str, Any]:
+    """요구사항 → 후보 a·b·c → 음향. 반환: 결과에 더할 것."""
+    step("layout")
+    out: dict[str, Any] = {}
+    with _lock:
+        store = _stores[store_id]
+        real = store["precomputed"] is not None
+        space = copy.deepcopy(store["space"])
+    if real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
+        purpose = intent.get("purpose") or {}
+        seats = intent.get("seats") or purpose.get("seats")
+        zoned, cands, out["notes"] = pipeline.make_candidates(space, seats, intent.get("style") or "recommend", purpose)
+    else:
+        zoned, cands = None, plan_mock.make_candidates(space["meta"].get("store_id", store_id), space["meta"]["version"])
+    with _lock:
+        store["plan_space"], store["candidates"] = zoned, cands
+        store["ax_chat"] = None  # 다음부터는 수정 대화
+    step("acoustic")
+    with _lock:
+        store["acoustic"] = {cid: copy.deepcopy(c) for cid, c in store["candidates"].items()}
+    step("checkup")
+    with _lock:
+        out["candidates"] = [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]
+    return out
+
+
+def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Callable[[str], None]) -> dict[str, Any]:
+    """C1 수정 실행 → 바뀐 후보 음향 다시 (API 4.2). 점검은 점검 화면에서 지금 후보로 계산."""
+    step("layout")
+    with _lock:
+        store = _stores[store_id]
+        space = copy.deepcopy(_plan_space(store))
+        candidate = copy.deepcopy(store["candidates"][cid])
+    version = space["meta"]["version"]
+    new_space, new_candidate, exec_result = pipeline.modify(space, candidate, ops)
+    exec_result["failed"] = [{**f, "message": f.get("message") or "그 변경은 할 수 없어요."} for f in exec_result["failed"]]
+    space_changed = new_space["meta"]["version"] != version
+    changed = [cid] if new_candidate["revision"] != candidate["revision"] else []
+    with _lock:
+        if space_changed:  # 재질·조명·색: 공간이 바뀌면 모든 후보 음향을 다시 (API 4.2 4번)
+            before = store["space"]
+            for surface in ("floor", "ceiling"):
+                if new_space["surfaces"].get(surface) != before["surfaces"].get(surface):
+                    store["space_edits"][f"surfaces.{surface}"] = SOURCE_USER
+            old_walls = {w["id"]: w.get("material") for w in before.get("walls", [])}
+            for wall in new_space["walls"]:
+                if wall.get("material") != old_walls.get(wall["id"]):
+                    store["space_edits"][f"walls.{wall['id']}.material"] = SOURCE_USER
+            store["space"] = {**before, **{k: new_space[k] for k in ("meta", "walls", "surfaces", "lighting") if k in new_space}}
+            _write_sources(store["space"], store["space_edits"])
+            store["plan_space"] = new_space
+        if changed:
+            store["candidates"][cid] = new_candidate
+        if space_changed:
+            for other in store["candidates"].values():
+                other["base_version"] = new_space["meta"]["version"]
+            changed = sorted(store["candidates"])
+        targets = {c: copy.deepcopy(store["candidates"][c]) for c in changed}
+        now_space = copy.deepcopy(_plan_space(store))
+    step("acoustic")
+    for other_id, target in targets.items():
+        try:
+            pipeline.make_acoustic(now_space, target, "occ_weekday")
+        except Exception as exc:  # noqa: BLE001  음향이 실패해도 배치는 남기고 음향만 낡음
+            print(f"acoustic 다시 계산 실패 ({other_id}): {exc}")
+            continue
+        with _lock:
+            store["acoustic"][other_id] = target
+    step("checkup")
+    with _lock:
+        names = [axlink.SPEC["ops"][op["op"]]["name"] for op in exec_result["applied"]]
+        return {"exec_result": exec_result, "applied_names": names, "changed_candidates": changed,
+                "candidate": _candidate_summary(store, cid)}
+
+
 def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
     def step(name: str) -> None:
         with _lock:
@@ -819,33 +936,17 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
         step("llm")
         with _lock:
             store = _stores[store_id]
-            has = bool(store["candidates"])
-        intent = plan_mock.understand(payload.message, has, payload.selected_object)
-        result: dict[str, Any] = dict(intent)
+        intent, source = _understand(store, payload)
+        result: dict[str, Any] = {**intent, "ax": source}
         if intent["intent"] == "requirements":
-            step("layout")
-            with _lock:
-                real = store["precomputed"] is not None
-                space = copy.deepcopy(store["space"])
-            if real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
-                seats = (intent.get("purpose") or {}).get("seats")
-                zoned, cands, notes = pipeline.make_candidates(space, seats)
-                result["notes"] = notes
-            else:
-                zoned, cands = None, plan_mock.make_candidates(space["meta"].get("store_id", store_id), space["meta"]["version"])
-            with _lock:
-                store["plan_space"], store["candidates"] = zoned, cands
-            step("acoustic")
-            with _lock:
-                store["acoustic"] = {cid: copy.deepcopy(c) for cid, c in store["candidates"].items()}
-            step("checkup")
-            with _lock:
-                result["candidates"] = [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]
+            result.update(_make_layout(store_id, intent, step))
+        elif intent["intent"] == "modify" and store["precomputed"] and source == "real":
+            result.update(_modify_real(store_id, payload.candidate_id, intent.get("ops") or [], step))
         elif intent["intent"] == "modify" and store["precomputed"]:
-            # 대화로 고치기(A.X + C1 수정)는 아직 연결 전: 실제 배치를 가짜로 바꾸지 않음
+            # 가짜 A.X 는 말을 알아듣지 못함: 실제 배치를 가짜로 바꾸지 않음
             cand = store["candidates"][payload.candidate_id]
             result["exec_result"] = {"candidate_id": payload.candidate_id, "applied": [], "failed": [], "changed": {},
-                                     "notices": ["대화로 고치기는 아직 연결 전이라 배치를 바꾸지 않았어요."],
+                                     "notices": ["A.X 서버가 꺼져 있어서 배치를 바꾸지 않았어요."],
                                      "new_revision": cand["revision"]}
             result["changed_candidates"] = []
         elif intent["intent"] == "modify":
@@ -871,6 +972,15 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
     finally:
         with _lock:
             _stores[store_id]["chat_job_id"] = None
+
+
+@app.get("/ax")
+def get_ax() -> dict[str, str]:
+    """지금 말을 알아듣는 쪽: real(llama-server) 또는 mock."""
+    try:
+        return {"source": "mock" if axlink.client(app.state.ax_mode) is None else "real"}
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"ax: {exc}") from exc
 
 
 @app.post("/stores/{store_id}/chat")

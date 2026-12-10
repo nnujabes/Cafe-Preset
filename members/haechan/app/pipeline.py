@@ -66,17 +66,25 @@ def build_space(demo_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     return space, info
 
 
-def make_candidates(space: dict[str, Any], seats: int | None) -> tuple[dict[str, Any], dict[str, dict[str, Any]], list[str]]:
+def make_candidates(space: dict[str, Any], seats: int | None, style: str = "recommend",
+                    purpose: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, dict[str, Any]], list[str]]:
     """C1 추천 3안(혁준) + 천장 스피커 자동 배치(음향). 반환: (구역을 채운 공간 JSON, {a,b,c}, C1 메모)."""
     layout = _module("members/hyukjun/c1", "layout")
     acoustics = _module("members/haechan/acoustic", "acoustics")
-    zoned, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": seats})
+    zoned, cands, notes = layout.make_candidates(space, {"style": style, "purpose": purpose or {}, "seats": seats})
     tables = acoustics.Tables()
     out = {}
     for cand in cands:
         speakers, _report = acoustics.place_speakers(zoned, cand, tables)
         out[cand["candidate_id"]] = _plain({**cand, "speakers": speakers})
     return _plain(zoned), out, [str(n) for n in notes]
+
+
+def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """C1 수정 명령 실행(혁준). 반환: (공간 JSON, 후보, 실행 결과)."""
+    c1 = _module("members/hyukjun/c1", "modify")
+    new_space, new_candidate, result = c1.apply(space, candidate, ops)
+    return _plain(new_space), _plain(new_candidate), _plain(result)
 
 
 def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> dict[str, Any]:

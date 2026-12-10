@@ -461,7 +461,13 @@
   <script src="/static/messages.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
-    CafeMessages.showPrecomputedNotice(storeId, "배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 가짜, 3D 보기는 연결 전이에요.");
+    fetch("/ax")
+      .then((res) => res.json())
+      .then((ax) => ax.source === "real")
+      .catch(() => false)
+      .then((real) =>
+        CafeMessages.showPrecomputedNotice(storeId, `배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 ${real ? "실제 모델" : "가짜"}, 3D 보기는 연결 전이에요.`)
+      );
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
     const $ = (id) => document.getElementById(id);
     let candidates = [];
@@ -688,24 +694,34 @@
       }
     }
 
+    let lastClarify = null; // 용어 설명 뒤에 직전 되묻기를 다시 보임 (API 4.1)
+
     function showResult(result) {
       const t = result.intent;
       if (t === "clarify") {
+        lastClarify = result;
         addMsg("app", result.question);
         setOptions(result.options);
       } else if (t === "answer") {
         addMsg("app", result.text);
+        if (lastClarify) {
+          addMsg("app", lastClarify.question);
+          setOptions(lastClarify.options);
+        }
       } else if (t === "reject") {
         addMsg("app", result.reason);
       } else if (t === "requirements") {
+        lastClarify = null;
         addMsg("app", "배치 후보 3개를 만들었어요. 위에서 골라 보세요.");
       } else if (t === "modify") {
         const ex = result.exec_result;
         const lines = [];
-        if (ex.changed && ex.changed.seats) lines.push(`좌석 ${ex.changed.seats[0]}석 → ${ex.changed.seats[1]}석`);
+        if (result.applied_names && result.applied_names.length) lines.push(`바꾼 것: ${result.applied_names.join(", ")}`);
+        if (ex.changed && ex.changed.seats && ex.changed.seats[0] !== ex.changed.seats[1]) lines.push(`좌석 ${ex.changed.seats[0]}석 → ${ex.changed.seats[1]}석`);
         // 실행 결과의 failed[].message·notices[] 는 그대로 보임 (공간 스키마)
         ex.failed.forEach((f) => lines.push(f.message));
         ex.notices.forEach((n) => lines.push(n));
+        lastClarify = null;
         addMsg("app", ex.applied.length ? `후보 ${ex.candidate_id.toUpperCase()}를 고쳤어요.` : "고치지 못했어요.", { list: lines });
       }
     }

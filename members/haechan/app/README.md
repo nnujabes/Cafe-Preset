@@ -40,3 +40,17 @@ python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 데이터에는 사람 얼굴이 있을 수 있어 저장소에 넣지 않음.
 
 시험: `python -m unittest discover -s members/haechan/app`
+
+## 대화에 A.X(M4) 연결
+
+llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 실제 A.X 로 하고, 꺼져 있으면 가짜(`plan_mock`)로 해요. 병수 연결 모듈 `members/yappang/ax/client` 를 import 만 해요.
+
+| 환경변수 | 기본 | 뜻 |
+| --- | --- | --- |
+| `CAFEPRESET_AX` | `auto` | `auto` / `real`(서버가 꺼져 있으면 오류) / `mock` |
+| `CAFEPRESET_AX_URL` | `http://127.0.0.1:8080` | llama-server 주소 |
+| `CAFEPRESET_AX_SPEC` | `docs/id_spec/cafepreset_id_spec.json` | 안전장치가 읽는 ID 명세 |
+
+- 지금 어느 쪽인지: `GET /ax` → `{"source": "real" | "mock"}`
+- 미리 복원해 둔 매장에서는 A.X 의 `ops` 를 C1 `modify.apply` 로 실행하고 음향을 다시 계산해요. 예시 매장(영상 올리기)은 배치가 가짜라 수정도 가짜예요.
+- 대화 기록은 요구사항 단계와 후보별 수정 단계를 따로 두고, 서버를 끄면 사라져요.

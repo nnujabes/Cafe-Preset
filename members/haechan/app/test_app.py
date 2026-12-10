@@ -28,6 +28,7 @@ class AppTestBase(unittest.TestCase):
         app_module.app.state.chat_delay = 0.0
         app_module.app.state.lookup_mode = "mock"
         app_module.app.state.lawsearch_mode = "mock"
+        app_module.app.state.ax_mode = "mock"
         app_module.app.state.lawsearch_warmup_delay = 0.0
         self.client = TestClient(app_module.app)
 
@@ -606,8 +607,8 @@ class NoDataTest(AppTestBase):
 
 
 @unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
-class PrecomputedTest(AppTestBase):
-    """미리 복원해 둔 매장: VL 합치기 → C1 → 음향 → 점검을 실제 모듈로. 데이터는 예시 공간 + 빈 점 지도."""
+class PrecomputedData(AppTestBase):
+    """미리 복원해 둔 매장 시험 데이터: 예시 공간 + 빈 점 지도."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -637,6 +638,11 @@ class PrecomputedTest(AppTestBase):
             time.sleep(0.1)
         self.fail("작업이 시간 안에 끝나지 않았습니다")
 
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
+class PrecomputedTest(PrecomputedData):
+    """VL 합치기 → C1 → 음향 → 점검을 실제 모듈로."""
+
     def test_flow_uses_real_modules(self) -> None:
         self.assertEqual(self.client.get("/precomputed").json(), {"stores": ["S03"]})
         store_id = self._create_store()
@@ -661,11 +667,107 @@ class PrecomputedTest(AppTestBase):
         items = self.client.get(f"/stores/{store_id}/checkup?candidate_id=a").json()["items"]
         self.assertTrue(any(i["id"] == "egress_route" for i in items))
 
-        # 대화로 고치기는 연결 전: 배치를 바꾸지 않음
+        # A.X 서버가 없으면(가짜) 배치를 바꾸지 않음
         body = {"message": "좌석 늘려 줘", "candidate_id": "a", "revision": cand["revision"], "base_version": cand["base_version"]}
         done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
         self.assertEqual(done["result"]["exec_result"]["applied"], [])
         self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").json()["candidates"][0]["seats"], cand["seats"])
+
+
+class FakeAX:
+    """병수 AXClient 자리: 정해 둔 답을 차례로 돌려주고, 받은 입력을 적어 둠."""
+
+    def __init__(self, *answers: dict) -> None:
+        self.answers = list(answers)
+        self.calls: list[tuple[str, list, str]] = []
+
+    @staticmethod
+    def sys_requirements(space_line: str) -> str:
+        return f"TASK=requirements\n공간: {space_line}"
+
+    @staticmethod
+    def sys_modify(style, seats, objects, selected=None) -> str:
+        return f"TASK=modify\n{style} {seats} {selected}\n" + ", ".join(f"{i}({d})" for i, d in objects)
+
+    def ask(self, system: str, history: list, user: str) -> dict:
+        self.calls.append((system, list(history), user))
+        final = self.answers.pop(0)
+        turn = [{"role": "user", "content": user}, {"role": "assistant", "content": json.dumps(final, ensure_ascii=False)}]
+        return {"final": final, "history": list(history) + turn}
+
+
+class AxInputTest(unittest.TestCase):
+    def test_space_line_and_objects(self) -> None:
+        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        line = app_module.axlink.space_line(space)
+        self.assertTrue(line.startswith("전용 "))
+        self.assertIn("㎡(폭 ", line)
+        candidate = {"furniture": [
+            {"id": "counter_0", "type": "counter", "model": None, "center": [1, 1, 0]},
+            {"id": "sofa_0", "type": "sofa", "model": "sofa_fabric_w", "center": [1, 1, 0]},
+            {"id": "table_2_0", "type": "table_2", "model": "table_2_oak_w", "center": [9, 9, 0]},
+        ], "speakers": [{"id": "speaker_0", "pos": [1, 1, 2.8]}]}
+        zones = [{"id": "inner", "polygon": [[0, 0], [2, 0], [2, 2], [0, 2]]}]
+        self.assertEqual(app_module.axlink.object_list(candidate, zones), [
+            ("counter_0", "카운터"), ("sofa_0", "2인 패브릭 소파, 안쪽"),
+            ("table_2_0", "2인 오크 테이블"), ("speaker_0", "스피커, 안쪽")])
+
+    def test_auto_without_server_is_mock(self) -> None:
+        with unittest.mock.patch.dict("os.environ", {"CAFEPRESET_AX_URL": "http://127.0.0.1:9"}):
+            self.assertIsNone(app_module.axlink.client("auto"))
+            with self.assertRaises(RuntimeError):
+                app_module.axlink.client("real")
+
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
+class AxFlowTest(PrecomputedData):
+    """A.X 답(가짜 연결 모듈) → C1 배치·수정 → 음향."""
+
+    def test_ax_flow(self) -> None:
+        fake = FakeAX(
+            {"intent": "clarify", "target": None, "field": "seats", "question": "좌석은 몇 석 정도 생각하세요?", "options": ["20석"]},
+            {"intent": "requirements", "purpose": {"stay": "long_work"}, "style": "recommend", "seats": 20},
+            {"intent": "modify", "ops": [{"op": "set_seats", "delta": -2}]},
+            {"intent": "modify", "ops": [{"op": "set_material", "target": "floor", "value": "floor_tile"}]},
+            {"intent": "reject", "reason": "거절 문장"},
+        )
+        patch = unittest.mock.patch.object(app_module.axlink, "client", return_value=fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        store_id = self._create_store()
+        job = self.client.post(f"/stores/{store_id}/precomputed", json={"id": "S03"}).json()
+        self.assertEqual(self._wait_long(job["job_id"])["status"], "done")
+        self.assertEqual(self.client.get("/ax").json(), {"source": "real"})
+
+        def say(message: str) -> dict:
+            body: dict = {"message": message}
+            listed = self.client.get(f"/stores/{store_id}/candidates").json()["candidates"]
+            if listed:
+                body.update({k: listed[0][k] for k in ("candidate_id", "revision", "base_version")})
+            done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
+            self.assertEqual(done["status"], "done", done["error"])
+            return done["result"]
+
+        self.assertEqual(say("카페 해 줘")["field"], "seats")
+        self.assertEqual(say("20석")["intent"], "requirements")
+        self.assertEqual(len(fake.calls[1][1]), 2)  # 앞 턴(사장님 말, 되묻기)을 같이 넘김
+        before = self.client.get(f"/stores/{store_id}/candidates").json()["candidates"][0]
+
+        result = say("두 자리 줄여 줘")
+        self.assertEqual(fake.calls[2][1], [])  # 수정은 새 대화
+        self.assertEqual(result["applied_names"], ["좌석 수 변경"])
+        self.assertEqual(result["candidate"]["seats"], before["seats"] - 2)
+        self.assertEqual(result["candidate"]["revision"], before["revision"] + 1)
+        self.assertFalse(result["candidate"]["acoustic_stale"])
+
+        result = say("바닥 타일로")
+        self.assertEqual(result["changed_candidates"], ["a", "b", "c"])
+        self.assertEqual(self.client.get(f"/stores/{store_id}/space").json()["surfaces"]["floor"], "floor_tile")
+        listed = self.client.get(f"/stores/{store_id}/candidates").json()
+        self.assertEqual({c["base_version"] for c in listed["candidates"]}, {listed["base_version"]})
+        self.assertFalse(any(c["acoustic_stale"] for c in listed["candidates"]))
+
+        self.assertEqual(say("카운터 없애 줘")["reason"], "거절 문장")
 
 
 if __name__ == "__main__":
