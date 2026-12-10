@@ -290,6 +290,8 @@
   <script src="/static/messages.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
+    CafeMessages.showPrecomputedNotice(storeId);
+    const candidateId = new URLSearchParams(location.search).get("candidate");
     const summaryEl = document.getElementById("summary");
     const countsEl = document.getElementById("counts");
     const messageEl = document.getElementById("message");
@@ -336,7 +338,7 @@
         return;
       }
       try {
-        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/checkup`);
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/checkup${candidateId ? `?candidate_id=${encodeURIComponent(candidateId)}` : ""}`);
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) {
           showError(CafeMessages.errorText(data, "점검 목록을 불러오지 못했어요."));

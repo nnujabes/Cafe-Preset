@@ -251,6 +251,17 @@
       text-align: center;
       padding: 16px;
     }
+    .plan-fig {
+      margin: 0 0 8px;
+    }
+    .plan-fig img {
+      display: block;
+      max-width: 100%;
+      max-height: 480px;
+      background: #fff;
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 12px;
+    }
     /* 음향 */
     .seg {
       display: inline-flex;
@@ -399,6 +410,10 @@
     <section class="panel" id="detail-panel" hidden>
       <h2 id="detail-title">후보</h2>
       <div class="view3d" id="view3d">3D 보기 자리예요. 혁준 님 3D 보기를 연결하면 여기에 배치가 보여요.</div>
+      <figure class="plan-fig" id="plan-fig" hidden>
+        <img id="plan-img" alt="위에서 본 가구 배치" />
+        <figcaption class="caption">위에서 본 배치예요. 아래쪽이 입구 쪽, 빨간 선이 출입문이에요. 3D 보기는 아직 연결 전이에요.</figcaption>
+      </figure>
 
       <h3>음향</h3>
       <div class="seg" role="group" aria-label="손님 상태" id="occ-seg"></div>
@@ -446,6 +461,7 @@
   <script src="/static/messages.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
+    CafeMessages.showPrecomputedNotice(storeId, "배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 가짜, 3D 보기는 연결 전이에요.");
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
     const $ = (id) => document.getElementById(id);
     let candidates = [];
@@ -453,6 +469,7 @@
     let occupancy = "occ_weekday";
     let heat = null;
     let busy = false;
+    let source = "mock";
 
     if (storeId) $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}`;
 
@@ -523,6 +540,7 @@
         return;
       }
       candidates = data.candidates;
+      source = data.source;
       if (candidates.length === 0) return; // 아직 대화로 만들기 전
       if (!selected || !candidates.some((c) => c.candidate_id === selected)) selected = candidates[0].candidate_id;
       $("lead").textContent = "후보를 골라 보고, 바꾸고 싶은 것을 말로 알려 주세요.";
@@ -538,6 +556,11 @@
       const c = candidates.find((x) => x.candidate_id === cid);
       $("detail-title").textContent = `후보 ${cid.toUpperCase()} · ${c.style_name}`;
       $("detail-panel").hidden = false;
+      const real = source === "real";
+      $("view3d").hidden = real;
+      $("plan-fig").hidden = !real;
+      if (real) $("plan-img").src = `/stores/${encodeURIComponent(storeId)}/candidates/${cid}/plan.png?r=${c.revision}`;
+      $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}&candidate=${cid}`;
       await Promise.all([loadObjects(), loadAcoustic()]);
     }
 
@@ -584,11 +607,11 @@
       const over = rt > s.rt60_limit;
       $("rt60-sub").textContent = over ? `목표 ${s.rt60_limit}초보다 길어요` : `목표 ${s.rt60_limit}초 안이에요`;
       $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
-      $("spread-value").textContent = `${s.seats.spread}dB`;
+      $("spread-value").textContent = s.seats ? `${s.seats.spread}dB` : "-";
       $("warn-list").replaceChildren(...data.warning_texts.map((t) => el("li", "", t)));
       $("stale-note").hidden = !data.stale;
       heat = data.heatmap;
-      drawHeat();
+      if (heat) drawHeat();
     }
 
     // 한 가지 색(밝음 → 남색)으로 크기만 나타냄

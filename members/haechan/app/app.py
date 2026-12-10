@@ -17,11 +17,12 @@ from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 import lawsearch_mock
 import lookup_mock
+import pipeline
 import plan_mock
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -155,6 +156,10 @@ class ChatRequest(BaseModel):
     revision: int | None = None
     base_version: int | None = None
     selected_object: str | None = None
+
+
+class PrecomputedRequest(BaseModel):
+    id: str  # 미리 복원해 둔 매장 ID (GET /precomputed)
 
 
 class LawSearchRequest(BaseModel):
@@ -305,6 +310,7 @@ def _store_view(store: dict[str, Any]) -> dict[str, Any]:
         "user_input": store["user_input"],
         "video": store["video"],
         "analyze_job_id": store["analyze_job_id"],
+        "precomputed": store["precomputed"],
         "lookup_source": lookup_source(),
     }
 
@@ -352,6 +358,8 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "acoustic": {},  # 후보 id → 음향을 계산한 때의 후보 (낡음 판단용)
             "chat_history": [],
             "chat_job_id": None,
+            "precomputed": None,  # 미리 복원해 둔 매장 ID. 있으면 배치·음향을 실제로 계산
+            "plan_space": None,  # C1 이 구역을 채운 공간 JSON (실제 계산용)
         }
     return {"store_id": store_id}
 
@@ -415,6 +423,8 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["space_edits"] = {}
         store["candidates"] = {}
         store["acoustic"] = {}
+        store["precomputed"] = None
+        store["plan_space"] = None
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -431,6 +441,46 @@ def post_store_analyze(store_id: str) -> dict[str, str]:
         store["state"] = "analyzing"
         filename = store["video"]["filename"]
     _start(_run_analyze_job, job_id, store_id, filename, float(app.state.analyze_delay))
+    return {"job_id": job_id}
+
+
+# ---------- 미리 복원해 둔 매장 (3D 복원·VL 답은 미리 계산, 합치기부터 실제) ----------
+
+def _run_precomputed_job(job_id: str, store_id: str, demo_id: str) -> None:
+    try:
+        with _lock:
+            _jobs[job_id].update(status="running", step="vl")
+        space, info = pipeline.build_space(demo_id)
+    except BaseException as exc:  # noqa: BLE001  vl_to_space 는 SystemExit 도 냄
+        with _lock:
+            _jobs[job_id].update(status="failed", error=f"vl_to_space: {exc}")
+            _stores[store_id]["state"] = "failed"
+        return
+    with _lock:
+        store = _stores[store_id]
+        store["space"] = space
+        store["state"] = "space_ready"
+        _jobs[job_id].update(status="done", step="merge", result={"space": space, "precomputed": demo_id, "info": info})
+
+
+@app.get("/precomputed")
+def get_precomputed() -> dict[str, list[str]]:
+    return {"stores": pipeline.list_stores()}
+
+
+@app.post("/stores/{store_id}/precomputed")
+def post_precomputed(store_id: str, payload: PrecomputedRequest) -> dict[str, str]:
+    """영상 대신 미리 복원해 둔 매장을 고름. 단계 vl → merge 는 지금 계산."""
+    if payload.id not in pipeline.list_stores():
+        raise ApiError(404, "not_found", f"없는 매장이에요: {payload.id}")
+    with _lock:
+        store = _get_store(store_id)
+        if store["state"] == "analyzing" or store["chat_job_id"] is not None:
+            raise ApiError(409, "busy", "다른 작업을 하는 중이에요")
+        job_id = _new_job("vl")
+        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None,
+                     precomputed=payload.id, analyze_job_id=job_id, state="analyzing")
+    _start(_run_precomputed_job, job_id, store_id, payload.id)
     return {"job_id": job_id}
 
 
@@ -569,8 +619,8 @@ def put_space_surfaces(store_id: str, payload: SurfaceEditRequest) -> dict[str, 
 # ---------- 점검 ----------
 
 @app.get("/stores/{store_id}/checkup")
-def get_store_checkup(store_id: str) -> dict[str, Any]:
-    """공간 JSON(지금은 예시) + 사장님 입력 + 건축물대장 값으로 병수 점검 로직을 돌림."""
+def get_store_checkup(store_id: str, candidate_id: str | None = None) -> dict[str, Any]:
+    """공간 JSON + 사장님 입력 + 건축물대장 값(+ 고른 후보)으로 병수 점검 로직을 돌림."""
     with _lock:
         store = _get_store(store_id)
         if store["space"] is None:
@@ -579,8 +629,14 @@ def get_store_checkup(store_id: str) -> dict[str, Any]:
         space["user_input"] = dict(store["user_input"])
         if store["building"] is not None:
             space["building"] = dict(store["building"])
+        candidates, acoustic, real = [], None, store["precomputed"] is not None
+        if candidate_id is not None:
+            candidates = [copy.deepcopy(_candidate(store, candidate_id))]
+            done = store["acoustic"].get(candidate_id)
     try:
-        return checkup.run(space)
+        if candidates and real and done:
+            acoustic = {candidate_id: pipeline.make_acoustic(space, done, "occ_weekday")["summary"]}
+        return checkup.run(space, candidates, acoustic)
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"checkup: {exc}") from exc
 
@@ -657,10 +713,21 @@ def _acoustic_stale(store: dict[str, Any], cid: str) -> bool:
     return done is None or (done["revision"], done["base_version"]) != (cur["revision"], cur["base_version"])
 
 
+def _plan_space(store: dict[str, Any]) -> dict[str, Any]:
+    """음향·그림에 쓰는 공간: 지금 재질(사장님이 고친 것 포함) + C1 이 채운 구역."""
+    return {**store["space"], "zones": (store["plan_space"] or store["space"]).get("zones", [])}
+
+
+def _acoustic_of(store: dict[str, Any], done: dict[str, Any], occupancy: str) -> dict[str, Any]:
+    if store["precomputed"]:
+        return pipeline.make_acoustic(_plan_space(store), done, occupancy)
+    return plan_mock.make_acoustic(done, occupancy)
+
+
 def _candidate_summary(store: dict[str, Any], cid: str) -> dict[str, Any]:
     c = store["candidates"][cid]
     done = store["acoustic"].get(cid)
-    acoustic = plan_mock.make_acoustic(done, "occ_weekday")["summary"] if done else None
+    acoustic = _acoustic_of(store, done, "occ_weekday")["summary"] if done else None
     return {
         "candidate_id": cid,
         "style": c["style"],
@@ -695,6 +762,7 @@ def get_candidates(store_id: str) -> dict[str, Any]:
     with _lock:
         store = _space_ready_store(store_id)
         return {"base_version": _space_version(store),
+                "source": "real" if store["precomputed"] else "mock",
                 "candidates": [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]}
 
 
@@ -716,10 +784,29 @@ def get_candidate_acoustic(store_id: str, cid: str, occupancy: str = "occ_weekda
         if done is None:
             raise ApiError(409, "not_ready", "음향을 아직 계산하지 않았어요", REASON_ORDER)
         stale = _acoustic_stale(store, cid)
-    out = plan_mock.make_acoustic(done, occupancy)
+    try:
+        out = _acoustic_of(store, done, occupancy)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"acoustic: {exc}") from exc
     out["warning_texts"] = plan_mock.acoustic_warning_texts(out["summary"])
     out["stale"] = stale
     return out
+
+
+@app.get("/stores/{store_id}/candidates/{cid}/plan.png")
+def get_candidate_plan(store_id: str, cid: str) -> Response:
+    """위에서 본 배치 그림. 실제 계산한 후보만 (가짜 후보는 그림이 없음)."""
+    with _lock:
+        store = _plan_store(store_id)
+        candidate = copy.deepcopy(_candidate(store, cid))
+        if not store["precomputed"]:
+            raise ApiError(404, "not_found", "가짜 후보는 그림이 없어요")
+        space = copy.deepcopy(_plan_space(store))
+    try:
+        png = pipeline.plan_png(space, candidate)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"plan: {exc}") from exc
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
@@ -738,13 +825,29 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
         if intent["intent"] == "requirements":
             step("layout")
             with _lock:
-                store["candidates"] = plan_mock.make_candidates(store["space"]["meta"].get("store_id", store_id), _space_version(store))
+                real = store["precomputed"] is not None
+                space = copy.deepcopy(store["space"])
+            if real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
+                seats = (intent.get("purpose") or {}).get("seats")
+                zoned, cands, notes = pipeline.make_candidates(space, seats)
+                result["notes"] = notes
+            else:
+                zoned, cands = None, plan_mock.make_candidates(space["meta"].get("store_id", store_id), space["meta"]["version"])
+            with _lock:
+                store["plan_space"], store["candidates"] = zoned, cands
             step("acoustic")
             with _lock:
                 store["acoustic"] = {cid: copy.deepcopy(c) for cid, c in store["candidates"].items()}
             step("checkup")
             with _lock:
                 result["candidates"] = [_candidate_summary(store, cid) for cid in sorted(store["candidates"])]
+        elif intent["intent"] == "modify" and store["precomputed"]:
+            # 대화로 고치기(A.X + C1 수정)는 아직 연결 전: 실제 배치를 가짜로 바꾸지 않음
+            cand = store["candidates"][payload.candidate_id]
+            result["exec_result"] = {"candidate_id": payload.candidate_id, "applied": [], "failed": [], "changed": {},
+                                     "notices": ["대화로 고치기는 아직 연결 전이라 배치를 바꾸지 않았어요."],
+                                     "new_revision": cand["revision"]}
+            result["changed_candidates"] = []
         elif intent["intent"] == "modify":
             step("layout")
             with _lock:

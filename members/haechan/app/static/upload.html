@@ -364,6 +364,16 @@
       </div>
     </section>
 
+    <section class="panel" id="precomputed-panel" hidden>
+      <h2>미리 복원해 둔 매장으로 보기</h2>
+      <p class="lead">영상 없이 해 볼 수 있어요. 3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
+      <label for="precomputed-select">매장</label>
+      <select id="precomputed-select"></select>
+      <div class="actions">
+        <button type="button" id="precomputed-btn">이 매장으로 시작</button>
+      </div>
+    </section>
+
     <section class="panel" id="progress-panel" hidden>
       <h2>진행 상태</h2>
       <ol class="stages" id="stages"></ol>
@@ -519,7 +529,40 @@
       resultEl.hidden = false;
     }
 
+    const precomputedPanelEl = document.getElementById("precomputed-panel");
+    const precomputedSelectEl = document.getElementById("precomputed-select");
+
+    async function loadPrecomputed() {
+      if (!storeId) return;
+      try {
+        const res = await fetch("/precomputed");
+        const data = await res.json();
+        if (!data.stores.length) return;
+        data.stores.forEach((id) => precomputedSelectEl.append(new Option(id, id)));
+        if (data.stores.includes("S107")) precomputedSelectEl.value = "S107";
+        precomputedPanelEl.hidden = pickPanelEl.hidden;
+      } catch (_err) {}
+    }
+
+    document.getElementById("precomputed-btn").addEventListener("click", async () => {
+      showProgressPanel();
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/precomputed`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: precomputedSelectEl.value }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) throw new Error(CafeMessages.errorText(data, "시작하지 못했어요. 다시 해 볼까요?"));
+        CafeMessages.showPrecomputedNotice(storeId);
+        watchJob(data.job_id);
+      } catch (err) {
+        showResult(err.message, true);
+      }
+    });
+
     function showProgressPanel() {
+      precomputedPanelEl.hidden = true;
       pickPanelEl.hidden = true;
       progressPanelEl.hidden = false;
       resultEl.hidden = true;
@@ -532,6 +575,7 @@
       nextRowEl.hidden = true;
       resultEl.hidden = true;
       pickPanelEl.hidden = false;
+      precomputedPanelEl.hidden = !precomputedSelectEl.options.length;
       startBtnEl.disabled = !chosenFile;
     }
 
@@ -630,6 +674,7 @@
         const res = await fetch(`/stores/${encodeURIComponent(storeId)}`);
         if (!res.ok) return;
         const store = await res.json();
+        CafeMessages.showPrecomputedNotice(storeId);
         if (store.analyze_job_id && store.state !== "failed") {
           showProgressPanel();
           watchJob(store.analyze_job_id);
@@ -639,6 +684,7 @@
 
     startBtnEl.addEventListener("click", upload);
     resume();
+    loadPrecomputed();
   </script>
 </body>
 </html>

@@ -287,6 +287,7 @@
       failed: "멈춤",
     };
     const storeId = new URLSearchParams(location.search).get("store");
+    CafeMessages.showPrecomputedNotice(storeId);
 
     const formEl = document.getElementById("details-form");
     const questionsEl = document.getElementById("questions");

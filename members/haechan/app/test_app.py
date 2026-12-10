@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from importlib.util import find_spec
 
 from fastapi.testclient import TestClient
 
@@ -595,6 +596,77 @@ class LawSearchTest(AppTestBase):
                     break
                 time.sleep(0.01)
         self.assertTrue(lawsearch_mock.ready())
+
+class NoDataTest(AppTestBase):
+    def test_precomputed_hidden_without_data(self) -> None:
+        with unittest.mock.patch.dict("os.environ", {"CAFEPRESET_DATA": "", "CAFEPRESET_KEYFRAMES": "", "CAFEPRESET_VL_ANSWERS": ""}):
+            self.assertEqual(self.client.get("/precomputed").json(), {"stores": []})
+            res = self.client.post(f"/stores/{self._create_store()}/precomputed", json={"id": "S03"})
+            self.assertEqual(res.status_code, 404)
+
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
+class PrecomputedTest(AppTestBase):
+    """미리 복원해 둔 매장: VL 합치기 → C1 → 음향 → 점검을 실제 모듈로. 데이터는 예시 공간 + 빈 점 지도."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        import numpy as np
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name) / "S03"
+        folder.mkdir()
+        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        (folder / "S03_space.json").write_text(json.dumps(space, ensure_ascii=False), encoding="utf-8")
+        np.save(folder / "S03_0000.npy", np.full((4, 4, 3), np.nan, dtype=np.float16))
+        (folder / "transforms.json").write_text(json.dumps(
+            {"store_id": space["meta"]["store_id"], "keyframes": [{"image": "S03_0000.jpg", "walls": []}]}), encoding="utf-8")
+        answers = Path(tmp.name) / "answers.jsonl"
+        output = json.dumps({"floor": "floor_wood", "wall": "wall_paint", "ceiling": "ceiling_gypsum"})
+        answers.write_text(json.dumps({"id": "S03_0000_m", "output": output}) + "\n", encoding="utf-8")
+        env = unittest.mock.patch.dict("os.environ", {"CAFEPRESET_KEYFRAMES": tmp.name, "CAFEPRESET_VL_ANSWERS": str(answers)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _wait_long(self, job_id: str) -> dict:
+        for _ in range(1200):
+            body = self.client.get(f"/jobs/{job_id}").json()
+            if body["status"] in ("done", "failed"):
+                return body
+            time.sleep(0.1)
+        self.fail("작업이 시간 안에 끝나지 않았습니다")
+
+    def test_flow_uses_real_modules(self) -> None:
+        self.assertEqual(self.client.get("/precomputed").json(), {"stores": ["S03"]})
+        store_id = self._create_store()
+        job = self.client.post(f"/stores/{store_id}/precomputed", json={"id": "S03"}).json()
+        done = self._wait_long(job["job_id"])
+        self.assertEqual(done["status"], "done", done["error"])
+        self.assertEqual(self.client.get(f"/stores/{store_id}").json()["precomputed"], "S03")
+        self.assertEqual(self.client.get(f"/stores/{store_id}/space").json()["surfaces"]["floor"], "floor_wood")
+
+        done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json={"message": "20석"}).json()["job_id"])
+        self.assertEqual(done["status"], "done", done["error"])
+        listed = self.client.get(f"/stores/{store_id}/candidates").json()
+        self.assertEqual(listed["source"], "real")
+        self.assertEqual([c["candidate_id"] for c in listed["candidates"]], ["a", "b", "c"])
+        cand = listed["candidates"][0]
+        self.assertGreater(cand["seats"], 0)
+
+        sound = self.client.get(f"/stores/{store_id}/candidates/a/acoustic?occupancy=occ_peak").json()
+        self.assertEqual(sound["heatmap"]["occupancy"], "occ_peak")
+        png = self.client.get(f"/stores/{store_id}/candidates/a/plan.png")
+        self.assertEqual(png.content[:4], b"\x89PNG")
+        items = self.client.get(f"/stores/{store_id}/checkup?candidate_id=a").json()["items"]
+        self.assertTrue(any(i["id"] == "egress_route" for i in items))
+
+        # 대화로 고치기는 연결 전: 배치를 바꾸지 않음
+        body = {"message": "좌석 늘려 줘", "candidate_id": "a", "revision": cand["revision"], "base_version": cand["base_version"]}
+        done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
+        self.assertEqual(done["result"]["exec_result"]["applied"], [])
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").json()["candidates"][0]["seats"], cand["seats"])
+
 
 if __name__ == "__main__":
     unittest.main()

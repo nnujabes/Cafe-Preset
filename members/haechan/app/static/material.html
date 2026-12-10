@@ -401,6 +401,7 @@
   <script src="/static/messages.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
+    CafeMessages.showPrecomputedNotice(storeId);
     const SWATCH = {
       floor_tile: "sw-tile", floor_decotile: "sw-decotile", floor_wood: "sw-wood", floor_concrete: "sw-concrete",
       wall_paint: "sw-paint", wall_gypsum: "sw-gypsum", wall_brick: "sw-brick", wall_tile: "sw-tile", wall_glass: "sw-glass", wall_wood: "sw-wood",
@@ -457,7 +458,7 @@
       const select = document.createElement("select");
       select.name = key;
       select.setAttribute("aria-label", `${title} 재질 바꾸기`);
-      select.append(new Option("맞아요", ""));
+      select.append(new Option(value === null || value === undefined ? "모르겠어요" : "맞아요", ""));
       for (const [id, name] of Object.entries(options)) {
         if (id !== value) select.append(new Option(`${name}(으)로 바꾸기`, id));
       }

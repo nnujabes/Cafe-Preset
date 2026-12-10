@@ -17,4 +17,26 @@ python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 - 점검: 병수 `checkup.run()`에 예시 공간 JSON + 사장님 입력 + 건축물대장 값을 넣어 돌림
 - 외부 CDN 없음 (글꼴은 시스템 글꼴)
 
+## 미리 복원해 둔 매장 (실제 모듈 연결)
+
+매장 데이터가 있는 PC에서 환경변수를 주고 켜면 영상 화면에 "미리 복원해 둔 매장으로 보기"가 나옴. 추가 패키지: `numpy`, `scipy`, `shapely`, `pillow`
+
+```powershell
+$env:CAFEPRESET_DATA = "<데이터/비전음향 폴더>"
+```
+```powershell
+python -m uvicorn app:app --app-dir members/haechan/app --port 8000
+```
+
+| 단계 | 상태 |
+| --- | --- |
+| 키프레임·점 지도·3D 복원 | 미리 계산 (`VL2단계_1209/<ID>`) |
+| VL 답 | 미리 추론 (`평가/매장_1209_VL2/답_*.jsonl`) |
+| VL 답 → 공간 JSON | 실제 (`vl/스크립트/vl_to_space.py`) |
+| 배치 3안 | 실제 (혁준 C1) + 스피커 자동 배치 |
+| 음향 히트맵·점검 | 실제 (`acoustic/`, 병수 `checkup.run()`) |
+| 말 알아듣기(A.X)·대화 수정·법령 검색·3D 보기 | 가짜 또는 연결 전 |
+
+데이터에는 사람 얼굴이 있을 수 있어 저장소에 넣지 않음.
+
 시험: `python -m unittest discover -s members/haechan/app`

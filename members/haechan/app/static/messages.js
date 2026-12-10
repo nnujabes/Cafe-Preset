@@ -45,5 +45,24 @@
     return STEP_TEXT[step] || "";
   }
 
-  window.CafeMessages = { ERROR_TEXT, STEP_TEXT, JOB_FAILED_TEXT, errorText, stepText };
+  const PRECOMPUTED_TEXT = "3D 복원과 재질 인식은 미리 계산한 결과예요.";
+
+  // 미리 복원해 둔 매장이면 제목 아래에 표시
+  async function showPrecomputedNotice(storeId, extra) {
+    if (!storeId) return;
+    try {
+      const res = await fetch(`/stores/${encodeURIComponent(storeId)}`);
+      if (!res.ok) return;
+      const store = await res.json();
+      const title = document.querySelector("h1");
+      if (!store.precomputed || !title || document.getElementById("precomputed-note")) return;
+      const note = document.createElement("p");
+      note.id = "precomputed-note";
+      note.style.cssText = "margin:0 0 16px;padding:8px 12px;background:#efece4;border-radius:8px;font-size:14px;color:#57534e";
+      note.textContent = [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
+      title.after(note);
+    } catch (_err) {}
+  }
+
+  window.CafeMessages = { ERROR_TEXT, STEP_TEXT, JOB_FAILED_TEXT, errorText, stepText, showPrecomputedNotice };
 })();
