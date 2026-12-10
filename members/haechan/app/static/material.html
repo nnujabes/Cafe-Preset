@@ -249,6 +249,7 @@
       border-radius: 8px;
       text-decoration: none;
     }
+    body.is-test .row-meta { display: none; } /* 합성 공간에는 "사진에서 찾음" 이 없음 */
   </style>
 </head>
 <body>
@@ -260,7 +261,7 @@
       <li><span class="step-num">4</span>추천</li>
     </ol>
     <h1>재질·부착물 분석 결과</h1>
-    <p class="lead">영상에서 찾은 결과예요. 바꾸고 싶은 재질은 추천을 받은 뒤 말로 해 주세요.</p>
+    <p class="lead" data-test-lead="시험 공간에 정해 둔 값이에요. 바꾸고 싶은 재질은 추천을 받은 뒤 말로 해 주세요.">영상에서 찾은 결과예요. 바꾸고 싶은 재질은 추천을 받은 뒤 말로 해 주세요.</p>
 
     <p class="message" id="message">불러오고 있어요</p>
 

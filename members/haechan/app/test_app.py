@@ -815,8 +815,14 @@ class GuideTest(unittest.TestCase):
             self.assertNotIn("유리", "".join(intent["options"]))
         ask = {"intent": "clarify", "field": "value", "question": "어떤 걸로 바꿀까요?", "options": ["오크"]}
         intent, _guided = guide.check_unclear(ask, "다른 의자로 바꿔 줘", "seat_single_0", None, self.CANDIDATE)
-        self.assertIn("가죽으로 바꿔 줘", intent["options"])
-        self.assertIn("메탈로 바꿔 줘", intent["options"])
+        self.assertIn("가죽 의자로 바꿔 줘", intent["options"])
+        self.assertIn("메탈 의자로 바꿔 줘", intent["options"])
+        which, _guided = guide.check_unclear({**ask, "options": ["seat_single_0", "seat_single_1"]},
+                                             "다른 의자로 바꿔 줘", "seat_single_0", None, self.CANDIDATE)
+        self.assertIn("메탈 의자로 바꿔 줘", which["options"])
+        self.assertEqual(guide.chair_target("다른 의자로 바꿔 줘", None, self.CANDIDATE), ("seat_single_0", None))
+        self.assertEqual(guide.chair_target("다른 의자로 바꿔 줘", None, {"furniture": []}), (None, guide.NO_CHAIR))
+        self.assertEqual(guide.chair_target("의자 색을 바꿔 줘", None, {"furniture": []}), (None, None))
         two = {"style": "vintage_industrial", "furniture": [
             {"id": "seat_single_0", "type": "seat_single", "model": "seat_single_bentwood_i"},
             {"id": "seat_single_1", "type": "seat_single", "model": "seat_single_bentwood_i"},

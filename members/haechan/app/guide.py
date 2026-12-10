@@ -116,6 +116,26 @@ NOUNS = {"seat_single": "의자", "bar_stool": "바 의자", "armchair": "암체
          "table_2": "테이블", "table_4": "테이블", "bar_table": "테이블"}
 
 
+NO_CHAIR = "이 안에는 따로 바꿀 수 있는 의자가 없어요. 테이블에 딸린 의자는 아직 바꿀 수 없어요."
+
+
+def chair_target(message: str, selected: str | None, candidate: dict[str, Any]) -> tuple[str | None, str | None]:
+    """"다른 의자로": 의자를 안 골랐어도 이 안의 의자를 대상으로 (어차피 같은 종류를 모두 바꿈).
+    반환: (대상 id, 바꿀 의자가 없을 때 안내)."""
+    if (not re.search("의자|암체어|스툴", message) or not re.search("다른|교체|로 ?(바꿔|해)", message)
+            or re.search("색|크게|작게|추가|놓|치워", message)):
+        return selected, None
+    kinds = ("armchair",) if "암체어" in message else ("bar_stool",) if re.search("스툴|바 의자", message) else CHAIR_TYPES
+    furniture = candidate["furniture"]
+    if any(f["id"] == selected and f["type"] in kinds for f in furniture):
+        return selected, None
+    for kind in ("seat_single", "armchair", "bar_stool"):
+        found = next((f["id"] for f in furniture if f["type"] == kind and kind in kinds), None)
+        if found:
+            return found, None
+    return None, NO_CHAIR
+
+
 def all_chairs(ops: list[dict[str, Any]], message: str, candidate: dict[str, Any]) -> list[dict[str, Any]]:
     """의자 교체는 같은 종류를 모두 (하나만 바꾸면 3D 에서 알아보기 어려움). "이 의자만" 이면 고른 것만."""
     if ONE_ONLY.search(message):
@@ -193,9 +213,10 @@ def check_unclear(intent: dict[str, Any], message: str, selected: str | None, pr
     decor = DECOR_WORDS.search(message)
     if decor and intent["intent"] == "clarify":  # 어디에 놓을지 말하면 알아들음
         name = "러그" if decor.group() == "카펫" else decor.group()
-        return {**intent, "question": f"{name}를 어디에 놓을까요?" if name != "화분" else "화분을 어디에 놓을까요?",
+        return {**intent, "question": f"{name}{'을' if (ord(name[-1]) - 0xAC00) % 28 else '를'} 어디에 놓을까요?",
                 "options": [f"{name} 하나 {place}에 놓아 줘" for place in ("안쪽", "입구")]}, False
-    if any(OBJECT_ID.match(o) for o in options):  # 선택지가 물체 ID 면 눌러서 고르게 함
+    swapping = bool(model_choices(selected, candidate)) and SWAP_WORDS.search(message) and not surface_in(message)
+    if any(OBJECT_ID.match(o) for o in options) and not swapping:  # 선택지가 물체 ID 면 눌러서 고르게 함
         return {**intent, "question": "도면에서 가구를 눌러 고른 뒤 다시 말씀해 주세요.", "options": []}, False
     asks_value = intent["intent"] == "clarify" and options and not VALUE_SAID.search(message)
     if intent["intent"] == "reject" or (intent["intent"] == "clarify" and not asks_value and
@@ -206,8 +227,10 @@ def check_unclear(intent: dict[str, Any], message: str, selected: str | None, pr
     # "다른 의자로": A.X 의 선택지 대신 그 종류에 실제로 있는 모델 재질을 보여 줌
     choices = model_choices(selected, candidate)
     if intent["intent"] == "clarify" and choices and SWAP_WORDS.search(message) and not surface_in(message):
-        name = type_name(next(f for f in candidate["furniture"] if f["id"] == selected)["type"])
-        return {**intent, "question": f"어떤 {with_ro(name)} 바꿀까요?", "options": [f"{with_ro(c)} 바꿔 줘" for c in choices]}, False
+        kind = next(f for f in candidate["furniture"] if f["id"] == selected)["type"]
+        noun = NOUNS.get(kind, type_name(kind))
+        return {**intent, "question": f"어떤 {with_ro(type_name(kind))} 바꿀까요?",
+                "options": [f"{with_ro(f'{c} {noun}')} 바꿔 줘" for c in choices]}, False
     if intent["intent"] == "clarify" and question and question == previous:  # 같은 되묻기를 또 함
         return guided(ALL_GUIDE, "all"), True
     if "유리" in options:

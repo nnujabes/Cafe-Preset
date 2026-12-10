@@ -1079,10 +1079,15 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
     stage = f"modify:{payload.candidate_id}"
     with _lock:
         previous = store.get("last_question")
-        picked = guide.chosen_model(payload.message, payload.selected_object, store["candidates"][payload.candidate_id])
-        if picked:
+        selected, no_chair = guide.chair_target(payload.message, payload.selected_object,
+                                                store["candidates"][payload.candidate_id])
+        picked = guide.chosen_model(payload.message, selected, store["candidates"][payload.candidate_id])
+        if no_chair:
+            intent = {"intent": "clarify", "field": "value", "question": no_chair, "options": []}
+            guided = True
+        elif picked:
             intent = {"intent": "modify", "ops": [picked]}
-        if intent["intent"] == "modify":
+        if intent["intent"] == "modify" and not no_chair:
             candidate = store["candidates"][payload.candidate_id]
             ops = guide.fix_targets(intent.get("ops") or [], candidate, payload.selected_object)
             ops = guide.all_chairs(ops, payload.message, candidate)
@@ -1094,8 +1099,8 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
                                      if o != payload.message and not (same and same.group(1) in o)]
             else:
                 intent = {**intent, "ops": ops}
-        elif intent["intent"] in ("clarify", "reject"):
-            intent, guided = guide.check_unclear(intent, payload.message, payload.selected_object, previous,
+        elif intent["intent"] in ("clarify", "reject") and not no_chair:
+            intent, guided = guide.check_unclear(intent, payload.message, selected, previous,
                                                  store["candidates"][payload.candidate_id])
         store["last_question"] = intent.get("question") if intent["intent"] == "clarify" else None
         if guided and stage in store["ax_chat"]:  # 못 하는 말은 A.X 대화 기록에서 지움 (다음 말에 다시 나오지 않게)
