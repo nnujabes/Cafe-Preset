@@ -9,11 +9,11 @@
 | 멈춤 | 예외 없이 끝남, 공간 하나 120 s 안 | 서비스 |
 | 주 통로 | 입구 → 카운터 앞 1.2 m | 카페 주 통로 107–122 cm |
 | 좌석 통로 | 모든 좌석까지 0.9 m (min_aisle) | 보조 통로 91 cm, 휠체어 915 mm |
-| 입구 앞 | 문 앞 1.5 m × (문 폭 + 0.4 m)에 가구 없음 | 들어오자마자 막히지 않게, 피난 |
-| 다른 문 앞 | 0.9 m 비움 | 피난·배송 |
+| 입구 앞 | 문 앞 1.5 m × (문 폭 + 양옆 0.3 m)에 가구 없음 | 들어오자마자 막히지 않게, 피난 |
+| 다른 문 앞 | 0.9 m × (문 폭 + 양옆 0.2 m) 비움 | 피난·배송 |
 | 카운터 문 가림 | 카운터·뒤 바리스타 쪽·쇼케이스·백바 장비가 어느 문 앞(입구 1.5 m, 다른 문 0.9 m)도 덮지 않음 | 혁준 12.09, 피난·배송 |
-| 주문 줄 | 카운터 앞 1.2 m × (카운터 폭 − 0.6 m)에 좌석 가구가 0.1 ㎡ 넘게 안 들어옴 | 주문·픽업 대기 |
-| 카운터 안쪽 | 카운터 뒤 0.9 m에 좌석 없음 | 직원 작업 동선 |
+| 주문 줄 | 카운터 앞 1.5 m × (카운터 폭 − 0.6 m)에 좌석 가구가 0.1 ㎡ 넘게 안 들어옴 | 주문·픽업 대기 |
+| 카운터 안쪽 | 카운터 뒤 0.9 m에 좌석 없음. 작업 공간(카운터 뒷면에서 1.55 m, 같은 줄 쇼케이스까지 + 양끝 0.9 m)에 테이블·의자 없음 | 직원 작업 동선, 혁준 12.10 |
 | 좌석 채움 | 목표의 60% 이상 | 매출 |
 | 너무 빽빽 | 평당 좌석이 12평 이하 0.9, 그 위 1.5 아래 | 실제 카페 평면 10곳 (plans/20261209_실제카페_평면_좌석.md) |
 | 빈 땅 | 가구·고정 물체에서 2 m 넘게 떨어진 바닥(입구·카운터 앞 빼고)이 6% 아래 | 휑해 보이지 않게 |
@@ -48,6 +48,7 @@ from shapely import affinity
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[2] / "docs/schemas/space/tools"))
+import rules as R
 import layout  # noqa: E402
 import optimize as O  # noqa: E402
 import run_c1  # noqa: E402
@@ -177,7 +178,26 @@ def counter_rects(cnt):
     def rect(off0, off1, ww):
         a = [(x + fx * off0 + tx * s * ww / 2, y + fy * off0 + ty * s * ww / 2) for s in (-1, 1)]
         return Polygon(a + [(px + fx * (off1 - off0), py + fy * (off1 - off0)) for px, py in a[::-1]])
-    return rect(d / 2 + 0.05, d / 2 + 1.2, max(w - 0.6, 1.0)), rect(-d / 2 - 0.05, -d / 2 - 0.9, w)  # 주문 줄 = 카운터 가운데 (양끝 0.3 m 뺌)
+    return rect(d / 2 + 0.05, d / 2 + R.QUEUE_DEPTH, max(w - 0.6, 1.0)), rect(-d / 2 - 0.05, -d / 2 - 0.9, w)  # 주문 줄 = 카운터 가운데 (양끝 0.3 m 뺌)
+
+
+def work_rect(cnt, shows):
+    """카운터 뒤 작업 공간: 카운터 뒷면에서 1.55 m(바리스타 0.9 + 백바 0.65), 길이는 같은 줄 쇼케이스까지 + 양끝 출입 0.9 m."""
+    r = math.radians(cnt["rot_z"])
+    fx, fy = -math.sin(r), math.cos(r)
+    tx, ty = fy, -fx
+    w, d = cnt["size"][0], cnt["size"][1]
+    x, y = cnt["center"][:2]
+    lo, hi = -w / 2, w / 2
+    for sc in shows:
+        vx, vy = sc["center"][0] - x, sc["center"][1] - y
+        if abs(vx * fx + vy * fy) > d:
+            continue
+        m = vx * tx + vy * ty
+        lo, hi = min(lo, m - sc["size"][0] / 2), max(hi, m + sc["size"][0] / 2)
+    lo, hi = lo - R.STAFF_ENTRY, hi + R.STAFF_ENTRY
+    o0, o1 = -d / 2 - 0.05, -d / 2 - R.WORK_DEPTH
+    return Polygon([(x + tx * a + fx * b, y + ty * a + fy * b) for a, b in ((lo, o0), (hi, o0), (hi, o1), (lo, o1))])
 
 
 def measure(space, cand):
@@ -225,13 +245,13 @@ def audit_cand(sp, space, cand, tg, glazing):
     m = measure(space, cand)
     if m["main_ok"] is False:
         bad.append(("주 통로", "입구→카운터 1.2 m 안 됨"))
-    if m["min_aisle"] is not None and m["min_aisle"] < 0.9 - 1e-6:
+    if m["min_aisle"] is not None and m["min_aisle"] < R.AISLE - 1e-6:
         bad.append(("좌석 통로", f"가장 좁은 곳 {m['min_aisle']} m"))
     for op in sp["openings"]:
         if op["type"] != "door":
             continue
         ent = op.get("is_entrance")
-        r = front_rect(sp, op, 1.5 if ent else 0.9, 0.4 if ent else 0.2).intersection(room)
+        r = front_rect(sp, op, R.ENTRANCE_DEPTH if ent else R.DOOR_FRONT, 2 * (R.ENTRANCE_SIDE if ent else R.DOOR_SIDE)).intersection(room)
         hit = [f["id"] for f in movable if f["type"] not in ("pendant_light",) and foot_poly(f).intersection(r).area > 0.02]
         if hit:
             bad.append(("입구 앞" if ent else "다른 문 앞", ", ".join(hit[:3])))
@@ -240,7 +260,7 @@ def audit_cand(sp, space, cand, tg, glazing):
         _, back_ = counter_rects(cnt)
         body_ = foot_poly(cnt).union(back_)
         for op in sp["openings"]:
-            if op["type"] == "door" and body_.intersection(front_rect(sp, op, 0.9, 0.2).intersection(room)).area > 0.02:
+            if op["type"] == "door" and body_.intersection(front_rect(sp, op, R.DOOR_FRONT, 2 * R.DOOR_SIDE).intersection(room)).area > 0.02:
                 bad.append(("카운터 문 가림", op.get("id", "door")))
         # 쇼케이스·바 장비(음료 냉장고 등)도 문 앞을 덮으면 안 됨 (12.09 혁준 "아직도 문을 가리는데")
         try:
@@ -251,7 +271,7 @@ def audit_cand(sp, space, cand, tg, glazing):
         others += [foot_poly(o) for o in space["objects"] if o["type"] == "showcase"]
         for op in sp["openings"]:
             if op["type"] == "door":
-                fr = front_rect(sp, op, 1.5 if op.get("is_entrance") else 0.9, 0.2).intersection(room)
+                fr = front_rect(sp, op, R.ENTRANCE_DEPTH if op.get("is_entrance") else R.DOOR_FRONT, 2 * (R.ENTRANCE_SIDE if op.get("is_entrance") else R.DOOR_SIDE)).intersection(room)
                 if any(q.intersection(fr).area > 0.02 for q in others):
                     bad.append(("카운터 문 가림", f"{op.get('id', 'door')} (장비·쇼케이스)"))
     if cnt is not None:
@@ -260,8 +280,11 @@ def audit_cand(sp, space, cand, tg, glazing):
         if hit:
             bad.append(("주문 줄", ", ".join(hit[:3])))
         hit = [x["id"] for x in cand["seats"] if back.buffer(0).contains(Point(x["pos"]))]
+        work = work_rect(cnt, [o for o in list(space["objects"]) + cand["furniture"] if o["type"] == "showcase"]).intersection(room)
+        hit += [f["id"] for f in seatf if foot_poly(f).intersection(work).area > 0.02]  # 12.10 혁준: 작업 공간에 테이블·의자 없음
+        hit += [f["id"] for f in movable if f["type"] in ("table_2", "table_4", "bar_table") and f["id"] not in hit and foot_poly(f).intersection(work).area > 0.02]
         if hit:
-            bad.append(("카운터 안쪽", f"좌석 {len(hit)}개"))
+            bad.append(("카운터 안쪽", f"좌석·테이블 {len(set(hit))}개 {sorted(set(hit))[:3]}"))
     n = len(cand["seats"])
     if tg and n < 0.6 * tg:
         bad.append(("좌석 채움", f"{n}/{tg} = {n / tg:.0%}"))

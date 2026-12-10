@@ -18,6 +18,7 @@ import dividers as DV
 import partition as PT
 import counter_place as CP
 import zones as Z
+from rules import DOOR_SIDE, FACE_MIN as _FM  # noqa: F401 (12.10 rules.py)
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
                   SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN,
@@ -69,7 +70,7 @@ class Grid:
         walls = {w["id"]: w for w in space["walls"]}
         for o in space["openings"]:  # 주 출입구가 아닌 문 앞
             if o.get("type") == "door" and not o.get("is_entrance"):
-                keep.append(Z.wall_band(walls[o["wall"]], DOOR_FRONT, o["offset"] - o["w"] / 2 - 0.1, o["offset"] + o["w"] / 2 + 0.1))
+                keep.append(Z.wall_band(walls[o["wall"]], DOOR_FRONT, o["offset"] - o["w"] / 2 - DOOR_SIDE, o["offset"] + o["w"] / 2 + DOOR_SIDE))
         self.keep = self.raster(keep)
         self.entrance = self.raster(geoms["entrance"]) & self.inside
         self.hard = ~self.inside | self.solid | self.keep

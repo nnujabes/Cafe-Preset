@@ -14,6 +14,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
+from rules import STAFF_ENTRY
 from spec import (BACKBAR_D, BARISTA_AISLE, FIXED, SIDE_KITCHEN_W_FREE, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL, KITCHEN_WALLS, SIDE_KITCHEN_D,
                   SIDE_KITCHEN_W)
 
@@ -69,7 +70,17 @@ def plan(space):
                 notes.append(f"{o['id']}: 주방 구획이 있다고 했지만 영상에서 안쪽 벽을 못 찾음 → 확인 필요")
             continue
         if not KITCHEN_WALLS:  # 12.09: 창고 없음 → 카운터 뒤 바리스타 통로 + 백바만 비움
-            blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - min(gap, BARISTA_AISLE + BACKBAR_D) - EPS, back))
+            # 12.10 혁준: 작업 공간(주방)에 테이블·의자 금지 — 같은 줄 쇼케이스 뒤까지, 양끝 바리스타 출입 0.9 m 도
+            lo, hi = -L / 2, L / 2
+            for sc in space["objects"]:
+                if sc["type"] != "showcase":
+                    continue
+                v = (sc["center"][0] - c[0], sc["center"][1] - c[1])
+                if abs(v[0] * f[0] + v[1] * f[1]) > D:  # 카운터 줄이 아님
+                    continue
+                m, h = v[0] * u[0] + v[1] * u[1], sc["size"][0] / 2
+                lo, hi = min(lo, m - h), max(hi, m + h)
+            blocked.append(quad(lo - STAFF_ENTRY, hi + STAFF_ENTRY, back - min(gap, BARISTA_AISLE + BACKBAR_D) - EPS, back))
             notes.append(f"{o['id']}: 창고·주방 벽 없음, 카운터 뒤 {min(gap, BARISTA_AISLE + BACKBAR_D):.2f} m = 바리스타 통로·백바")
             continue
         if gap < need:  # 뒤가 좁음 → 카운터 옆(포스 쪽 끝)에 주방

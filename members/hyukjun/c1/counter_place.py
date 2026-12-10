@@ -22,10 +22,10 @@ DEPTH, HEIGHT = 0.7, 1.0
 BACK = BARISTA_AISLE + BACKBAR_D  # 바리스타 통로 + 열린 백바 (장비는 여기, 창고 없음)
 SHOW_W, SHOW_D, SHOW_H = 1.2, 0.6, 1.2  # 케이크 쇼케이스
 SHOW_FRONT = 0.9
-QUEUE = 1.5     # 주문 줄
+from rules import QUEUE_DEPTH as QUEUE  # 주문 줄 (rules.py)
 END_OPEN = 0.9  # 바리스타 출입
 STEP = 0.1
-DOOR_FRONT = 0.9  # 문 앞 비움 (피난·배송, audit "다른 문 앞"과 같음)
+from rules import DOOR_FRONT  # 문 앞 비움 (rules.py)
 
 
 def width_for(area):
