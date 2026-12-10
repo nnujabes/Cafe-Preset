@@ -198,6 +198,10 @@ def place(space, cand):
             out.append({"kind": kind, "name": name + " (카운터 위)", "center": [round(px, 3), round(py, 3), round(top + 0.25, 3)],
                         "size": [0.3 if kind == "water_station" else 0.35, 0.35, 0.5], "rot_z": _rot(b), "region": "on_counter"})
             k += 1
+        # 12.10 (#96·#97): 뚜껑 있는 쓰레기통은 카운터 아래 머신 반대쪽 끝 (별표14 8.가.2)다) 폐기물 용기)
+        mid = -machine_end * (L / 2 - 0.3)
+        out.append({"kind": "waste_bin", "name": "뚜껑 쓰레기통 (카운터 아래)", "center": [round(c[0] + u[0] * mid, 3), round(c[1] + u[1] * mid, 3), 0.35],
+                    "size": [0.4, round(D - 0.05, 3), 0.7], "rot_z": _rot(b), "region": "under_counter"})
         left = [m[1] for m in moved if m[0] not in ("water_station", "blender_station")]
         notes.append(f"백바 {len([q for q in out if q['region'] == 'bar']) - 1}개 (카운터 뒤 {reach:.2f} m)"
                      + (f", 못 놓음: {', '.join(left)}" if left else ""))

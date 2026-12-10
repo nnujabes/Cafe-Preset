@@ -64,6 +64,16 @@ const BUILD = {
     g.add(bx(w, d, h - 0.03, h, m.ss)); g.add(bx(w * 0.7, d * 0.6, h - 0.025, h - 0.004, m.black)); // 볼 (어두운 구멍)
     g.add(cyl(0.012, 0.3, h, m.handle, 0, -d / 2 + 0.06, 10)); g.add(bx(0.025, 0.2, h + 0.28, h + 0.3, m.handle, 0, -d / 2 + 0.15));
   },
+  hand_sink(g, w, d, h) {  // 12.10: 손 씻는 개수대 (작은 볼 + 비누 + 종이 타월)
+    const m = mats(); g.add(bx(w, d - 0.02, 0.1, h - 0.03, m.ss, 0, -0.01)); legs(g, w, d); doors(g, w, d, h, 1);
+    g.add(bx(w, d, h - 0.03, h, m.ss)); g.add(bx(w * 0.6, d * 0.45, h - 0.025, h - 0.004, m.black, 0, -0.03));
+    g.add(cyl(0.01, 0.22, h, m.handle, 0, -d / 2 + 0.06, 10)); g.add(bx(0.02, 0.14, h + 0.2, h + 0.22, m.handle, 0, -d / 2 + 0.11));
+    g.add(bx(0.07, 0.07, h, h + 0.16, m.white, w / 2 - 0.08, -d / 2 + 0.08));   // 비누
+    g.add(bx(0.26, 0.1, h + 0.35, h + 0.6, m.white, 0, -d / 2 + 0.05));          // 종이 타월함
+  },
+  waste_bin(g, w, d, h) {  // 12.10: 뚜껑 있는 쓰레기통
+    const m = mats(); g.add(bx(w, Math.min(d, 0.4), 0, h - 0.04, m.ssDark)); g.add(bx(w + 0.02, Math.min(d, 0.4) + 0.02, h - 0.04, h, m.black));
+  },
   water_station(g, w, d, h) {
     const m = mats();
     const base = h > 0.7;  // 백바 작업대 위 / 카운터 위
