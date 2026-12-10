@@ -34,9 +34,9 @@ def material_names(surface: str) -> list[str]:
 
 
 def surface_guide(surface: str) -> str:
-    colors = "·".join(list(SPEC["colors"].values())[:6])
+    colors = "·".join(list(CAN["color_names"].values())[:6])
     return (f"{NOT_READY} (가능: {SURFACE_KO[surface]} 재질 = {'·'.join(material_names(surface))}, "
-            f"색 = {colors} 등 {len(SPEC['colors'])}가지)")
+            f"색 = {colors} 등 {len(CAN['colors'])}가지)")
 
 
 TABLE_SCALES = "·".join(f"{x:g}" for x in CAN["resize_scales"]["table_scales"])
@@ -162,7 +162,20 @@ def guided(text: str, topic: str) -> dict[str, Any]:
     return {"intent": "clarify", "target": None, "field": "guide", "question": text, "options": EXAMPLES[topic]}
 
 
-def screen(ops: list[dict[str, Any]], space: dict[str, Any], candidate: dict[str, Any], finish: dict[str, Any],
+def user_finish(space: dict[str, Any], surface: str) -> tuple[str | None, str | None]:
+    """사장님이 이미 바꾼 (재질, 색). C1 이 남긴 `*_source: "user"` 표시를 읽음."""
+    surfaces = space.get("surfaces") or {}
+    if surface == "wall":
+        walls = [w for w in space.get("walls", []) if w.get("material") != "wall_glass"]
+        same = {w.get("material") for w in walls if w.get("material_source") == "user"}
+        material = same.pop() if len(same) == 1 and all(w.get("material_source") == "user" for w in walls) else None
+    else:
+        material = surfaces.get(surface) if surfaces.get(f"{surface}_source") == "user" else None
+    color = surfaces.get(f"{surface}_color") if surfaces.get(f"{surface}_color_source") == "user" else None
+    return material, color
+
+
+def screen(ops: list[dict[str, Any]], space: dict[str, Any], candidate: dict[str, Any],
            model_exists: Callable[[str], bool]) -> tuple[list[dict[str, Any]], list[str], str]:
     """실행할 ops 만 남김. 반환: (ops, 뺀 이유 문장, 예시 묶음)."""
     keep: list[dict[str, Any]] = []
@@ -177,10 +190,10 @@ def screen(ops: list[dict[str, Any]], space: dict[str, Any], candidate: dict[str
             topic = target if target in SURFACE_KO else "all"
             head = "벽 전체를 유리로 바꾸는 것은 " if value == "wall_glass" else ""
             notes.append(head + (surface_guide(topic) if target in SURFACE_KO else ALL_GUIDE))
-        elif kind == "set_material" and finish.get(target, {}).get("material") == value:
+        elif kind == "set_material" and user_finish(space, target)[0] == value:
             notes.append(f"{SURFACE_KO[target]}은 이미 {SPEC['surface_materials'][target][value]} 재질이에요.")
             topic = target
-        elif kind == "set_color" and target in SURFACE_KO and finish.get(target, {}).get("color") == value:
+        elif kind == "set_color" and target in SURFACE_KO and user_finish(space, target)[1] == value:
             notes.append(f"{SURFACE_KO[target]}은 이미 {SPEC['colors'].get(value, value)} 색이에요.")
             topic = target
         elif kind == "replace" and item is not None and (
@@ -217,16 +230,4 @@ def friendly(failed: list[dict[str, Any]]) -> list[dict[str, Any]]:
         elif item.get("op") == "add" and item.get("reason") == "no_space":
             item = {**item, "message": "놓을 빈자리가 없어요. 다른 곳을 말하거나 가구를 하나 치워 주세요."}
         out.append(item)
-    return out
-
-
-def record(finish: dict[str, Any], applied: list[dict[str, Any]]) -> dict[str, Any]:
-    """사장님이 말로 바꾼 마감 (3D 에서 스타일 기본값보다 우선)."""
-    out = {k: dict(v) for k, v in finish.items()}
-    for op in applied:
-        target = op.get("target")
-        if op["op"] == "set_material":
-            out[target] = {"material": op["value"]}  # 재질을 새로 고르면 앞의 색은 지움
-        elif op["op"] == "set_color" and target in SURFACE_KO:
-            out.setdefault(target, {})["color"] = op["value"]
     return out

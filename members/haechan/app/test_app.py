@@ -781,8 +781,8 @@ class GuideTest(unittest.TestCase):
         {"id": "sofa_0", "type": "sofa", "model": "sofa_linen_w", "size": [1.8, 0.5, 0.8]},
         {"id": "table_2_0", "type": "table_2", "model": "table_2_oak_w", "size": [1.5, 0.7, 0.75]}]}
 
-    def _screen(self, ops: list, finish: dict | None = None, exists=lambda _m: True):
-        return app_module.guide.screen(ops, self.SPACE, self.CANDIDATE, finish or {}, exists)
+    def _screen(self, ops: list, space: dict | None = None, exists=lambda _m: True):
+        return app_module.guide.screen(ops, space or self.SPACE, self.CANDIDATE, exists)
 
     def test_screen_keeps_only_what_works(self) -> None:
         bad = [{"op": "set_material", "target": "wall", "value": "wall_glass"},
@@ -799,7 +799,8 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(keep, good)
         self.assertEqual(len(notes), len({*notes}))
         self.assertTrue(any("벽 전체를 유리로" in n for n in notes))
-        keep, notes, topic = self._screen(good[:1], {"wall": {"color": "sage_green"}})
+        painted = {"openings": [], "surfaces": {"wall_color": "sage_green", "wall_color_source": "user"}}
+        keep, notes, topic = self._screen(good[:1], painted)
         self.assertEqual((keep, topic), ([], "wall"))
         self.assertIn("이미", notes[0])
         self.assertIn("파일", self._screen([good[2]], exists=lambda _m: False)[1][0])
@@ -830,14 +831,6 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(guide.fix_targets([op], self.CANDIDATE, "seat_single_0")[0]["target"], "seat_single_0")
         where = {"intent": "clarify", "field": "target", "question": "어느 곳에?", "options": ["table_2_0(2인 테이블, 안쪽)"]}
         self.assertEqual(guide.check_unclear(where, "이거 옮겨 줘", None, None)[0]["options"], [])
-
-    def test_scene_carries_user_finish(self) -> None:
-        guide = app_module.guide
-        finish = guide.record({}, [{"op": "set_color", "target": "wall", "value": "sage_green"},
-                                   {"op": "set_material", "target": "floor", "value": "floor_wood"}])
-        self.assertEqual(finish, {"wall": {"color": "sage_green"}, "floor": {"material": "floor_wood"}})
-        finish = guide.record(finish, [{"op": "set_material", "target": "wall", "value": "wall_brick"}])
-        self.assertEqual(finish["wall"], {"material": "wall_brick"})
 
 
 class AxInputTest(unittest.TestCase):
@@ -1038,6 +1031,55 @@ class AxFlowTest(PrecomputedData):
         self.assertEqual(len(fake.calls[7][1]), 2)
         say("더", "table_2_0")  # 되묻기가 아닌 뒤에 다른 가구 → 다시 새로
         self.assertEqual(fake.calls[8][1], [])
+
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
+class DemoSpaceTest(AppTestBase):
+    """혁준 시험 공간 묶음(T2) 모양: 예시 공간 + C1 3안."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        zoned, cands, _notes = app_module.pipeline.make_candidates(space, None)
+        folder = Path(self.tmp.name) / "T2"
+        folder.mkdir()
+        (folder / "space.json").write_text(json.dumps(app_module.pipeline._plain(zoned)), encoding="utf-8")
+        for cid, cand in cands.items():
+            (folder / f"candidate_{cid}.json").write_text(json.dumps(cand), encoding="utf-8")
+        self.cands = cands
+        env = unittest.mock.patch.dict("os.environ", {"CAFEPRESET_DEMO": self.tmp.name, "CAFEPRESET_DATA": ""})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _job(self, response) -> None:
+        job_id = response.json()["job_id"]
+        for _ in range(600):
+            job = self.client.get(f"/jobs/{job_id}").json()
+            if job["status"] in ("done", "failed"):
+                self.assertEqual(job["status"], "done", job)
+                return
+            time.sleep(0.1)
+        self.fail("job timeout")
+
+    def test_demo_space_keeps_user_finish(self) -> None:
+        self.assertEqual(self.client.get("/precomputed").json(), {"stores": ["T2"]})
+        store_id = self.client.post("/stores", json={"name": "t"}).json()["store_id"]
+        self._job(self.client.post(f"/stores/{store_id}/precomputed", json={"id": "T2"}))
+        self._job(self.client.post(f"/stores/{store_id}/recommend"))
+        got = self.client.get(f"/stores/{store_id}/candidates/a").json()
+        self.assertEqual([f["id"] for f in got["furniture"]], [f["id"] for f in self.cands["a"]["furniture"]])
+        app_module._modify_real(store_id, "a", [{"op": "set_material", "target": "floor", "value": "floor_wood"},
+                                                {"op": "set_material", "target": "wall", "value": "wall_brick"},
+                                                {"op": "set_color", "target": "wall", "value": "sage_green"}], lambda _n: None)
+        app_module._modify_real(store_id, "a", [{"op": "set_style", "value": "modern"}], lambda _n: None)
+        store = app_module._stores[store_id]
+        for which in ("a", "b", "empty"):  # 스타일을 바꾼 뒤에도, 다른 안에도 직접 바꾼 마감 유지
+            candidate = None if which == "empty" else store["candidates"][which]
+            over = app_module.viewer3d.scene(app_module._plan_space(store), candidate, "x")["finish_overrides"]
+            self.assertEqual((over["floor"]["material"], over["wall"]["material"], over["wall"]["color"]),
+                             ("floor_wood", "wall_brick", "sage_green"), which)
 
 
 if __name__ == "__main__":

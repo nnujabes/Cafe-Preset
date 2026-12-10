@@ -9,6 +9,7 @@
 
 import copy
 import importlib
+import json
 import os
 import re
 import sys
@@ -21,6 +22,8 @@ KEYFRAMES_SUB = Path("VL2단계_1209")
 ANSWERS_SUB = Path("평가") / "매장_1209_VL2"
 ANSWERS_GLOB = "답_*.jsonl"
 STORE_RE = re.compile(r"S\d+")
+DEMO_RE = re.compile(r"T\d+")  # 혁준 합성 시험 공간 묶음 (실매장 아님)
+DEMO_SUB = Path("demo_1211") / "demo_1211"
 
 
 def _module(sub: str, name: str) -> Any:
@@ -48,8 +51,38 @@ def answers_file() -> Path | None:
     return found[-1] if found else None
 
 
+def demo_root() -> Path | None:
+    """시험 공간 묶음 폴더: <T2>/space.json, candidate_a·b·c.json. `CAFEPRESET_DEMO` 또는 3D 자산 폴더 안."""
+    if os.environ.get("CAFEPRESET_DEMO"):
+        return Path(os.environ["CAFEPRESET_DEMO"])
+    data = os.environ.get("CAFEPRESET_VIEWER_DATA")
+    return Path(data) / DEMO_SUB if data else None
+
+
+def list_demos() -> list[str]:
+    root = demo_root()
+    if root is None or not root.is_dir():
+        return []
+    return sorted(d.name for d in root.iterdir() if DEMO_RE.fullmatch(d.name) and (d / "space.json").is_file())
+
+
+def demo_candidates(demo_id: str) -> dict[str, dict[str, Any]] | None:
+    """시험 공간에 같이 온 검증 3안 (없으면 None → C1 이 새로 만듦)."""
+    if demo_id not in list_demos():
+        return None
+    files = [demo_root() / demo_id / f"candidate_{c}.json" for c in "abc"]
+    if not all(f.is_file() for f in files):
+        return None
+    return {c: json.loads(f.read_text(encoding="utf-8")) for c, f in zip("abc", files)}
+
+
 def list_stores() -> list[str]:
-    """고를 수 있는 매장 ID. 데이터나 VL 답이 없으면 빈 목록."""
+    """고를 수 있는 매장 ID. 데이터나 VL 답이 없으면 시험 공간만."""
+    return _real_stores() + list_demos()
+
+
+def _real_stores() -> list[str]:
+    """고를 수 있는 실제 매장 ID."""
     root = keyframes_root()
     if root is None or not root.is_dir() or answers_file() is None:
         return []
@@ -60,6 +93,9 @@ def list_stores() -> list[str]:
 
 def build_space(demo_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """VL 답 + 점 지도 → 공간 JSON (해찬 vl_to_space). 반환: (공간 JSON, 합치기 정보)."""
+    if demo_id in list_demos():
+        space = json.loads((demo_root() / demo_id / "space.json").read_text(encoding="utf-8"))
+        return space, {}
     vl_to_space = _module("members/haechan/vl/스크립트", "vl_to_space")
     if demo_id not in list_stores():
         raise ValueError(f"없는 매장이에요: {demo_id}")
@@ -82,9 +118,16 @@ def make_candidates(space: dict[str, Any], seats: int | None, style: str = "reco
 
 
 def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """C1 수정 명령 실행(혁준). 반환: (공간 JSON, 후보, 실행 결과)."""
+    """C1 수정 명령 실행(혁준 ax_bridge → modify). 반환: (공간 JSON, 후보, 실행 결과)."""
     c1 = _module("members/hyukjun/c1", "modify")
-    new_space, new_candidate, result = c1.apply(space, candidate, ops)
+    bridge = _module("members/hyukjun/c1", "ax_bridge")
+    # A.X 가 add 의 count·near 를 빼기도 함 (C1 기본값을 채움)
+    ops = [{"count": 1, "near": None, **op} if op.get("op") == "add" else op for op in ops]
+    try:
+        done = bridge.apply(space, candidate, {"intent": "modify", "ops": ops})
+        new_space, new_candidate, result = done["space"], done["candidate"], done["exec_result"]
+    except ValueError:  # 명세 밖 명령은 C1 이 실패 이유를 하나씩 알려 줌
+        new_space, new_candidate, result = c1.apply(space, candidate, ops)
     return _plain(new_space), _plain(new_candidate), _plain(result)
 
 

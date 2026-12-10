@@ -59,7 +59,10 @@
       const note = document.createElement("p");
       note.id = "precomputed-note";
       note.style.cssText = "margin:0 0 16px;padding:8px 12px;background:#efece4;border-radius:8px;font-size:14px;color:#57534e";
-      note.textContent = [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
+      const test = store.precomputed.startsWith("T"); // 합성 시험 공간
+      note.textContent = test
+        ? [`시험 공간 ${store.precomputed}`, "실제 매장이 아닌 합성 공간이에요.", extra].filter(Boolean).join(" · ")
+        : [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
       title.after(note);
     } catch (_err) {}
   }

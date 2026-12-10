@@ -41,6 +41,10 @@ python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 
 시험: `python -m unittest discover -s members/haechan/app`
 
+### 시험 공간 (T2)
+
+혁준 시험 묶음(`<CAFEPRESET_VIEWER_DATA>/demo_1211/demo_1211/T2/`, 다른 곳이면 `CAFEPRESET_DEMO`)이 있으면 목록에 `T2` 가 같이 나와요. 실제 매장이 아닌 합성 공간이고, 말 없이 추천하면 같이 온 검증 3안을 그대로 써요. 데이터는 저장소에 넣지 않아요.
+
 ## 대화에 A.X(M4) 연결
 
 llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 실제 A.X 로 하고, 꺼져 있으면 가짜(`plan_mock`)로 해요. 병수 연결 모듈 `members/yappang/ax/client` 를 import 만 해요.
@@ -52,7 +56,7 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 | `CAFEPRESET_AX_SPEC` | `docs/id_spec/cafepreset_id_spec.json` | 안전장치가 읽는 ID 명세 |
 
 - 지금 어느 쪽인지: `GET /ax` → `{"source": "real" | "mock"}`
-- 미리 복원해 둔 매장에서는 A.X 의 `ops` 를 C1 `modify.apply` 로 실행하고 음향을 다시 계산해요. 예시 매장(영상 올리기)은 배치가 가짜라 수정도 가짜예요.
+- 미리 복원해 둔 매장에서는 A.X 의 `ops` 를 C1 `ax_bridge.apply`(→ `modify.apply`) 로 실행하고 음향을 다시 계산해요. 예시 매장(영상 올리기)은 배치가 가짜라 수정도 가짜예요.
 - 대화 기록은 요구사항 단계와 후보별 수정 단계를 따로 두고, 서버를 끄면 사라져요.
 
 ## 배치 화면(`/plan`)
@@ -102,5 +106,5 @@ A.X 의 ops 형식은 그대로 두고, 실행하기 전에 앱이 거름. 못 �
 | 장면 | `GET /assets/c1view/app_<매장>_<empty|a|b|c>_<표시>.json` |
 | 3D 에서 옮기기 | 혁준 viewer 의 고르기·끌기·버튼(0.3m)을 그대로 씀. `POST /api/c1/move` `{scene, target, dx, dy}` 를 앱이 받아 그 매장 후보를 C1 으로 고치고, 도면·카드도 같이 바뀜. viewer 패널은 이 칸만 보임. 9739054 의 끌기는 `pickRay.pickRay` 오류가 있어 `plan.html` 의 `fix3dDrag` 로 우회(고쳐지면 지움) |
 | 인터넷 | viewer 가 three.js 를 CDN 에서 받아서 필요함 |
-| 말로 바꾼 마감·조명 | 장면에 `finish_overrides` `{floor|wall|ceiling: {material?, color?}}` 와 `c1_lighting` 을 담으면 혁준 viewer 가 스타일 값보다 우선 그림 |
+| 말로 바꾼 마감·조명 | 혁준 `c1_view.view_of` 가 C1 의 `*_source: "user"` 표시를 `finish_overrides` 로 바꾸고 `c1_lighting` 과 함께 담음 |
 | 가구 | 화분·러그·커튼, 말로 바꾼 가구 모델·색도 보임 (viewer 380bfd8) |

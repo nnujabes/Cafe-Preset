@@ -375,7 +375,6 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "precomputed": None,  # 미리 복원해 둔 매장 ID. 있으면 배치·음향을 실제로 계산
             "plan_space": None,  # C1 이 구역을 채운 공간 JSON (실제 계산용)
             "mods": {},  # 후보 id → 말로 더한 분위기 (3D 조명·색에 씀)
-            "finish": {},  # 말로 바꾼 바닥·벽·천장 재질·색 (3D 에서 스타일 값보다 우선)
         }
     return {"store_id": store_id}
 
@@ -443,7 +442,6 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["plan_space"] = None
         store["ax_chat"] = {}
         store["mods"] = {}
-        store["finish"] = {}
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -497,7 +495,7 @@ def post_precomputed(store_id: str, payload: PrecomputedRequest) -> dict[str, st
         if store["state"] == "analyzing" or store["chat_job_id"] is not None:
             raise ApiError(409, "busy", "다른 작업을 하는 중이에요")
         job_id = _new_job("vl")
-        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat={}, mods={}, finish={},
+        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat={}, mods={},
                      precomputed=payload.id, analyze_job_id=job_id, state="analyzing")
     _start(_run_precomputed_job, job_id, store_id, payload.id)
     return {"job_id": job_id}
@@ -921,8 +919,12 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
     with _lock:
         store = _stores[store_id]
         real = store["precomputed"] is not None
+        demo_id = store["precomputed"]
         space = copy.deepcopy(store["space"])
-    if real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
+    ready = pipeline.demo_candidates(demo_id) if real and not intent else None
+    if ready:
+        zoned, cands, out["notes"] = space, ready, ["시험 공간에 같이 온 검증 3안이에요."]
+    elif real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
         purpose = intent.get("purpose") or {}
         seats = intent.get("seats") or purpose.get("seats")
         # 화면이 스타일 3개를 고르게 하므로 후보는 늘 세 스타일 (말한 스타일은 요구사항에 남음)
@@ -959,16 +961,16 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
         if space_changed:  # 재질·조명·색: 공간이 바뀌면 모든 후보 음향을 다시 (API 4.2 4번)
             before = store["space"]
             for surface in ("floor", "ceiling"):
-                if new_space["surfaces"].get(surface) != before["surfaces"].get(surface):
+                if (new_space["surfaces"].get(surface) != before["surfaces"].get(surface)
+                        or new_space["surfaces"].get(SURFACE_SOURCE_FIELD.format(surface=surface)) == SOURCE_USER):
                     store["space_edits"][f"surfaces.{surface}"] = SOURCE_USER
             old_walls = {w["id"]: w.get("material") for w in before.get("walls", [])}
             for wall in new_space["walls"]:
-                if wall.get("material") != old_walls.get(wall["id"]):
+                if wall.get("material") != old_walls.get(wall["id"]) or wall.get(WALL_SOURCE_FIELD) == SOURCE_USER:
                     store["space_edits"][f"walls.{wall['id']}.material"] = SOURCE_USER
             store["space"] = {**before, **{k: new_space[k] for k in ("meta", "walls", "surfaces", "lighting") if k in new_space}}
             _write_sources(store["space"], store["space_edits"])
             store["plan_space"] = new_space
-            store["finish"] = guide.record(store["finish"], exec_result["applied"])
         if changed:
             store["candidates"][cid] = new_candidate
         if space_changed:
@@ -1078,7 +1080,7 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
         if intent["intent"] == "modify":
             candidate = store["candidates"][payload.candidate_id]
             ops = guide.fix_targets(intent.get("ops") or [], candidate, payload.selected_object)
-            ops, notes, topic = guide.screen(ops, _plan_space(store), candidate, store["finish"], viewer3d.model_exists)
+            ops, notes, topic = guide.screen(ops, _plan_space(store), candidate, viewer3d.model_exists)
             if notes and not ops:
                 intent, notes, guided = guide.guided(" ".join(notes), topic), [], True
                 intent["options"] = [o for o in intent["options"] if o != payload.message]
@@ -1249,9 +1251,8 @@ def get_view3d_scene(name: str) -> dict[str, Any]:
             raise ApiError(404, "not_found", "예시 매장은 3D 장면이 없어요")
         candidate = None if which == "empty" else copy.deepcopy(_candidate(store, which))
         space = copy.deepcopy(_plan_space(store))
-        finish = copy.deepcopy(store["finish"])
     try:
-        return viewer3d.scene(space, candidate, name[:-5], finish)
+        return viewer3d.scene(space, candidate, name[:-5])
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"view3d: {exc}") from exc
 

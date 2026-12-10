@@ -3,10 +3,9 @@
 - viewer 코드는 고치지 않고 그대로 내줌. 모델·질감은 `CAFEPRESET_VIEWER_DATA`(기본 D:/cafe-preset) 의 assets/
   (비우면 3D 보기를 끔). 그 폴더의 assets 밖(사진·모델 가중치 등)은 내주지 않음
 - 장면은 파일로 쓰지 않고 요청받을 때 만듦: 공간 JSON + 후보 → viewer 가 읽는 형식(c1view JSON)
-- 사장님이 말로 바꾼 마감·조명: 혁준 viewer 가 읽는 `finish_overrides`·`c1_lighting` 을 장면에 담음
+- 가구·마감·조명 변환은 혁준 `c1_view.view_of` 를 그대로 씀 (`finish_overrides`·`c1_lighting`)
 """
 
-import copy
 import importlib
 import os
 from pathlib import Path
@@ -69,12 +68,9 @@ def _module(path: Path, name: str) -> Any:
     return importlib.import_module(name)
 
 
-def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str,
-          finish: dict[str, Any] | None = None) -> dict[str, Any]:
+def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str) -> dict[str, Any]:
     """공간 JSON + 후보(없으면 빈 공실) → viewer 장면."""
     c1_view = _module(VIEWER_DIR, "c1_view")
-    equipment = _module(REPO_ROOT / "members" / "hyukjun" / "c1", "equipment")
-    zones = _module(REPO_ROOT / "members" / "hyukjun" / "c1", "zones")
 
     room = space["room"]
     xs = [p[0] for p in room["polygon"]]
@@ -89,12 +85,12 @@ def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str
 
     if candidate is None:  # 빈 공실: 고정 물체만
         furniture = [{**o, "seats": 0} for o in space.get("objects", []) if o["type"] in FIXED_TYPES]
-        shown = {"candidate_id": "empty", "style": "white_minimal", "furniture": furniture}
+        shown = {"candidate_id": "empty", "style": "white_minimal", "furniture": furniture,
+                 "metrics": {"seats": 0, "min_aisle_m": 0}}
     else:
         shown = {**candidate, "furniture": [{"top_size": None, **f} for f in candidate["furniture"]]}
 
-    out: dict[str, Any] = {
-        "store_id": scene_id,
+    base: dict[str, Any] = {
         "seed": 0,
         "version": "v2",
         "plan": "rect" if len(room["polygon"]) == 4 else "L",
@@ -106,16 +102,11 @@ def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str
                    "thickness": w.get("thickness") or 0.1, "neighbor": w.get("neighbor") or "unit"} for w in space["walls"]],
         "openings": [{"sill": 0.0, **o} for o in space.get("openings", [])],
         "columns": [{**c, "h": c.get("h") or height} for c in space.get("columns", [])],
-        "objects": c1_view.to_objects(shown, zones.room_poly(space)),
-        "partitions": shown.get("partitions") or [],
-        "equipment": [],
         "fixtures": [f for f in space.get("fixtures", []) if f.get("pos")],
         "lights": LIGHTS,
-        "c1": {"candidate": shown["candidate_id"], "style": shown["style"]},  # 있으면 소품 없이 그림
     }
-    # 형식: {"floor": {"material"?, "color"?}, "wall": …, "ceiling": …} (스타일 값보다 우선)
-    out["finish_overrides"] = copy.deepcopy(finish or {})
-    out["c1_lighting"] = copy.deepcopy(space.get("lighting") or {})
-    if candidate is not None:
-        out["equipment"], _notes = equipment.place(space, candidate)
+    out, _notes = c1_view.view_of(base, scene_id, space, shown, [])
+    out["store_id"] = scene_id
+    if candidate is None:
+        out["equipment"] = []
     return out
