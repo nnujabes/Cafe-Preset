@@ -21,6 +21,7 @@
 | 마주 보는 자리 | 좌석의 60% 이상이 탁자를 사이에 두고 사람과 마주 봄 (바·소파 세트는 나란히) | 혁준 12.09, 카페 손님은 2인이 가장 많음 |
 | 휠체어·유모차 | 테이블 옆 1.0 m 안에 지름 1.5 m 빈 바닥이 한 곳 이상 (의자 하나 빼면 다가감) | 실무 기준 (12.09) |
 | 테이블 없는 자리 | 1인 의자·암체어·소파에서 0.6 m 안에 탁자(2인·4인·바·낮은 탁자) | 실제 카페 도면: 모든 자리에 탁자 (12.09) |
+| 객석 칸막이 | 칸막이 1.5 m 미만, 한 자리를 칸막이로 두 면 이상(0.3 m 안, 60° 넘게 다른 방향) 막지 않음 | 식품위생법 시행규칙 별표14 8.나.1)나) (12.10) |
 | 스타일 차이 | 세 안의 좌석 가구 구성이 서로 다름 | 추천 3안이 확실히 달라 보여야 함 |
 | 스타일 특징 | 33 ㎡ 이상이면 화이트 = 벽 벤치나 2인 6석 이상, 빈티지 = 바나 공용 테이블, 모던 = 라운지·소파 세트 | 사례 도면 (plans/20261209_배치_평가.md) |
 | 의자 방향 | 3D로 바꾼 장면에서 모든 의자·암체어가 가장 가까운 상판 쪽 (45° 안) | 혁준 12.09 |
@@ -333,6 +334,29 @@ def audit_cand(sp, space, cand, tg, glazing):
             and not any(foot_poly(f).distance(t) <= 0.6 for t in tops)]
     if lone:
         bad.append(("테이블 없는 자리", ", ".join(lone[:3])))
+    # 12.10 법령: 객석 칸막이 1.5 m 미만, 한 자리를 두 면 이상 막지 않음 (식품위생법 시행규칙 별표14 8.나.1)나))
+    parts = [f for f in cand["furniture"] if f["type"] == "partition"]  # 객석 칸막이만 (주방 벽 partitions 는 따로)
+    tall = [f.get("id", "?") for f in parts if (f.get("size") or [0, 0, 0])[2] >= R.PARTITION_MAX_H - 1e-6]
+    if tall:
+        bad.append(("객석 칸막이", f"높이 {R.PARTITION_MAX_H} m 이상 {tall[:3]}"))
+    pp = [foot_poly(f) for f in parts if "center" in f and "size" in f]
+    boxed = []
+    for f in seatf:
+        fp = foot_poly(f)
+        c = fp.centroid
+        dirs = []
+        for q in pp:
+            if q.distance(fp) > 0.3:
+                continue
+            from shapely.ops import nearest_points
+            pt = nearest_points(c, q)[1]
+            a = math.degrees(math.atan2(pt.y - c.y, pt.x - c.x))
+            if all(abs((a - d + 180) % 360 - 180) > 60 for d in dirs):
+                dirs.append(a)
+        if len(dirs) > R.PARTITION_SIDES_MAX:
+            boxed.append(f["id"])
+    if boxed:
+        bad.append(("객석 칸막이", f"두 면 이상 막힌 자리 {boxed[:3]}"))
     return bad, m
 
 
@@ -564,7 +588,7 @@ def report(recs, sec):
              f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
-    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "스타일 특징", "스타일 차이"]
+    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
     for k in order:
         v = kinds.get(k, [])
         ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])

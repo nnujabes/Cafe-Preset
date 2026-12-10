@@ -126,10 +126,10 @@ BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄
 BENCH_PITCH = 1.2     # 상판 간격 (상판 하나 = 벤치 2자리 + 맞은편 의자 1)
 
 # 손님 자리 구역 나누기 칸막이 (dividers.py, 가구 종류 partition). h 높이, opening 통로 폭, spine 가운데 등받이
-STYLE_DIVIDER = {
-    "white_minimal": {"h": 1.1, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
-    "vintage_industrial": {"h": 2.0, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
-    "modern": {"h": 2.2, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
+STYLE_DIVIDER = {  # 12.10 #97: 모두 1.4 m (객석 칸막이 1.5 m 미만, 식품위생법 시행규칙 별표14 8.나.1)나))
+    "white_minimal": {"h": 1.4, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
+    "vintage_industrial": {"h": 1.4, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
+    "modern": {"h": 1.4, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
 }
 
 # 주방 벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
