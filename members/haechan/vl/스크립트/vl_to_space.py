@@ -50,6 +50,7 @@ from vl_eval import FIXTURES, MATERIALS, loosen, norm, parse_answer, prompt_for 
 MERGE_M = {"sprinkler": 0.5, "detector": 0.5, "speaker": 0.6, "extinguisher": 0.8, "exit_sign": 0.8,
            "aircon": 1.0, "vent": 0.8}  # 같은 물체로 묶는 거리
 MIN_VIEWS = 2       # 서로 다른 사진 몇 장에서 나와야 남기나
+NO_SINGLE = ("vent",)  # 1장에서만 본 것은 남기지 않는 종류. 12.10 매장 7곳: 1장 환기구 31개 중 28개가 헛잡음 (레일·천장 경계·점검구)
 NO_POINTS_CONF = 0.5  # 면이 점 지도에 안 보여 VL 답 전체로 투표할 때 conf 에 곱함
 SEE_M = 0.3         # 이 거리 안에 점이 있으면 그 키프레임에서 "보였다"
 SURF_SHARE = 0.05   # 화면의 이만큼 이상이면 그 면·벽이 보였다
@@ -168,7 +169,7 @@ def seen_in(points, pos, radius=SEE_M):
 def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS, keep_single=True):
     """사진마다 박스를 3D 로 옮기고 같은 물체를 묶는다. 반환: (VL 결과 fixtures, 버린 것 수)
     keep_single (기본 켜짐): 1장에서만 본 것도 버리지 않고 views=1 로 남김. 스키마가 conf = views ÷ visible 이라 conf 를 따로 깎지 못함 →
-    visible 을 최소 2로 셈 (conf ≤ 0.5, 2장 이상과 구분됨)"""
+    visible 을 최소 2로 셈 (conf ≤ 0.5, 2장 이상과 구분됨). NO_SINGLE 종류(환기구)는 켜져 있어도 1장짜리를 버림"""
     hits = []  # (종류, 키프레임 번호, 위치)
     for i, f in enumerate(frames):
         for kind, box in answers.get(f["name"], {}).get("boxes", []):
@@ -189,7 +190,7 @@ def fixtures(frames, answers, ceiling_h, min_views=MIN_VIEWS, keep_single=True):
     for g in sorted(groups, key=lambda g: (FIXTURES.index(g["type"]), -len(g["hits"]))):
         views = len({i for i, _ in g["hits"]})
         single = views < min_views
-        if single and not (keep_single and views == 1):
+        if single and not (keep_single and views == 1 and g["type"] not in NO_SINGLE):
             dropped += 1
             continue
         pos = np.median([p for _, p in g["hits"]], axis=0)
@@ -331,7 +332,7 @@ def main(argv=None):
     m.add_argument("--space-out", required=True, help="합친 공간 JSON 저장 경로")
     m.add_argument("--min-views", type=int, default=MIN_VIEWS)
     m.add_argument("--keep-single", dest="keep_single", action="store_true", default=True,
-                   help="1장에서만 본 부착물도 views=1, conf ≤ 0.5 로 남김 (기본 켜짐)")
+                   help="1장에서만 본 부착물도 views=1, conf ≤ 0.5 로 남김 (기본 켜짐, 환기구는 제외)")
     m.add_argument("--no-keep-single", dest="keep_single", action="store_false", help="1장에서만 본 부착물은 버림")
     args = parser.parse_args(argv)
     if args.command == "requests":
