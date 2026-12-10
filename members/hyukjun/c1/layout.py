@@ -16,6 +16,7 @@ from shapely.geometry import Polygon, box
 
 import dividers as DV
 import partition as PT
+import strategy as ST
 import counter_place as CP
 import zones as Z
 from rules import DOOR_SIDE, FACE_MIN as _FM  # noqa: F401 (12.10 rules.py)
@@ -1021,6 +1022,7 @@ def make_candidates(space, req, obstacles=()):
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
     parts, blocked, notes = PT.plan(space)
+    notes = ["매장 판정: " + ST.classify(space)["note"]] + list(notes)  # 12.10 세부 규칙표
     if cnote:
         notes = [cnote] + list(notes)
     obstacles = list(obstacles) + blocked + PT.inner_walls(space)

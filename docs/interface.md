@@ -18,7 +18,7 @@
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
-| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.2 (12.09)` |
+| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.3 (12.10)` |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.3 (12.08) |
 
 ## 바뀔 때 고치는 곳
@@ -84,3 +84,4 @@
 | 12.08 | 7 | v0.3 | 오류에 `reason` 추가: `not_ready` = `order`·`warming` (#79), 단계 담당 C4 혁준 (#81), 참조 음향 v4.4 | 해찬 |
 | 12.08 | 1 | v2.1 | 문장만: 머리말의 기준을 통합 ID 시트(xlsx) → 이 문서(md)로. 시트는 더 고치지 않음 (이슈 #55). 형식·json 그대로 | 병수 |
 | 12.09 | 1 | v2.2 | 기존 JSON 통과, 추가만: 스타일 정의표 기준 혁준으로(0장, 4장 2번 → 정의표 v1.0 6장, 이슈 #81), 고정 물체 거절 `equipment`(주방·바 장비, #81), `same_model` 스타일 문장(#82), 오류 문장 3.6·진행 문장 3.7(#79, API v0.3). json `error_sentences`·`step_sentences` | 병수 |
+| 12.10 | 6 | v1.3 | 공통 규칙표(필수·목표, 값은 `c1/rules.py`), 작업 구역에 테이블·의자 금지, 세부 규칙표 판정(평수 S·M·L × 모양, `c1/strategy.py`), 객석 칸막이 1.4 m(#97), 손 씻는 개수대·뚜껑 쓰레기통(#96·#97). 형식 그대로 | 혁준 |
