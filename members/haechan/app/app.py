@@ -781,6 +781,26 @@ def get_candidate(store_id: str, cid: str) -> dict[str, Any]:
         return copy.deepcopy(_candidate(_plan_store(store_id), cid))
 
 
+@app.get("/stores/{store_id}/candidates/{cid}/objects")
+def get_candidate_objects(store_id: str, cid: str) -> dict[str, Any]:
+    """화면에서 가구를 고를 때 쓰는 이름·고정 여부·같이 움직이는 묶음."""
+    with _lock:
+        store = _plan_store(store_id)
+        candidate = copy.deepcopy(_candidate(store, cid))
+        space = copy.deepcopy(_plan_space(store))
+        real = store["precomputed"] is not None
+    objects = axlink.screen_objects(candidate, space.get("zones", []))
+    groups: dict[str, list[str]] = {}
+    if real:
+        try:
+            groups = pipeline.move_groups(space, candidate)
+        except Exception as exc:  # noqa: BLE001  묶음을 못 구해도 고르기는 됨
+            print(f"묶음 계산 실패 ({cid}): {exc}")
+    for obj in objects:
+        obj["group"] = groups.get(obj["id"], [obj["id"]])
+    return {"objects": objects}
+
+
 @app.get("/stores/{store_id}/candidates/{cid}/acoustic")
 def get_candidate_acoustic(store_id: str, cid: str, occupancy: str = "occ_weekday") -> dict[str, Any]:
     """음향 요약 + 히트맵 (음향 스키마 그대로) + 경고 문장 + 낡음 표시."""
@@ -851,6 +871,12 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
                     cand = store["candidates"][payload.candidate_id]
                     first = (cand["style"], cand["metrics"]["seats"])  # "현재" 줄은 첫 턴 값 (ID 명세 2.1)
                 chat = {"history": [], "first": first}
+            # 다른 가구를 새로 고르면 앞 가구 이야기를 지움 (A.X 가 기록을 보고 앞 가구를 옮김).
+            # 되묻는 중에는 그 답이므로 남김
+            selected = payload.selected_object
+            if has and selected and selected != chat.get("selected") and chat.get("last") != "clarify":
+                chat = {**chat, "history": []}
+            chat = {**chat, "selected": selected}
             if has:
                 cand = store["candidates"][payload.candidate_id]
                 objects = axlink.object_list(cand, _plan_space(store).get("zones", []))
@@ -866,7 +892,8 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
     if not isinstance(intent, dict) or intent.get("intent") in (None, wrong_stage):
         intent = dict(AX_MORE)
     with _lock:
-        store["ax_chat"][stage] = {**chat, "history": answer["history"][-axlink.HISTORY_MAX[stage.split(":")[0]]:]}
+        store["ax_chat"][stage] = {**chat, "last": intent.get("intent"),
+                                   "history": answer["history"][-axlink.HISTORY_MAX[stage.split(":")[0]]:]}
     return intent, "real"
 
 

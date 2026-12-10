@@ -125,6 +125,27 @@
       margin: 4px 0 0;
       padding-left: 18px;
     }
+    .picked {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .picked.is-fixed {
+      color: #92400e;
+    }
+    .picked button {
+      padding: 2px 8px;
+      font-size: 13px;
+      color: #57534e;
+      background: #fff;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 6px;
+    }
     .options {
       display: flex;
       flex-wrap: wrap;
@@ -474,6 +495,7 @@
           <h2 id="chat-title">원하는 카페 말하기</h2>
           <ul class="chat-log" id="chat-log" aria-live="polite"></ul>
           <div class="options" id="options"></div>
+          <p class="picked" id="picked" role="status" hidden></p>
           <form class="chat-form" id="chat-form">
             <label class="visually-hidden" for="chat-input">말하기</label>
             <input id="chat-input" maxlength="500" autocomplete="off" placeholder="예: 직장인이 오래 머무는 카페, 20석" />
@@ -670,6 +692,7 @@
 
     async function select(id) {
       if (id !== view) {
+        picked = null;
         switchLog(view, id);
         view = id;
       }
@@ -678,11 +701,14 @@
       const c = candidates.find((x) => x.candidate_id === id);
       $("detail-title").textContent = c ? c.style_name : "빈 공실";
       candidate = null;
+      objects = [];
       if (c) {
-        const { ok, data } = await api(`${base}/candidates/${id}`);
-        if (ok) candidate = data;
+        const [one, named] = await Promise.all([api(`${base}/candidates/${id}`), api(`${base}/candidates/${id}/objects`)]);
+        if (one.ok) candidate = one.data;
+        if (named.ok) objects = named.data.objects;
       }
       renderObjects();
+      drawPlan();
       show3d();
       loadCheckup();
       await loadAcoustic();
@@ -768,19 +794,97 @@
       );
     }
 
+    // ---------- 고른 가구 (도면에서 누르거나 목록에서 고름 → selected_object) ----------
+    let objects = []; // 서버가 준 이름·고정 여부·같이 움직이는 묶음
+    let picked = null; // 고른 가구 id
+    const objectOf = (id) => objects.find((o) => o.id === id);
+
     function renderObjects() {
       const sel = $("object-select");
       const first = el("option", "", "가구 안 고름");
       first.value = "";
       sel.replaceChildren(first);
       sel.hidden = !candidate;
-      if (!candidate) return;
-      candidate.furniture.forEach((f) => {
-        const o = el("option", "", f.id);
-        o.value = f.id;
-        sel.append(o);
+      objects.filter((o) => !o.fixed).forEach((o) => {
+        const option = el("option", "", o.label);
+        option.value = o.id;
+        sel.append(option);
       });
+      // 고친 뒤에도 같은 가구를 이어서 말할 수 있게 남김
+      pick(objectOf(picked) ? picked : null);
     }
+
+    function pick(id) {
+      picked = id;
+      $("object-select").value = id || "";
+      const box = $("picked");
+      box.className = "picked";
+      box.hidden = !id;
+      if (id) {
+        const o = objectOf(id);
+        const together = o.group.filter((g) => g !== id).map((g) => (objectOf(g) || {}).label).filter(Boolean);
+        const clear = el("button", "", "해제");
+        clear.type = "button";
+        clear.addEventListener("click", () => {
+          pick(null);
+          drawPlan();
+        });
+        box.replaceChildren(el("span", "", `고른 가구: ${o.label}${together.length ? ` · 같이 움직여요: ${together.join(", ")}` : ""}`), clear);
+      }
+    }
+
+    function showFixed(name) {
+      pick(null);
+      const box = $("picked");
+      box.className = "picked is-fixed";
+      box.hidden = false;
+      box.replaceChildren(el("span", "", `${name}: 옮길 수 없어요.`));
+    }
+
+    // 도면에서 (x, y) m 에 있는 것. 겹치면 작은 것
+    function hitAt(x, y) {
+      const inBox = (center, size, rot) => {
+        const a = ((rot || 0) * Math.PI) / 180;
+        const [dx, dy] = [x - center[0], y - center[1]];
+        const u = dx * Math.cos(a) + dy * Math.sin(a);
+        const v = -dx * Math.sin(a) + dy * Math.cos(a);
+        return Math.abs(u) <= size[0] / 2 && Math.abs(v) <= size[1] / 2;
+      };
+      const hits = planItems()
+        .filter((f) => !["rug", "pendant_light"].includes(f.type) && inBox(f.center, f.size, f.rot_z))
+        .sort((p, q) => p.size[0] * p.size[1] - q.size[0] * q.size[1]);
+      if (hits.length) return hits[0];
+      return (space.columns || []).some((c) => inBox(c.center, c.size, 0)) ? { type: "column" } : null;
+    }
+
+    function planItems() {
+      return candidate ? candidate.furniture : (space.objects || []).filter((o) => FIXED_TYPES.includes(o.type));
+    }
+
+    function pointOf(e) {
+      const cv = $("plan");
+      const rect = cv.getBoundingClientRect();
+      const k = cv.width / rect.width;
+      return [
+        frame.x0 + ((e.clientX - rect.left) * k - frame.pad) / frame.scale,
+        frame.y0 + (frame.h - frame.pad - (e.clientY - rect.top) * k) / frame.scale,
+      ];
+    }
+
+    $("plan").addEventListener("click", (e) => {
+      if (!space || !frame || busy) return;
+      const hit = hitAt(...pointOf(e));
+      if (!hit) return;
+      const names = { counter: "카운터", showcase: "쇼케이스", column: "기둥" };
+      if (names[hit.type]) showFixed(names[hit.type]);
+      else if (objectOf(hit.id)) pick(picked === hit.id ? null : hit.id);
+      drawPlan();
+    });
+
+    $("object-select").addEventListener("change", () => {
+      pick($("object-select").value || null);
+      drawPlan();
+    });
 
     async function loadCandidates(next) {
       if (!storeId) {
@@ -921,8 +1025,8 @@
       }
 
       // 가구: 빈 공실은 고정 물체만
-      const fixed = (space.objects || []).filter((o) => FIXED_TYPES.includes(o.type));
-      const items = candidate ? candidate.furniture : fixed;
+      const items = planItems();
+      const group = picked && objectOf(picked) ? objectOf(picked).group : [];
       items.forEach((f) => {
         if (["rug", "pendant_light"].includes(f.type)) return;
         const [w, d] = f.size;
@@ -937,6 +1041,21 @@
         ctx.strokeStyle = "#57534e";
         ctx.lineWidth = 1;
         ctx.stroke();
+        // 고른 가구는 주황, 같이 움직이는 것은 주황 점선
+        if (f.id === picked) {
+          ctx.fillStyle = "#f59e0b";
+          ctx.fill();
+          ctx.strokeStyle = "#92400e";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else if (group.includes(f.id)) {
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
       });
       (space.columns || []).forEach((c) => {
         const [x, y] = c.center;
@@ -974,12 +1093,13 @@
         const occName = OCC.find(([id]) => id === heat.occupancy)[1];
         $("plan-caption").textContent = `${occName} 음악 크기 (바닥에서 ${heat.height}m, ${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
       } else {
-        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : "아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.";
+        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : `아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.${candidate ? " 가구를 누르면 골라져요." : ""}`;
       }
     }
 
     $("plan").addEventListener("mousemove", (e) => {
       const tip = $("tooltip");
+      if (space && frame) $("plan").style.cursor = hitAt(...pointOf(e)) ? "pointer" : "default";
       if (!heat || !frame || mode !== "sound") return;
       const cv = $("plan");
       const rect = cv.getBoundingClientRect();

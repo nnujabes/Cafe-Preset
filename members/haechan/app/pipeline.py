@@ -7,6 +7,7 @@
 - 남의 모듈(C1·음향·VL 합치기)은 import 만 함. 무거운 패키지(shapely 등)는 부를 때 읽음
 """
 
+import copy
 import importlib
 import os
 import re
@@ -85,6 +86,13 @@ def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str,
     c1 = _module("members/hyukjun/c1", "modify")
     new_space, new_candidate, result = c1.apply(space, candidate, ops)
     return _plain(new_space), _plain(new_candidate), _plain(result)
+
+
+def move_groups(space: dict[str, Any], candidate: dict[str, Any]) -> dict[str, list[str]]:
+    """가구마다 C1 이 같이 움직이는 묶음 (벤치+상판, 암체어+낮은 탁자 …). C1 규칙을 그대로 읽기만 함."""
+    c1 = _module("members/hyukjun/c1", "modify")
+    state = c1.State(copy.deepcopy(space), copy.deepcopy(candidate))
+    return {f["id"]: [g["id"] for g in state.group(f)] for f in state.p.items}
 
 
 def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> dict[str, Any]:

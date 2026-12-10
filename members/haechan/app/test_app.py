@@ -452,6 +452,30 @@ class PlanTest(AppTestBase):
         self.assertEqual(self.client.post(f"/stores/{store_id}/recommend").json()["error"]["code"], "stale")
         self.assertEqual(self.client.post("/stores/missing/recommend").status_code, 404)
 
+    def test_objects_have_names_not_ids(self) -> None:
+        store_id = self._planned_store()
+        objects = self.client.get(f"/stores/{store_id}/candidates/a/objects").json()["objects"]
+        furniture = self.client.get(f"/stores/{store_id}/candidates/a").json()["furniture"]
+        self.assertEqual([o["id"] for o in objects], [f["id"] for f in furniture])
+        for obj in objects:
+            self.assertNotIn("_", obj["label"])
+            self.assertIn(obj["id"], obj["group"])
+        self.assertEqual(self.client.get(f"/stores/{store_id}/candidates/z/objects").status_code, 404)
+
+    def test_screen_names_follow_ax_places(self) -> None:
+        zones = [{"id": "inner", "polygon": [[0, 0], [4, 0], [4, 4], [0, 4]]}]
+        furniture = [
+            {"id": "counter_0", "type": "counter", "center": [1, 1], "model": None},
+            {"id": "table_2_0", "type": "table_2", "center": [1, 1], "model": None},
+            {"id": "table_2_1", "type": "table_2", "center": [9, 9], "model": None},
+            {"id": "seat_single_0", "type": "seat_single", "center": [2, 2], "model": None},
+        ]
+        got = app_module.axlink.screen_objects({"furniture": furniture}, zones)
+        self.assertEqual([o["label"] for o in got], ["카운터", "2인 테이블 세트 1 (안쪽)", "2인 테이블 세트 2", "1인 의자 1 (안쪽)"])
+        self.assertEqual([o["fixed"] for o in got], [True, False, False, False])
+        ax = dict(app_module.axlink.object_list({"furniture": furniture}, zones))
+        self.assertEqual(ax["seat_single_0"], "1인 의자, 안쪽")
+
     def test_no_candidates_yet_is_empty_list(self) -> None:
         store_id = self._analyzed_store()
         self.assertEqual(self.client.get(f"/stores/{store_id}/candidates").json()["candidates"], [])
@@ -777,6 +801,9 @@ class AxFlowTest(PrecomputedData):
             {"intent": "modify", "ops": [{"op": "set_material", "target": "floor", "value": "floor_tile"}]},
             {"intent": "reject", "reason": "거절 문장"},
             {"intent": "modify", "ops": [{"op": "set_style", "mods": ["cozier"]}]},
+            {"intent": "clarify", "target": None, "field": "direction", "question": "어느 쪽으로 옮길까요?", "options": []},
+            {"intent": "reject", "reason": "거절 문장"},
+            {"intent": "reject", "reason": "거절 문장"},
         )
         patch = unittest.mock.patch.object(app_module.axlink, "client", return_value=fake)
         patch.start()
@@ -786,8 +813,8 @@ class AxFlowTest(PrecomputedData):
         self.assertEqual(self._wait_long(job["job_id"])["status"], "done")
         self.assertEqual(self.client.get("/ax").json(), {"source": "real"})
 
-        def say(message: str) -> dict:
-            body: dict = {"message": message}
+        def say(message: str, selected: str | None = None) -> dict:
+            body: dict = {"message": message, "selected_object": selected}
             listed = self.client.get(f"/stores/{store_id}/candidates").json()["candidates"]
             if listed:
                 body.update({k: listed[0][k] for k in ("candidate_id", "revision", "base_version")})
@@ -819,6 +846,13 @@ class AxFlowTest(PrecomputedData):
         result = say("아늑하게")
         self.assertTrue(any("분위기" in n for n in result["exec_result"]["notices"]))
         self.assertEqual(result["candidate"]["mods"], ["cozier"])
+
+        say("옮겨 줘", "table_2_0")  # 새로 고름 → 앞 이야기를 지움
+        self.assertEqual(fake.calls[6][1], [])
+        say("왼쪽", "table_2_1")  # 되묻는 중의 답은 이어 감
+        self.assertEqual(len(fake.calls[7][1]), 2)
+        say("더", "table_2_0")  # 되묻기가 아닌 뒤에 다른 가구 → 다시 새로
+        self.assertEqual(fake.calls[8][1], [])
 
 
 if __name__ == "__main__":

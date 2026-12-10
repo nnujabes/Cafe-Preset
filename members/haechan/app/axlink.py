@@ -96,3 +96,23 @@ def object_list(candidate: dict[str, Any], zones: list[dict[str, Any]]) -> list[
         place = _place(pos, zones) if pos and item["type"] != "counter" else None
         out.append((item["id"], f"{text}, {place}" if place else text))
     return out
+
+
+FIXED_KINDS = ("counter", "showcase")
+
+
+def screen_objects(candidate: dict[str, Any], zones: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """화면용 가구 이름. 위치 말은 A.X 에 넘기는 물체 목록과 같음. 2·4인 테이블은 의자까지 한 상자라 "세트"."""
+    out, count = [], {}
+    for item in candidate.get("furniture", []):
+        kind = item["type"]
+        name = _describe(kind, item.get("model"))
+        if kind in ("table_2", "table_4"):
+            name += " 세트"
+        fixed = kind in FIXED_KINDS
+        if not fixed:
+            count[kind] = count.get(kind, 0) + 1
+            name = f"{name} {count[kind]}"
+        place = _place(item["center"], zones) if item.get("center") and kind != "counter" else None
+        out.append({"id": item["id"], "label": f"{name} ({place})" if place else name, "fixed": fixed})
+    return out
