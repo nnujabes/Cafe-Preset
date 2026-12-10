@@ -38,8 +38,13 @@ const status = (t) => { $('status').textContent = t; };
 
 // ---------- 렌더러 ----------
 const canvas = $('c3');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+// 12.10 가벼운 보기(기본): 그래픽 카드 고성능 쪽, 화면 배율 1, 움직일 때만 그림, 점조명 수 줄임, AO·그림자 끔
+// 고화질(캡처·M6): ?hq=1 또는 ?m6=…
+const _q = new URLSearchParams(location.search);
+const LITE = !(_q.get('hq') || _q.get('m6'));
+const LIGHT_MAX = LITE ? 3 : 8;  // 펜던트 점조명 최대 개수
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -68,6 +73,7 @@ function resize() {
   composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  window.__redraw?.();
 }
 window.addEventListener('resize', resize);
 
@@ -93,7 +99,14 @@ function tex(url, srgb, repeat = 1) {
 function loadModel(name) {
   return once(`glb:${name}`, () => gltfLoader.loadAsync(`${A}/models/${name}.glb`).then((g) => {
     const root = g.scene;
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      // 12.10 가벼운 보기: 투과 유리(transmission)는 장면 전체를 한 번 더 그려 3배 느려짐 (Intel 내장 32 → 9 ms) → 반투명으로
+      if (LITE) [].concat(o.material).forEach((m) => {
+        if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, 0.3); m.depthWrite = false; }
+      });
+    });
     const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
     return { root, size };
   }));
@@ -316,10 +329,10 @@ async function placeModel(name, center, size, rotDeg, override, group) {
 }
 
 // 제 크기 그대로 놓기 (원점 = 바닥 가운데). sx: 가로만 늘릴 배율
-async function placeNative(name, x, y, z0, rotDeg, group, sx = 1) {
+async function placeNative(name, x, y, z0, rotDeg, group, sx = 1, sy = 1, sd = 1) {
   const { root } = await loadModel(name);
   const obj = root.clone(true);
-  obj.scale.set(sx, 1, 1);
+  obj.scale.set(sx, sy, sd);
   obj.rotation.y = THREE.MathUtils.degToRad(rotDeg) + Math.PI;
   obj.position.copy(P(x, y, z0));
   group.add(obj);
@@ -408,7 +421,13 @@ async function build(spec, styleKey, mods = []) {
     return prefMats.find((x) => ok.includes(x)) || dflt;
   };
   let n = 0;
+  const rootG = group;
   const jobs = spec.objects.map(async (o) => {
+    // 12.10: 물체마다 묶음 — 3D에서 골라 옮기기 (userData.c1 = C1 후보 가구 id, 의자·상판은 세트 id "of")
+    const group = new THREE.Group();
+    group.userData.c1 = o.of || o.id;
+    group.userData.oid = o.id;
+    rootG.add(group);
     const kind = kindOf(o);
     if (kind === 'bench' && kit?.bench) {  // 12.09: 벤치 한 칸(1.2 m) 모델을 길이만큼 이어 붙임
       const sz = await sizeOf(kit.bench), L = o.size[0], cnt = Math.max(1, Math.round(L / sz.w));
@@ -448,8 +467,14 @@ async function build(spec, styleKey, mods = []) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
       else {
         const sz = await sizeOf(kp);
-        const sx = kind === 'sofa' || kind === 'showcase' ? o.size[0] / sz.w : 1;
-        await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, sx);
+        // 12.10 새 v3 가구(혁준 제공 65종): 소파·암체어가 C1 자리보다 깊음 → 소파는 길이 맞추고 깊이는 자리 +10%까지,
+        // 나머지 앉는 것은 자리보다 15% 넘게 크면 같은 비율로 줄임
+        const fw = o.size[0] / sz.w, fd = o.size[1] / sz.d;
+        if (kind === 'sofa' || kind === 'showcase') await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, fw, 1, Math.min(1, 1.1 * fd));
+        else {
+          const u = Math.min(1, 1.15 * fw, 1.15 * fd);
+          await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, u, u, u);
+        }
       }
       n++;
       return;
@@ -486,6 +511,7 @@ async function build(spec, styleKey, mods = []) {
   const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
   let pl = 0;
   const pSize = kit ? await sizeOf(kit.pendant) : null;
+  const hangZ = (sz, z) => (sz.h > 0.8 ? H - sz.h : z);  // 12.10: 새 v3 펜던트는 전선까지 모델에 있음 (높이 1.2–1.3 m)
   for (const t of tables) {
     const top = H - 0.6;
     if (kit?.pendants) {  // 자리별 펜던트 (빈티지: 테이블 법랑 돔, 바 테이블 전구 3개)
@@ -494,19 +520,21 @@ async function build(spec, styleKey, mods = []) {
         const bs = await sizeOf(kit.pendants.bar);
         const a = THREE.MathUtils.degToRad(t.rot_z || 0), L = t.size[0];
         for (const u of [-L / 3, 0, L / 3]) {
-          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = top - 0.25 - bs.h;
+          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = hangZ(bs, top - 0.25 - bs.h);
           const p = await placeNative(kit.pendants.bar, x, y, z0, 0, group);
           p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - z0 - bs.h, 6), cord);
+          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, Math.max(0.01, H - z0 - bs.h), 6), cord);
+          c.visible = bs.h <= 0.8;
           c.position.copy(P(x, y, (H + z0 + bs.h) / 2));
           group.add(c);
         }
       } else if (kit.pendants.table && kit.pendants.table !== 'enamel') {  // 12.09: 모델 펜던트
-        const ts = await sizeOf(kit.pendants.table), z0 = top - ts.h;
+        const ts = await sizeOf(kit.pendants.table), z0 = hangZ(ts, top - ts.h);
         const p = await placeNative(kit.pendants.table, t.center[0], t.center[1], z0, 0, group);
         p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
         const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
         c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+        c.visible = ts.h <= 0.8;
         group.add(c);
       } else if (kit.pendants.table === 'enamel') {
         const e = buildEnamelPendant(warm);
@@ -516,8 +544,8 @@ async function build(spec, styleKey, mods = []) {
         c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
         group.add(c);
       }
-      if (pl < 8) {
-        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+      if (pl < LIGHT_MAX) {
+        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], top - 0.3));
         group.add(L);
         pl++;
@@ -525,14 +553,15 @@ async function build(spec, styleKey, mods = []) {
       continue;
     }
     if (kit) {  // 키트 펜던트: 제 크기, 아래 끝 = 천장 - 0.6 - 높이
-      const z0 = top - pSize.h;
+      const z0 = hangZ(pSize, top - pSize.h);
       const p = await placeNative(kit.pendant, t.center[0], t.center[1], z0, 0, group);
       p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
       c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+      c.visible = pSize.h <= 0.8;
       group.add(c);
-      if (pl < 8) {
-        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+      if (pl < LIGHT_MAX) {
+        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], z0 - 0.1));
         group.add(L);
         pl++;
@@ -545,8 +574,8 @@ async function build(spec, styleKey, mods = []) {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.6, 6), cord);
     c.position.copy(P(t.center[0], t.center[1], H - 0.3));
     group.add(c);
-    if (pl < 8) {
-      const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+    if (pl < LIGHT_MAX) {
+      const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
       L.position.copy(P(t.center[0], t.center[1], top - 0.45));
       group.add(L);
       pl++;
@@ -558,10 +587,11 @@ async function build(spec, styleKey, mods = []) {
     for (const c0 of spec.objects.filter((o) => o.type === 'counter')) {
       const a = THREE.MathUtils.degToRad(c0.rot_z || 0);
       for (const u of [-c0.size[0] / 4, c0.size[0] / 4]) {
-        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = H - 0.9 - ac.h;
+        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = hangZ(ac, H - 0.9 - ac.h);
         const p = await placeNative(kit.pendants.accent, x, y, z0, 0, group);
         p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
         const cc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.9, 6), cord);
+        cc.visible = ac.h <= 0.8;
         cc.position.copy(P(x, y, H - 0.45));
         group.add(cc);
       }
@@ -589,7 +619,7 @@ async function build(spec, styleKey, mods = []) {
   sun.position.copy(P(ctr[0] + f.out[0] * 12 + 4, ctr[1] + f.out[1] * 12, 9));
   sun.target.position.copy(P(ctr[0], ctr[1], 0));
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   const sc = sun.shadow.camera;
@@ -606,8 +636,8 @@ async function build(spec, styleKey, mods = []) {
     const d = new THREE.Mesh(disc, dl);
     d.position.copy(P(x, y, H - 0.005));
     group.add(d);
-    if (i % Math.max(1, Math.ceil(spots.length / 6)) === 0) {
-      const L = new THREE.PointLight(warm, 10 * lightCfg.ambient, 9, 2);
+    if (i % Math.max(1, Math.ceil(spots.length / (LITE ? 3 : 6))) === 0) {
+      const L = new THREE.PointLight(warm, (LITE ? 16 : 10) * lightCfg.ambient, LITE ? 12 : 9, 2);
       L.position.copy(P(x, y, H - 0.3));
       group.add(L);
     }
@@ -627,6 +657,7 @@ function overview() {
   controls.target.copy(P(ctr[0], ctr[1], 0.5));
   controls.update();
   drawPlan();
+  window.__redraw?.();
 }
 function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   walk = { x, y, yaw };
@@ -635,6 +666,7 @@ function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   controls.target.copy(P(x + Math.cos(yaw) * 0.1, y + Math.sin(yaw) * 0.1, EYE - 0.01));
   controls.update();
   drawPlan();
+  window.__redraw?.();
 }
 // 12.09: 카운터를 보는 눈높이 자리. 정면 2.2 m가 가구(음료 냉장고 등)에 막히면 각도·거리를 바꿔 빈 시선을 찾음
 const ray = new THREE.Raycaster();
@@ -843,6 +875,7 @@ async function load(id, styleKey, mods = current.mods || []) {
   let tris = 0;
   b.group.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   window.__ready = true;
+  window.__redrawFor?.(90);  // 질감이 늦게 들어와도 보이게 잠깐 계속 그림
   document.title = 'READY';
   status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
 }
@@ -851,7 +884,9 @@ function applyToggles() {
   gtao.enabled = $('ao').checked;
   renderer.shadowMap.enabled = $('shadow').checked;
   scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+  window.__redraw?.();
 }
+if (LITE) { $('ao').checked = false; $('shadow').checked = false; }
 $('ao').onchange = applyToggles;
 $('shadow').onchange = applyToggles;
 
@@ -899,8 +934,16 @@ load(startScene, startStyle, startMods).then(async () => {
 }).catch((e) => { console.error(e); status('오류: ' + e.message); });
 
 let frames = 0, last = performance.now();
+
+let dirty = 3;  // 다시 그릴 프레임 수 (가벼운 보기: 움직일 때만)
+window.__redraw = () => { dirty = Math.max(dirty, 2); };
+window.__redrawFor = (n) => { dirty = Math.max(dirty, n); };
+controls.addEventListener('change', window.__redraw);
+canvas.addEventListener('pointermove', () => { if (drag) window.__redraw(); });
 renderer.setAnimationLoop(() => {
-  controls.update();
+  const moved = controls.update();
+  if (LITE && !moved && dirty <= 0) return;
+  dirty--;
   composer.render();
   frames++;
   const now = performance.now();
@@ -910,4 +953,133 @@ renderer.setAnimationLoop(() => {
     if (walk || true) drawPlan();
   }
 });
-window.__viewer = { THREE, scene, camera, controls, goTo, overview, load };
+window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao };
+
+
+// ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
+// 흐름: 가구를 눌러 고름 → 끌어서 놓거나 버튼(입구 기준 앞·뒤·왼·오 0.3 m) → POST /api/c1/move → C1이 검사
+// 되면 장면 다시 불러옴(알림 표시), 막히면 제자리로 + 이유·대안 버튼. 좌표 = 공간 JSON (x 오른쪽, y 안쪽)
+const pickRay = new THREE.Raycaster();
+const pickNdc = new THREE.Vector2();
+const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let sel = null;      // {id, groups, box}
+let drag = null;     // {start: Vector3, orig: [Vector3...]}
+const NAME_KO = { table_2: '2인 테이블', table_4: '4인 테이블', sofa: '소파·벤치', armchair: '암체어', bar_table: '바 테이블', bar_stool: '바 스툴',
+  seat_single: '의자', plant: '화분', shelf: '선반', counter: '카운터', showcase: '쇼케이스', rug: '러그', curtain: '커튼', partition: '칸막이' };
+const sceneId = () => ($('scene').value || '').replace(/^c1:/, '');
+function hitSet(e) {
+  const r = canvas.getBoundingClientRect();
+  pickNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  pickRay.setFromCamera(pickNdc, camera);
+  if (!world) return null;
+  const hits = pickRay.intersectObject(world.group, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o && !o.userData.c1) o = o.parent;
+    if (o) return { id: o.userData.c1, point: h.point };
+  }
+  return null;
+}
+function groupsOf(id) {
+  const out = [];
+  world.group.traverse((o) => { if (o.userData.c1 === id) out.push(o); });
+  return out;
+}
+function select(id) {
+  if (sel?.box) scene.remove(sel.box);
+  sel = null;
+  if (!id) { window.__redraw?.(); renderSel(); return; }
+  const groups = groupsOf(id);
+  const bb = new THREE.Box3();
+  groups.forEach((g) => bb.expandByObject(g));
+  const box = new THREE.Box3Helper(bb, 0xff7a00);
+  scene.add(box);
+  sel = { id, groups, box };
+  window.__redraw?.();
+  renderSel();
+}
+function refreshBox() {
+  window.__redraw?.();
+  if (!sel) return;
+  sel.box.box.makeEmpty();
+  sel.groups.forEach((g) => sel.box.box.expandByObject(g));
+}
+function renderSel(msg = '', alts = []) {
+  const el = $('sel');
+  if (!el) return;
+  if (!sel) { el.innerHTML = '<div class="sub">3D에서 가구를 누르면 여기서 옮길 수 있어요. 누른 채 끌어도 돼요.</div>' + (msg ? `<div class="msg">${msg}</div>` : ''); return; }
+  const kind = sel.id.replace(/_\d+$/, '');
+  el.innerHTML = `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || kind}</b> · ${sel.id}</span></div>
+    <div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
+    <div class="sub">입구에서 본 방향, 한 번에 0.3 m ("조금")</div>
+    ${msg ? `<div class="msg">${msg}</div>` : ''}
+    ${alts.map((a, i) => `<button class="alt" data-alt="${i}">대안: ${a.ops[0].dx >= 0 ? '오른쪽' : '왼쪽'} ${Math.abs(a.ops[0].dx).toFixed(1)} m · ${a.ops[0].dy >= 0 ? '안쪽' : '입구 쪽'} ${Math.abs(a.ops[0].dy).toFixed(1)} m</button>`).join('')}`;
+  el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { const [dx, dy] = b.dataset.d.split(',').map(Number); sendMove(sel.id, dx, dy); }));
+  el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => { const o = alts[+b.dataset.alt].ops[0]; sendMove(o.target, o.dx, o.dy); }));
+}
+async function sendMove(id, dx, dy) {
+  status('C1 검사 중…');
+  let res;
+  try {
+    res = await fetch('/api/c1/move', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scene: sceneId(), target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
+  } catch (e) { res = { error: String(e) }; }
+  if (res.error) { status('C1 오류: ' + res.error); revert(); renderSel('C1 오류: ' + res.error); return; }
+  const ok = res.applied && res.applied.length;
+  const msg = ok ? ['옮겼어요.', ...(res.notices || [])].join(' ') : (res.failed?.[0]?.message || '옮길 수 없어요.');
+  if (ok) {
+    await load('c1:' + sceneId(), current.style, current.mods);
+    select(id);
+    renderSel(msg + ` (좌석 ${res.seats})`);
+  } else {
+    revert();
+    renderSel(msg, res.alternatives || []);
+    status('C1: ' + msg);
+  }
+}
+function revert() {
+  if (drag?.orig && sel) sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]));
+  drag = null;
+  refreshBox();
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !String($('scene').value).startsWith('c1:')) return;
+  const h = hitSet(e);
+  if (!h) return;
+  if (!sel || sel.id !== h.id) select(h.id);
+  const p = new THREE.Vector3();
+  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  drag = { start: p, orig: sel.groups.map((g) => g.position.clone()), moved: false };
+  controls.enabled = false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  hitSet(e);  // pickRay 갱신
+  const p = new THREE.Vector3();
+  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  const d = p.clone().sub(drag.start);
+  d.y = 0;
+  if (d.length() > 0.03) drag.moved = true;
+  sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]).add(d));
+  refreshBox();
+  status(`옮기는 중: 오른쪽 ${d.x.toFixed(2)} m, 안쪽 ${(-d.z).toFixed(2)} m`);
+});
+canvas.addEventListener('pointerup', (e) => {
+  controls.enabled = true;
+  if (!drag) return;
+  const d = sel.groups[0].position.clone().sub(drag.orig[0]);
+  if (!drag.moved) { drag = null; return; }
+  sendMove(sel.id, d.x, -d.z);  // 화면 x = 공간 x, 화면 -z = 공간 y
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+
+// 법령 검색 칸 (시제품: 조문 조각 낱말 검색, 병수 M5 API 연결 전)
+async function lawSearch() {
+  const q = $('lawq').value.trim();
+  if (!q) return;
+  const r = await fetch('/api/law?q=' + encodeURIComponent(q)).then((x) => x.json()).catch(() => ({ hits: [] }));
+  $('lawres').innerHTML = (r.hits || []).map((h) => `<div class="law"><b>${h.law} ${h.where}</b><br>${h.title}<br><span class="sub">${h.summary || ''}</span></div>`).join('') || '<div class="sub">찾은 조문 없음</div>';
+}
+if ($('lawgo')) { $('lawgo').onclick = lawSearch; $('lawq').onkeydown = (e) => { if (e.key === 'Enter') lawSearch(); }; }
+renderSel();

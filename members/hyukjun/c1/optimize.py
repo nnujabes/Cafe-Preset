@@ -21,7 +21,7 @@ import layout
 import zones as Z
 from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT, TINY_AREA, TINY_PATTERN
 
-MAIN_AISLE = 1.2
+from rules import MAIN_AISLE
 W = {"seats": 3.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0, "back": 1.0}
 MAX_VARIANTS = 8
 REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수

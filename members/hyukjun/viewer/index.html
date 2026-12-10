@@ -8,28 +8,36 @@
   :root { --ink:#2a2622; --sub:#8a8178; --line:#e4ded6; --bg:#faf8f5; --acc:#9c7a54; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-  #app { display:grid; grid-template-columns: 340px 1fr; height:100%; }
-  aside { border-right:1px solid var(--line); padding:18px 18px 12px; overflow:auto; display:flex; flex-direction:column; gap:16px; }
+  #app { display:grid; grid-template-columns: 600px 1fr; height:100%; }
+  aside { border-right:1px solid var(--line); padding:12px 14px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  /* 12.10: 한 화면에 다 보이게 두 줄(왼쪽 = 장면·스타일·옮기기, 오른쪽 = 평면도·뷰·법령) */
+  .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   h1 { font-size:13px; letter-spacing:.08em; margin:0; font-weight:700; }
-  .label { font-size:10px; letter-spacing:.12em; color:var(--sub); text-transform:uppercase; margin-bottom:6px; }
-  .row { display:flex; justify-content:space-between; font-size:12px; padding:2px 0; }
+  .label { font-size:10px; letter-spacing:.12em; color:var(--sub); text-transform:uppercase; margin-bottom:4px; }
+  .row { display:flex; justify-content:space-between; font-size:11px; padding:1px 0; gap:6px; }
   .row span:first-child { color:var(--sub); }
   select, button { font:inherit; font-size:12px; }
   select { width:100%; padding:6px; border:1px solid var(--line); background:#fff; }
   .seg { display:flex; gap:4px; flex-wrap:wrap; }
-  .seg button { flex:1; padding:7px 4px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .seg button { flex:1; padding:5px 2px; font-size:11px; border:1px solid var(--line); background:#fff; cursor:pointer; }
   .seg button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   #plan { width:100%; aspect-ratio: 1 / 1; border:1px solid var(--line); background:#fff; cursor:crosshair; display:block; }
-  #views { list-style:none; margin:0; padding:0; font-size:12px; }
-  #views li { padding:6px 4px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; gap:8px; }
+  #views { list-style:none; margin:0; padding:0; font-size:11px; display:flex; flex-wrap:wrap; gap:3px; }
+  #views li { padding:3px 6px; border:1px solid var(--line); background:#fff; cursor:pointer; display:flex; gap:4px; }
   #views li:hover, #views li.on { color:var(--acc); }
-  #views li b { width:22px; color:var(--sub); font-weight:500; }
+  #views li b { color:var(--sub); font-weight:500; }
   main { position:relative; }
   #c3 { width:100%; height:100%; display:block; }
   #hud { position:absolute; left:12px; top:12px; font-size:11px; background:rgba(255,255,255,.85); padding:4px 8px; }
   #status { position:absolute; right:12px; bottom:12px; font-size:11px; color:var(--sub); background:rgba(255,255,255,.85); padding:4px 8px; }
   .hint { font-size:11px; color:var(--sub); line-height:1.5; }
   label.chk { font-size:12px; display:flex; gap:6px; align-items:center; }
+  #sel .pad { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin:4px 0; }
+  #sel button, #lawgo { font-size:11px; padding:4px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  #sel button.alt { display:block; width:100%; margin-top:4px; background:#fff6ec; }
+  #sel .msg { margin-top:6px; font-size:12px; color:#7a3d00; }
+  .sub { font-size:11px; color:var(--sub); }
+  .law { font-size:11px; border-bottom:1px solid var(--line); padding:4px 0; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -41,35 +49,46 @@
 <body>
 <div id="app">
   <aside>
-    <h1>CAFE-PRESET · 3D 보기</h1>
-    <div>
-      <div class="label">장면</div>
-      <select id="scene"></select>
+    <div class="col">
+      <h1>CAFE-PRESET · 3D 보기</h1>
+      <div>
+        <div class="label">장면</div>
+        <select id="scene"></select>
+      </div>
+      <div>
+        <div class="label">스타일</div>
+        <div class="seg" id="styles"></div>
+      </div>
+      <div>
+        <div class="label">분위기 조정 (mods)</div>
+        <div id="mods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 4px;font-size:11px"></div>
+      </div>
+      <div>
+        <div class="label">고른 가구 · 옮기기 (C1 검사)</div>
+        <div id="sel"></div>
+      </div>
+      <div id="info"></div>
+      <div style="display:flex;gap:10px">
+        <label class="chk"><input type="checkbox" id="ao" checked> AO</label>
+        <label class="chk"><input type="checkbox" id="shadow" checked> 그림자</label>
+      </div>
     </div>
-    <div id="info"></div>
-    <div>
-      <div class="label">스타일</div>
-      <div class="seg" id="styles"></div>
+    <div class="col">
+      <div>
+        <div class="label">평면도 · 눌러서 그 자리로</div>
+        <canvas id="plan" width="600" height="600"></canvas>
+      </div>
+      <div>
+        <div class="label">뷰</div>
+        <ul id="views"></ul>
+      </div>
+      <div>
+        <div class="label">법령 검색</div>
+        <div style="display:flex;gap:4px"><input id="lawq" placeholder="예: 칸막이, 손 씻는" style="flex:1;min-width:0;font-size:11px;padding:4px"><button id="lawgo">찾기</button></div>
+        <div id="lawres" style="max-height:140px;overflow:auto;margin-top:4px"></div>
+      </div>
+      <p class="hint" style="margin:0">끌기: 둘러보기 · 휠: 확대 · 가구 누르기: 고르기 · Esc: 풀기</p>
     </div>
-    <div>
-      <div class="label">분위기 조정 (mods)</div>
-      <div id="mods" style="display:grid;grid-template-columns:1fr 1fr;gap:2px"></div>
-    </div>
-    <div>
-      <div class="label">평면도 · 눌러서 그 자리로</div>
-      <canvas id="plan" width="600" height="600"></canvas>
-    </div>
-    <div>
-      <div class="label">뷰</div>
-      <ul id="views"></ul>
-    </div>
-    <div>
-      <div class="label">화면</div>
-      <label class="chk"><input type="checkbox" id="ao" checked> AO (느리면 끄기)</label>
-      <label class="chk"><input type="checkbox" id="shadow" checked> 그림자</label>
-    </div>
-    <p class="hint">끌기: 둘러보기 · 휠: 가까이/멀리 · 평면도 누르기: 그 자리 눈높이(1.5m)로 이동<br>
-      배치는 합성 정답(final/render/v2). 학습 뒤 SpatialLM 출력으로 바꿈.</p>
   </aside>
   <main>
     <canvas id="c3"></canvas>

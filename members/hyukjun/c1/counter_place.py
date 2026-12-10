@@ -9,7 +9,7 @@
 - 케이크 쇼케이스: 카운터의 열린 끝에 붙임 (앞 0.9 m 비움), 그 너머에 바리스타 출입 0.9 m가 남을 때만
 - 문 앞 0.9 m (어느 벽이든)·같은 벽의 창은 막지 않음, 기둥과 안 겹침
 - 한쪽 끝은 모서리에 붙여 손님 자리를 한 덩어리로, 다른 끝은 0.9 m 이상 열어 바리스타 출입
-- 폭: 35 ㎡ 아래 1.8 m, 70 ㎡ 아래 2.4 m, 그 위 3.0 m (기준 공간 T1–T5·E 공간과 같음)
+- 폭: 10평 이하 1.8 m, 20평 이하 2.4 m, 그 위 3.0 m (세부 규칙표 평수 구간, strategy.py)
 """
 import math
 
@@ -22,14 +22,16 @@ DEPTH, HEIGHT = 0.7, 1.0
 BACK = BARISTA_AISLE + BACKBAR_D  # 바리스타 통로 + 열린 백바 (장비는 여기, 창고 없음)
 SHOW_W, SHOW_D, SHOW_H = 1.2, 0.6, 1.2  # 케이크 쇼케이스
 SHOW_FRONT = 0.9
-QUEUE = 1.5     # 주문 줄
+from rules import QUEUE_DEPTH as QUEUE  # 주문 줄 (rules.py)
 END_OPEN = 0.9  # 바리스타 출입
 STEP = 0.1
-DOOR_FRONT = 0.9  # 문 앞 비움 (피난·배송, audit "다른 문 앞"과 같음)
+from rules import DOOR_FRONT  # 문 앞 비움 (rules.py)
 
 
 def width_for(area):
-    return 1.8 if area < 35 else 2.4 if area < 70 else 3.0
+    # 12.10 세부 규칙표 평수 구간 (S ≤ 10평 1.8 / M ≤ 20평 2.4 / L 2.4–3.0 → 3.0). 예전 35·70 ㎡ 와 거의 같음
+    py = area / 3.3058
+    return 1.8 if py <= 10 else 2.4 if py <= 20 else 3.0
 
 
 def _rect(cx, cy, ux, uy, nx, ny, w, d):
@@ -41,7 +43,7 @@ def _rect(cx, cy, ux, uy, nx, ny, w, d):
 def propose(space):
     """카운터 물체 하나 (dict) 또는 None (놓을 곳 없음)."""
     room = Z.room_poly(space)
-    area = space["room"].get("area_m2") or room.area
+    area = (space.get("building") or {}).get("area_registered_m2") or space["room"].get("area_m2") or room.area  # 평수 판정과 같은 값
     W = width_for(area)
     ent = Z.entrance_door(space)
     walls = {w["id"]: w for w in space["walls"]}

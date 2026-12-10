@@ -159,74 +159,74 @@ materials/cognac/,material,https://polyhaven.com/a/fabric_leather_02,Rob Tuytel,
 materials/cane/,material,https://ambientcg.com/view?id=Wicker008A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
 materials/chrome/,material,-,Cafe-Preset,own,three.js 값만,2026-12-09
 models/v3/coffee_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 oak·white_lacquer (CC0, materials 줄 참고)",2026-12-09
-models/v3/coffee_table_iron_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 reclaimed·iron (CC0)",2026-12-09
-models/v3/coffee_table_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 marble_black·brass (CC0)",2026-12-09
-models/v3/table_2_walnut_sq_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 walnut·black_steel (CC0)",2026-12-09
-models/v3/armchair_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_steel_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/cake_showcase.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/drink_fridge.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/espresso_machine.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/grinder.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_brass_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_glass_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_glass_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_rattan_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pos.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_bentwood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_concrete_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/coffee_table_iron_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 reclaimed·iron (CC0),2026-12-09
+models/v3/coffee_table_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 marble_black·brass (CC0),2026-12-09
+models/v3/table_2_walnut_sq_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 walnut·black_steel (CC0),2026-12-09
+models/v3/armchair_fabric_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/armchair_fabric_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/armchair_leather_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/armchair_leather_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/armchair_linen_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/armchair_velvet_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_fabric_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_leather_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_metal_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_metal_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_wood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_stool_wood_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_marble_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_oak_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_steel_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_steel_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_walnut_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bar_table_wood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bench_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bench_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/bench_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/cake_showcase.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/communal_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/communal_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/communal_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/drink_fridge.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/espresso_machine.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/grinder.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_brass_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_glass_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_glass_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_metal_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_metal_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pendant_light_rattan_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/pos.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_bentwood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_fabric_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_leather_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_metal_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_walnut_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/seat_single_wood_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_birch_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_metal_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_metal_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_oak_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_walnut_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/shelf_wood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_fabric_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_fabric_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_leather_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_leather_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_linen_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/sofa_velvet_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_marble_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_marble_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_oak_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_steel_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_walnut_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_2_wood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_birch_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_concrete_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_oak_w.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_steel_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_walnut_m.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
+models/v3/table_4_wood_i.glb,model,-,혁준 제공 cafe_products_3d.zip (사진 65장 보고 Blender 코드로 만든 모델),"own (팀 내부 제작, 확인 필요)","floor 바닥판 노드 뺌, 옛 v3는 D:/cafe-preset/old/models_v3_1209",2026-12-10
 textures/CP_MicroCementLight/,texture,https://ambientcg.com/view?id=Concrete031,ambientCG,CC0,"Concrete031 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09
 textures/CP_PlasterWarmWhite/,texture,https://ambientcg.com/view?id=PaintedPlaster017,ambientCG,CC0,"PaintedPlaster017 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_paint 안의 스타일 질감",2026-12-09
 textures/CP_ConcreteWorn/,texture,https://ambientcg.com/view?id=Concrete034,ambientCG,CC0,"Concrete034 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09

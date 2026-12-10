@@ -5,7 +5,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `ax_client.py` | 입력 문장 만들기(`sys_requirements`, `sys_modify`, `sys_explain`, `sys_explain_style`) → A.X 대화 형식 → llama-server 호출 → 안전장치 |
-| `postcheck.py` | 안전장치: 고정 물체 이동 → 거절, 명세 밖 명령·값 → 되묻기, 요구사항 명세 밖 값 버림 (12.03 `serve/`에서 옮김) |
+| `postcheck.py` | 안전장치: 고정 물체 이동 → 거절, 주방·바 장비를 옮기거나 바꾸라는 말 → 거절(명세 v2.2), 명세 밖 명령·값 → 되묻기, 요구사항 명세 밖 값 버림 (12.03 `serve/`에서 옮김) |
 
 ```python
 from ax_client import AXClient
