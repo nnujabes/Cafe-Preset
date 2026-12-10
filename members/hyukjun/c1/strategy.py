@@ -79,3 +79,26 @@ def classify(space):
     if sz == "XL":
         note += " — 35평 넘는 매장은 따로 설정 전이라 20–35평 값으로 배치"
     return {"size": sz, "pyeong": round(py, 2), "shape": sh, "columns_many": cm, "columns_free": nc, **info, "note": note}
+
+
+def policy(space):
+    """합의한 평수·모양 규칙을 배치기가 읽는 값으로 바꿈."""
+    c = classify(space)
+    size = 'L' if c['size'] == 'XL' else c['size']
+    return {**c, 'counter_m': {'S': 1.8, 'M': 2.4, 'L': 3.0}[size],
+            'table4_cap': {'S': 0, 'M': 2, 'L': None}[size],
+            'table4_share': 0.30 if size == 'L' else 0.0,
+            'wall_only': c['shape'] == 'narrow',
+            'lead': ['bar', 'bench'] if size == 'S' or c['shape'] == 'narrow' else
+                    ['sofa_set'] if c['shape'] == 'bent' else []}
+
+
+def pattern_for(pattern, space):
+    p = policy(space)
+    order = list(dict.fromkeys(p['lead'] + list(pattern)))
+    if p['wall_only']:
+        order = [k for k in order if k not in ('communal', 'table_2', 'table_4', 'lounge')]
+        order.append('table_2w')
+    elif p['table4_cap'] == 0:
+        order = [k for k in order if k not in ('communal', 'table_4')]
+    return list(dict.fromkeys(order))

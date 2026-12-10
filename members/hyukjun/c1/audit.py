@@ -32,6 +32,12 @@
 
 쓰기: python audit.py [--rand N] [--synth N] [--jobs K]  → D:/cafe-preset/c1_audit/ (보고.md, 걸린 안 그림)
 """
+import os
+
+# 각 점검 프로세스 안에서 BLAS 스레드가 다시 늘어 메모리를 소진하지 않게 함.
+for _name in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ[_name] = '1'
+
 import argparse
 import copy
 import json
@@ -41,6 +47,7 @@ import random
 import sys
 import time
 import traceback
+from collections import deque
 from multiprocessing import Pool
 
 from shapely.geometry import Point, Polygon, box
@@ -201,6 +208,76 @@ def work_rect(cnt, shows):
     return Polygon([(x + tx * a + fx * b, y + ty * a + fy * b) for a, b in ((lo, o0), (hi, o0), (hi, o1), (lo, o1))])
 
 
+def connected_walk(g, occupied, width):
+    """점검용 통로: 벽·물체에서 반폭 떨어진 칸 중 입구와 이어진 것만."""
+    import numpy as np
+    from scipy import ndimage
+    free = g.inside & ~occupied
+    clearance = ndimage.distance_transform_edt(free) * layout.CELL - layout.CELL / 2
+    walk = free & (clearance >= width / 2 - 1e-9)
+    labels, _ = ndimage.label(walk)
+    starts = np.unique(labels[walk & g.entrance])
+    return np.isin(labels, starts[starts > 0])
+
+
+def main_route(g, reachable, targets):
+    """입구→주문 접근점 최단 경로 한 줄만 주 통로 폭으로 넓힘."""
+    import numpy as np
+    from scipy import ndimage
+    route = np.zeros_like(reachable)
+    parent = np.full(reachable.size, -1, dtype=np.int64)
+    nx = reachable.shape[1]
+    todo = deque(int(k) for k in np.flatnonzero(reachable & g.entrance))
+    for k in todo:
+        parent[k] = k
+    end = None
+    while todo:
+        k = todo.popleft()
+        j, i = divmod(k, nx)
+        if targets[j, i]:
+            end = k
+            break
+        for jj, ii in ((j - 1, i), (j + 1, i), (j, i - 1), (j, i + 1)):
+            if 0 <= jj < reachable.shape[0] and 0 <= ii < nx:
+                q = jj * nx + ii
+                if reachable[jj, ii] and parent[q] < 0:
+                    parent[q] = k
+                    todo.append(q)
+    if end is None:
+        return route
+    while True:
+        route.flat[end] = True
+        if parent[end] == end:
+            break
+        end = int(parent[end])
+    return ndimage.distance_transform_edt(~route) * layout.CELL <= R.MAIN_AISLE / 2
+
+
+def chair_clearance(cand, room, fixed):
+    """3D 의자 바닥 모양을 뒤로 0.3 m 쓸어 벽·다른 물체 침범 검사.
+
+    소파·붙박이 벤치는 움직여 빼는 의자가 아니므로 제외.
+    """
+    objects = C1V.to_objects(cand, room)
+    bodies = [(o, foot_poly(o)) for o in objects if o["type"] not in ("rug", "pendant_light")]
+    hits, pulls = [], []
+    for obj, body in bodies:
+        if obj["type"] != "chair":
+            continue
+        angle = math.radians(obj.get("rot_z") or 0)
+        moved = affinity.translate(body, math.sin(angle) * R.CHAIR_PULL, -math.cos(angle) * R.CHAIR_PULL)
+        swept = body.union(moved).convex_hull
+        extra = swept.difference(body)
+        pulls.append(extra)
+        collision = not room.buffer(1e-6).covers(swept)
+        collision |= any(extra.intersection(poly).area > R.OVERLAP_MIN for poly in fixed)
+        collision |= any(other is not obj and extra.intersection(poly).area > R.OVERLAP_MIN
+                         for other, poly in bodies)
+        if collision:
+            hits.append(obj.get("of") or obj["id"])
+    return sorted(set(hits)), pulls
+
+
 def measure(space, cand):
     """후보 JSON만 보고 다시 계산 (배치기 안의 값을 믿지 않음, 12.09 검증의 검증)."""
     import numpy as np
@@ -220,16 +297,57 @@ def measure(space, cand):
         c = geoms["counter"][0].centroid
         out["main_ok"] = bool(p.reachable([(c.x, c.y)], p.furn, O.MAIN_AISLE / 2))
     g = p.g
-    # 빈 땅 = 앉을 가구·고정 물체에서 2 m 넘게 떨어진 바닥 (벽·기둥은 빼고 잼: 기둥 많은 방도 텅 비면 잡히게, 12.09 검사의 검사)
-    dist = ndimage.distance_transform_edt(~(g.solid | p.furn)) * layout.CELL
-    free = g.inside & ~g.keep
-    out["hole"] = float((free & (dist > 2.0)).sum()) / max(float(g.inside.sum()), 1)
-    # 휠체어: 지름 1.5 m 원이 들어가는 빈 바닥(입구·카운터 앞 빼고)이 테이블 상판에서 1.0 m 안에
-    turn = (dist >= 0.75) & g.inside & ~g.keep
+    room = Polygon(space["room"]["polygon"])
+    cnt = next((o for o in space["objects"] if o["type"] == "counter"), None)
+    fixed = [Z.column_poly(c) for c in space["columns"]]
+    fixed += [foot_poly(o) for o in space["objects"] if o["type"] in layout.FIXED]
+    equipment, _ = EQ.place(space, cand)
+    fixed += [Z.obj_poly(e) for e in equipment
+              if e["region"] not in ("on_counter", "under_counter") and e["kind"] != "wall_shelf"]
+    out["chair_pull"], pulls = chair_clearance(cand, room, fixed)
+    # 방 밖도 막힌 칸으로 셈. 벽을 넘는 회전 원은 통과하지 않음.
+    occupied = g.solid | p.furn | g.raster(fixed + pulls)
+    queue = g.raster([counter_rects(cnt)[0]]) if cnt else np.zeros_like(g.inside)
+    customer = connected_walk(g, occupied | queue, R.AISLE)
+    approach_dist = ndimage.distance_transform_edt(~customer) * layout.CELL if customer.any() else np.full(g.inside.shape, np.inf)
+    out["queue_ok"] = all(
+        0 <= (ij := g.ij(*q["pos"]))[0] < g.ny and 0 <= ij[1] < g.nx
+        and approach_dist[ij] <= layout.REACH
+        for q in cand["seats"] if q["furniture"] not in bench)
+    clearance = ndimage.distance_transform_edt(g.inside & ~occupied & ~queue) * layout.CELL - layout.CELL / 2
+    dist = ndimage.distance_transform_edt(~occupied) * layout.CELL
+    turn = (clearance >= R.TURN_D / 2) & customer & ~g.keep
     tabs = [f for f in movable if f["type"] in ("table_2", "table_4") or (f["type"] == "bar_table" and 0.6 <= f["size"][2] < 0.85)]
+    out["turn"] = False
+    reserved_turn = np.zeros_like(g.inside)
     if tabs:
         near = ndimage.distance_transform_edt(~p.g.raster([foot_poly(f) for f in tabs])) * layout.CELL
-        out["turn"] = bool((turn & (near <= 1.0 + 0.75)).any())
+        usable = turn & (near <= R.TURN_NEAR + R.TURN_D / 2)
+        out["turn"] = bool(usable.any())
+        if out["turn"]:
+            # 실제 쓸 원 한 곳만 비움. 가능한 원을 모두 빼면 빈 바닥이 사라짐.
+            center = np.zeros_like(g.inside)
+            center.flat[int(np.flatnonzero(usable)[0])] = True
+            reserved_turn = ndimage.distance_transform_edt(~center) * layout.CELL <= R.TURN_D / 2
+    main = connected_walk(g, occupied, R.MAIN_AISLE)
+    target = g.raster(geoms.get("counter", []))
+    reserved_main = main_route(g, main, target)
+    doors = [front_rect(space, op, R.ENTRANCE_DEPTH if op.get("is_entrance") else R.DOOR_FRONT,
+                        2 * (R.ENTRANCE_SIDE if op.get("is_entrance") else R.DOOR_SIDE))
+             for op in space["openings"] if op["type"] == "door"]
+    free = g.inside & ~g.keep & ~g.raster(doors) & ~reserved_main & ~reserved_turn
+    out["hole"] = float((free & (dist > R.EMPTY_FAR)).sum()) / max(float(g.inside.sum()), 1)
+    out["staff_ok"] = None
+    if cnt:
+        # 작업 구역 예약 마스크를 쓰지 않고 실제 물체·장비로 직원 통로를 따로 잼.
+        staff_occupied = g.raster(fixed + [foot_poly(f) for f in movable if f["type"] != "pet_gate"] + pulls)
+        staff_walk = connected_walk(g, staff_occupied, R.STAFF_ENTRY)
+        r = math.radians(cnt["rot_z"])
+        x, y = cnt["center"][:2]
+        off = cnt["size"][1] / 2 + R.BARISTA_AISLE / 2
+        j, i = g.ij(x + math.sin(r) * off, y - math.cos(r) * off)
+        out["staff_ok"] = bool(0 <= j < g.ny and 0 <= i < g.nx and
+                               staff_walk[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any())
     return out
 
 
@@ -244,6 +362,12 @@ def audit_cand(sp, space, cand, tg, glazing):
     movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase")]
     seatf = [f for f in movable if f.get("seats", 0) > 0 or f["type"] in SEAT_FURN]
     m = measure(space, cand)
+    if not m["queue_ok"]:
+        bad.append(("주문 중 통로", "줄 선 상태에서 입구→좌석 0.9 m 길 끊김"))
+    if m["staff_ok"] is False:
+        bad.append(("직원 출입", "입구→카운터 뒤 작업 통로 0.9 m 길 끊김"))
+    if m["chair_pull"]:
+        bad.append(("의자 빼기", ", ".join(m["chair_pull"][:3])))
     if m["main_ok"] is False:
         bad.append(("주 통로", "입구→카운터 1.2 m 안 됨"))
     if m["min_aisle"] is not None and m["min_aisle"] < R.AISLE - 1e-6:
@@ -588,7 +712,7 @@ def report(recs, sec):
              f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
-    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
+    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "주문 중 통로", "직원 출입", "의자 빼기", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
     for k in order:
         v = kinds.get(k, [])
         ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])

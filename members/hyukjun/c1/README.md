@@ -43,3 +43,41 @@ S03 + "학생·오래 작업·30석" 결과 (2.2초, 검사 통과)
 - 실제 복원 점구름으로 점유 지도 연결
 
 A.X 학습 데이터(병수)와 맞출 값: 명령 이름·인자, 실패 사유 코드, 좌석 수는 모두 공간 스키마·통합 ID 명세 값 그대로 씀.
+
+## 12.10 A.X 연결부
+
+위 초기 시험 기록과 달리 현재 스타일은 `white_minimal`, `vintage_industrial`, `modern`이며, 주방 벽은 세우지 않고 열린 백바를 둡니다.
+
+- `ax_bridge.apply(space, candidate, ax_output)`은 **안전장치를 거친 A.X JSON**을 받습니다. 모델을 직접 호출하지 않습니다.
+- `requirements`는 원래 필드를 보존해 배치기로 넘깁니다. 초기 `mods`도 수정 명령과 같은 코드로 적용합니다. 아직 배치 효과가 없는 값은 `pending_fields`로 분리해 돌려줍니다.
+- `modify`는 `ops`를 C1 실행기로 넘깁니다. `dx`·`dy`는 입구 기준 m 그대로이며, 좌표 방향을 다시 뒤집지 않습니다.
+- `clarify`, `reject`, `answer`는 안내만 돌려주고 배치를 실행하지 않습니다. 명세 밖 수정 인자는 실행 전에 `ValueError`로 막으므로 앱은 오류를 처리해야 합니다.
+- `ax_bridge.context(space, candidate, selected)`는 **실행 뒤 후보**로 물체 ID·위치 이름·선택 ID를 다시 만듭니다. 없어진 선택 ID는 해제합니다.
+- `ax_bridge.system_prompt(AXClient, space, candidate, selected)`는 병수의 현재 `sys_requirements`·`sys_modify` 인자에 맞춰 입력 문장을 만듭니다. 창 위치 줄은 별도 정보로 보존하며, 현재 클라이언트가 받지 않는 인자로 넘기지 않습니다.
+- `metrics` 선택 필드 3개는 주 통로 폭·입구 앞 비운 깊이·접근 가능한 회전 공간이며, 배치 생성·수정 뒤 다시 계산합니다.
+
+CPU 연결 시험: `python replay_ax_samples.py --jobs 2 --out D:/cafe-preset/c1_audit/ax_replay_1210.json`. 병수의 저장 출력 41개를 사용합니다. **모델 정확도 재측정이나 법령 판정 시험이 아니며**, 가구 겹침·방 밖·좌석 수·실행 결과 형식을 검사합니다. `.jsonl`은 중간 결과, `.json`은 완료 결과입니다.
+
+## 12.11 연결 시연 (12.10 실제 run8a 확인)
+
+뷰어 `http://127.0.0.1:8765/viewer/?scene=c1:demo_1210_a&style=modern`의 **말로 바꾸기** 칸 → 병수 `AXClient` → 실제 run8a → C1 → 장면 저장·다시 표시. 원래 T2와 별도 사본입니다. `POST /api/c1/chat`은 `scene`, `text`, `selected`를 받고, 저장된 A.X 출력만 적용하려면 `POST /api/c1/apply`에 `scene`, `ax_output`을 줍니다. `GET /api/c1/capabilities`는 현재 파일이 확인된 변경 목록입니다. 해찬 앱 API를 바꾼 것이 아닌 혁준 뷰어 시제품입니다.
+
+앱에 줄 동작별 목록은 `capabilities_1210.json`에 보관했습니다. 파일은 65개지만 직접 모델 교체 목록은 객석 가구 8종 48모델입니다. 펜던트 6모델은 스타일 연동이며 직접 교체 시연에서 제외합니다. 벽 벤치 직접 모델 교체도 제외합니다. 크기 가능 종류·배율, 재질 13종(벽 전체 유리 제외), 색 13종, 고정 물체 제한을 함께 읽으면 됩니다.
+
+재부팅 뒤 실행: PowerShell에서 `members/hyukjun/viewer/start_demo.ps1`. 시작용 주소는 `http://127.0.0.1:8765/viewer/?scene=c1:demo_start_a&style=white_minimal`이며, 위 demo_1210 주소는 실제 시험을 마친 결과입니다.
+
+실제 적용을 확인한 문장 9개(순서대로, 선택이 필요한 곳은 3D에서 먼저 고름):
+
+1. 바닥을 원목으로 바꿔 줘.
+2. 벽을 벽돌로 바꿔 줘.
+3. 천장을 목재로 바꿔 줘.
+4. (2인 테이블 `table_2_3` 선택) 선택한 테이블 왼쪽으로 조금 옮겨 줘.
+5. (같은 테이블 선택 유지) 선택한 테이블 오른쪽으로 조금 옮겨 줘.
+6. 더 밝게 해 줘.
+7. 창가에 화분 하나 추가해 줘.
+8. (추가한 화분 선택) 선택한 화분 치워 줘.
+9. 스타일을 모던으로 바꿔 줘. → 직접 바꾼 마감은 유지.
+
+CPU에서 요청당 5.5–11.1초, 위 9개 모두 적용·공간 형식 통과. ‘선택한 테이블을 월넛 테이블로’는 A.X가 되물어 시연에서 제외했습니다. 3D 브라우저 자동 연결은 host unavailable이라 **실제 화면 육안 확인은 별도**입니다. 자료는 `D:/cafe-preset/c1_audit/ax_live_demo_1210.json`입니다.
+
+run8a: `D:/cafe-preset/models/ax_run8a_1210/model/ax-run8a-Q4_K_M.gguf`, 실행 파일은 같은 폴더의 `llama/llama-server.exe`. 외장 E:에서 35개 파일을 복사하고 SHA256을 비교했습니다. CPU `--device none -ngl 0 -c 4096 -np 1 -t 6 --host 127.0.0.1 --port 8080`으로 실행 중이며, 모델 주소 변경은 뷰어 서버의 `CAFE_AX_URL` 환경변수입니다. 모델이 응답하지 않으면 성공을 만들지 않고 연결 오류를 표시합니다.

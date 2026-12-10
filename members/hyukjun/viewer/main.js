@@ -13,6 +13,7 @@ import { buildBackOfHouse } from './backhouse.js';
 import { buildEquipment } from './equip3d.js';
 import { placeKit } from './decor.js';
 import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
+import { applyFinishOverrides, mergeFinish, applyLightingSteps } from './finish-overrides.mjs';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -136,7 +137,7 @@ function furnMaterial(name, tint) {
 }
 
 // 마감 재질 (바닥·벽·천장). UV는 m 단위로 만들고 repeat = 1 / 한 장 크기
-async function finishMaterial(id, colorHex, seed, smooth, want, brighten) {
+async function finishMaterial(id, colorHex, seed, smooth, want, brighten, forceTint = false) {
   const map = await getJSON(`${A}/materials_map.json`);
   const key = map.aliases[id] || id;
   const ent = map[key];
@@ -151,7 +152,7 @@ async function finishMaterial(id, colorHex, seed, smooth, want, brighten) {
     roughnessMap: smooth ? null : tex(`${base}_Roughness.jpg`, false, rep),
     roughness: smooth ? smooth : 1,
   });
-  if (ent.tint && colorHex) m.color.set(colorHex);
+  if ((ent.tint || forceTint) && colorHex) m.color.set(colorHex);
   if (brighten) m.color.set(colorHex || 0xffffff).multiplyScalar(brighten);  // 어두운 질감을 밝게 (스타일 finish.brighten)
   m.userData.tex = f;
   return m;
@@ -248,7 +249,7 @@ function buildShell(spec, mats, group) {
       const spans = cov.length ? [[0, Math.min(...cov.map((o) => o.lo))], [Math.max(...cov.map((o) => o.hi)), Hw]] : [[0, Hw]];
       for (const [z0, z1] of spans) {
         if (z1 - z0 < 1e-3) continue;
-        const m = box(s1 - s0, z1 - z0, t, mats.wall, [mid, (z0 + z1) / 2]);
+        const m = box(s1 - s0, z1 - z0, t, mats.walls?.[w.id] || mats.wall, [mid, (z0 + z1) / 2]);
         placeOnWall(m, f, mid, (z0 + z1) / 2, t / 2);
         group.add(m);
       }
@@ -365,19 +366,27 @@ async function build(spec, styleKey, mods = []) {
     const col = (c) => (c ? presets.colors[c] : null);
     finish = Object.fromEntries(['floor', 'wall', 'ceiling'].map((k) => [k, { ...preset.finish[k], color: col(preset.finish[k].color) }]));
   }
+  finish = applyFinishOverrides(finish, spec.finish_overrides, presets.colors);
   // mods: 마감 색 밝게 (한 단계 = 흰색 쪽으로 30%)
   const step = M.reduce((a, m) => a + (m.finish_color_step || 0), 0);
   for (const k of ['floor', 'wall', 'ceiling']) {
-    if (step && finish[k].color) finish[k].color = new THREE.Color(finish[k].color).lerp(new THREE.Color(0xffffff), Math.min(0.9, 0.3 * step));
+    if (step && finish[k].color && !finish[k].userColor) finish[k].color = new THREE.Color(finish[k].color).lerp(new THREE.Color(0xffffff), Math.min(0.9, 0.3 * step));
   }
   const smooth = (f) => (f.material === 'floor_epoxy' || f.look === 'smooth' ? presets.floor_concrete_looks.smooth.roughness : 0);
   const mats = {
-    floor: await finishMaterial(finish.floor.material, finish.floor.color, spec.seed, smooth(finish.floor), finish.floor.texture, finish.floor.brighten),
-    wall: await finishMaterial(finish.wall.material, finish.wall.color, spec.seed, 0, finish.wall.texture),
-    ceiling: await finishMaterial(finish.ceiling.material, finish.ceiling.color, spec.seed, 0, finish.ceiling.texture),
+    floor: await finishMaterial(finish.floor.material, finish.floor.color, spec.seed, smooth(finish.floor), finish.floor.texture, finish.floor.brighten, finish.floor.userColor),
+    wall: await finishMaterial(finish.wall.material, finish.wall.color, spec.seed, 0, finish.wall.texture, 0, finish.wall.userColor),
+    ceiling: await finishMaterial(finish.ceiling.material, finish.ceiling.color, spec.seed, 0, finish.ceiling.texture, 0, finish.ceiling.userColor),
     column: await finishMaterial('wall_paint', finish.wall.color || 0xeeeeee, 0, 0),
     exposed: finish.ceiling.material === 'ceiling_exposed',
   };
+  mats.walls = {};
+  for (const [id, change] of Object.entries(spec.finish_overrides?.walls || {})) {
+    const f = mergeFinish(finish.wall, change, presets.colors);
+    // 벽마다 다른 재질이어도 전역 스타일이 덮어쓰지 않음.
+    if (finish.wall.userColor && !change.color) { f.color = finish.wall.color; f.userColor = true; }
+    mats.walls[id] = await finishMaterial(f.material, f.color, spec.seed, 0, f.texture, 0, f.userColor);
+  }
   const letter = preset?.letter;
   buildShell(spec, mats, group);
   const steel = await furnMaterial('steel');
@@ -429,6 +438,23 @@ async function build(spec, styleKey, mods = []) {
     group.userData.oid = o.id;
     rootG.add(group);
     const kind = kindOf(o);
+    if (o.asset_model) {
+      await placeModel(o.asset_model, o.center, o.size, o.rot_z, null, group);
+      n++;
+      return;
+    }
+    if (kind === 'plant' && kit?.plants?.length) {
+      await placeModel(kit.plants[0], o.center, o.size, o.rot_z, null, group);
+      n++;
+      return;
+    }
+    if (kind === 'rug' || kind === 'curtain') {
+      const material = new THREE.MeshStandardMaterial({ color: kind === 'rug' ? 0xc8bca8 : 0xe0d8ca, roughness: 1 });
+      const mesh = box(o.size[0], kind === 'rug' ? 0.012 : o.size[2], o.size[1], material);
+      mesh.position.copy(P(o.center[0], o.center[1], kind === 'rug' ? 0.008 : o.center[2]));
+      mesh.rotation.y = THREE.MathUtils.degToRad(o.rot_z);
+      group.add(mesh); n++; return;
+    }
     if (kind === 'bench' && kit?.bench) {  // 12.09: 벤치 한 칸(1.2 m) 모델을 길이만큼 이어 붙임
       const sz = await sizeOf(kit.bench), L = o.size[0], cnt = Math.max(1, Math.round(L / sz.w));
       const a = THREE.MathUtils.degToRad(o.rot_z || 0), seg = L / cnt;
@@ -497,7 +523,7 @@ async function build(spec, styleKey, mods = []) {
   const pShape = preset ? preset.models.pendant_light.slice(-1) : 'A';
   const pMat = preset ? pickMat('pendant_light', pendantKind.split('_').slice(2, -1).join('_')) : 'metal';
   const pBody = await furnMaterial(pMat);
-  const lightCfg = { ...(preset ? preset.light : { kelvin: spec.lights.kelvin, ambient: 0.8, sun: 0.8, pendant: 0.6 }) };
+  let lightCfg = { ...(preset ? preset.light : { kelvin: spec.lights.kelvin, ambient: 0.8, sun: 0.8, pendant: 0.6 }) };
   for (const m of M) {
     const l = m.light || {};
     if (l.kelvin) lightCfg.kelvin = l.kelvin;
@@ -505,6 +531,7 @@ async function build(spec, styleKey, mods = []) {
     if (l.ambient_mul) { lightCfg.ambient *= l.ambient_mul; lightCfg.sun *= l.ambient_mul; }
     if (l.pendant_mul) lightCfg.pendant *= l.pendant_mul;
   }
+  lightCfg = applyLightingSteps(lightCfg, spec.c1_lighting);
   const warm = kelvin(lightCfg.kelvin);
   const emis = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: warm, emissiveIntensity: 4 });
   const tables = spec.objects.filter((o) => o.type === 'table');
@@ -605,6 +632,17 @@ async function build(spec, styleKey, mods = []) {
   if (!spec.c1 || new URLSearchParams(location.search).get('decor') === '1')
     extras.push(...await placeKit(spec, kit, M, bh.blocked, bh.decor, placeNative, sizeOf));
   await Promise.all(jobs);
+  // C1에서 직접 고른 가구 색은 스타일 기본색보다 우선. 공유 GLB 재질은 복사 후 바꿈.
+  const objectColors = new Map(spec.objects.filter(o => o.color).map(o => [o.id, presets.colors[o.color]]));
+  for (const child of rootG.children) {
+    const color = objectColors.get(child.userData.oid);
+    if (!color) continue;
+    child.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const tint = material => { const copy = material.clone(); copy.color?.set(color); return copy; };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(tint) : tint(mesh.material);
+    });
+  }
 
   // 빛
   scene.environmentIntensity = 0.45 * lightCfg.ambient;
@@ -850,8 +888,8 @@ async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
   const spec = await getJSON(id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`);
-  const keepView = current.spec && current.spec.store_id === id ? (walk ? { ...walk } : 'over') : null;
-  current = { spec, style: styleKey, mods };
+  const keepView = current.spec && current.id === id ? (walk ? { ...walk } : 'over') : null;
+  current = { spec, style: styleKey, mods, id };
   const b = await build(spec, styleKey, styleKey === 'spec' ? [] : mods);
   if (world) {
     scene.remove(world.group);
@@ -910,6 +948,9 @@ const startMods = (params.get('mods') || '').split(',').filter(Boolean);
 startMods.forEach((k) => { const i = $('mods').querySelector(`input[value="${k}"]`); if (i) i.checked = true; });
 if (params.get('ao') === '0') $('ao').checked = false;
 const startScene = params.get('scene') || SCENES[0].id;
+if (![...$('scene').options].some(o => o.value === startScene)) {
+  const option = document.createElement('option'); option.value = startScene; option.textContent = '시연 장면'; $('scene').appendChild(option);
+}
 const C1_STYLE = { a: 'white_minimal', b: 'vintage_industrial', c: 'modern' };  // 추천: 후보 a·b·c = 세 스타일
 const startStyle = params.get('style') || (startScene.startsWith('c1:') ? C1_STYLE[startScene.slice(-1)] : 'white_minimal');
 $('scene').value = startScene;
@@ -1083,3 +1124,30 @@ async function lawSearch() {
 }
 if ($('lawgo')) { $('lawgo').onclick = lawSearch; $('lawq').onkeydown = (e) => { if (e.key === 'Enter') lawSearch(); }; }
 renderSel();
+
+// 혁준 뷰어의 연결 시제품. A.X 응답 없이 성공 문장을 만들지 않음.
+if ($('request-form')) $('request-form').onsubmit = async e => {
+  e.preventDefault();
+  const input = $('request-text'), button = $('request-send'), result = $('request-result');
+  if (!input.value.trim()) return;
+  if (!current.id?.startsWith('c1:')) { result.textContent = 'C1 배치 장면을 먼저 골라 주세요.'; return; }
+  const selected = sel?.id;
+  button.disabled = true; result.textContent = '요청을 처리하고 있어요…';
+  try {
+    const response = await fetch('/api/c1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scene: sceneId(), selected, text: input.value.trim() }) });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    if (data.changed) {
+      const style = data.context?.style || current.style;
+      await load(current.id, style, current.mods);
+      const url = new URL(location.href); url.searchParams.set('style', style); history.replaceState(null, '', url);
+      [...$('styles').children].forEach(b => b.classList.toggle('on', b.dataset.k === style));
+      if (selected && (current.spec.objects || []).some(o => (o.of || o.id) === selected)) select(selected);
+    }
+    const messages = [...(data.result?.failed || []).map(x => x.message), ...(data.result?.notices || [])];
+    result.textContent = data.response?.question || data.response?.reason || data.response?.text ||
+      (data.changed ? ['변경했어요.', ...messages].join(' ') : messages.join(' ') || '배치는 그대로예요.');
+  } catch (error) { result.textContent = error.message; }
+  finally { button.disabled = false; }
+};

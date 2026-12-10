@@ -712,6 +712,12 @@ def fill_rows(p, t, target):
     """좌석이 남으면 줄 간격을 넓혀 매장 전체에 고르게 펼침 (한쪽에 몰리고 안쪽이 비지 않게)."""
     if len(p.seats) >= target:
         return 0
+    cap = getattr(p, 'policy', {}).get('table4_cap')
+    if t in ('table_4', 'communal') and cap is not None:
+        left = cap - sum(f['type'] == 'table_4' for f in p.items)
+        if left < (2 if t == 'communal' else 1):
+            return 0
+        target = min(target, len(p.seats) + left * 4)
     snap = (p.furn.copy(), list(p.items), list(p.seats), dict(p.counter))
     best = None
     for sc in (1.0, 1.3, 1.75):  # 12.09: 5단계 → 3단계 (공간 하나 120 s 안)
@@ -834,9 +840,18 @@ def fill(p, pattern, target):
             if not got or (kind in p.cap and kind_count(p, kind) >= p.cap[kind]):
                 break
     for kind in dict.fromkeys(rows):
+        if kind == 'table_2':
+            policy = getattr(p, 'policy', {})
+            share = policy.get('table4_share', 0)
+            desired = round(target * share / 4) if share else (1 if policy.get('table4_cap') == 2 and target >= 12 else 0)
+            existing = sum(f['type'] == 'table_4' for f in p.items)
+            if desired > existing and not policy.get('wall_only'):
+                fill_rows(p, 'table_4', min(target, len(p.seats) + (desired - existing) * 4))
         fill_rows(p, KIND[kind][0], target)
     alive = ["table_2w", "table_2"]
     pattern = ["table_2w", "table_2"]
+    if getattr(p, 'policy', {}).get('wall_only'):
+        alive = pattern = ['table_2w']
     k, idle = 0, 0
     while alive and len(p.seats) < target and idle <= len(pattern) + len(alive):
         kind = pattern[k % len(pattern)] if k < 4 * len(pattern) else alive[k % len(alive)]
@@ -973,6 +988,8 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
               partitions=(), dividers=True, route="short", holes=True, cluster=None):
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
+    p.policy = ST.policy(space)
+    pattern = ST.pattern_for(pattern, space)
     if cluster is not None:
         p.cluster_w = cluster
     p.cap = dict(STYLE_LAYOUT.get(style, {}).get("cap", {}))
@@ -1035,31 +1052,44 @@ def make_candidates(space, req, obstacles=()):
     obstacles = list(obstacles) + blocked + PT.inner_walls(space)
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     want = req.get("seats") or seat_target(area)  # 12.09: 평수별 평당 좌석 (실제 카페 평면 기준)
+    explicit_seats = req.get('seats') is not None
     stay = (req.get("purpose") or {}).get("stay")
     style = req.get("style") or "recommend"
     style = LEGACY_STYLE.get(style, style)
     lead = PATTERNS.get(stay, [])[:2] if stay else []  # 머무는 방식 가구를 먼저
-    takeout = 0.6 if stay == "takeout" else 1.0
+    takeout = 0.6 if stay == "takeout" and not explicit_seats else 1.0
+    import metrics as M
+    def finish(candidates):
+        # 초기 요구사항의 mods도 수정 명령과 같은 실행기로 적용.
+        if req.get('mods'):
+            import modify
+            for i, cand in enumerate(candidates):
+                _, candidates[i], result = modify.apply(space, cand, [{'op': 'set_style', 'mods': req['mods']}])
+                candidates[i]['revision'] = 1  # 초기 요구사항까지 반영한 첫 후보
+                notes.extend(f"후보 {cand['candidate_id']}: {n}" for n in result['notices'])
+        for cand in candidates:
+            cand['metrics'].update(M.measure(space, cand))
+        return candidates
     if style == "recommend":  # 12.08: 스타일마다 여러 안을 만들어 점수로 고름 (optimize.py)
         import optimize as OPT
         out = []
         for cid, st in zip("abc", RECOMMEND_STYLES):
             L = STYLE_LAYOUT[st]
-            target = round(want * L["density"] * takeout)
+            target = want if explicit_seats else round(want * L["density"] * takeout)
             cand, info = OPT.best(space, geoms, cid, st, lead, target, obstacles, parts, area)
             notes.append(f"후보 {cid} ({st}): 안 {info['tried']}개 중 '{info['name']}' 점수 {info['score']:.2f} "
                          f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'카운터 없음' if info['main_ok'] is None else '1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
             out.append(cand)
-        return space, out, notes
+        return space, finish(out), notes
     else:
         L = STYLE_LAYOUT[style]
-        plan = [("a", style, lead + L["pattern"], round(want * L["density"] * takeout), L["gap"]),
+        plan = [("a", style, lead + L["pattern"], want if explicit_seats else round(want * L["density"] * takeout), L["gap"]),
                 ("b", style, PATTERN_B, round(want * takeout), AISLE),
-                ("c", style, PATTERN_C, round(want * L["density"] * 0.8 * takeout), L["gap"] + 0.1)]
+                ("c", style, PATTERN_C, want if explicit_seats else round(want * L["density"] * 0.8 * takeout), L["gap"] + 0.1)]
     out = []
     for cid, st, pattern, target, gap in plan:
         cand, p = candidate(space, space["zones"], geoms, cid, st, pattern, target, 0, False, obstacles, gap, parts)
         if cand["metrics"]["seats"] < target:
             notes.append(f"후보 {cid}: 목표 {target}석 중 {cand['metrics']['seats']}석만 놓음 (자리 부족)")
         out.append(cand)
-    return space, out, notes
+    return space, finish(out), notes

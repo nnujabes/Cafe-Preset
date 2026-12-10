@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "space.schema.json",
-  "title": "공간 JSON v1.9 (ID 명세 v2.1)",
+  "title": "공간 JSON v1.11 (ID 명세 v2.2)",
   "type": "object",
   "properties": {
     "meta": {
@@ -635,6 +635,45 @@
           ]
         },
         "ceiling_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "vl",
+                "user"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor_color_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "vl",
+                "user"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wall_color_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "vl",
+                "user"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ceiling_color_source": {
           "anyOf": [
             {
               "enum": [

@@ -92,6 +92,8 @@ def to_objects(cand, room):
     pair = {}
     for i, a in enumerate(t4):
         for b in t4[i + 1:]:
+            if a.get("model_source") == "user" or b.get("model_source") == "user":
+                continue  # 직접 바꾼 상판 하나를 공용 테이블 합치기로 덮지 않음
             if a["id"] in pair or b["id"] in pair or a["rot_z"] != b["rot_z"]:
                 continue
             if abs(math.dist(a["center"][:2], b["center"][:2]) - a["size"][0]) < 0.02:
@@ -158,6 +160,20 @@ def to_objects(cand, room):
             out.append({"id": f["id"], "type": "partition", "model": "partition", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
         elif t == "shelf":
             add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f, walls), t)
+        elif t in ("plant", "rug", "curtain"):
+            out.append({"id": f["id"], "type": t, "model": t, "center": f["center"],
+                        "size": [w, d, h], "rot_z": f["rot_z"]})
+    by_id = {f["id"]: f for f in cand["furniture"]}
+    for obj in out:
+        source = by_id.get(obj.get("of") or obj["id"])
+        if source is None:
+            continue
+        if source.get("color"):
+            obj["color"] = source["color"]
+        role = {"table_2": "table", "table_4": "table", "bar_table": "table",
+                "seat_single": "chair", "bar_stool": "chair", "shelf": "storage"}.get(source["type"], source["type"])
+        if source.get("model_source") == "user" and source.get("model") and obj["type"] == role:
+            obj["asset_model"] = f"v3/{source['model']}"
     return out
 
 
@@ -192,6 +208,26 @@ def view_of(spec, sid, space2, c, notes):
     v["store_id"] = f"{sid}_{c['candidate_id']}"
     v["objects"] = to_objects(c, room)
     v["partitions"] = c.get("partitions", [])
+    # 3D는 원본 spec만 복사하지 않고 C1이 실제 바꾼 마감도 전달받음.
+    surfaces = space2["surfaces"]
+    overrides = {}
+    for key in ("floor", "wall", "ceiling"):
+        change = {}
+        if key != "wall" and surfaces.get(f"{key}_source") == "user":
+            change["material"] = surfaces[key]
+        if surfaces.get(f"{key}_color_source") == "user":
+            change["color"] = surfaces[f"{key}_color"]
+        if change:
+            overrides[key] = change
+    wall_changes = {w["id"]: {"material": w["material"]} for w in space2["walls"]
+                    if w.get("material_source") == "user"}
+    if wall_changes:
+        overrides["walls"] = wall_changes
+        nonglass = [w for w in space2["walls"] if w.get("material") != "wall_glass"]
+        if nonglass and all(w["id"] in wall_changes for w in nonglass) and len({w["material"] for w in nonglass}) == 1:
+            overrides.setdefault("wall", {})["material"] = nonglass[0]["material"]
+    v["finish_overrides"] = overrides
+    v["c1_lighting"] = copy.deepcopy(space2.get("lighting") or {})
     v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
     v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
                "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes, "revision": c.get("revision", 1)}

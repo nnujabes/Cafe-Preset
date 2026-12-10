@@ -1,0 +1,310 @@
+{
+  "materials": {
+    "floor": [
+      {
+        "id": "floor_tile",
+        "name": "타일"
+      },
+      {
+        "id": "floor_decotile",
+        "name": "데코타일"
+      },
+      {
+        "id": "floor_wood",
+        "name": "나무"
+      },
+      {
+        "id": "floor_concrete",
+        "name": "콘크리트"
+      }
+    ],
+    "wall": [
+      {
+        "id": "wall_paint",
+        "name": "페인트"
+      },
+      {
+        "id": "wall_gypsum",
+        "name": "석고"
+      },
+      {
+        "id": "wall_brick",
+        "name": "벽돌"
+      },
+      {
+        "id": "wall_tile",
+        "name": "타일"
+      },
+      {
+        "id": "wall_wood",
+        "name": "목재"
+      }
+    ],
+    "ceiling": [
+      {
+        "id": "ceiling_exposed",
+        "name": "노출"
+      },
+      {
+        "id": "ceiling_tex",
+        "name": "텍스"
+      },
+      {
+        "id": "ceiling_gypsum",
+        "name": "석고"
+      },
+      {
+        "id": "ceiling_wood",
+        "name": "목재"
+      }
+    ]
+  },
+  "models": [
+    "seat_single_wood_w",
+    "seat_single_fabric_w",
+    "seat_single_bentwood_i",
+    "seat_single_metal_i",
+    "seat_single_leather_m",
+    "seat_single_walnut_m",
+    "armchair_fabric_w",
+    "armchair_linen_w",
+    "armchair_leather_i",
+    "armchair_fabric_i",
+    "armchair_leather_m",
+    "armchair_velvet_m",
+    "sofa_linen_w",
+    "sofa_fabric_w",
+    "sofa_leather_i",
+    "sofa_fabric_i",
+    "sofa_leather_m",
+    "sofa_velvet_m",
+    "table_2_marble_w",
+    "table_2_oak_w",
+    "table_2_wood_i",
+    "table_2_steel_i",
+    "table_2_walnut_m",
+    "table_2_marble_m",
+    "table_4_oak_w",
+    "table_4_birch_w",
+    "table_4_wood_i",
+    "table_4_steel_i",
+    "table_4_walnut_m",
+    "table_4_concrete_m",
+    "bar_stool_wood_w",
+    "bar_stool_fabric_w",
+    "bar_stool_metal_i",
+    "bar_stool_wood_i",
+    "bar_stool_leather_m",
+    "bar_stool_metal_m",
+    "bar_table_oak_w",
+    "bar_table_marble_w",
+    "bar_table_wood_i",
+    "bar_table_steel_i",
+    "bar_table_walnut_m",
+    "bar_table_steel_m",
+    "shelf_oak_w",
+    "shelf_birch_w",
+    "shelf_metal_i",
+    "shelf_wood_i",
+    "shelf_walnut_m",
+    "shelf_metal_m",
+    "pendant_light_glass_w",
+    "pendant_light_rattan_w",
+    "pendant_light_metal_i",
+    "pendant_light_glass_i",
+    "pendant_light_metal_m",
+    "pendant_light_brass_m"
+  ],
+  "replace_models": [
+    "seat_single_wood_w",
+    "seat_single_fabric_w",
+    "seat_single_bentwood_i",
+    "seat_single_metal_i",
+    "seat_single_leather_m",
+    "seat_single_walnut_m",
+    "armchair_fabric_w",
+    "armchair_linen_w",
+    "armchair_leather_i",
+    "armchair_fabric_i",
+    "armchair_leather_m",
+    "armchair_velvet_m",
+    "sofa_linen_w",
+    "sofa_fabric_w",
+    "sofa_leather_i",
+    "sofa_fabric_i",
+    "sofa_leather_m",
+    "sofa_velvet_m",
+    "table_2_marble_w",
+    "table_2_oak_w",
+    "table_2_wood_i",
+    "table_2_steel_i",
+    "table_2_walnut_m",
+    "table_2_marble_m",
+    "table_4_oak_w",
+    "table_4_birch_w",
+    "table_4_wood_i",
+    "table_4_steel_i",
+    "table_4_walnut_m",
+    "table_4_concrete_m",
+    "bar_stool_wood_w",
+    "bar_stool_fabric_w",
+    "bar_stool_metal_i",
+    "bar_stool_wood_i",
+    "bar_stool_leather_m",
+    "bar_stool_metal_m",
+    "bar_table_oak_w",
+    "bar_table_marble_w",
+    "bar_table_wood_i",
+    "bar_table_steel_i",
+    "bar_table_walnut_m",
+    "bar_table_steel_m",
+    "shelf_oak_w",
+    "shelf_birch_w",
+    "shelf_metal_i",
+    "shelf_wood_i",
+    "shelf_walnut_m",
+    "shelf_metal_m"
+  ],
+  "replace_types": [
+    "seat_single",
+    "armchair",
+    "sofa",
+    "table_2",
+    "table_4",
+    "bar_stool",
+    "bar_table",
+    "shelf"
+  ],
+  "add_types": [
+    "seat_single",
+    "armchair",
+    "sofa",
+    "table_2",
+    "table_4",
+    "bar_stool",
+    "bar_table",
+    "shelf",
+    "plant",
+    "partition",
+    "rug",
+    "curtain"
+  ],
+  "remove_types": [
+    "seat_single",
+    "armchair",
+    "sofa",
+    "table_2",
+    "table_4",
+    "bar_stool",
+    "bar_table",
+    "shelf",
+    "plant",
+    "partition",
+    "rug",
+    "curtain"
+  ],
+  "move_types": [
+    "seat_single",
+    "armchair",
+    "sofa",
+    "table_2",
+    "table_4",
+    "bar_stool",
+    "bar_table",
+    "shelf",
+    "plant",
+    "partition",
+    "rug",
+    "curtain"
+  ],
+  "resize_types": [
+    "table_2",
+    "table_4",
+    "bar_table",
+    "plant",
+    "shelf",
+    "partition",
+    "rug",
+    "curtain"
+  ],
+  "resize_scales": {
+    "scales": [
+      0.5,
+      0.8,
+      1.2,
+      1.5
+    ],
+    "table_scales": [
+      0.8,
+      1.2
+    ]
+  },
+  "colors": [
+    "white",
+    "light_beige",
+    "oak",
+    "walnut",
+    "cement_gray",
+    "black",
+    "sage_green",
+    "olive",
+    "terracotta",
+    "burgundy",
+    "mustard",
+    "navy",
+    "cognac"
+  ],
+  "color_names": {
+    "white": "화이트",
+    "light_beige": "연베이지",
+    "oak": "오크",
+    "walnut": "월넛",
+    "cement_gray": "시멘트 그레이",
+    "black": "블랙",
+    "sage_green": "세이지 그린",
+    "olive": "올리브",
+    "terracotta": "테라코타",
+    "burgundy": "버건디",
+    "mustard": "머스터드",
+    "navy": "네이비",
+    "cognac": "코냑"
+  },
+  "ops": [
+    "set_style",
+    "replace",
+    "set_seats",
+    "move",
+    "set_color",
+    "add",
+    "remove",
+    "set_light",
+    "resize",
+    "set_material",
+    "set_zone_target"
+  ],
+  "ops_3d": [
+    "set_style",
+    "replace",
+    "set_seats",
+    "move",
+    "set_color",
+    "add",
+    "remove",
+    "set_light",
+    "resize",
+    "set_material"
+  ],
+  "audio_ops": [
+    "set_zone_target"
+  ],
+  "move_step_m": 0.3,
+  "missing_assets": [],
+  "restrictions": [
+    "기존 유리창·문은 보존",
+    "벽 전체를 유리로 바꾸기 제외",
+    "카운터·쇼케이스·장비는 고정",
+    "벽 벤치 직접 모델 교체는 시연 범위 제외",
+    "펜던트 6모델은 스타일 연동, 직접 교체·추가 시연 제외",
+    "가구 추가·이동은 통로·문 앞 검사 뒤 적용"
+  ]
+}
