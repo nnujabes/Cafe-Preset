@@ -146,6 +146,32 @@
       border: 1px solid rgba(28, 25, 23, 0.2);
       border-radius: 6px;
     }
+    /* 도면 방향 (A.X·C1 과 같은 기준: 입구에서 안을 본 방향) */
+    .compass {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      justify-items: center;
+      gap: 4px;
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e3a5f;
+    }
+    .compass .side {
+      text-align: center;
+      line-height: 1.3;
+    }
+    .compass .wide {
+      grid-column: 1 / -1;
+    }
+    .move-pad {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
     .options {
       display: flex;
       flex-wrap: wrap;
@@ -232,7 +258,9 @@
     }
     .plan-canvas-wrap {
       position: relative;
-      margin-top: 8px;
+      width: 100%;
+      display: flex;
+      justify-content: center;
     }
     .seg-row {
       display: flex;
@@ -514,9 +542,23 @@
             <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
             <div class="seg" role="group" aria-label="손님 상태" id="occ-seg" hidden></div>
           </div>
-          <div class="plan-canvas-wrap">
-            <canvas id="plan" width="360" height="360" role="img" aria-label="위에서 본 도면"></canvas>
-            <div class="tooltip" id="tooltip" hidden></div>
+          <div class="compass">
+            <span class="wide">↑ 안쪽</span>
+            <span class="side">←<br />왼쪽</span>
+            <div class="plan-canvas-wrap">
+              <canvas id="plan" width="360" height="360" role="img" aria-label="위에서 본 도면"></canvas>
+              <div class="tooltip" id="tooltip" hidden></div>
+            </div>
+            <span class="side">→<br />오른<br />쪽</span>
+            <span class="wide">↓ 입구 쪽</span>
+          </div>
+          <p class="small" id="entrance-note" hidden>입구 위치는 영상만으로는 확실하지 않아요. 방향은 도면 기준이에요.</p>
+          <div id="move-box" hidden>
+            <div class="move-pad">
+              <div class="seg" role="group" aria-label="옮기는 방향" id="arrow-seg"></div>
+              <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
+            </div>
+            <p class="small" id="move-result" role="status"></p>
           </div>
           <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
           <p class="caption" id="plan-caption"></p>
@@ -693,6 +735,7 @@
     async function select(id) {
       if (id !== view) {
         picked = null;
+        ghosts = [];
         switchLog(view, id);
         view = id;
       }
@@ -815,7 +858,9 @@
     }
 
     function pick(id) {
+      if (id !== picked) $("move-result").textContent = "";
       picked = id;
+      $("move-box").hidden = !id || source !== "real";
       $("object-select").value = id || "";
       const box = $("picked");
       box.className = "picked";
@@ -880,6 +925,74 @@
       else if (objectOf(hit.id)) pick(picked === hit.id ? null : hit.id);
       drawPlan();
     });
+
+    // ---------- 화살표 버튼 (A.X 없이 바로 C1 move) ----------
+    const ARROWS = [["←", "왼쪽", -1, 0], ["→", "오른쪽", 1, 0], ["↑", "안쪽", 0, 1], ["↓", "입구 쪽", 0, -1]];
+    const STEPS = [[0.1, "10cm"], [0.3, "30cm"], [1, "1m"]];
+    let stepSize = 0.3;
+
+    function renderPad() {
+      $("arrow-seg").replaceChildren(
+        ...ARROWS.map(([mark, name, ux, uy]) => {
+          const b = el("button", "", mark);
+          b.type = "button";
+          b.setAttribute("aria-label", `${name}으로 옮기기`);
+          b.addEventListener("click", () => moveBy(ux * stepSize, uy * stepSize));
+          return b;
+        })
+      );
+      renderSeg("step-seg", STEPS, stepSize, (key) => {
+        stepSize = key;
+        renderPad();
+      });
+    }
+
+    async function moveBy(dx, dy) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (!cur || !picked || busy) return;
+      busy = true;
+      $("cards").inert = true;
+      $("send-btn").disabled = true;
+      $("move-result").textContent = "옮기고 있어요.";
+      const before = positions();
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/move`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: picked, dx, dy, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "옮기지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        const lines = [...(result.move_texts || []), ...ex.failed.map((f) => f.message), ...ex.notices];
+        await loadCandidates();
+        showGhosts(before);
+        $("move-result").textContent = lines.join(" ");
+      } catch (err) {
+        $("move-result").textContent = err.message || "옮기지 못했어요.";
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+        renderChat();
+      }
+    }
+
+    // ---------- 옮기기 전 자리 (점선으로 잠깐) ----------
+    let ghosts = [];
+    let ghostTimer = null;
+    const positions = () => (candidate ? candidate.furniture.map((f) => ({ ...f, center: [...f.center] })) : []);
+
+    function showGhosts(before) {
+      const now = Object.fromEntries(positions().map((f) => [f.id, f.center]));
+      ghosts = before.filter((f) => now[f.id] && (Math.abs(now[f.id][0] - f.center[0]) > 0.005 || Math.abs(now[f.id][1] - f.center[1]) > 0.005));
+      clearTimeout(ghostTimer);
+      ghostTimer = setTimeout(() => {
+        ghosts = [];
+        drawPlan();
+      }, 8000);
+      drawPlan();
+    }
 
     $("object-select").addEventListener("change", () => {
       pick($("object-select").value || null);
@@ -1002,6 +1115,7 @@
         points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
         ctx.closePath();
       };
+      $("entrance-note").hidden = !((space.quality || {}).warnings || []).includes("entrance_uncertain");
       const sound = mode === "sound" && view !== "empty" && heat;
 
       path(poly);
@@ -1057,6 +1171,17 @@
           ctx.restore();
         }
       });
+      ghosts.forEach((f) => {
+        const [w, d] = f.size;
+        ctx.save();
+        ctx.translate(X(f.center[0]), Y(f.center[1]));
+        ctx.rotate((-(f.rot_z || 0) * Math.PI) / 180);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(87, 83, 78, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect((-w / 2) * scale, (-d / 2) * scale, w * scale, d * scale);
+        ctx.restore();
+      });
       (space.columns || []).forEach((c) => {
         const [x, y] = c.center;
         const [w, d] = c.size;
@@ -1084,6 +1209,17 @@
         const len = Math.hypot(w.p2[0] - w.p1[0], w.p2[1] - w.p1[1]) || 1;
         const at = (d) => [w.p1[0] + ((w.p2[0] - w.p1[0]) * d) / len, w.p1[1] + ((w.p2[1] - w.p1[1]) * d) / len];
         line(at(o.offset - o.w / 2), at(o.offset + o.w / 2), o.type === "door" ? "#b91c1c" : "#2563eb", o.is_entrance ? 5 : 3);
+        if (o.is_entrance) {
+          const [ex, ey] = at(o.offset);
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#b91c1c";
+          // 글자는 벽 안쪽에
+          const cx = Math.min(Math.max(X(ex), 20), cv.width - 20);
+          const cy = Math.min(Math.max(Y(ey), 14), cv.height - 14);
+          ctx.fillText("입구", cx, cy + (cy > cv.height / 2 ? -9 : 11));
+        }
       });
 
       if (sound) {
@@ -1114,8 +1250,9 @@
         return;
       }
       tip.textContent = `${v}dB · 가로 ${x.toFixed(1)}m, 안쪽 ${y.toFixed(1)}m`;
-      tip.style.left = `${e.clientX - rect.left + 12}px`;
-      tip.style.top = `${e.clientY - rect.top + 12}px`;
+      const wrap = cv.parentElement.getBoundingClientRect();
+      tip.style.left = `${e.clientX - wrap.left + 12}px`;
+      tip.style.top = `${e.clientY - wrap.top + 12}px`;
       tip.hidden = false;
     });
     $("plan").addEventListener("mouseleave", () => {
@@ -1161,13 +1298,18 @@
       } else if (t === "modify") {
         const ex = result.exec_result;
         const lines = [];
-        if (result.applied_names && result.applied_names.length) lines.push(`바꾼 것: ${result.applied_names.join(", ")}`);
+        const movedTexts = result.move_texts || [];
+        lines.push(...movedTexts);
+        const names = (result.applied_names || []).filter((n) => !movedTexts.length || n !== "이동");
+        if (names.length) lines.push(`바꾼 것: ${names.join(", ")}`);
         if (ex.changed && ex.changed.seats && ex.changed.seats[0] !== ex.changed.seats[1]) lines.push(`좌석 ${ex.changed.seats[0]}석 → ${ex.changed.seats[1]}석`);
         // 실행 결과의 failed[].message·notices[] 는 그대로 보임 (공간 스키마)
         ex.failed.forEach((f) => lines.push(f.message));
         ex.notices.forEach((n) => lines.push(n));
         lastClarify = null;
-        addMsg("app", ex.applied.length ? `후보 ${ex.candidate_id.toUpperCase()}를 고쳤어요.` : "고치지 못했어요.", { list: lines });
+        const onlyMove = movedTexts.length && !names.length;
+        addMsg("app", onlyMove ? movedTexts[0] : ex.applied.length ? `후보 ${ex.candidate_id.toUpperCase()}를 고쳤어요.` : "고치지 못했어요.",
+          { list: onlyMove ? lines.filter((t) => t !== movedTexts[0]) : lines });
       }
     }
 
@@ -1181,6 +1323,7 @@
       addMsg("user", message);
       $("chat-input").value = "";
       const cur = candidates.find((c) => c.candidate_id === view);
+      const before = positions();
       const body = {
         message,
         candidate_id: cur ? cur.candidate_id : null,
@@ -1204,7 +1347,10 @@
         showResult(result);
         // 배치를 만들면 첫 스타일로 넘어가 이어서 고침
         if (result.intent === "requirements") await loadCandidates("a");
-        else if (result.intent === "modify") await loadCandidates();
+        else if (result.intent === "modify") {
+          await loadCandidates();
+          showGhosts(before);
+        }
       } catch (err) {
         addMsg("app", err.message || "보내지 못했어요. 다시 해 볼까요?", { error: true });
       } finally {
@@ -1349,6 +1495,7 @@
     });
 
     renderSegs();
+    renderPad();
     renderCards();
     loadCandidates().then(() => {
       if (storeId && space && !candidates.length) recommend();

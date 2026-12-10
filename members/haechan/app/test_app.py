@@ -790,6 +790,104 @@ class AxInputTest(unittest.TestCase):
 
 
 @unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
+class MoveWordsTest(unittest.TestCase):
+    def test_normalize_and_direction(self) -> None:
+        m = app_module.moves
+        self.assertEqual(m.normalize("북쪽으로 옮겨"), "안쪽으로 옮겨")
+        self.assertEqual(m.normalize("아래 벽으로 붙여줘"), "앞 벽으로 붙여줘")
+        self.assertEqual(m.normalize("테이블 위치 바꿔"), "테이블 위치 바꿔")
+        for text, key in (("북쪽 벽으로 붙여줘", "back"), ("왼쪽 벽으로 붙여줘", "left"),
+                          ("아래 벽으로 붙여", "front"), ("벽으로 완전 붙여줘", None)):
+            self.assertEqual(m.direction_of(text), key, text)
+        self.assertTrue(m.is_wall_snap("벽에 붙이기"))
+        self.assertFalse(m.is_wall_snap("벽에 붙은 의자 빼 줘"))
+        self.assertFalse(m.is_wall_snap("왼쪽으로 옮겨"))
+
+    def test_said_direction_wins_over_ax(self) -> None:
+        m = app_module.moves
+        wrong = {"intent": "modify", "ops": [{"op": "move", "target": "t", "dx": 0, "dy": -0.5}]}
+        for text, want in (("북쪽으로 옮겨줘", (0, 0.5)), ("입구 쪽으로 옮겨줘", (0, -0.5)), ("왼쪽으로 50cm", (-0.5, 0))):
+            op = m.follow_words(text, "t", wrong)["ops"][0]
+            self.assertEqual((op["dx"], op["dy"]), want, text)
+        for text in ("카운터 앞으로 옮겨", "조금 옮겨", "왼쪽으로 하나 앞으로 하나"):
+            self.assertEqual(m.follow_words(text, "t", wrong), wrong, text)
+        asked = {"intent": "clarify", "field": "direction", "question": "?"}
+        self.assertEqual(m.follow_words("앞으로", "t", asked)["ops"][0]["dy"], -0.3)
+
+    def test_sentences(self) -> None:
+        m = app_module.moves
+        self.assertEqual(m.moved_text(-0.3, 0), "왼쪽으로 30cm 옮겼어요.")
+        self.assertEqual(m.moved_text(0, 1.2), "안쪽으로 1.2m 옮겼어요.")
+        snap = {"direction": "left", "distance": 1.2, "stop": "wall", "reason": None}
+        self.assertEqual(m.snap_texts(snap), ["왼쪽 벽에 붙였어요 (1.2m)."])
+        self.assertEqual(m.snap_texts({**snap, "stop": "already", "distance": 0}), ["이미 왼쪽 벽에 붙어 있어요."])
+
+
+class MoveTest(PrecomputedData):
+    """벽에 붙이기와 화살표 버튼 (예시 S03 데이터, 가짜 A.X)."""
+
+    def _ready(self) -> str:
+        store_id = self._create_store()
+        job = self.client.post(f"/stores/{store_id}/precomputed", json={"id": "S03"}).json()
+        self.assertEqual(self._wait_long(job["job_id"])["status"], "done")
+        job = self.client.post(f"/stores/{store_id}/recommend").json()
+        self.assertEqual(self._wait_long(job["job_id"])["status"], "done")
+        return store_id
+
+    def _first(self, store_id: str) -> tuple[dict, dict]:
+        cur = self.client.get(f"/stores/{store_id}/candidates").json()["candidates"][0]
+        furniture = self.client.get(f"/stores/{store_id}/candidates/a").json()["furniture"]
+        return cur, {f["id"]: f for f in furniture if f["type"] not in ("counter", "showcase", "rug", "pendant_light")}
+
+    def test_arrow_button_moves_without_ax(self) -> None:
+        store_id = self._ready()
+        cur, items = self._first(store_id)
+        done = None
+        for target in items:  # 어느 쪽이든 되는 가구 하나
+            for dx, dy in ((0.1, 0), (-0.1, 0), (0, 0.1), (0, -0.1)):
+                cur, _ = self._first(store_id)
+                body = {"target": target, "dx": dx, "dy": dy, "revision": cur["revision"], "base_version": cur["base_version"]}
+                res = self.client.post(f"/stores/{store_id}/candidates/a/move", json=body)
+                self.assertEqual(res.status_code, 200, res.text)
+                done = self._wait_long(res.json()["job_id"])
+                self.assertEqual(done["status"], "done", done["error"])
+                if done["result"]["exec_result"]["applied"]:
+                    break
+            if done["result"]["exec_result"]["applied"]:
+                break
+        self.assertTrue(done["result"]["move_texts"][0].endswith("옮겼어요."), done["result"])
+        stale = {**body, "revision": 0}
+        self.assertEqual(self.client.post(f"/stores/{store_id}/candidates/a/move", json=stale).json()["error"]["code"], "stale")
+
+    def test_wall_snap_goes_to_the_wall(self) -> None:
+        store_id = self._ready()
+        cur, items = self._first(store_id)
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        candidate = self.client.get(f"/stores/{store_id}/candidates/a").json()
+        snap_to_wall, units = app_module.pipeline.snap_to_wall, app_module.moves.UNIT
+        target, key, want = next(
+            (t, k, r) for t in items for k in units
+            for r in [snap_to_wall(space, candidate, t, k, units)] if r["distance"] > 0.4)
+        nearest = snap_to_wall(space, candidate, target, None, units)
+        self.assertIn(nearest["direction"], units)
+        self.assertIsNone(snap_to_wall(space, candidate, "counter_0", key, units))
+
+        # A.X 는 기본 30cm 만 내거나 되묻는데, 앱이 벽까지 거리로 바꿈
+        fake = FakeAX({"intent": "modify", "ops": [{"op": "move", "target": target, "dx": units[key][0] * 0.3, "dy": units[key][1] * 0.3}]})
+        patch = unittest.mock.patch.object(app_module.axlink, "client", return_value=fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        word = {"left": "왼쪽", "right": "오른쪽", "back": "위", "front": "아래"}[key]
+        body = {"message": f"{word} 벽에 붙여줘", "selected_object": target, "candidate_id": "a",
+                "revision": cur["revision"], "base_version": cur["base_version"]}
+        done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
+        self.assertEqual(done["status"], "done", done["error"])
+        self.assertNotIn("위 벽", fake.calls[0][2])  # 도면 기준 방향말로 바꿔 넘김
+        applied = done["result"]["exec_result"]["applied"][0]
+        self.assertAlmostEqual(abs(applied["dx"]) + abs(applied["dy"]), want["distance"], places=2)
+        self.assertIn(app_module.moves.NAME[key], done["result"]["move_texts"][0])
+
+
 class AxFlowTest(PrecomputedData):
     """A.X 답(가짜 연결 모듈) → C1 배치·수정 → 음향."""
 

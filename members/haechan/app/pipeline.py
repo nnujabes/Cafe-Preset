@@ -95,6 +95,74 @@ def move_groups(space: dict[str, Any], candidate: dict[str, Any]) -> dict[str, l
     return {f["id"]: [g["id"] for g in state.group(f)] for f in state.p.items}
 
 
+SNAP_GAP = 0.05  # 벽·물체와 남기는 틈
+SNAP_STEP = 0.01
+
+
+def snap_to_wall(space: dict[str, Any], candidate: dict[str, Any], target: str,
+                 direction: str | None, units: dict[str, tuple[int, int]]) -> dict[str, Any] | None:
+    """target(과 같이 움직이는 묶음)을 direction 의 벽까지 얼마나 옮길 수 있는지. direction 이 없으면 가장 가까운 벽.
+
+    벽·가구·기둥까지 거리를 잰 뒤, C1 의 규칙 검사(통로·입구 앞 …)를 통과하는 가장 먼 거리로 정함.
+    반환: {"direction", "dx", "dy", "distance", "stop": wall|column|object|rule|already, "reason"} (가구가 없으면 None)
+    """
+    from shapely.affinity import translate
+
+    c1 = _module("members/hyukjun/c1", "modify")
+    state = c1.State(copy.deepcopy(space), copy.deepcopy(candidate))
+    item = state.find(target)
+    if item is None or state.is_fixed(target):
+        return None
+    group = state.group(item)
+    ids = {g["id"] for g in group}
+    boxes = [c1._box(g) for g in group]
+    room = state.p.g.room.buffer(1e-6)
+    others = [c1._box(o) for o in state.p.items if o["id"] not in ids and o["type"] not in ("rug", "pendant_light")]
+    columns = [c1.Z.column_poly(c) for c in space.get("columns", [])]
+
+    def gap(unit: tuple[int, int]) -> tuple[float, str]:
+        """그 방향으로 처음 닿는 것까지 거리와 닿는 것."""
+        for i in range(1, 3001):
+            moved = [translate(b, unit[0] * i * SNAP_STEP, unit[1] * i * SNAP_STEP) for b in boxes]
+            if not all(room.contains(m) for m in moved):
+                return (i - 1) * SNAP_STEP, "wall"
+            for kind, polys in (("column", columns), ("object", others)):
+                if any(m.intersection(o).area > 1e-6 and b.intersection(o).area <= 1e-6
+                       for m, b in zip(moved, boxes) for o in polys):
+                    return (i - 1) * SNAP_STEP, kind
+        return 0.0, "wall"
+
+    if direction is None:  # 벽이 바로 보이는 방향 중 가장 가까운 곳
+        found = {key: gap(unit) for key, unit in units.items()}
+        walls = [key for key in found if found[key][1] == "wall"] or list(found)
+        direction = min(walls, key=lambda key: found[key][0])
+    unit = units[direction]
+    free, stop = gap(unit)
+    out: dict[str, Any] = {"direction": direction, "dx": 0.0, "dy": 0.0, "distance": 0.0, "stop": stop, "reason": None}
+    want = round(free - SNAP_GAP, 2)
+    if want <= 0.005:
+        out["stop"] = "already" if stop == "wall" else stop
+        return out
+    def blocked(d: float) -> str | None:
+        return state._try([(g, unit[0] * d, unit[1] * d) for g in group])
+
+    reason = blocked(want)
+    distance = want
+    if reason:  # 10cm 씩 당겨 보고, 되는 곳에서 2cm 씩 다시 밀어 봄 (검사가 느려서 두 번에 나눔)
+        distance = round(want - 0.1, 2)
+        while distance > 0.005 and blocked(distance):
+            distance = round(distance - 0.1, 2)
+        distance = max(distance, 0.0)
+        while distance + 0.02 < want and not blocked(round(distance + 0.02, 2)):
+            distance = round(distance + 0.02, 2)
+    if want - distance > 0.1:  # 규칙 때문에 벽 앞에서 멈춤
+        out["stop"] = "rule"
+    if reason and (out["stop"] == "rule" or distance <= 0):
+        out["reason"] = c1._msg(reason)
+    out.update(distance=distance, dx=round(unit[0] * distance, 3), dy=round(unit[1] * distance, 3))
+    return out
+
+
 def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> dict[str, Any]:
     """음향 요약 + 히트맵 (손님 상태 하나)."""
     acoustics = _module("members/haechan/acoustic", "acoustics")

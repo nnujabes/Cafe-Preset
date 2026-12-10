@@ -19,9 +19,10 @@ from typing import Any, AsyncIterator, Callable
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import axlink
+import moves
 import lawsearch_mock
 import lookup_mock
 import pipeline
@@ -163,6 +164,14 @@ class ChatRequest(BaseModel):
 
 class PrecomputedRequest(BaseModel):
     id: str  # 미리 복원해 둔 매장 ID (GET /precomputed)
+
+
+class MoveRequest(BaseModel):
+    target: str
+    dx: float = Field(0, ge=-3, le=3)
+    dy: float = Field(0, ge=-3, le=3)
+    revision: int
+    base_version: int
 
 
 class LawSearchRequest(BaseModel):
@@ -979,6 +988,74 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
                 "candidate": _candidate_summary(store, cid)}
 
 
+def _move_texts(exec_result: dict[str, Any]) -> list[str]:
+    return [t for op in exec_result["applied"] if op["op"] == "move"
+            for t in [moves.moved_text(op.get("dx", 0), op.get("dy", 0))] if t]
+
+
+def _wall_snap(store_id: str, payload: ChatRequest, intent: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """"벽에 붙여": A.X 가 정한 이동 거리(30cm) 대신 벽까지 거리를 계산. 반환: (intent, 계산 결과 또는 None)."""
+    if not moves.is_wall_snap(payload.message):
+        return intent, None
+    ops = intent.get("ops") or []
+    moving = [op for op in ops if op.get("op") == "move"]
+    if intent["intent"] == "modify" and len(moving) != len(ops):
+        return intent, None  # 옮기기가 아닌 말
+    if intent["intent"] not in ("modify", "clarify", "reject"):
+        return intent, None
+    target = payload.selected_object or (moving[0].get("target") if moving else None)
+    if not target:
+        return intent, None
+    with _lock:
+        store = _stores[store_id]
+        space = copy.deepcopy(_plan_space(store))
+        candidate = copy.deepcopy(store["candidates"][payload.candidate_id])
+    direction = moves.direction_of(payload.message)
+    snap = pipeline.snap_to_wall(space, candidate, target, direction, moves.UNIT)
+    if snap is None:  # 고정 물체 등: C1 이 사유를 말하게 넘김
+        return {"intent": "modify", "ops": [{"op": "move", "target": target, "dx": 0.3, "dy": 0}]}, None
+    ops = [{"op": "move", "target": target, "dx": snap["dx"], "dy": snap["dy"]}] if snap["distance"] > 0 else []
+    return {"intent": "modify", "ops": ops}, snap
+
+
+def _run_move_job(job_id: str, store_id: str, cid: str, op: dict[str, Any], delay: float) -> None:
+    def step(name: str) -> None:
+        with _lock:
+            _jobs[job_id].update(status="running", step=name)
+        time.sleep(delay)
+
+    try:
+        result = {"intent": "modify", **_modify_real(store_id, cid, [op], step)}
+        result["move_texts"] = _move_texts(result["exec_result"])
+        with _lock:
+            _jobs[job_id].update(status="done", result=result)
+    except Exception as exc:  # noqa: BLE001
+        with _lock:
+            _jobs[job_id].update(status="failed", error=f"move: {exc}")
+    finally:
+        with _lock:
+            _stores[store_id]["chat_job_id"] = None
+
+
+@app.post("/stores/{store_id}/candidates/{cid}/move")
+def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
+    """화살표 버튼: A.X 없이 바로 C1 move. 미리 복원해 둔 매장만."""
+    with _lock:
+        store = _plan_store(store_id)
+        cur = _candidate(store, cid)
+        if store["precomputed"] is None:
+            raise ApiError(409, "read_only", "예시 매장은 버튼으로 옮길 수 없어요")
+        if store["chat_job_id"] is not None:
+            raise ApiError(409, "busy", "앞의 말을 아직 처리하고 있어요")
+        if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
+            raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
+        job_id = _new_job("layout")
+        store["chat_job_id"] = job_id
+    op = {"op": "move", "target": payload.target, "dx": payload.dx, "dy": payload.dy}
+    _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
+    return {"job_id": job_id}
+
+
 def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
     def step(name: str) -> None:
         with _lock:
@@ -989,12 +1066,23 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
         step("llm")
         with _lock:
             store = _stores[store_id]
-        intent, source = _understand(store, payload)
+        # "북쪽·아래" 같은 말은 도면 기준 방향말로 바꿔 A.X 에 넘김
+        intent, source = _understand(store, payload.model_copy(update={"message": moves.normalize(payload.message)}))
+        snap = None
+        if store["candidates"] and store["precomputed"]:
+            intent, snap = _wall_snap(store_id, payload, intent)
+            if snap is None:
+                intent = moves.follow_words(payload.message, payload.selected_object, intent)
+            if intent.get("intent") == "clarify" and intent.get("field") == "direction":
+                intent = {**intent, "question": moves.GUIDE, "options": moves.GUIDE_OPTIONS}
         result: dict[str, Any] = {**intent, "ax": source}
         if intent["intent"] == "requirements":
             result.update(_make_layout(store_id, intent, step))
-        elif intent["intent"] == "modify" and store["precomputed"] and source == "real":
+        elif intent["intent"] == "modify" and store["precomputed"] and (source == "real" or snap):
             result.update(_modify_real(store_id, payload.candidate_id, intent.get("ops") or [], step))
+            result["move_texts"] = moves.snap_texts(snap) if snap else _move_texts(result["exec_result"])
+            if snap:  # 벽까지 계산한 값이라 "막혀서" 알림은 뺌
+                result["exec_result"]["notices"] = [n for n in result["exec_result"]["notices"] if not n.startswith("막혀서")]
         elif intent["intent"] == "modify" and store["precomputed"]:
             # 가짜 A.X 는 말을 알아듣지 못함: 실제 배치를 가짜로 바꾸지 않음
             cand = store["candidates"][payload.candidate_id]
