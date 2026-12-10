@@ -316,10 +316,10 @@ async function placeModel(name, center, size, rotDeg, override, group) {
 }
 
 // 제 크기 그대로 놓기 (원점 = 바닥 가운데). sx: 가로만 늘릴 배율
-async function placeNative(name, x, y, z0, rotDeg, group, sx = 1) {
+async function placeNative(name, x, y, z0, rotDeg, group, sx = 1, sy = 1, sd = 1) {
   const { root } = await loadModel(name);
   const obj = root.clone(true);
-  obj.scale.set(sx, 1, 1);
+  obj.scale.set(sx, sy, sd);
   obj.rotation.y = THREE.MathUtils.degToRad(rotDeg) + Math.PI;
   obj.position.copy(P(x, y, z0));
   group.add(obj);
@@ -448,8 +448,14 @@ async function build(spec, styleKey, mods = []) {
       if (FIT_SPEC.has(kind)) await placeModel(kp, o.center, o.size, o.rot_z, null, group);
       else {
         const sz = await sizeOf(kp);
-        const sx = kind === 'sofa' || kind === 'showcase' ? o.size[0] / sz.w : 1;
-        await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, sx);
+        // 12.10 새 v3 가구(혁준 제공 65종): 소파·암체어가 C1 자리보다 깊음 → 소파는 길이 맞추고 깊이는 자리 +10%까지,
+        // 나머지 앉는 것은 자리보다 15% 넘게 크면 같은 비율로 줄임
+        const fw = o.size[0] / sz.w, fd = o.size[1] / sz.d;
+        if (kind === 'sofa' || kind === 'showcase') await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, fw, 1, Math.min(1, 1.1 * fd));
+        else {
+          const u = Math.min(1, 1.15 * fw, 1.15 * fd);
+          await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, u, u, u);
+        }
       }
       n++;
       return;
@@ -486,6 +492,7 @@ async function build(spec, styleKey, mods = []) {
   const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
   let pl = 0;
   const pSize = kit ? await sizeOf(kit.pendant) : null;
+  const hangZ = (sz, z) => (sz.h > 0.8 ? H - sz.h : z);  // 12.10: 새 v3 펜던트는 전선까지 모델에 있음 (높이 1.2–1.3 m)
   for (const t of tables) {
     const top = H - 0.6;
     if (kit?.pendants) {  // 자리별 펜던트 (빈티지: 테이블 법랑 돔, 바 테이블 전구 3개)
@@ -494,19 +501,21 @@ async function build(spec, styleKey, mods = []) {
         const bs = await sizeOf(kit.pendants.bar);
         const a = THREE.MathUtils.degToRad(t.rot_z || 0), L = t.size[0];
         for (const u of [-L / 3, 0, L / 3]) {
-          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = top - 0.25 - bs.h;
+          const x = t.center[0] + Math.cos(a) * u, y = t.center[1] + Math.sin(a) * u, z0 = hangZ(bs, top - 0.25 - bs.h);
           const p = await placeNative(kit.pendants.bar, x, y, z0, 0, group);
           p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - z0 - bs.h, 6), cord);
+          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, Math.max(0.01, H - z0 - bs.h), 6), cord);
+          c.visible = bs.h <= 0.8;
           c.position.copy(P(x, y, (H + z0 + bs.h) / 2));
           group.add(c);
         }
       } else if (kit.pendants.table && kit.pendants.table !== 'enamel') {  // 12.09: 모델 펜던트
-        const ts = await sizeOf(kit.pendants.table), z0 = top - ts.h;
+        const ts = await sizeOf(kit.pendants.table), z0 = hangZ(ts, top - ts.h);
         const p = await placeNative(kit.pendants.table, t.center[0], t.center[1], z0, 0, group);
         p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
         const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
         c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+        c.visible = ts.h <= 0.8;
         group.add(c);
       } else if (kit.pendants.table === 'enamel') {
         const e = buildEnamelPendant(warm);
@@ -525,11 +534,12 @@ async function build(spec, styleKey, mods = []) {
       continue;
     }
     if (kit) {  // 키트 펜던트: 제 크기, 아래 끝 = 천장 - 0.6 - 높이
-      const z0 = top - pSize.h;
+      const z0 = hangZ(pSize, top - pSize.h);
       const p = await placeNative(kit.pendant, t.center[0], t.center[1], z0, 0, group);
       p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, H - top, 6), cord);
       c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
+      c.visible = pSize.h <= 0.8;
       group.add(c);
       if (pl < 8) {
         const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
@@ -558,10 +568,11 @@ async function build(spec, styleKey, mods = []) {
     for (const c0 of spec.objects.filter((o) => o.type === 'counter')) {
       const a = THREE.MathUtils.degToRad(c0.rot_z || 0);
       for (const u of [-c0.size[0] / 4, c0.size[0] / 4]) {
-        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = H - 0.9 - ac.h;
+        const x = c0.center[0] + Math.cos(a) * u, y = c0.center[1] + Math.sin(a) * u, z0 = hangZ(ac, H - 0.9 - ac.h);
         const p = await placeNative(kit.pendants.accent, x, y, z0, 0, group);
         p.traverse((m) => { if (m.isMesh) m.castShadow = false; });
         const cc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.9, 6), cord);
+        cc.visible = ac.h <= 0.8;
         cc.position.copy(P(x, y, H - 0.45));
         group.add(cc);
       }
