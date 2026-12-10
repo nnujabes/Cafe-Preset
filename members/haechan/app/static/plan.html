@@ -20,7 +20,7 @@
       overflow-wrap: anywhere;
     }
     .page {
-      max-width: 880px;
+      max-width: 1240px;
       margin: 0 auto;
     }
     .steps-nav {
@@ -188,15 +188,45 @@
       font-size: 14px;
       color: #57534e;
     }
-    /* 후보 카드 */
+    .columns {
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 901px) and (min-height: 700px) {
+      .columns > div:last-child {
+        position: sticky;
+        top: 16px;
+      }
+    }
+    @media (max-width: 900px) {
+      .columns {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .chat-log {
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .plan-canvas-wrap {
+      position: relative;
+      margin-top: 8px;
+    }
+    .seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    /* 선택지 */
     .cards {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
     }
     .card {
       text-align: left;
-      padding: 12px 16px;
+      padding: 10px 12px;
       background: #fff;
       color: #1c1917;
       border: 1px solid rgba(28, 25, 23, 0.12);
@@ -204,46 +234,27 @@
     }
     .card[aria-pressed="true"] {
       border: 2px solid #1e3a5f;
-      padding: 11px 15px;
+      padding: 9px 11px;
     }
-    .card-id {
-      font-size: 13px;
-      color: #78716c;
-      font-variant-numeric: tabular-nums;
+    .card:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
     .card-name {
-      margin: 2px 0 6px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
     }
     .card-line {
-      font-size: 14px;
+      font-size: 13px;
       color: #57534e;
       font-variant-numeric: tabular-nums;
-    }
-    .badge {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 0 6px;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .badge-warn {
-      background: #fbf0e1;
-      color: #92400e;
-    }
-    .badge-stale {
-      background: #efece4;
-      color: #57534e;
     }
     /* 3D 자리 */
     .view3d {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 180px;
-      margin: 0 0 8px;
+      min-height: 360px;
       border: 1px dashed rgba(28, 25, 23, 0.25);
       border-radius: 12px;
       color: #78716c;
@@ -251,16 +262,13 @@
       text-align: center;
       padding: 16px;
     }
-    .plan-fig {
-      margin: 0 0 8px;
-    }
-    .plan-fig img {
+    .view3d-frame {
       display: block;
-      max-width: 100%;
-      max-height: 480px;
-      background: #fff;
+      width: 100%;
+      height: 460px;
       border: 1px solid rgba(28, 25, 23, 0.1);
       border-radius: 12px;
+      background: #dfe6ea;
     }
     /* 음향 */
     .seg {
@@ -379,9 +387,6 @@
       white-space: nowrap;
     }
     @media (max-width: 640px) {
-      .cards {
-        grid-template-columns: 1fr;
-      }
       .panel {
         padding: 16px;
       }
@@ -400,60 +405,76 @@
     </ol>
     <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
     <h1>배치 후보</h1>
-    <p class="lead" id="lead">원하는 카페를 말씀해 주시면 배치 후보 3개를 만들어요.</p>
+    <p class="lead" id="lead">원하는 카페를 말씀해 주시면 스타일 3가지로 배치를 만들어요.</p>
 
-    <section class="panel" id="cand-panel" hidden>
-      <h2>후보 3개</h2>
-      <div class="cards" id="cards"></div>
-    </section>
+    <div class="columns">
+      <div>
+        <section class="panel">
+          <h2>보기 선택</h2>
+          <div class="cards" id="cards"></div>
+        </section>
 
-    <section class="panel" id="detail-panel" hidden>
-      <h2 id="detail-title">후보</h2>
-      <div class="view3d" id="view3d">3D 보기 자리예요. 혁준 님 3D 보기를 연결하면 여기에 배치가 보여요.</div>
-      <figure class="plan-fig" id="plan-fig" hidden>
-        <img id="plan-img" alt="위에서 본 가구 배치" />
-        <figcaption class="caption">위에서 본 배치예요. 아래쪽이 입구 쪽, 빨간 선이 출입문이에요. 3D 보기는 아직 연결 전이에요.</figcaption>
-      </figure>
+        <section class="panel" id="chat-panel">
+          <h2 id="chat-title">원하는 카페 말하기</h2>
+          <ul class="chat-log" id="chat-log" aria-live="polite"></ul>
+          <div class="options" id="options"></div>
+          <form class="chat-form" id="chat-form">
+            <label class="visually-hidden" for="chat-input">말하기</label>
+            <input id="chat-input" maxlength="500" autocomplete="off" placeholder="예: 직장인이 오래 머무는 카페, 20석" />
+            <label class="visually-hidden" for="object-select">고른 가구</label>
+            <select id="object-select" hidden>
+              <option value="">가구 안 고름</option>
+            </select>
+            <button class="primary-btn" type="submit" id="send-btn">보내기</button>
+          </form>
+          <p class="progress" id="progress" hidden></p>
+        </section>
 
-      <h3>음향</h3>
-      <div class="seg" role="group" aria-label="손님 상태" id="occ-seg"></div>
-      <p class="stale-note" id="stale-note" hidden>배치가 바뀌었는데 음향은 아직 예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
-      <div class="stat-row">
-        <div>
-          <div class="stat-label">울림 시간 (중간 음역)</div>
-          <div class="stat-value" id="rt60-value">-</div>
-          <div class="stat-sub" id="rt60-sub"></div>
-        </div>
-        <div>
-          <div class="stat-label">자리마다 음악 크기 차이</div>
-          <div class="stat-value" id="spread-value">-</div>
-          <div class="stat-sub">좌석 기준</div>
-        </div>
+        <section class="panel">
+          <h2>2D 도면</h2>
+          <div class="seg-row">
+            <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
+            <div class="seg" role="group" aria-label="손님 상태" id="occ-seg" hidden></div>
+          </div>
+          <div class="plan-canvas-wrap">
+            <canvas id="plan" width="360" height="360" role="img" aria-label="위에서 본 도면"></canvas>
+            <div class="tooltip" id="tooltip" hidden></div>
+          </div>
+          <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
+          <p class="caption" id="plan-caption"></p>
+        </section>
       </div>
-      <ul class="warn-list" id="warn-list"></ul>
-      <div class="heat-wrap">
-        <canvas id="heat" width="250" height="400" role="img" aria-label="음악 크기 지도"></canvas>
-        <div class="tooltip" id="tooltip" hidden></div>
-      </div>
-      <div class="legend"><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
-      <p class="caption" id="heat-caption"></p>
-    </section>
 
-    <section class="panel" id="chat-panel">
-      <h2>말로 정하기·고치기</h2>
-      <ul class="chat-log" id="chat-log" aria-live="polite"></ul>
-      <div class="options" id="options"></div>
-      <form class="chat-form" id="chat-form">
-        <label class="visually-hidden" for="chat-input">말하기</label>
-        <input id="chat-input" maxlength="500" autocomplete="off" placeholder="예: 직장인이 오래 머무는 카페, 20석" />
-        <label class="visually-hidden" for="object-select">고른 가구</label>
-        <select id="object-select" hidden>
-          <option value="">가구 안 고름</option>
-        </select>
-        <button class="primary-btn" type="submit" id="send-btn">보내기</button>
-      </form>
-      <p class="progress" id="progress" hidden></p>
-    </section>
+      <div>
+        <section class="panel">
+          <h2 id="detail-title">빈 공실</h2>
+          <div class="view3d" id="view3d-empty">3D 보기를 불러오고 있어요.</div>
+          <div id="view3d-box" hidden>
+            <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
+            <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
+            <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 화분·러그·커튼과 바닥 재질 변경은 아직 3D에 안 보여요.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>음향</h2>
+          <p class="stale-note" id="stale-note" hidden>배치가 바뀌었는데 음향은 아직 예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
+          <div class="stat-row">
+            <div>
+              <div class="stat-label">울림 시간 (중간 음역)</div>
+              <div class="stat-value" id="rt60-value">-</div>
+              <div class="stat-sub" id="rt60-sub"></div>
+            </div>
+            <div>
+              <div class="stat-label">자리마다 음악 크기 차이</div>
+              <div class="stat-value" id="spread-value">-</div>
+              <div class="stat-sub">좌석 기준</div>
+            </div>
+          </div>
+          <ul class="warn-list" id="warn-list"></ul>
+        </section>
+      </div>
+    </div>
 
     <p><a class="back" id="checkup-link" href="#">점검 목록으로</a></p>
   </main>
@@ -466,17 +487,26 @@
       .then((ax) => ax.source === "real")
       .catch(() => false)
       .then((real) =>
-        CafeMessages.showPrecomputedNotice(storeId, `배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 ${real ? "실제 모델" : "가짜"}, 3D 보기는 연결 전이에요.`)
+        CafeMessages.showPrecomputedNotice(storeId, `배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 ${real ? "실제 모델이에요" : "가짜예요"}.`)
       );
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
+    const MODES = [["plan", "도면"], ["sound", "음향"]];
+    // 후보 a·b·c = 세 스타일 (C1 추천 순서)
+    const STYLE_VIEWS = [["a", "화이트 미니멀"], ["b", "빈티지 인더스트리얼"], ["c", "모던"]];
+    const FIXED_TYPES = ["counter", "showcase"];
     const $ = (id) => document.getElementById(id);
     let candidates = [];
-    let selected = null;
+    let view = "empty"; // "empty"(빈 공실) 또는 후보 id
+    let mode = "plan";
     let occupancy = "occ_weekday";
+    let space = null;
+    let candidate = null; // 고른 후보 JSON (빈 공실이면 null)
     let heat = null;
     let busy = false;
     let source = "mock";
+    const logs = {}; // 보기마다 대화 {nodes, options}
 
+    const base = `/stores/${encodeURIComponent(storeId)}`;
     if (storeId) $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}`;
 
     function el(tag, className, text) {
@@ -500,7 +530,7 @@
         li.append(ul);
       }
       $("chat-log").append(li);
-      li.scrollIntoView({ block: "nearest" });
+      $("chat-log").scrollTop = $("chat-log").scrollHeight;
     }
 
     function setOptions(options) {
@@ -514,32 +544,176 @@
       );
     }
 
-    // ---------- 후보 ----------
+    // ---------- 보기 선택 ----------
     function renderCards() {
+      const card = (id, name, lines, disabled) => {
+        const b = el("button", "card");
+        b.type = "button";
+        b.dataset.view = id;
+        b.disabled = disabled;
+        b.setAttribute("aria-pressed", String(id === view));
+        b.append(el("div", "card-name", name));
+        lines.forEach((t) => b.append(el("div", "card-line", t)));
+        b.addEventListener("click", () => select(id));
+        return b;
+      };
       $("cards").replaceChildren(
-        ...candidates.map((c) => {
-          const b = el("button", "card");
+        card("empty", "빈 공실", [space ? `${space.room.area_m2}㎡ · 가구 없음` : "가구 없음"], false),
+        ...STYLE_VIEWS.map(([id, fallback]) => {
+          const c = candidates.find((x) => x.candidate_id === id);
+          if (!c) return card(id, fallback, ["배치를 만들면 열려요"], true);
+          const lines = [`${c.seats}석 · 통로 ${c.min_aisle_m}m`];
+          if (c.rt60_mid !== null) lines.push(`울림 ${c.rt60_mid}초${c.acoustic_stale ? " (예전 것)" : ""}`);
+          if (c.warnings.length) lines.push(`확인할 것 ${c.warnings.length}개`);
+          return card(id, c.style_name, lines, false);
+        })
+      );
+    }
+
+    // 빈 공실에서는 원하는 카페를 말하고, 스타일을 고르면 그 안을 말로 이어서 고침
+    function renderChat() {
+      const c = candidates.find((x) => x.candidate_id === view);
+      const asking = candidates.length === 0;
+      $("chat-title").textContent = c ? `${c.style_name} 고치기` : "원하는 카페 말하기";
+      $("chat-input").placeholder = c ? "예: 좀 더 아늑하게, 좌석 두 개 줄여 줘" : asking ? "예: 직장인이 오래 머무는 카페, 20석" : "스타일을 고르면 말로 고칠 수 있어요";
+      $("chat-input").disabled = !c && !asking;
+      $("send-btn").disabled = busy || (!c && !asking);
+      $("lead").textContent = asking
+        ? "원하는 카페를 말씀해 주시면 스타일 3가지로 배치를 만들어요."
+        : "스타일을 골라 보고, 분위기나 가구를 말로 바꿔 보세요.";
+    }
+
+    function switchLog(from, to) {
+      logs[from] = { nodes: [...$("chat-log").childNodes], options: [...$("options").childNodes] };
+      const next = logs[to] || { nodes: [], options: [] };
+      $("chat-log").replaceChildren(...next.nodes);
+      $("options").replaceChildren(...next.options);
+      if (to !== "empty" && !next.nodes.length) {
+        addMsg("app", "이 스타일에서 바꾸고 싶은 분위기나 가구를 말씀해 주세요.");
+      }
+    }
+
+    async function select(id) {
+      if (id !== view) {
+        switchLog(view, id);
+        view = id;
+      }
+      renderCards();
+      renderChat();
+      const c = candidates.find((x) => x.candidate_id === id);
+      $("detail-title").textContent = c ? c.style_name : "빈 공실";
+      $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}${c ? `&candidate=${id}` : ""}`;
+      candidate = null;
+      if (c) {
+        const { ok, data } = await api(`${base}/candidates/${id}`);
+        if (ok) candidate = data;
+      }
+      renderObjects();
+      show3d();
+      await loadAcoustic();
+    }
+
+    // ---------- 3D 보기 (혁준 viewer 를 틀 안에 띄우고, 왼쪽 패널은 가림) ----------
+    const STYLE_IDS = { a: "white_minimal", b: "vintage_industrial", c: "modern" };
+    let view3dReady = null; // null: 아직 모름, true/false
+    let shown3d = ""; // 지금 틀에 띄운 장면
+    let loading3d = Promise.resolve();
+
+    function wanted3d() {
+      const c = candidates.find((x) => x.candidate_id === view);
+      const version = c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : "0";
+      return {
+        scene: `c1:app_${storeId}_${view}_${version}`,
+        // 빈 공실은 영상에서 찾은 재질 그대로 ("spec")
+        style: c ? c.style || STYLE_IDS[view] : "spec",
+        mods: (c && c.mods) || [],
+      };
+    }
+
+    async function show3d() {
+      if (view3dReady === null) {
+        const { ok, data } = await api("/view3d/status");
+        view3dReady = ok && data.available && source === "real";
+        if (!view3dReady) {
+          $("view3d-empty").textContent = source === "real" ? "3D 모델 파일이 없어서 3D 보기를 열 수 없어요." : "예시 매장은 3D 보기가 없어요.";
+        }
+      }
+      if (!view3dReady) return;
+      const want = wanted3d();
+      const key = JSON.stringify(want);
+      if (key === shown3d) return;
+      shown3d = key;
+      $("view3d-empty").hidden = true;
+      $("view3d-box").hidden = false;
+      loading3d = loading3d.then(() => open3d(want)).catch(() => {
+        shown3d = "";
+        $("view3d-note").textContent = "3D 보기를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      });
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function open3d(want) {
+      const frame = $("view3d");
+      const viewer = frame.contentWindow && frame.contentWindow.__viewer;
+      if (viewer) {
+        await viewer.load(want.scene, want.style, want.mods);
+      } else {
+        const query = new URLSearchParams({ scene: want.scene, style: want.style, mods: want.mods.join(","), ao: "0" });
+        frame.src = `/viewer/index.html?${query}`;
+        for (let i = 0; i < 120 && !(frame.contentWindow.__ready && frame.contentWindow.__viewer); i++) await sleep(500);
+        if (!frame.contentWindow.__ready) throw new Error("viewer");
+        const style = frame.contentDocument.createElement("style");
+        style.textContent =
+          "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
+          " main{height:100vh; min-height:0; overflow:hidden} aside, #status, #hud{display:none !important}";
+        frame.contentDocument.head.append(style);
+        frame.contentWindow.dispatchEvent(new Event("resize"));
+      }
+      renderSpots();
+      // 처음에는 눈높이(입구에서)로. 가구 모델이 다 뜬 뒤에 눌러야 막힌 자리를 피함
+      const spots = $("spot-seg").children;
+      if (spots.length > 1) spots[1].click();
+    }
+
+    // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
+    function renderSpots() {
+      const items = [...$("view3d").contentDocument.querySelectorAll("#views li")];
+      $("spot-seg").replaceChildren(
+        ...items.map((li, i) => {
+          const b = el("button", "", li.textContent.slice(2));
           b.type = "button";
-          b.setAttribute("aria-pressed", String(c.candidate_id === selected));
-          b.append(el("div", "card-id", `후보 ${c.candidate_id.toUpperCase()} · 고친 횟수 ${c.revision - 1}`));
-          b.append(el("div", "card-name", c.style_name));
-          b.append(el("div", "card-line", `좌석 ${c.seats}석 · 통로 최소 ${c.min_aisle_m}m`));
-          if (c.rt60_mid !== null) b.append(el("div", "card-line", `울림 ${c.rt60_mid}초 (목표 ${c.rt60_limit}초)`));
-          if (c.warnings.length) b.append(el("span", "badge badge-warn", `확인할 것 ${c.warnings.length}개`));
-          if (c.acoustic_stale) b.append(el("span", "badge badge-stale", "음향 예전 것"));
-          b.addEventListener("click", () => select(c.candidate_id));
+          b.setAttribute("aria-pressed", String(li.classList.contains("on")));
+          b.addEventListener("click", () => {
+            li.click();
+            [...$("spot-seg").children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+          });
           return b;
         })
       );
     }
 
-    async function loadCandidates() {
+    function renderObjects() {
+      const sel = $("object-select");
+      const first = el("option", "", "가구 안 고름");
+      first.value = "";
+      sel.replaceChildren(first);
+      sel.hidden = !candidate;
+      if (!candidate) return;
+      candidate.furniture.forEach((f) => {
+        const o = el("option", "", f.id);
+        o.value = f.id;
+        sel.append(o);
+      });
+    }
+
+    async function loadCandidates(next) {
       if (!storeId) {
         addMsg("app", "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.", { error: true });
         $("send-btn").disabled = true;
         return;
       }
-      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates`);
+      const { ok, data } = await api(`${base}/candidates`);
       if (!ok) {
         addMsg("app", CafeMessages.errorText(data, "후보를 불러오지 못했어요."), { error: true });
         if (data && data.error && data.error.code === "not_ready") $("send-btn").disabled = true;
@@ -547,79 +721,69 @@
       }
       candidates = data.candidates;
       source = data.source;
-      if (candidates.length === 0) return; // 아직 대화로 만들기 전
-      if (!selected || !candidates.some((c) => c.candidate_id === selected)) selected = candidates[0].candidate_id;
-      $("lead").textContent = "후보를 골라 보고, 바꾸고 싶은 것을 말로 알려 주세요.";
-      $("chat-input").placeholder = "예: 좌석을 조금 늘려 줘";
-      $("cand-panel").hidden = false;
-      renderCards();
-      await select(selected);
-    }
-
-    async function select(cid) {
-      selected = cid;
-      renderCards();
-      const c = candidates.find((x) => x.candidate_id === cid);
-      $("detail-title").textContent = `후보 ${cid.toUpperCase()} · ${c.style_name}`;
-      $("detail-panel").hidden = false;
-      const real = source === "real";
-      $("view3d").hidden = real;
-      $("plan-fig").hidden = !real;
-      if (real) $("plan-img").src = `/stores/${encodeURIComponent(storeId)}/candidates/${cid}/plan.png?r=${c.revision}`;
-      $("checkup-link").href = `/checkup?store=${encodeURIComponent(storeId)}&candidate=${cid}`;
-      await Promise.all([loadObjects(), loadAcoustic()]);
-    }
-
-    async function loadObjects() {
-      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates/${selected}`);
-      const sel = $("object-select");
-      sel.replaceChildren(el("option", "", "가구 안 고름"));
-      sel.firstChild.value = "";
-      if (!ok) return;
-      data.furniture.forEach((f) => {
-        const o = el("option", "", f.id);
-        o.value = f.id;
-        sel.append(o);
-      });
-      sel.hidden = false;
+      const res = await api(`${base}/space`); // 대화로 재질이 바뀔 수 있어 다시 읽음
+      if (res.ok) space = res.data;
+      await select(next || view);
     }
 
     // ---------- 음향 ----------
-    function renderOccSeg() {
-      $("occ-seg").replaceChildren(
-        ...OCC.map(([id, name]) => {
+    function renderSeg(id, items, current, pick) {
+      $(id).replaceChildren(
+        ...items.map(([key, name]) => {
           const b = el("button", "", name);
           b.type = "button";
-          b.setAttribute("aria-pressed", String(id === occupancy));
-          b.addEventListener("click", () => {
-            occupancy = id;
-            renderOccSeg();
-            loadAcoustic();
-          });
+          b.setAttribute("aria-pressed", String(key === current));
+          b.addEventListener("click", () => pick(key));
           return b;
         })
       );
     }
 
-    async function loadAcoustic() {
-      const { ok, data } = await api(`/stores/${encodeURIComponent(storeId)}/candidates/${selected}/acoustic?occupancy=${occupancy}`);
-      if (!ok) {
-        $("warn-list").replaceChildren(el("li", "", CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")));
-        return;
-      }
-      const s = data.summary;
-      const rt = s.rt60[occupancy].mid;
-      $("rt60-value").textContent = `${rt}초`;
-      const over = rt > s.rt60_limit;
-      $("rt60-sub").textContent = over ? `목표 ${s.rt60_limit}초보다 길어요` : `목표 ${s.rt60_limit}초 안이에요`;
-      $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
-      $("spread-value").textContent = s.seats ? `${s.seats.spread}dB` : "-";
-      $("warn-list").replaceChildren(...data.warning_texts.map((t) => el("li", "", t)));
-      $("stale-note").hidden = !data.stale;
-      heat = data.heatmap;
-      if (heat) drawHeat();
+    function renderSegs() {
+      renderSeg("mode-seg", MODES, mode, (key) => {
+        mode = key;
+        renderSegs();
+        drawPlan();
+      });
+      renderSeg("occ-seg", OCC, occupancy, (key) => {
+        occupancy = key;
+        renderSegs();
+        loadAcoustic();
+      });
+      $("occ-seg").hidden = mode !== "sound" || view === "empty";
     }
 
+    async function loadAcoustic() {
+      const asked = view;
+      const url = view === "empty" ? `${base}/empty/acoustic` : `${base}/candidates/${view}/acoustic?occupancy=${occupancy}`;
+      const { ok, data } = await api(url);
+      if (asked !== view) return; // 그사이 다른 보기를 고름
+      heat = ok ? data.heatmap : null;
+      if (!ok) {
+        $("rt60-value").textContent = "-";
+        $("rt60-sub").textContent = "";
+        $("spread-value").textContent = "-";
+        const noData = view === "empty" && data && data.error && data.error.code === "not_found";
+        $("warn-list").replaceChildren(el("li", "", noData ? "예시 매장은 빈 공실 음향이 없어요." : CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")));
+        $("stale-note").hidden = true;
+      } else {
+        const sum = data.summary;
+        const rt = sum.rt60[data.heatmap ? data.heatmap.occupancy : occupancy].mid;
+        $("rt60-value").textContent = `${rt}초`;
+        const over = rt > sum.rt60_limit;
+        $("rt60-sub").textContent = over ? `목표 ${sum.rt60_limit}초보다 길어요` : `목표 ${sum.rt60_limit}초 안이에요`;
+        $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
+        $("spread-value").textContent = view !== "empty" && sum.seats ? `${sum.seats.spread}dB` : "-";
+        // 빈 공실은 손님이 없어 손님 상태별 경고를 한 번만 보임
+        const warnings = view === "empty" ? data.warning_texts.slice(0, 1) : data.warning_texts;
+        $("warn-list").replaceChildren(...warnings.map((t) => el("li", "", t)));
+        $("stale-note").hidden = !data.stale;
+      }
+      renderSegs();
+      drawPlan();
+    }
+
+    // ---------- 2D 도면 ----------
     // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
     const LIGHT = [238, 242, 247];
     const DARK = [30, 58, 95];
@@ -628,52 +792,133 @@
       return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
     }
 
-    function drawHeat() {
-      const cv = $("heat");
-      const px = Math.max(6, Math.floor(Math.min(320, cv.parentElement.parentElement.clientWidth - 48) / heat.cols));
-      cv.width = heat.cols * px;
-      cv.height = heat.rows * px;
+    let frame = null; // 화면 좌표 변환 {scale, x0, y0, h}
+
+    function drawPlan() {
+      const cv = $("plan");
       const ctx = cv.getContext("2d");
-      const span = heat.max - heat.min || 1;
-      // rows 는 y(안쪽) 방향. 0번 줄(입구 쪽)을 아래에 그림
-      for (let r = 0; r < heat.rows; r++) {
-        for (let c = 0; c < heat.cols; c++) {
-          const v = heat.values[r][c];
-          // 값 없는 칸(null: 기둥·방 밖)은 바탕색으로 비워 둠
-          ctx.fillStyle = v === null ? "#f6f4ef" : color((v - heat.min) / span);
-          ctx.fillRect(c * px, (heat.rows - 1 - r) * px, px, px);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      $("legend").hidden = true;
+      if (!space) return;
+      const poly = space.room.polygon;
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const width = Math.max(220, Math.min(380, cv.parentElement.clientWidth));
+      const pad = 8;
+      const scale = Math.min((width - pad * 2) / (x1 - x0), 460 / (y1 - y0));
+      cv.width = Math.round((x1 - x0) * scale + pad * 2);
+      cv.height = Math.round((y1 - y0) * scale + pad * 2);
+      // y(안쪽)는 위로: 입구 쪽 벽이 아래
+      frame = { scale, x0, y0, pad, h: cv.height };
+      const X = (x) => pad + (x - x0) * scale;
+      const Y = (y) => cv.height - pad - (y - y0) * scale;
+      const path = (points) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+        ctx.closePath();
+      };
+      const sound = mode === "sound" && heat;
+
+      path(poly);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      if (sound) {
+        const span = heat.max - heat.min || 1;
+        const size = heat.cell * scale;
+        ctx.save();
+        path(poly);
+        ctx.clip();
+        for (let r = 0; r < heat.rows; r++) {
+          for (let c = 0; c < heat.cols; c++) {
+            const v = heat.values[r][c];
+            if (v === null) continue;
+            ctx.fillStyle = color((v - heat.min) / span);
+            ctx.fillRect(X(heat.origin[0] + c * heat.cell), Y(heat.origin[1] + (r + 1) * heat.cell), size + 0.5, size + 0.5);
+          }
         }
+        ctx.restore();
       }
-      cv.dataset.px = px;
-      $("legend-min").textContent = `${heat.min}dB`;
-      $("legend-max").textContent = `${heat.max}dB`;
-      const occName = OCC.find(([id]) => id === heat.occupancy)[1];
-      $("heat-caption").textContent = `${occName}, 바닥에서 ${heat.height}m 높이 음악 크기 (${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
-      cv.setAttribute("aria-label", `음악 크기 지도: 가장 작은 곳 ${heat.min}dB, 가장 큰 곳 ${heat.max}dB`);
+
+      // 가구: 빈 공실은 고정 물체만
+      const fixed = (space.objects || []).filter((o) => FIXED_TYPES.includes(o.type));
+      const items = candidate ? candidate.furniture : fixed;
+      items.forEach((f) => {
+        if (["rug", "pendant_light"].includes(f.type)) return;
+        const [w, d] = f.size;
+        const a = ((f.rot_z || 0) * Math.PI) / 180;
+        const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [
+          f.center[0] + u * Math.cos(a) - v * Math.sin(a),
+          f.center[1] + u * Math.sin(a) + v * Math.cos(a),
+        ]);
+        path(corners);
+        ctx.fillStyle = sound ? "rgba(255,255,255,0.45)" : FIXED_TYPES.includes(f.type) ? "#d6d3cb" : "#ede6d8";
+        ctx.fill();
+        ctx.strokeStyle = "#57534e";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      (space.columns || []).forEach((c) => {
+        const [x, y] = c.center;
+        const [w, d] = c.size;
+        ctx.fillStyle = "#57534e";
+        ctx.fillRect(X(x - w / 2), Y(y + d / 2), w * scale, d * scale);
+      });
+
+      const line = (p1, p2, style, wide) => {
+        ctx.beginPath();
+        ctx.moveTo(X(p1[0]), Y(p1[1]));
+        ctx.lineTo(X(p2[0]), Y(p2[1]));
+        ctx.strokeStyle = style;
+        ctx.lineWidth = wide;
+        ctx.stroke();
+      };
+      path(poly);
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ((candidate && candidate.partitions) || []).forEach((w) => w.p1 && line(w.p1, w.p2, "#1c1917", 3));
+      const walls = Object.fromEntries((space.walls || []).map((w) => [w.id, w]));
+      (space.openings || []).forEach((o) => {
+        const w = walls[o.wall];
+        if (!w) return;
+        const len = Math.hypot(w.p2[0] - w.p1[0], w.p2[1] - w.p1[1]) || 1;
+        const at = (d) => [w.p1[0] + ((w.p2[0] - w.p1[0]) * d) / len, w.p1[1] + ((w.p2[1] - w.p1[1]) * d) / len];
+        line(at(o.offset - o.w / 2), at(o.offset + o.w / 2), o.type === "door" ? "#b91c1c" : "#2563eb", o.is_entrance ? 5 : 3);
+      });
+
+      if (sound) {
+        $("legend").hidden = false;
+        $("legend-min").textContent = `${heat.min}dB`;
+        $("legend-max").textContent = `${heat.max}dB`;
+        const occName = OCC.find(([id]) => id === heat.occupancy)[1];
+        $("plan-caption").textContent = `${occName} 음악 크기 (바닥에서 ${heat.height}m, ${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
+      } else {
+        $("plan-caption").textContent = mode === "sound" ? "이 보기는 음향 결과가 없어요." : "아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.";
+      }
     }
 
-    $("heat").addEventListener("mousemove", (e) => {
-      if (!heat) return;
-      const cv = $("heat");
-      const rect = cv.getBoundingClientRect();
-      const px = Number(cv.dataset.px) * (rect.width / cv.width);
-      const c = Math.floor((e.clientX - rect.left) / px);
-      const rFromTop = Math.floor((e.clientY - rect.top) / px);
-      const r = heat.rows - 1 - rFromTop;
+    $("plan").addEventListener("mousemove", (e) => {
       const tip = $("tooltip");
-      if (c < 0 || c >= heat.cols || r < 0 || r >= heat.rows) {
+      if (!heat || !frame || mode !== "sound") return;
+      const cv = $("plan");
+      const rect = cv.getBoundingClientRect();
+      const k = cv.width / rect.width;
+      const x = frame.x0 + ((e.clientX - rect.left) * k - frame.pad) / frame.scale;
+      const y = frame.y0 + (frame.h - frame.pad - (e.clientY - rect.top) * k) / frame.scale;
+      const c = Math.floor((x - heat.origin[0]) / heat.cell);
+      const r = Math.floor((y - heat.origin[1]) / heat.cell);
+      const v = r >= 0 && r < heat.rows && c >= 0 && c < heat.cols ? heat.values[r][c] : null;
+      if (v === null) {
         tip.hidden = true;
         return;
       }
-      const x = (heat.origin[0] + (c + 0.5) * heat.cell).toFixed(1);
-      const y = (heat.origin[1] + (r + 0.5) * heat.cell).toFixed(1);
-      const v = heat.values[r][c];
-      tip.textContent = v === null ? `값 없음 (기둥·방 밖) · 가로 ${x}m, 안쪽 ${y}m` : `${v}dB · 가로 ${x}m, 안쪽 ${y}m`;
+      tip.textContent = `${v}dB · 가로 ${x.toFixed(1)}m, 안쪽 ${y.toFixed(1)}m`;
       tip.style.left = `${e.clientX - rect.left + 12}px`;
       tip.style.top = `${e.clientY - rect.top + 12}px`;
       tip.hidden = false;
     });
-    $("heat").addEventListener("mouseleave", () => {
+    $("plan").addEventListener("mouseleave", () => {
       $("tooltip").hidden = true;
     });
 
@@ -731,10 +976,11 @@
       if (!message || busy) return;
       busy = true;
       $("send-btn").disabled = true;
+      $("cards").inert = true; // 답이 올 때까지 보기를 바꾸지 않음
       setOptions([]);
       addMsg("user", message);
       $("chat-input").value = "";
-      const cur = candidates.find((c) => c.candidate_id === selected);
+      const cur = candidates.find((c) => c.candidate_id === view);
       const body = {
         message,
         candidate_id: cur ? cur.candidate_id : null,
@@ -756,13 +1002,16 @@
         }
         const result = await waitJob(data.job_id);
         showResult(result);
-        if (result.intent === "requirements" || result.intent === "modify") await loadCandidates();
+        // 배치를 만들면 첫 스타일로 넘어가 이어서 고침
+        if (result.intent === "requirements") await loadCandidates("a");
+        else if (result.intent === "modify") await loadCandidates();
       } catch (err) {
         addMsg("app", err.message || "보내지 못했어요. 다시 해 볼까요?", { error: true });
       } finally {
         showProgress("");
         busy = false;
-        $("send-btn").disabled = false;
+        $("cards").inert = false;
+        renderChat();
       }
     }
 
@@ -771,7 +1020,8 @@
       send($("chat-input").value);
     });
 
-    renderOccSeg();
+    renderSegs();
+    renderCards();
     loadCandidates();
   </script>
 </body>

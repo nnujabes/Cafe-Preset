@@ -94,6 +94,18 @@ def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: s
     return {"summary": _plain(summary), "heatmap": _plain(heatmap)}
 
 
+def make_empty_acoustic(space: dict[str, Any]) -> dict[str, Any]:
+    """빈 공실(가구·손님 없음)의 음향. 스피커는 자동 배치."""
+    acoustics = _module("members/haechan/acoustic", "acoustics")
+    tables = acoustics.Tables()
+    meta = space.get("meta") or {}
+    empty: dict[str, Any] = {"candidate_id": "a", "store_id": meta.get("store_id"), "base_version": meta.get("version", 1),
+                             "revision": 1, "style": "white_minimal", "furniture": [], "seats": [], "partitions": [],
+                             "metrics": {"seats": 0, "min_aisle_m": 0}}
+    empty["speakers"], _report = acoustics.place_speakers(space, empty, tables)
+    return make_acoustic(space, empty, "occ_empty")
+
+
 def plan_png(space: dict[str, Any], candidate: dict[str, Any]) -> bytes:
     """위에서 본 배치 그림 (혁준 run_c1.draw). 사진은 들어가지 않음."""
     run_c1 = _module("members/hyukjun/c1", "run_c1")

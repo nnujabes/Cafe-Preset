@@ -29,6 +29,9 @@ class AppTestBase(unittest.TestCase):
         app_module.app.state.lookup_mode = "mock"
         app_module.app.state.lawsearch_mode = "mock"
         app_module.app.state.ax_mode = "mock"
+        viewer_off = unittest.mock.patch.dict("os.environ", {"CAFEPRESET_VIEWER_DATA": ""})
+        viewer_off.start()
+        self.addCleanup(viewer_off.stop)
         app_module.app.state.lawsearch_warmup_delay = 0.0
         self.client = TestClient(app_module.app)
 
@@ -664,8 +667,18 @@ class PrecomputedTest(PrecomputedData):
         self.assertEqual(sound["heatmap"]["occupancy"], "occ_peak")
         png = self.client.get(f"/stores/{store_id}/candidates/a/plan.png")
         self.assertEqual(png.content[:4], b"\x89PNG")
+        empty = self.client.get(f"/stores/{store_id}/empty/acoustic").json()
+        self.assertEqual((empty["heatmap"]["occupancy"], empty["summary"]["seat_count"]), ("occ_empty", 0))
         items = self.client.get(f"/stores/{store_id}/checkup?candidate_id=a").json()["items"]
         self.assertTrue(any(i["id"] == "egress_route" for i in items))
+
+        # 3D 장면: viewer 가 읽는 형식. 빈 공실에는 가구가 없음
+        empty_scene = self.client.get(f"/assets/c1view/app_{store_id}_empty_0.json").json()
+        self.assertTrue(all(o["type"] in ("counter", "showcase") for o in empty_scene["objects"]))
+        scene = self.client.get(f"/assets/c1view/app_{store_id}_a_1_1.json").json()
+        self.assertEqual((scene["store_id"], scene["c1"]["style"]), (f"app_{store_id}_a_1_1", "white_minimal"))
+        self.assertGreater(len(scene["objects"]), len(empty_scene["objects"]))
+        self.assertEqual({w["id"] for w in scene["walls"]}, {w["id"] for w in self.client.get(f"/stores/{store_id}/space").json()["walls"]})
 
         # A.X 서버가 없으면(가짜) 배치를 바꾸지 않음
         body = {"message": "좌석 늘려 줘", "candidate_id": "a", "revision": cand["revision"], "base_version": cand["base_version"]}
@@ -694,6 +707,29 @@ class FakeAX:
         final = self.answers.pop(0)
         turn = [{"role": "user", "content": user}, {"role": "assistant", "content": json.dumps(final, ensure_ascii=False)}]
         return {"final": final, "history": list(history) + turn}
+
+
+class Viewer3dTest(AppTestBase):
+    def test_off_without_data(self) -> None:
+        self.assertEqual(self.client.get("/view3d/status").json(), {"available": False})
+        self.assertEqual(self.client.get("/viewer/index.html").status_code, 404)
+        self.assertEqual(self.client.get("/assets/models/x.glb").status_code, 404)
+
+    def test_serves_only_viewer_and_asset_folders(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "assets" / "models").mkdir(parents=True)
+            (Path(tmp) / "assets" / "models" / "a.glb").write_bytes(b"glb")
+            (Path(tmp) / "assets" / "captures").mkdir()
+            (Path(tmp) / "assets" / "captures" / "p.jpg").write_bytes(b"jpg")
+            (Path(tmp) / "secret.txt").write_text("x", encoding="utf-8")
+            with unittest.mock.patch.dict("os.environ", {"CAFEPRESET_VIEWER_DATA": tmp}):
+                self.assertEqual(self.client.get("/view3d/status").json(), {"available": True})
+                self.assertEqual(self.client.get("/viewer/main.js").status_code, 200)
+                self.assertEqual(self.client.get("/assets/models/a.glb").content, b"glb")
+                self.assertEqual(self.client.get("/assets/style_presets.json").status_code, 200)
+                for url in ("/assets/captures/p.jpg", "/assets/models/%2e%2e/%2e%2e/secret.txt",
+                            "/viewer/%2e%2e/c1/spec.py", "/viewer/c1_view.py"):
+                    self.assertEqual(self.client.get(url).status_code, 404, url)
 
 
 class AxInputTest(unittest.TestCase):
@@ -730,6 +766,7 @@ class AxFlowTest(PrecomputedData):
             {"intent": "modify", "ops": [{"op": "set_seats", "delta": -2}]},
             {"intent": "modify", "ops": [{"op": "set_material", "target": "floor", "value": "floor_tile"}]},
             {"intent": "reject", "reason": "거절 문장"},
+            {"intent": "modify", "ops": [{"op": "set_style", "mods": ["cozier"]}]},
         )
         patch = unittest.mock.patch.object(app_module.axlink, "client", return_value=fake)
         patch.start()
@@ -768,6 +805,10 @@ class AxFlowTest(PrecomputedData):
         self.assertFalse(any(c["acoustic_stale"] for c in listed["candidates"]))
 
         self.assertEqual(say("카운터 없애 줘")["reason"], "거절 문장")
+        self.assertEqual(len(fake.calls[4][1]), 4)  # 같은 후보의 앞 두 턴을 이어서 넘김
+        result = say("아늑하게")
+        self.assertTrue(any("분위기" in n for n in result["exec_result"]["notices"]))
+        self.assertEqual(result["candidate"]["mods"], ["cozier"])
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import threading
 import time
@@ -25,6 +26,7 @@ import lawsearch_mock
 import lookup_mock
 import pipeline
 import plan_mock
+import viewer3d
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parents[2]
@@ -361,9 +363,10 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "acoustic": {},  # 후보 id → 음향을 계산한 때의 후보 (낡음 판단용)
             "chat_history": [],
             "chat_job_id": None,
-            "ax_chat": None,  # A.X 대화 기록 {"stage", "history", "first"}
+            "ax_chat": {},  # A.X 대화 기록: 단계(requirements, modify:a …) → {"history", "first"}
             "precomputed": None,  # 미리 복원해 둔 매장 ID. 있으면 배치·음향을 실제로 계산
             "plan_space": None,  # C1 이 구역을 채운 공간 JSON (실제 계산용)
+            "mods": {},  # 후보 id → 말로 더한 분위기 (3D 조명·색에 씀)
         }
     return {"store_id": store_id}
 
@@ -429,7 +432,8 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["acoustic"] = {}
         store["precomputed"] = None
         store["plan_space"] = None
-        store["ax_chat"] = None
+        store["ax_chat"] = {}
+        store["mods"] = {}
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -483,7 +487,7 @@ def post_precomputed(store_id: str, payload: PrecomputedRequest) -> dict[str, st
         if store["state"] == "analyzing" or store["chat_job_id"] is not None:
             raise ApiError(409, "busy", "다른 작업을 하는 중이에요")
         job_id = _new_job("vl")
-        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat=None,
+        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat={}, mods={},
                      precomputed=payload.id, analyze_job_id=job_id, state="analyzing")
     _start(_run_precomputed_job, job_id, store_id, payload.id)
     return {"job_id": job_id}
@@ -746,6 +750,7 @@ def _candidate_summary(store: dict[str, Any], cid: str) -> dict[str, Any]:
         "rt60_limit": acoustic["rt60_limit"] if acoustic else None,
         "warnings": plan_mock.acoustic_warning_texts(acoustic) if acoustic else [],
         "acoustic_stale": _acoustic_stale(store, cid),
+        "mods": store["mods"].get(cid, []),
     }
 
 
@@ -799,6 +804,22 @@ def get_candidate_acoustic(store_id: str, cid: str, occupancy: str = "occ_weekda
     return out
 
 
+@app.get("/stores/{store_id}/empty/acoustic")
+def get_empty_acoustic(store_id: str) -> dict[str, Any]:
+    """빈 공실(가구 없음) 음향. 미리 복원해 둔 매장만 실제 계산."""
+    with _lock:
+        store = _space_ready_store(store_id)
+        if not store["precomputed"]:
+            raise ApiError(404, "not_found", "예시 매장은 빈 공실 음향이 없어요")
+        space = copy.deepcopy(store["space"])
+    try:
+        out = pipeline.make_empty_acoustic(space)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"acoustic: {exc}") from exc
+    out["warning_texts"] = plan_mock.acoustic_warning_texts(out["summary"])
+    return out
+
+
 @app.get("/stores/{store_id}/candidates/{cid}/plan.png")
 def get_candidate_plan(store_id: str, cid: str) -> Response:
     """위에서 본 배치 그림. 실제 계산한 후보만 (가짜 후보는 그림이 없음)."""
@@ -825,13 +846,13 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
         has = bool(store["candidates"])
         if ax is not None:
             stage = f"modify:{payload.candidate_id}" if has else "requirements"
-            chat = store["ax_chat"]
-            if chat is None or chat["stage"] != stage:  # 보는 후보가 바뀌면 새 대화
+            chat = store["ax_chat"].get(stage)
+            if chat is None:  # 후보(스타일)마다 대화를 따로 이어 감
                 first = None
                 if has:
                     cand = store["candidates"][payload.candidate_id]
                     first = (cand["style"], cand["metrics"]["seats"])  # "현재" 줄은 첫 턴 값 (ID 명세 2.1)
-                chat = {"stage": stage, "history": [], "first": first}
+                chat = {"history": [], "first": first}
             if has:
                 cand = store["candidates"][payload.candidate_id]
                 objects = axlink.object_list(cand, _plan_space(store).get("zones", []))
@@ -847,7 +868,7 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
     if not isinstance(intent, dict) or intent.get("intent") in (None, wrong_stage):
         intent = dict(AX_MORE)
     with _lock:
-        store["ax_chat"] = {**chat, "history": answer["history"][-axlink.HISTORY_MAX[chat["stage"].split(":")[0]]:]}
+        store["ax_chat"][stage] = {**chat, "history": answer["history"][-axlink.HISTORY_MAX[stage.split(":")[0]]:]}
     return intent, "real"
 
 
@@ -862,12 +883,14 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
     if real:  # 혁준 C1 + 스피커 자동 배치 (계산은 잠금 밖에서)
         purpose = intent.get("purpose") or {}
         seats = intent.get("seats") or purpose.get("seats")
-        zoned, cands, out["notes"] = pipeline.make_candidates(space, seats, intent.get("style") or "recommend", purpose)
+        # 화면이 스타일 3개를 고르게 하므로 후보는 늘 세 스타일 (말한 스타일은 요구사항에 남음)
+        zoned, cands, out["notes"] = pipeline.make_candidates(space, seats, "recommend", purpose)
     else:
         zoned, cands = None, plan_mock.make_candidates(space["meta"].get("store_id", store_id), space["meta"]["version"])
     with _lock:
         store["plan_space"], store["candidates"] = zoned, cands
-        store["ax_chat"] = None  # 다음부터는 수정 대화
+        store["ax_chat"] = {}  # 다음부터는 스타일별 수정 대화
+        store["mods"] = {}
     step("acoustic")
     with _lock:
         store["acoustic"] = {cid: copy.deepcopy(c) for cid, c in store["candidates"].items()}
@@ -922,6 +945,11 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
     step("checkup")
     with _lock:
         names = [axlink.SPEC["ops"][op["op"]]["name"] for op in exec_result["applied"]]
+        added = [m for op in exec_result["applied"] for m in op.get("mods") or []]
+        if added:
+            store["mods"][cid] = list(dict.fromkeys(store["mods"].get(cid, []) + added))
+            if "mods_effects" not in exec_result:
+                exec_result["notices"].append("분위기는 3D 보기의 조명·색에 반영해요. 가구를 더하는 기능은 아직 연결 전이에요.")
         return {"exec_result": exec_result, "applied_names": names, "changed_candidates": changed,
                 "candidate": _candidate_summary(store, cid)}
 
@@ -1007,6 +1035,52 @@ def post_chat(store_id: str, payload: ChatRequest) -> dict[str, str]:
         store["chat_job_id"] = job_id
     _start(_run_chat_job, job_id, store_id, payload.model_copy(update={"message": message}), float(app.state.chat_delay))
     return {"job_id": job_id}
+
+
+# ---------- 3D 보기 (혁준 viewer 를 그대로 띄움) ----------
+
+SCENE_RE = re.compile(r"app_(s\d+)_(empty|[abc])(?:_\w+)?\.json")
+
+
+@app.get("/view3d/status")
+def get_view3d_status() -> dict[str, bool]:
+    return {"available": viewer3d.available()}
+
+
+@app.get("/assets/c1view/{name}", include_in_schema=False)
+def get_view3d_scene(name: str) -> dict[str, Any]:
+    """viewer 가 읽는 장면: app_<매장>_<empty|a|b|c>[_아무 표시].json"""
+    match = SCENE_RE.fullmatch(name)
+    if not match:
+        raise ApiError(404, "not_found", "없는 장면이에요")
+    store_id, which = match.groups()
+    with _lock:
+        store = _space_ready_store(store_id)
+        if not store["precomputed"]:
+            raise ApiError(404, "not_found", "예시 매장은 3D 장면이 없어요")
+        candidate = None if which == "empty" else copy.deepcopy(_candidate(store, which))
+        space = copy.deepcopy(_plan_space(store))
+    try:
+        return viewer3d.scene(space, candidate, name[:-5])
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"view3d: {exc}") from exc
+
+
+def _file_or_404(path: Path | None) -> FileResponse:
+    if path is None:
+        raise ApiError(404, "not_found", "파일이 없어요")
+    media = {".js": "text/javascript", ".html": "text/html", ".glb": "model/gltf-binary"}.get(path.suffix)
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/viewer/{relative:path}", include_in_schema=False)
+def get_viewer_file(relative: str) -> FileResponse:
+    return _file_or_404(viewer3d.viewer_file(relative) if viewer3d.available() else None)
+
+
+@app.get("/assets/{relative:path}", include_in_schema=False)
+def get_viewer_asset(relative: str) -> FileResponse:
+    return _file_or_404(viewer3d.asset_file(relative))
 
 
 # ---------- 작업 ----------
