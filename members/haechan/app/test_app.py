@@ -1,6 +1,7 @@
 """앱 단위 시험. 건축물대장은 가짜 조회, 분석은 대기 0초."""
 
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -759,6 +760,11 @@ class Viewer3dTest(AppTestBase):
             with unittest.mock.patch.dict("os.environ", {"CAFEPRESET_VIEWER_DATA": tmp}):
                 self.assertEqual(self.client.get("/view3d/status").json(), {"available": True})
                 self.assertEqual(self.client.get("/viewer/main.js").status_code, 200)
+                # main.js 가 부르는 모듈이 모두 나가야 3D 가 뜸
+                main = (app_module.viewer3d.VIEWER_DIR / "main.js").read_text(encoding="utf-8")
+                for name in re.findall(r"from '[.]/([A-Za-z0-9_.-]+)'", main):
+                    res = self.client.get(f"/viewer/{name}")
+                    self.assertEqual((res.status_code, res.headers.get("content-type", "")[:15]), (200, "text/javascript"), name)
                 self.assertEqual(self.client.get("/assets/models/a.glb").content, b"glb")
                 self.assertEqual(self.client.get("/assets/style_presets.json").status_code, 200)
                 for url in ("/assets/captures/p.jpg", "/assets/models/%2e%2e/%2e%2e/secret.txt",
@@ -767,51 +773,69 @@ class Viewer3dTest(AppTestBase):
 
 
 class GuideTest(unittest.TestCase):
-    """범위 밖 말 안내와 말로 바꾼 마감의 3D 우선순위."""
+    """범위 밖 말 안내 (혁준 capabilities_1210.json 기준)."""
 
     SPACE = {"openings": []}
+    CANDIDATE = {"furniture": [
+        {"id": "seat_single_0", "type": "seat_single", "model": "seat_single_wood_w", "size": [0.45, 0.45, 0.8]},
+        {"id": "sofa_0", "type": "sofa", "model": "sofa_linen_w", "size": [1.8, 0.5, 0.8]},
+        {"id": "table_2_0", "type": "table_2", "model": "table_2_oak_w", "size": [1.5, 0.7, 0.75]}]}
 
-    def test_screen_keeps_only_what_shows(self) -> None:
-        guide = app_module.guide
-        ops = [{"op": "set_material", "target": "wall", "value": "wall_glass"},
-               {"op": "replace", "target": "seat_single_0", "with": "seat_single_wood_w"},
-               {"op": "set_color", "target": "seat_single_0", "value": "terracotta"},
-               {"op": "add", "type": "rug"}, {"op": "add", "type": "plant", "near": "window"},
-               {"op": "set_color", "target": "wall", "value": "sage_green"},
-               {"op": "add", "type": "plant", "near": "inner"}]
-        keep, notes, _topic = guide.screen(ops, self.SPACE, {})
-        self.assertEqual(keep, ops[-2:])
-        self.assertTrue(all("준비된 것이 아니에요" in n or "창이 없어서" in n for n in notes))
-        keep, notes, topic = guide.screen([ops[-2]], self.SPACE, {"wall": {"color": "sage_green"}})
+    def _screen(self, ops: list, finish: dict | None = None, exists=lambda _m: True):
+        return app_module.guide.screen(ops, self.SPACE, self.CANDIDATE, finish or {}, exists)
+
+    def test_screen_keeps_only_what_works(self) -> None:
+        bad = [{"op": "set_material", "target": "wall", "value": "wall_glass"},
+               {"op": "resize", "target": "seat_single_0", "scale": 1.2},
+               {"op": "replace", "target": "sofa_0", "with": "sofa_leather_m"},
+               {"op": "replace", "target": "seat_single_0", "with": "table_2_oak_w"},
+               {"op": "add", "type": "speaker"}, {"op": "add", "type": "plant", "near": "window"}]
+        good = [{"op": "set_color", "target": "wall", "value": "sage_green"},
+                {"op": "set_color", "target": "seat_single_0", "value": "terracotta"},
+                {"op": "replace", "target": "seat_single_0", "with": "seat_single_leather_m"},
+                {"op": "resize", "target": "table_2_0", "scale": 1.2},
+                {"op": "add", "type": "rug", "near": "inner"}]
+        keep, notes, _topic = self._screen(bad + good)
+        self.assertEqual(keep, good)
+        self.assertEqual(len(notes), len({*notes}))
+        self.assertTrue(any("벽 전체를 유리로" in n for n in notes))
+        keep, notes, topic = self._screen(good[:1], {"wall": {"color": "sage_green"}})
         self.assertEqual((keep, topic), ([], "wall"))
         self.assertIn("이미", notes[0])
+        self.assertIn("파일", self._screen([good[2]], exists=lambda _m: False)[1][0])
 
     def test_unclear_answers_become_guides(self) -> None:
         guide = app_module.guide
         vague = {"intent": "clarify", "field": "value", "question": "조금 더 자세히 말씀해 주시겠어요?", "options": []}
-        for message, selected in (("벽을 유리로 바꿔 줘", None), ("창문 만들어 줘", None), ("바닥을 대리석으로", None),
-                                  ("다른 의자로 바꿔 줘", "seat_single_0")):
-            intent, guided = guide.check_unclear(vague, message, selected, None)
+        for message in ("벽을 유리로 바꿔 줘", "창문 만들어 줘", "바닥을 대리석으로", "의자를 크게"):
+            intent, guided = guide.check_unclear(vague, message, None, None, self.CANDIDATE)
             self.assertTrue(guided, message)
-            self.assertIn("가능:", intent["question"])
+            self.assertTrue("가능:" in intent["question"], message)
             self.assertNotIn("유리", "".join(intent["options"]))
+        ask = {"intent": "clarify", "field": "value", "question": "어떤 걸로 바꿀까요?", "options": ["오크"]}
+        intent, _guided = guide.check_unclear(ask, "다른 의자로 바꿔 줘", "seat_single_0", None, self.CANDIDATE)
+        self.assertIn("가죽으로 바꿔 줘", intent["options"])
+        self.assertIn("메탈로 바꿔 줘", intent["options"])
+        picked = guide.chosen_model("가죽으로 바꿔 줘", "seat_single_0", self.CANDIDATE)
+        self.assertEqual(picked, {"op": "replace", "target": "seat_single_0", "with": "seat_single_leather_m"})
+        self.assertIsNone(guide.chosen_model("바닥을 나무로 바꿔 줘", "seat_single_0", self.CANDIDATE))
         ask = {"intent": "clarify", "field": "value", "question": "어떤 재질로 할까요?", "options": ["벽돌", "유리"]}
         intent, guided = guide.check_unclear(ask, "벽 재질 바꿔 줘", None, None)
         self.assertEqual((guided, intent["options"]), (False, ["벽돌"]))
         self.assertTrue(guide.check_unclear(ask, "음", None, ask["question"])[1])  # 같은 되묻기 반복
+        asked = {"intent": "clarify", "field": "target", "question": "어떤 걸 말씀하시는 건가요?", "options": []}
+        self.assertEqual(guide.check_unclear(asked, "의자 조금 크게", "seat_single_0", None)[0]["question"], guide.SIZE_GUIDE)
+        self.assertIn("러그 하나 안쪽에 놓아 줘", guide.check_unclear(asked, "러그 깔아 줘", None, None)[0]["options"])
+        op = {"op": "set_color", "target": "seat_single_fabric_w", "value": "terracotta"}
+        self.assertEqual(guide.fix_targets([op], self.CANDIDATE, "seat_single_0")[0]["target"], "seat_single_0")
         where = {"intent": "clarify", "field": "target", "question": "어느 곳에?", "options": ["table_2_0(2인 테이블, 안쪽)"]}
-        self.assertIn("가능:", guide.check_unclear(where, "러그 깔아 줘", None, None)[0]["question"])
         self.assertEqual(guide.check_unclear(where, "이거 옮겨 줘", None, None)[0]["options"], [])
 
-    def test_user_finish_beats_style(self) -> None:
-        guide, viewer = app_module.guide, app_module.viewer3d
+    def test_scene_carries_user_finish(self) -> None:
+        guide = app_module.guide
         finish = guide.record({}, [{"op": "set_color", "target": "wall", "value": "sage_green"},
                                    {"op": "set_material", "target": "floor", "value": "floor_wood"}])
-        styles = viewer.style_overrides(finish, {"brightness": 0, "warmth": 0})
-        for style in styles.values():
-            self.assertEqual(style["finish"]["floor"]["material"], "floor_wood")
-            self.assertEqual(style["finish"]["wall"]["color"], "sage_green")
-        self.assertEqual(styles["vintage_industrial"]["finish"]["wall"]["material"], "wall_paint")  # 벽돌 위 색 = 칠함
+        self.assertEqual(finish, {"wall": {"color": "sage_green"}, "floor": {"material": "floor_wood"}})
         finish = guide.record(finish, [{"op": "set_material", "target": "wall", "value": "wall_brick"}])
         self.assertEqual(finish["wall"], {"material": "wall_brick"})
 

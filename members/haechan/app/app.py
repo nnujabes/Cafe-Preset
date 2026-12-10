@@ -18,7 +18,7 @@ from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 import axlink
@@ -1072,15 +1072,21 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
     stage = f"modify:{payload.candidate_id}"
     with _lock:
         previous = store.get("last_question")
+        picked = guide.chosen_model(payload.message, payload.selected_object, store["candidates"][payload.candidate_id])
+        if picked:
+            intent = {"intent": "modify", "ops": [picked]}
         if intent["intent"] == "modify":
-            ops, notes, topic = guide.screen(intent.get("ops") or [], _plan_space(store), store["finish"])
+            candidate = store["candidates"][payload.candidate_id]
+            ops = guide.fix_targets(intent.get("ops") or [], candidate, payload.selected_object)
+            ops, notes, topic = guide.screen(ops, _plan_space(store), candidate, store["finish"], viewer3d.model_exists)
             if notes and not ops:
                 intent, notes, guided = guide.guided(" ".join(notes), topic), [], True
                 intent["options"] = [o for o in intent["options"] if o != payload.message]
             else:
                 intent = {**intent, "ops": ops}
         elif intent["intent"] in ("clarify", "reject"):
-            intent, guided = guide.check_unclear(intent, payload.message, payload.selected_object, previous)
+            intent, guided = guide.check_unclear(intent, payload.message, payload.selected_object, previous,
+                                                 store["candidates"][payload.candidate_id])
         store["last_question"] = intent.get("question") if intent["intent"] == "clarify" else None
         if guided and stage in store["ax_chat"]:  # 못 하는 말은 A.X 대화 기록에서 지움 (다음 말에 다시 나오지 않게)
             store["ax_chat"][stage] = {**store["ax_chat"][stage], "history": [], "last": None, "ops": None}
@@ -1283,14 +1289,12 @@ def post_view3d_move(body: dict[str, Any]) -> dict[str, Any]:
 def _file_or_404(path: Path | None) -> FileResponse:
     if path is None:
         raise ApiError(404, "not_found", "파일이 없어요")
-    media = {".js": "text/javascript", ".html": "text/html", ".glb": "model/gltf-binary"}.get(path.suffix)
+    media = {".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html", ".glb": "model/gltf-binary"}.get(path.suffix)
     return FileResponse(path, media_type=media, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/viewer/{relative:path}", include_in_schema=False)
-def get_viewer_file(relative: str) -> Response:
-    if viewer3d.available() and relative in ("", "index.html"):
-        return HTMLResponse(viewer3d.index_html(), headers={"Cache-Control": "no-cache"})
+def get_viewer_file(relative: str) -> FileResponse:
     return _file_or_404(viewer3d.viewer_file(relative) if viewer3d.available() else None)
 
 

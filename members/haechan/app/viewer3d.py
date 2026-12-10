@@ -3,13 +3,11 @@
 - viewer 코드는 고치지 않고 그대로 내줌. 모델·질감은 `CAFEPRESET_VIEWER_DATA`(기본 D:/cafe-preset) 의 assets/
   (비우면 3D 보기를 끔). 그 폴더의 assets 밖(사진·모델 가중치 등)은 내주지 않음
 - 장면은 파일로 쓰지 않고 요청받을 때 만듦: 공간 JSON + 후보 → viewer 가 읽는 형식(c1view JSON)
-- 사장님이 말로 바꾼 마감·조명: viewer 는 스타일 값(style_presets.json)으로 그려서, 장면에 `app_styles`
-  (스타일별로 바꾼 finish·light)를 담고 index.html 에 끼운 작은 스크립트가 그 값을 덮어씀
+- 사장님이 말로 바꾼 마감·조명: 혁준 viewer 가 읽는 `finish_overrides`·`c1_lighting` 을 장면에 담음
 """
 
 import copy
 import importlib
-import json
 import os
 from pathlib import Path
 import sys
@@ -47,7 +45,7 @@ def _under(root: Path, relative: str) -> Path | None:
 
 def viewer_file(relative: str) -> Path | None:
     path = _under(VIEWER_DIR, relative or "index.html")
-    return path if path and path.suffix in (".html", ".js") else None
+    return path if path and path.suffix in (".html", ".js", ".mjs") else None
 
 
 def asset_file(relative: str) -> Path | None:
@@ -59,86 +57,16 @@ def asset_file(relative: str) -> Path | None:
     return _under(root, relative)
 
 
+def model_exists(model: str) -> bool:
+    """가구 모델 파일이 이 PC 에 있는지 (없는 것을 그리라고 하면 viewer 가 장면 전체를 못 그림)."""
+    root = data_dir()
+    return root is None or (root / "models" / "v3" / f"{model}.glb").is_file()
+
+
 def _module(path: Path, name: str) -> Any:
     if str(path) not in sys.path:
         sys.path.append(str(path))
     return importlib.import_module(name)
-
-
-# viewer 가 스타일 값을 읽어 둔 객체를, 장면을 받을 때마다 그 장면의 app_styles 로 고침 (main.js 보다 먼저 실행)
-OVERRIDE_JS = r"""<script>
-(() => {
-  const original = window.fetch.bind(window);
-  let presets = null, base = null, wanted = {};
-  const apply = () => {
-    if (!presets) return;
-    for (const [name, style] of Object.entries(presets.styles)) {
-      const w = wanted[name] || {};
-      style.finish = { ...base[name].finish, ...(w.finish || {}) };
-      style.light = { ...base[name].light, ...(w.light || {}) };
-    }
-  };
-  window.fetch = async (url, options) => {
-    const res = await original(url, options);
-    const path = String(url);
-    if (!res.ok || !(path.endsWith("/style_presets.json") || /\/c1view\/app_[^/]*\.json$/.test(path))) return res;
-    const data = await res.json();
-    if (path.endsWith("/style_presets.json")) { presets = data; base = structuredClone(data.styles); }
-    else wanted = data.app_styles || {};
-    apply();
-    res.json = async () => data;
-    return res;
-  };
-})();
-</script>
-"""
-TINTED = ("wall_paint", "wall_gypsum", "ceiling_gypsum", "ceiling_exposed")  # 색을 곱해 칠할 수 있는 질감
-PAINT = {"wall": "wall_paint", "ceiling": "ceiling_gypsum"}
-
-
-def index_html() -> str:
-    text = (VIEWER_DIR / "index.html").read_text(encoding="utf-8")
-    return text.replace("<head>", "<head>" + OVERRIDE_JS, 1)
-
-
-def _presets() -> dict[str, Any]:
-    return json.loads((REPO_ASSETS / "style_presets.json").read_text(encoding="utf-8"))
-
-
-def style_overrides(finish: dict[str, Any], lighting: dict[str, Any]) -> dict[str, Any]:
-    """스타일마다 바꿔 넣을 finish·light. finish = {"floor": {"material"?, "color"?}, …}"""
-    out: dict[str, Any] = {}
-    brightness, warmth = lighting.get("brightness") or 0, lighting.get("warmth") or 0
-    for name, style in _presets()["styles"].items():
-        changed: dict[str, Any] = {}
-        for surface, user in finish.items():
-            base = style["finish"][surface]
-            material, color = user.get("material"), user.get("color")
-            if material:  # 고른 재질: 스타일 전용 질감·색을 버리고 그 재질 그대로
-                new = {"material": material, "color": color}
-                tint = bool(color)
-            else:  # 색만: 칠할 수 없는 재질(벽돌·목재 등)이면 페인트로 칠한 것으로 보임
-                paint = surface in PAINT and base["material"] not in TINTED
-                new = {"material": PAINT[surface], "color": color} if paint else {**base, "color": color}
-                tint = surface == "floor"
-            if tint:
-                new["brighten"] = 1  # viewer 는 brighten 이 있으면 어떤 질감에도 색을 곱함
-            changed[surface] = new
-        entry: dict[str, Any] = {"finish": changed} if changed else {}
-        if brightness or warmth:
-            light = style["light"]
-            scale = 1.35 ** brightness
-            entry["light"] = {"kelvin": light["kelvin"] - 600 * warmth,
-                              **{k: round(light[k] * scale, 3) for k in ("ambient", "sun", "pendant") if k in light}}
-        if entry:
-            out[name] = entry
-    return out
-
-
-def _plants(candidate: dict[str, Any]) -> list[dict[str, Any]]:
-    """c1_view.to_objects 는 화분을 빼므로 여기서 더함 (viewer 에 화분 모델이 있음)."""
-    return [{"id": f["id"], "of": f["id"], "type": "plant", "model": "plant", "center": f["center"], "size": f["size"],
-             "rot_z": f.get("rot_z") or 0} for f in candidate["furniture"] if f["type"] == "plant"]
 
 
 def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str,
@@ -185,17 +113,9 @@ def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str
         "lights": LIGHTS,
         "c1": {"candidate": shown["candidate_id"], "style": shown["style"]},  # 있으면 소품 없이 그림
     }
-    finish = copy.deepcopy(finish or {})
-    lighting = space.get("lighting") or {}
-    palette = _presets()["colors"]
-    for surface, user in finish.items():  # 빈 공실("spec" 보기)은 장면 값을 그대로 씀
-        if user.get("color") in palette:
-            hex_color = palette[user["color"]].lstrip("#")
-            out["colors"] = {**out["colors"], surface: [int(hex_color[i:i + 2], 16) / 255 for i in (0, 2, 4)]}
-        if user.get("material"):
-            out["materials"][surface] = user["material"]
+    # 형식: {"floor": {"material"?, "color"?}, "wall": …, "ceiling": …} (스타일 값보다 우선)
+    out["finish_overrides"] = copy.deepcopy(finish or {})
+    out["c1_lighting"] = copy.deepcopy(space.get("lighting") or {})
     if candidate is not None:
-        out["objects"] += _plants(shown)
         out["equipment"], _notes = equipment.place(space, candidate)
-        out["app_styles"] = style_overrides(finish, lighting)
     return out

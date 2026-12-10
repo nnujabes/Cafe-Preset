@@ -1,25 +1,36 @@
 """범위 밖 말 안내 (12.10 강사 피드백).
 
 A.X 의 ops 형식은 바꾸지 않고, 앱이 실행하기 전에 "지금 가진 에셋으로 보이는 것"만 남김.
+되는 것의 목록은 혁준 `members/hyukjun/c1/capabilities_1210.json`.
 빠진 것은 "지금은 준비된 것이 아니에요 (가능: …)" 로 알림.
 """
 
+import json
+from pathlib import Path
 import re
-from typing import Any
+from typing import Any, Callable
 
 import axlink
 
 SPEC = axlink.SPEC
 SURFACE_KO = {"floor": "바닥", "wall": "벽", "ceiling": "천장"}
-# 질감이 없거나 C1 이 다루지 않는 값: 벽 전체 유리
-BLOCKED_MATERIALS = {("wall", "wall_glass")}
-# 3D 에 그려지지 않는 종류 (혁준 viewer 에 모델·그리기가 없음)
-HIDDEN_TYPES = ("rug", "curtain", "pendant_light", "speaker", "partition")
+CAN = json.loads((Path(__file__).resolve().parents[2] / "hyukjun" / "c1" / "capabilities_1210.json")
+                 .read_text(encoding="utf-8"))
 NOT_READY = "지금은 준비된 것이 아니에요."
 
 
+def with_ro(word: str) -> str:
+    """"~(으)로": 받침이 있고 ㄹ 이 아니면 "으로"."""
+    final = (ord(word[-1]) - 0xAC00) % 28 if "가" <= word[-1] <= "힣" else 0
+    return word + ("로" if final in (0, 8) else "으로")
+
+
+def type_name(kind: str) -> str:
+    return SPEC["furniture_types"][kind]["name"]
+
+
 def material_names(surface: str) -> list[str]:
-    return [name for key, name in SPEC["surface_materials"][surface].items() if (surface, key) not in BLOCKED_MATERIALS]
+    return [item["name"] for item in CAN["materials"][surface]]
 
 
 def surface_guide(surface: str) -> str:
@@ -28,21 +39,31 @@ def surface_guide(surface: str) -> str:
             f"색 = {colors} 등 {len(SPEC['colors'])}가지)")
 
 
-FURNITURE_GUIDE = f"가구 모델·색 바꾸기는 {NOT_READY} (가능: 가구 옮기기·치우기, 테이블 크기, 화분 놓기, 스타일·분위기 바꾸기)"
+TABLE_SCALES = "·".join(f"{x:g}" for x in CAN["resize_scales"]["table_scales"])
+OTHER_SCALES = "·".join(f"{x:g}" for x in CAN["resize_scales"]["scales"])
+SIZE_GUIDE = (f"의자·소파·암체어는 크기를 바꿀 수 없어요. (가능: 2·4인 테이블 {TABLE_SCALES}배, "
+              f"바 테이블·화분·선반·칸막이·러그·커튼 {OTHER_SCALES}배)")
 ALL_GUIDE = (f"{NOT_READY} (가능: 바닥·벽·천장 재질과 색, 스타일(화이트 미니멀·빈티지·모던)·분위기, "
-             "가구 옮기기·치우기, 테이블 크기, 화분, 좌석 수, 조명, 구역 음악)")
+             "가구 옮기기·치우기·모델과 색, 테이블 크기, 화분·러그·커튼, 좌석 수, 조명, 구역 음악)")
 EXAMPLES = {
     "floor": ["바닥을 나무로 바꿔 줘", "바닥을 타일로 바꿔 줘"],
     "wall": ["벽을 벽돌로 해 줘", "벽 색을 세이지 그린으로"],
     "ceiling": ["천장을 목재로 바꿔 줘", "천장 색을 화이트로"],
-    "furniture": ["좀 더 아늑하게", "빈티지 스타일로 바꿔 줘"],
+    "size": ["좌석 두 개 줄여 줘", "좀 더 아늑하게"],
     "all": ["바닥을 나무로 바꿔 줘", "좀 더 아늑하게", "좌석 두 개 줄여 줘"],
 }
 
-UNSUPPORTED_WORDS = re.compile(r"창문|창을|러그|카펫|커튼|샹들리에|조명 ?기구|펜던트|에어컨|티비|TV|텔레비전|액자|그림|벽지|간판|화장실|문을|계단|복층")
+UNSUPPORTED_WORDS = re.compile(r"창문|창을|샹들리에|조명 ?기구|펜던트|에어컨|티비|TV|텔레비전|액자|그림|벽지|간판|화장실|문을|계단|복층")
 FURNITURE_WORDS = re.compile(r"의자|테이블|탁자|소파|암체어|스툴|가구|선반|카운터|벤치")
-SWAP_WORDS = re.compile(r"다른|교체|색|가죽|원목|패브릭|대리석|오크|월넛|자작|(?:으)?로 ?바꿔")
-PLACE_WORDS = re.compile(r"위치|자리|방향|옆|쪽|크게|작게|스타일|분위기|왼|오른|안쪽|입구")
+SIZE_WORDS = re.compile(r"크게|작게|키워|크기|줄여")
+SEAT_WORDS = re.compile(r"의자|소파|암체어|스툴")
+DECOR_WORDS = re.compile(r"러그|카펫|커튼|화분")
+SWAP_WORDS = re.compile(r"다른|교체|바꿔|바꾸")
+
+
+def is_seat_resize(message: str) -> bool:
+    """의자·소파를 크게/작게 (좌석 수·음악 말은 아님)."""
+    return bool(SEAT_WORDS.search(message) and SIZE_WORDS.search(message) and not re.search(r"석|자리|개|소리|음악", message))
 
 
 def surface_in(message: str) -> str | None:
@@ -64,8 +85,8 @@ def for_message(message: str, selected: str | None) -> tuple[str, str] | None:
         return ALL_GUIDE, "all"
     if surface and not FURNITURE_WORDS.search(message):
         return surface_guide(surface), surface
-    if (selected or FURNITURE_WORDS.search(message)) and SWAP_WORDS.search(message) and not PLACE_WORDS.search(message):
-        return FURNITURE_GUIDE, "furniture"
+    if is_seat_resize(message):
+        return SIZE_GUIDE, "size"
     return None
 
 
@@ -76,11 +97,46 @@ VAGUE = "조금 더"  # A.X 안전장치가 알아듣지 못했을 때 쓰는 �
 AGAIN = re.compile(r"더|또|다시|한 ?번|계속|마저")
 
 
-def check_unclear(intent: dict[str, Any], message: str, selected: str | None, previous: str | None) -> tuple[dict[str, Any], bool]:
+def model_choices(selected: str | None, candidate: dict[str, Any] | None) -> list[str]:
+    """고른 가구를 바꿀 수 있는 모델 재질 말. 예: ["가죽", "원목", …] (지금 모델의 재질은 뺌)."""
+    item = next((f for f in (candidate or {}).get("furniture", []) if f["id"] == selected), None)
+    if item is None or item["type"] not in CAN["replace_types"] or _is_bench(item):
+        return []
+    prefix = item["type"] + "_"
+    now = (item.get("model") or "")[len(prefix):].rsplit("_", 1)[0]
+    found = [m[len(prefix):].rsplit("_", 1)[0] for m in CAN["replace_models"] if m.startswith(prefix)]
+    return [SPEC["material_ko"][k] for k in dict.fromkeys(found) if k != now]
+
+
+def chosen_model(message: str, selected: str | None, candidate: dict[str, Any] | None) -> dict[str, Any] | None:
+    """앱이 보여 준 선택지("가죽으로 바꿔 줘")를 누른 것 → replace 명령. A.X 가 이 답을 자주 못 알아들음."""
+    names = [c for c in model_choices(selected, candidate) if message.strip() == f"{with_ro(c)} 바꿔 줘"]
+    if not names:
+        return None
+    kind = next(f for f in candidate["furniture"] if f["id"] == selected)["type"]
+    material = next(k for k, v in SPEC["material_ko"].items() if v == names[0])
+    models = [m for m in CAN["replace_models"] if m.startswith(f"{kind}_{material}_")]
+    letter = SPEC["style_letter"].get(candidate.get("style"), "")
+    return {"op": "replace", "target": selected, "with": next((m for m in models if m.endswith(f"_{letter}")), models[0])}
+
+
+def _is_bench(item: dict[str, Any]) -> bool:
+    return item["type"] == "sofa" and item["size"][1] <= 0.6 + 1e-6
+
+
+def check_unclear(intent: dict[str, Any], message: str, selected: str | None, previous: str | None,
+                  candidate: dict[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
     """A.X 의 되묻기·거절 → 필요하면 가능한 것 안내로 바꿈. 반환: (intent, 안내로 바꿨는지)."""
     question, options = intent.get("question") or "", intent.get("options") or []
     if UNSUPPORTED_WORDS.search(message):  # 없는 것을 두고 "어디에?" 하고 되묻지 않게
         return guided(*(for_message(message, selected) or (ALL_GUIDE, "all"))), True
+    if is_seat_resize(message):
+        return guided(SIZE_GUIDE, "size"), True
+    decor = DECOR_WORDS.search(message)
+    if decor and intent["intent"] == "clarify":  # 어디에 놓을지 말하면 알아들음
+        name = "러그" if decor.group() == "카펫" else decor.group()
+        return {**intent, "question": f"{name}를 어디에 놓을까요?" if name != "화분" else "화분을 어디에 놓을까요?",
+                "options": [f"{name} 하나 {place}에 놓아 줘" for place in ("안쪽", "입구")]}, False
     if any(OBJECT_ID.match(o) for o in options):  # 선택지가 물체 ID 면 눌러서 고르게 함
         return {**intent, "question": "도면에서 가구를 눌러 고른 뒤 다시 말씀해 주세요.", "options": []}, False
     asks_value = intent["intent"] == "clarify" and options and not VALUE_SAID.search(message)
@@ -89,6 +145,11 @@ def check_unclear(intent: dict[str, Any], message: str, selected: str | None, pr
         hit = for_message(message, selected)
         if hit:
             return guided(*hit), True
+    # "다른 의자로": A.X 의 선택지 대신 그 종류에 실제로 있는 모델 재질을 보여 줌
+    choices = model_choices(selected, candidate)
+    if intent["intent"] == "clarify" and choices and SWAP_WORDS.search(message) and not surface_in(message):
+        name = type_name(next(f for f in candidate["furniture"] if f["id"] == selected)["type"])
+        return {**intent, "question": f"어떤 {with_ro(name)} 바꿀까요?", "options": [f"{with_ro(c)} 바꿔 줘" for c in choices]}, False
     if intent["intent"] == "clarify" and question and question == previous:  # 같은 되묻기를 또 함
         return guided(ALL_GUIDE, "all"), True
     if "유리" in options:
@@ -101,34 +162,50 @@ def guided(text: str, topic: str) -> dict[str, Any]:
     return {"intent": "clarify", "target": None, "field": "guide", "question": text, "options": EXAMPLES[topic]}
 
 
-def screen(ops: list[dict[str, Any]], space: dict[str, Any], finish: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str], str]:
+def screen(ops: list[dict[str, Any]], space: dict[str, Any], candidate: dict[str, Any], finish: dict[str, Any],
+           model_exists: Callable[[str], bool]) -> tuple[list[dict[str, Any]], list[str], str]:
     """실행할 ops 만 남김. 반환: (ops, 뺀 이유 문장, 예시 묶음)."""
     keep: list[dict[str, Any]] = []
     notes: list[str] = []
     topic = "all"
     has_window = any(o.get("type") in ("window", "glass_front") for o in space.get("openings", []))
+    items = {f["id"]: f for f in candidate.get("furniture", [])}
     for op in ops:
         kind, target, value = op.get("op"), op.get("target"), op.get("value")
-        if kind == "replace" or (kind == "set_color" and target not in SURFACE_KO):
-            notes.append(FURNITURE_GUIDE)
-            topic = "furniture"
-        elif kind == "set_material" and (target, value) in BLOCKED_MATERIALS:
-            notes.append(f"벽 전체를 유리로 바꾸는 것은 {surface_guide('wall')}")
-            topic = "wall"
+        item = items.get(target)
+        if kind == "set_material" and value not in [m["id"] for m in CAN["materials"].get(target, [])]:
+            topic = target if target in SURFACE_KO else "all"
+            head = "벽 전체를 유리로 바꾸는 것은 " if value == "wall_glass" else ""
+            notes.append(head + (surface_guide(topic) if target in SURFACE_KO else ALL_GUIDE))
         elif kind == "set_material" and finish.get(target, {}).get("material") == value:
             notes.append(f"{SURFACE_KO[target]}은 이미 {SPEC['surface_materials'][target][value]} 재질이에요.")
             topic = target
-        elif kind == "set_color" and finish.get(target, {}).get("color") == value:
+        elif kind == "set_color" and target in SURFACE_KO and finish.get(target, {}).get("color") == value:
             notes.append(f"{SURFACE_KO[target]}은 이미 {SPEC['colors'].get(value, value)} 색이에요.")
             topic = target
-        elif kind == "add" and op.get("type") in HIDDEN_TYPES:
-            name = SPEC["furniture_types"][op["type"]]["name"]
-            notes.append(f"{name} 놓기는 {NOT_READY} (가능: 화분, 의자·테이블·소파·선반)")
+        elif kind == "replace" and item is not None and (
+                op.get("with") not in CAN["replace_models"] or not op["with"].startswith(item["type"] + "_") or _is_bench(item)):
+            notes.append(f"그 모델로 바꾸는 것은 {NOT_READY} (가능: 같은 종류의 가구 모델. 벽 벤치는 제외)")
+        elif kind == "replace" and item is not None and not model_exists(op["with"]):
+            notes.append("그 가구 모델 파일이 이 컴퓨터에 아직 없어요.")
+        elif kind == "resize" and item is not None and item["type"] not in CAN["resize_types"]:
+            notes.append(SIZE_GUIDE)
+            topic = "size"
+        elif kind == "add" and op.get("type") not in CAN["add_types"]:
+            notes.append(f"{type_name(op['type']) if op.get('type') in SPEC['furniture_types'] else '그것'} 놓기는 "
+                         f"{NOT_READY} (가능: 의자·테이블·소파·선반·화분·칸막이·러그·커튼)")
         elif kind == "add" and op.get("near") == "window" and not has_window:
             notes.append("이 매장에는 창이 없어서 창가에는 놓을 수 없어요. (가능: 입구·카운터 앞·안쪽)")
         else:
             keep.append(op)
     return keep, list(dict.fromkeys(notes)), topic
+
+
+def fix_targets(ops: list[dict[str, Any]], candidate: dict[str, Any], selected: str | None) -> list[dict[str, Any]]:
+    """A.X 가 물체 ID 대신 모델 이름 등을 target 으로 내면, 고른 가구로 바꿈."""
+    ids = {f["id"] for f in candidate.get("furniture", [])}
+    return [{**op, "target": selected}
+            if selected in ids and op.get("target") not in (None, *ids, *SURFACE_KO) else op for op in ops]
 
 
 def friendly(failed: list[dict[str, Any]]) -> list[dict[str, Any]]:
