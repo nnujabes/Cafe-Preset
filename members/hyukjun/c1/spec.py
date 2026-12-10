@@ -71,8 +71,8 @@ STYLE_LAYOUT = {  # 12.09 사례 기준 (plans/20261209_배치_평가.md): 긴 �
                       "cap": {"bench": 2}, "stagger": True},
     "vintage_industrial": {"gap": 0.9, "density": 1.1, "pattern": ["bar", "bench", "communal", "table_2"],
                            "cap": {"communal": 2, "bench": 1}, "stagger": False},
-    "modern": {"gap": 1.0, "density": 0.9, "pattern": ["bench", "lounge", "sofa_set", "table_2"],  # 4인은 빼고 2인 (손님 70% 이상이 1–2인)
-               "cap": {"bench": 1, "sofa_set": 2, "lounge": 2}, "stagger": False},
+    "modern": {"gap": 1.0, "density": 0.9, "pattern": ["sofa_set", "lounge", "bench", "table_2"],  # 라운지가 좌석의 20% 넘게 (화이트와 달라 보이게), 4인 없음
+               "cap": {"bench": 1, "sofa_set": 2, "lounge": 4}, "stagger": False, "bench_share": 0.25},
 }
 # 곡선·직선 섞기 (12.09 혁준: 분위기에 따라 유연하게, 한쪽만 쓰지 않음). 가구 역할 → 모양 (round = 둥근, square = 각진)
 #   bench_top 벽 벤치 앞 상판, center 가운데 2인, group 4인·공용, low 소파·암체어 앞 낮은 탁자. 벤치·바·소파 몸체는 모두 곧음
@@ -113,15 +113,15 @@ SMALL_AREA = 80
 DIVIDER_MIN_AREA = 80
 SMALL_PATTERN = {  # 12.09: 작은 매장도 긴 벽 벤치가 먼저 (Montibeller 25 ㎡, Osom)
     "white_minimal": ["bench", "table_2"],
-    "vintage_industrial": ["bar", "bench", "table_2"],
-    "modern": ["bench", "sofa_set", "table_2"],
+    "vintage_industrial": ["bar", "table_4", "bench", "table_2"],  # 12.09: 큰 나무 4인 (화이트 2인 줄과 달라 보이게)
+    "modern": ["lounge", "bench", "sofa_set", "table_2"],  # 12.09: 작은 매장도 라운지 (화이트와 달라 보이게)
 }
 # 아주 작은 매장 (10평, 33 ㎡ 미만): 테이크아웃 + 벤치·바 (혁준 조사 12.09)
 TINY_AREA = 33
 TINY_PATTERN = {
     "white_minimal": ["bench", "table_2"],
     "vintage_industrial": ["bar", "bench", "table_2"],
-    "modern": ["bench", "table_2"],
+    "modern": ["lounge", "bench", "table_2"],
 }
 BENCH_D = 0.55        # 벤치 깊이
 BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄
@@ -137,6 +137,7 @@ STYLE_DIVIDER = {
 # 주방 벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
 PART_T = 0.12          # 가벽 두께
 KITCHEN_MIN = 1.5      # 가벽 뒤 주방 최소 깊이
+KITCHEN_WALLS = False  # 12.09 혁준: 창고·주방을 벽으로 막지 않음 (창고 자체가 필요 없음). 장비는 카운터 뒤 열린 백바에
 BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)
 PART_DOOR = (0.9, 2.1) # 문 폭·높이
 BACKBAR_D = 0.65       # 백바 (카운터 뒤 벽쪽 작업대: 제빙기·테이블 냉장고·싱크·정수기) 깊이. 12.08 혁준: 주방 장비 고려

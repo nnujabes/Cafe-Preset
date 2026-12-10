@@ -29,6 +29,11 @@ CHAIR = (0.45, 0.5, 0.8)
 STOOL = (0.4, 0.4, 0.75)
 
 
+def pick(a, b):
+    """a 가 None 이 아니면 a (0° 도 값임 — 12.09: `a or b` 로 0° 의자가 반대로 돌던 것)."""
+    return b if a is None else a
+
+
 def face(px, py, tx, ty):
     """(px,py)에서 (tx,ty)를 보는 rot_z (rot 0 = 정면 +y)."""
     return round(math.degrees(math.atan2(-(tx - px), ty - py)), 1)
@@ -64,9 +69,11 @@ TOP_MODEL = {"round": "table_round_1", "square": "table_rect_1"}  # 12.09 곡선
 def to_objects(cand, room):
     out = []
 
+    cur = [None]  # 지금 풀고 있는 후보 가구 id (의자·상판이 어느 세트인지 = "of", check_facing 이 씀)
+
     def add(t, model, x, y, size, rot, src):
         out.append({"id": f"{src}_{len(out)}", "type": t, "model": model, "center": [round(x, 3), round(y, 3), size[2] / 2],
-                    "size": list(size), "rot_z": rot})
+                    "size": list(size), "rot_z": rot, "of": cur[0]})
 
     bars = [f for f in cand["furniture"] if f["type"] == "bar_table" and f["size"][2] >= 0.8]
     tops = [f for f in cand["furniture"] if f["type"] in ("table_2", "table_4") or (f["type"] == "bar_table" and f["size"][2] < 0.85)]
@@ -91,6 +98,7 @@ def to_objects(cand, room):
                 pair[a["id"]], pair[b["id"]] = b, a
     done = set()
     for f in cand["furniture"]:
+        cur[0] = f["id"]
         t, (cx, cy, _), (w, d, h) = f["type"], f["center"], f["size"]
         if f["id"] in pair:
             if f["id"] in done:
@@ -131,16 +139,21 @@ def to_objects(cand, room):
             add("table", "table_bar_1", cx, cy, (w, d, 1.05), inward(room, f, walls), t)
         elif t == "bar_stool":
             b = min(bars, key=lambda q: math.dist(q["center"][:2], (cx, cy))) if bars else None
-            rot = face(cx, cy, b["center"][0], b["center"][1]) if b else 0
-            if b:  # 바 테이블 긴 변에 수직으로
-                rot = round(rot / 90) * 90
+            rot = 0
+            if b:  # 12.09: 바 상판에서 가장 가까운 점을 봄 (긴 바 끝 스툴이 바 중심을 보며 돌던 것)
+                br = math.radians(b["rot_z"] or 0)
+                ux, uy = math.cos(br), math.sin(br)
+                rx, ry = cx - b["center"][0], cy - b["center"][1]
+                a_ = max(-b["size"][0] / 2, min(b["size"][0] / 2, rx * ux + ry * uy))
+                b_ = max(-b["size"][1] / 2, min(b["size"][1] / 2, -rx * uy + ry * ux))
+                rot = face(cx, cy, b["center"][0] + a_ * ux - b_ * uy, b["center"][1] + a_ * uy + b_ * ux)
             add("chair", "chair_stool_1", cx, cy, STOOL, rot, t)
         elif t == "sofa":
             add("sofa", "sofa_leather_1", cx, cy, (w, d, h), inward(room, f, walls), t)
         elif t == "armchair":  # 12.09: 라운지 = 낮은 탁자를 봄 (방 안쪽이 아니라)
-            add("armchair", "armchair_1", cx, cy, (w, d, h), toward_top(f) or inward(room, f, walls), t)
+            add("armchair", "armchair_1", cx, cy, (w, d, h), pick(toward_top(f), inward(room, f, walls)), t)
         elif t == "seat_single":  # 벽 벤치 맞은편 의자 = 앞 상판을 봄
-            add("chair", "chair_wood_1", cx, cy, CHAIR, toward_top(f) or inward(room, f, walls), t)
+            add("chair", "chair_wood_1", cx, cy, CHAIR, pick(toward_top(f), inward(room, f, walls)), t)
         elif t == "partition":  # 구역 나누기 칸막이 (3D 모양은 style3d.buildDivider)
             out.append({"id": f["id"], "type": "partition", "model": "partition", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
         elif t == "shelf":

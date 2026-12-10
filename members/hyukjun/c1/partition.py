@@ -14,7 +14,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
-from spec import (BACKBAR_D, BARISTA_AISLE, FIXED, SIDE_KITCHEN_W_FREE, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL, SIDE_KITCHEN_D,
+from spec import (BACKBAR_D, BARISTA_AISLE, FIXED, SIDE_KITCHEN_W_FREE, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL, KITCHEN_WALLS, SIDE_KITCHEN_D,
                   SIDE_KITCHEN_W)
 
 EPS = 1e-3
@@ -67,6 +67,10 @@ def plan(space):
             blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - gap - EPS, back))
             if not has_inner:
                 notes.append(f"{o['id']}: 주방 구획이 있다고 했지만 영상에서 안쪽 벽을 못 찾음 → 확인 필요")
+            continue
+        if not KITCHEN_WALLS:  # 12.09: 창고 없음 → 카운터 뒤 바리스타 통로 + 백바만 비움
+            blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - min(gap, BARISTA_AISLE + BACKBAR_D) - EPS, back))
+            notes.append(f"{o['id']}: 창고·주방 벽 없음, 카운터 뒤 {min(gap, BARISTA_AISLE + BACKBAR_D):.2f} m = 바리스타 통로·백바")
             continue
         if gap < need:  # 뒤가 좁음 → 카운터 옆(포스 쪽 끝)에 주방
             side = side_kitchen(space, room, o, at, quad, u, f, L, D, gap, H)

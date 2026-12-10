@@ -387,6 +387,10 @@ async function build(spec, styleKey, mods = []) {
   };
   const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
   for (const e of spec.equipment || []) {  // 바·주방 장비 (c1/equipment.py)
+    if (e.kind === 'drink_fridge') {  // 12.09: 음료 냉장고도 C1 자리 (문 검사 받음), 모양은 키트
+      if (kit?.equipment.fridge) await placeBH(kit.equipment.fridge, e.center[0], e.center[1], 0, e.rot_z, bh?.decor || group);
+      continue;
+    }
     const m = buildEquipment(e);
     if (m) (bh?.decor || group).add(m);
   }
