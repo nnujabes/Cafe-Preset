@@ -182,24 +182,41 @@ def load_spec(sid):
 TEST = ("T1", "T2", "T3", "T4", "T5")
 
 
+STATE = OUT / "state"  # 12.10: 장면별 C1 상태(공간 + 후보) — 3D에서 옮기기(serve.py /api/c1/move)가 읽고 고침
+
+
+def view_of(spec, sid, space2, c, notes):
+    """C1 후보 → 3D 보기 장면 JSON."""
+    room = Z.room_poly(space2)
+    v = copy.deepcopy(spec)
+    v["store_id"] = f"{sid}_{c['candidate_id']}"
+    v["objects"] = to_objects(c, room)
+    v["partitions"] = c.get("partitions", [])
+    v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
+    v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
+               "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes, "revision": c.get("revision", 1)}
+    return v, eq_notes
+
+
+def save(sid, spec, space2, c, notes):
+    v, eq_notes = view_of(spec, sid, space2, c, notes)
+    (OUT / f"{v['store_id']}.json").write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / f"{v['store_id']}.json").write_text(json.dumps({"sid": sid, "spec": spec, "space": space2, "cand": c, "notes": notes},
+                                                            ensure_ascii=False), encoding="utf-8")
+    return v, eq_notes
+
+
 def main(ids):
     OUT.mkdir(parents=True, exist_ok=True)
     for sid in ids:
         spec = load_spec(sid)
         space = synth_to_space.convert(spec)
         space2, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": None})
-        room = Z.room_poly(space2)
+        eq_notes = []
         for c in cands:
-            v = copy.deepcopy(spec)
-            v["store_id"] = f"{sid}_{c['candidate_id']}"
-            v["objects"] = to_objects(c, room)
-            v["partitions"] = c.get("partitions", [])
-            v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
-            v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
-                       "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes}
-            p = OUT / f"{v['store_id']}.json"
-            p.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(p.name, c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
+            v, eq_notes = save(sid, spec, space2, c, notes)
+            print(f"{v['store_id']}.json", c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
         for n in notes + eq_notes:
             print("  메모:", n)
 

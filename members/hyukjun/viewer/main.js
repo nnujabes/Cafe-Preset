@@ -408,7 +408,13 @@ async function build(spec, styleKey, mods = []) {
     return prefMats.find((x) => ok.includes(x)) || dflt;
   };
   let n = 0;
+  const rootG = group;
   const jobs = spec.objects.map(async (o) => {
+    // 12.10: 물체마다 묶음 — 3D에서 골라 옮기기 (userData.c1 = C1 후보 가구 id, 의자·상판은 세트 id "of")
+    const group = new THREE.Group();
+    group.userData.c1 = o.of || o.id;
+    group.userData.oid = o.id;
+    rootG.add(group);
     const kind = kindOf(o);
     if (kind === 'bench' && kit?.bench) {  // 12.09: 벤치 한 칸(1.2 m) 모델을 길이만큼 이어 붙임
       const sz = await sizeOf(kit.bench), L = o.size[0], cnt = Math.max(1, Math.round(L / sz.w));
@@ -922,3 +928,130 @@ renderer.setAnimationLoop(() => {
   }
 });
 window.__viewer = { THREE, scene, camera, controls, goTo, overview, load };
+
+
+// ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
+// 흐름: 가구를 눌러 고름 → 끌어서 놓거나 버튼(입구 기준 앞·뒤·왼·오 0.3 m) → POST /api/c1/move → C1이 검사
+// 되면 장면 다시 불러옴(알림 표시), 막히면 제자리로 + 이유·대안 버튼. 좌표 = 공간 JSON (x 오른쪽, y 안쪽)
+const pickRay = new THREE.Raycaster();
+const pickNdc = new THREE.Vector2();
+const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let sel = null;      // {id, groups, box}
+let drag = null;     // {start: Vector3, orig: [Vector3...]}
+const NAME_KO = { table_2: '2인 테이블', table_4: '4인 테이블', sofa: '소파·벤치', armchair: '암체어', bar_table: '바 테이블', bar_stool: '바 스툴',
+  seat_single: '의자', plant: '화분', shelf: '선반', counter: '카운터', showcase: '쇼케이스', rug: '러그', curtain: '커튼', partition: '칸막이' };
+const sceneId = () => ($('scene').value || '').replace(/^c1:/, '');
+function hitSet(e) {
+  const r = canvas.getBoundingClientRect();
+  pickNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  pickRay.setFromCamera(pickNdc, camera);
+  if (!world) return null;
+  const hits = pickRay.intersectObject(world.group, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o && !o.userData.c1) o = o.parent;
+    if (o) return { id: o.userData.c1, point: h.point };
+  }
+  return null;
+}
+function groupsOf(id) {
+  const out = [];
+  world.group.traverse((o) => { if (o.userData.c1 === id) out.push(o); });
+  return out;
+}
+function select(id) {
+  if (sel?.box) scene.remove(sel.box);
+  sel = null;
+  if (!id) { renderSel(); return; }
+  const groups = groupsOf(id);
+  const bb = new THREE.Box3();
+  groups.forEach((g) => bb.expandByObject(g));
+  const box = new THREE.Box3Helper(bb, 0xff7a00);
+  scene.add(box);
+  sel = { id, groups, box };
+  renderSel();
+}
+function refreshBox() {
+  if (!sel) return;
+  sel.box.box.makeEmpty();
+  sel.groups.forEach((g) => sel.box.box.expandByObject(g));
+}
+function renderSel(msg = '', alts = []) {
+  const el = $('sel');
+  if (!el) return;
+  if (!sel) { el.innerHTML = '<div class="sub">3D에서 가구를 누르면 여기서 옮길 수 있어요. 누른 채 끌어도 돼요.</div>' + (msg ? `<div class="msg">${msg}</div>` : ''); return; }
+  const kind = sel.id.replace(/_\d+$/, '');
+  el.innerHTML = `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || kind}</b> · ${sel.id}</span></div>
+    <div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
+    <div class="sub">입구에서 본 방향, 한 번에 0.3 m ("조금")</div>
+    ${msg ? `<div class="msg">${msg}</div>` : ''}
+    ${alts.map((a, i) => `<button class="alt" data-alt="${i}">대안: ${a.ops[0].dx >= 0 ? '오른쪽' : '왼쪽'} ${Math.abs(a.ops[0].dx).toFixed(1)} m · ${a.ops[0].dy >= 0 ? '안쪽' : '입구 쪽'} ${Math.abs(a.ops[0].dy).toFixed(1)} m</button>`).join('')}`;
+  el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { const [dx, dy] = b.dataset.d.split(',').map(Number); sendMove(sel.id, dx, dy); }));
+  el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => { const o = alts[+b.dataset.alt].ops[0]; sendMove(o.target, o.dx, o.dy); }));
+}
+async function sendMove(id, dx, dy) {
+  status('C1 검사 중…');
+  let res;
+  try {
+    res = await fetch('/api/c1/move', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scene: sceneId(), target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
+  } catch (e) { res = { error: String(e) }; }
+  if (res.error) { status('C1 오류: ' + res.error); revert(); renderSel('C1 오류: ' + res.error); return; }
+  const ok = res.applied && res.applied.length;
+  const msg = ok ? ['옮겼어요.', ...(res.notices || [])].join(' ') : (res.failed?.[0]?.message || '옮길 수 없어요.');
+  if (ok) {
+    await load('c1:' + sceneId(), current.style, current.mods);
+    select(id);
+    renderSel(msg + ` (좌석 ${res.seats})`);
+  } else {
+    revert();
+    renderSel(msg, res.alternatives || []);
+    status('C1: ' + msg);
+  }
+}
+function revert() {
+  if (drag?.orig && sel) sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]));
+  drag = null;
+  refreshBox();
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !String($('scene').value).startsWith('c1:')) return;
+  const h = hitSet(e);
+  if (!h) return;
+  if (!sel || sel.id !== h.id) select(h.id);
+  const p = new THREE.Vector3();
+  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  drag = { start: p, orig: sel.groups.map((g) => g.position.clone()), moved: false };
+  controls.enabled = false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  hitSet(e);  // pickRay 갱신
+  const p = new THREE.Vector3();
+  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  const d = p.clone().sub(drag.start);
+  d.y = 0;
+  if (d.length() > 0.03) drag.moved = true;
+  sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]).add(d));
+  refreshBox();
+  status(`옮기는 중: 오른쪽 ${d.x.toFixed(2)} m, 안쪽 ${(-d.z).toFixed(2)} m`);
+});
+canvas.addEventListener('pointerup', (e) => {
+  controls.enabled = true;
+  if (!drag) return;
+  const d = sel.groups[0].position.clone().sub(drag.orig[0]);
+  if (!drag.moved) { drag = null; return; }
+  sendMove(sel.id, d.x, -d.z);  // 화면 x = 공간 x, 화면 -z = 공간 y
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+
+// 법령 검색 칸 (시제품: 조문 조각 낱말 검색, 병수 M5 API 연결 전)
+async function lawSearch() {
+  const q = $('lawq').value.trim();
+  if (!q) return;
+  const r = await fetch('/api/law?q=' + encodeURIComponent(q)).then((x) => x.json()).catch(() => ({ hits: [] }));
+  $('lawres').innerHTML = (r.hits || []).map((h) => `<div class="law"><b>${h.law} ${h.where}</b><br>${h.title}<br><span class="sub">${h.summary || ''}</span></div>`).join('') || '<div class="sub">찾은 조문 없음</div>';
+}
+if ($('lawgo')) { $('lawgo').onclick = lawSearch; $('lawq').onkeydown = (e) => { if (e.key === 'Enter') lawSearch(); }; }
+renderSel();

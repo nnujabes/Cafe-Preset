@@ -3,8 +3,14 @@
   /assets/*  -> D:/cafe-preset/assets (모델·질감, 저장소에 없음). 단 REPO_JSON 은 저장소 members/hyukjun/assets 것
                (12.09: D: 의 예전 복사본을 읽어 새 키트·질감이 3D에 안 들어갔던 것)
   /final/*   -> D:/cafe-preset/final  (합성 정답 spec·layout)
+12.10 C1 시제품 API (127.0.0.1 만, 쓰기는 D:/cafe-preset/assets/c1view 만):
+  POST /api/c1/move     {"scene": "T1_a", "target": "table_2_0", "dx": 0.3, "dy": 0}  → C1 수정 결과 (modify.apply), 되면 장면 다시 만듦
+  GET  /api/c1/objects?scene=T1_a  → A.X용 공간 줄·창 줄·물체 목록 (c1/ax_context.py)
+  GET  /api/law?q=칸막이  → 조문 조각(data/M5/chunks.jsonl) 낱말 검색 (법령 검색 칸 시제품, 병수 M5 API 오기 전)
 """
 import http.server
+import json
+import threading
 import os
 import sys
 import urllib.parse
@@ -15,7 +21,74 @@ REPO_JSON = {"style_presets.json", "materials_map.json"}  # 기준은 저장소 
 ROOTS = {"viewer": HERE, "assets": "D:/cafe-preset/assets", "final": "D:/cafe-preset/final"}
 
 
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "c1")))
+sys.path.insert(0, HERE)
+LOCK = threading.Lock()
+CHUNKS = os.path.normpath(os.path.join(HERE, "..", "..", "..", "data", "M5", "chunks.jsonl"))
+
+
+def _state(scene):
+    import c1_view
+    p = c1_view.STATE / f"{os.path.basename(scene)}.json"
+    return p, json.loads(p.read_text(encoding="utf-8"))
+
+
+def api_move(body):
+    import c1_view
+    import modify
+    with LOCK:
+        p, st = _state(body["scene"])
+        op = {"op": "move", "target": body["target"], "dx": float(body.get("dx", 0)), "dy": float(body.get("dy", 0))}
+        cand = st["cand"]
+        cand.setdefault("base_version", st["space"]["meta"]["version"])
+        s2, c2, res = modify.apply(st["space"], cand, [op])
+        if res["applied"]:
+            c2["revision"] = cand.get("revision", 1) + 1
+            c1_view.save(st["sid"], st["spec"], s2, c2, st["notes"])
+        res["seats"] = c2["metrics"]["seats"]
+        return res
+
+
+def api_objects(scene):
+    import ax_context as AX
+    _, st = _state(scene)
+    return {"space_line": AX.space_line(st["space"]), "window_line": AX.window_line(st["space"]),
+            "objects": [{"id": i, "desc": d} for i, d in AX.objects(st["space"], st["cand"])]}
+
+
+def api_law(q):
+    words = [w for w in q.split() if w]
+    out = []
+    with open(CHUNKS, encoding="utf-8") as f:
+        for line in f:
+            c = json.loads(line)
+            t = " ".join(str(c.get(k) or "") for k in ("law", "where", "title", "summary", "text"))
+            sc = sum(t.count(w) for w in words)
+            if sc:
+                out.append((sc, {k: c.get(k) for k in ("law", "where", "title", "summary")}))
+    out.sort(key=lambda x: -x[0])
+    return {"q": q, "hits": [h for _, h in out[:5]]}
+
+
 class H(http.server.SimpleHTTPRequestHandler):
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if self.path == "/api/c1/move":
+                return self._json(api_move(body))
+            self._json({"error": "없는 주소"}, 404)
+        except Exception as e:  # noqa: BLE001
+            self._json({"error": repr(e)[:300]}, 500)
+
     def translate_path(self, path):
         parts = urllib.parse.unquote(urllib.parse.urlparse(path).path).lstrip("/").split("/")
         if parts[0] == "assets" and len(parts) == 2 and parts[1] in REPO_JSON:
@@ -29,6 +102,17 @@ class H(http.server.SimpleHTTPRequestHandler):
         return full
 
     def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/api/"):
+            q = urllib.parse.parse_qs(u.query)
+            try:
+                if u.path == "/api/c1/objects":
+                    return self._json(api_objects(q["scene"][0]))
+                if u.path == "/api/law":
+                    return self._json(api_law(q.get("q", [""])[0]))
+                return self._json({"error": "없는 주소"}, 404)
+            except Exception as e:  # noqa: BLE001
+                return self._json({"error": repr(e)[:300]}, 500)
         if self.path in ("/", ""):
             self.send_response(302)
             self.send_header("Location", "/viewer/")
