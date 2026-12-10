@@ -18,10 +18,11 @@ from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 import axlink
+import guide
 import moves
 import lawsearch_mock
 import lookup_mock
@@ -374,6 +375,7 @@ def create_store(payload: StoreCreateRequest) -> dict[str, str]:
             "precomputed": None,  # 미리 복원해 둔 매장 ID. 있으면 배치·음향을 실제로 계산
             "plan_space": None,  # C1 이 구역을 채운 공간 JSON (실제 계산용)
             "mods": {},  # 후보 id → 말로 더한 분위기 (3D 조명·색에 씀)
+            "finish": {},  # 말로 바꾼 바닥·벽·천장 재질·색 (3D 에서 스타일 값보다 우선)
         }
     return {"store_id": store_id}
 
@@ -441,6 +443,7 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
         store["plan_space"] = None
         store["ax_chat"] = {}
         store["mods"] = {}
+        store["finish"] = {}
     return {"state": "uploaded", "filename": filename, "size": size}
 
 
@@ -494,7 +497,7 @@ def post_precomputed(store_id: str, payload: PrecomputedRequest) -> dict[str, st
         if store["state"] == "analyzing" or store["chat_job_id"] is not None:
             raise ApiError(409, "busy", "다른 작업을 하는 중이에요")
         job_id = _new_job("vl")
-        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat={}, mods={},
+        store.update(video=None, space=None, space_edits={}, candidates={}, acoustic={}, plan_space=None, ax_chat={}, mods={}, finish={},
                      precomputed=payload.id, analyze_job_id=job_id, state="analyzing")
     _start(_run_precomputed_job, job_id, store_id, payload.id)
     return {"job_id": job_id}
@@ -897,11 +900,16 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
         return plan_mock.understand(payload.message, has, payload.selected_object), "mock"
     answer = ax.ask(system, history, payload.message)
     intent = answer["final"]
+    # 다른 말을 했는데 앞의 명령이 그대로 나오면 앞 대화에 끌려간 것: 기록 없이 한 번 더 물음
+    if (history and isinstance(intent, dict) and intent.get("ops") and intent.get("ops") == chat.get("ops")
+            and payload.message != chat.get("message") and not guide.AGAIN.search(payload.message)):
+        answer = ax.ask(system, [], payload.message)
+        intent = answer["final"]
     wrong_stage = "requirements" if has else "modify"
     if not isinstance(intent, dict) or intent.get("intent") in (None, wrong_stage):
         intent = dict(AX_MORE)
     with _lock:
-        store["ax_chat"][stage] = {**chat, "last": intent.get("intent"),
+        store["ax_chat"][stage] = {**chat, "last": intent.get("intent"), "ops": intent.get("ops"), "message": payload.message,
                                    "history": answer["history"][-axlink.HISTORY_MAX[stage.split(":")[0]]:]}
     return intent, "real"
 
@@ -943,7 +951,8 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
         candidate = copy.deepcopy(store["candidates"][cid])
     version = space["meta"]["version"]
     new_space, new_candidate, exec_result = pipeline.modify(space, candidate, ops)
-    exec_result["failed"] = [{**f, "message": f.get("message") or "그 변경은 할 수 없어요."} for f in exec_result["failed"]]
+    exec_result["failed"] = guide.friendly([{**f, "message": f.get("message") or "그 변경은 할 수 없어요."}
+                                            for f in exec_result["failed"]])
     space_changed = new_space["meta"]["version"] != version
     changed = [cid] if new_candidate["revision"] != candidate["revision"] else []
     with _lock:
@@ -959,6 +968,7 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
             store["space"] = {**before, **{k: new_space[k] for k in ("meta", "walls", "surfaces", "lighting") if k in new_space}}
             _write_sources(store["space"], store["space_edits"])
             store["plan_space"] = new_space
+            store["finish"] = guide.record(store["finish"], exec_result["applied"])
         if changed:
             store["candidates"][cid] = new_candidate
         if space_changed:
@@ -982,8 +992,7 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
         added = [m for op in exec_result["applied"] for m in op.get("mods") or []]
         if added:
             store["mods"][cid] = list(dict.fromkeys(store["mods"].get(cid, []) + added))
-            if "mods_effects" not in exec_result:
-                exec_result["notices"].append("분위기는 3D 보기의 조명·색에 반영해요. 가구를 더하는 기능은 아직 연결 전이에요.")
+            exec_result["notices"].append("분위기는 3D 보기의 조명·색에 반영해요.")
         return {"exec_result": exec_result, "applied_names": names, "changed_candidates": changed,
                 "candidate": _candidate_summary(store, cid)}
 
@@ -1056,6 +1065,28 @@ def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
     return {"job_id": job_id}
 
 
+def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """지금 가진 에셋으로 못 하는 것은 안내로 바꿈. 반환: (intent, 실행 결과에 덧붙일 알림)."""
+    notes: list[str] = []
+    guided = False
+    stage = f"modify:{payload.candidate_id}"
+    with _lock:
+        previous = store.get("last_question")
+        if intent["intent"] == "modify":
+            ops, notes, topic = guide.screen(intent.get("ops") or [], _plan_space(store), store["finish"])
+            if notes and not ops:
+                intent, notes, guided = guide.guided(" ".join(notes), topic), [], True
+                intent["options"] = [o for o in intent["options"] if o != payload.message]
+            else:
+                intent = {**intent, "ops": ops}
+        elif intent["intent"] in ("clarify", "reject"):
+            intent, guided = guide.check_unclear(intent, payload.message, payload.selected_object, previous)
+        store["last_question"] = intent.get("question") if intent["intent"] == "clarify" else None
+        if guided and stage in store["ax_chat"]:  # 못 하는 말은 A.X 대화 기록에서 지움 (다음 말에 다시 나오지 않게)
+            store["ax_chat"][stage] = {**store["ax_chat"][stage], "history": [], "last": None, "ops": None}
+    return intent, notes
+
+
 def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
     def step(name: str) -> None:
         with _lock:
@@ -1068,18 +1099,21 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
             store = _stores[store_id]
         # "북쪽·아래" 같은 말은 도면 기준 방향말로 바꿔 A.X 에 넘김
         intent, source = _understand(store, payload.model_copy(update={"message": moves.normalize(payload.message)}))
-        snap = None
+        snap, notes = None, []
         if store["candidates"] and store["precomputed"]:
             intent, snap = _wall_snap(store_id, payload, intent)
             if snap is None:
                 intent = moves.follow_words(payload.message, payload.selected_object, intent)
             if intent.get("intent") == "clarify" and intent.get("field") == "direction":
                 intent = {**intent, "question": moves.GUIDE, "options": moves.GUIDE_OPTIONS}
+            elif source == "real" or snap:
+                intent, notes = _screen(store, payload, intent)
         result: dict[str, Any] = {**intent, "ax": source}
         if intent["intent"] == "requirements":
             result.update(_make_layout(store_id, intent, step))
         elif intent["intent"] == "modify" and store["precomputed"] and (source == "real" or snap):
             result.update(_modify_real(store_id, payload.candidate_id, intent.get("ops") or [], step))
+            result["exec_result"]["notices"] += notes
             result["move_texts"] = moves.snap_texts(snap) if snap else _move_texts(result["exec_result"])
             if snap:  # 벽까지 계산한 값이라 "막혀서" 알림은 뺌
                 result["exec_result"]["notices"] = [n for n in result["exec_result"]["notices"] if not n.startswith("막혀서")]
@@ -1209,8 +1243,9 @@ def get_view3d_scene(name: str) -> dict[str, Any]:
             raise ApiError(404, "not_found", "예시 매장은 3D 장면이 없어요")
         candidate = None if which == "empty" else copy.deepcopy(_candidate(store, which))
         space = copy.deepcopy(_plan_space(store))
+        finish = copy.deepcopy(store["finish"])
     try:
-        return viewer3d.scene(space, candidate, name[:-5])
+        return viewer3d.scene(space, candidate, name[:-5], finish)
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"view3d: {exc}") from exc
 
@@ -1253,7 +1288,9 @@ def _file_or_404(path: Path | None) -> FileResponse:
 
 
 @app.get("/viewer/{relative:path}", include_in_schema=False)
-def get_viewer_file(relative: str) -> FileResponse:
+def get_viewer_file(relative: str) -> Response:
+    if viewer3d.available() and relative in ("", "index.html"):
+        return HTMLResponse(viewer3d.index_html(), headers={"Cache-Control": "no-cache"})
     return _file_or_404(viewer3d.viewer_file(relative) if viewer3d.available() else None)
 
 

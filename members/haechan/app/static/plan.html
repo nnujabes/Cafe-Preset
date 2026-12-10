@@ -591,7 +591,7 @@
           <div id="view3d-box" hidden>
             <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
             <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
-            <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 3D 안에서도 옮길 수 있어요. 화분·러그·커튼과 바닥 재질 변경은 아직 안 보여요.</p>
+            <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 3D 안에서도 옮길 수 있어요. 러그·커튼과 가구 모델·색 바꾸기는 아직 준비되지 않았어요.</p>
           </div>
         </section>
 
@@ -766,7 +766,8 @@
 
     function wanted3d() {
       const c = candidates.find((x) => x.candidate_id === view);
-      const version = c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : "0";
+      // 빈 공실도 재질·색이 바뀌면 다시 읽어야 해서 공간 버전을 넣음
+      const version = c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : `${candidates[0]?.base_version || 0}`;
       return {
         scene: `c1:app_${storeId}_${view}_${version}`,
         // 빈 공실은 영상에서 찾은 재질 그대로 ("spec")

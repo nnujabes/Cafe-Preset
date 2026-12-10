@@ -766,6 +766,56 @@ class Viewer3dTest(AppTestBase):
                     self.assertEqual(self.client.get(url).status_code, 404, url)
 
 
+class GuideTest(unittest.TestCase):
+    """범위 밖 말 안내와 말로 바꾼 마감의 3D 우선순위."""
+
+    SPACE = {"openings": []}
+
+    def test_screen_keeps_only_what_shows(self) -> None:
+        guide = app_module.guide
+        ops = [{"op": "set_material", "target": "wall", "value": "wall_glass"},
+               {"op": "replace", "target": "seat_single_0", "with": "seat_single_wood_w"},
+               {"op": "set_color", "target": "seat_single_0", "value": "terracotta"},
+               {"op": "add", "type": "rug"}, {"op": "add", "type": "plant", "near": "window"},
+               {"op": "set_color", "target": "wall", "value": "sage_green"},
+               {"op": "add", "type": "plant", "near": "inner"}]
+        keep, notes, _topic = guide.screen(ops, self.SPACE, {})
+        self.assertEqual(keep, ops[-2:])
+        self.assertTrue(all("준비된 것이 아니에요" in n or "창이 없어서" in n for n in notes))
+        keep, notes, topic = guide.screen([ops[-2]], self.SPACE, {"wall": {"color": "sage_green"}})
+        self.assertEqual((keep, topic), ([], "wall"))
+        self.assertIn("이미", notes[0])
+
+    def test_unclear_answers_become_guides(self) -> None:
+        guide = app_module.guide
+        vague = {"intent": "clarify", "field": "value", "question": "조금 더 자세히 말씀해 주시겠어요?", "options": []}
+        for message, selected in (("벽을 유리로 바꿔 줘", None), ("창문 만들어 줘", None), ("바닥을 대리석으로", None),
+                                  ("다른 의자로 바꿔 줘", "seat_single_0")):
+            intent, guided = guide.check_unclear(vague, message, selected, None)
+            self.assertTrue(guided, message)
+            self.assertIn("가능:", intent["question"])
+            self.assertNotIn("유리", "".join(intent["options"]))
+        ask = {"intent": "clarify", "field": "value", "question": "어떤 재질로 할까요?", "options": ["벽돌", "유리"]}
+        intent, guided = guide.check_unclear(ask, "벽 재질 바꿔 줘", None, None)
+        self.assertEqual((guided, intent["options"]), (False, ["벽돌"]))
+        self.assertTrue(guide.check_unclear(ask, "음", None, ask["question"])[1])  # 같은 되묻기 반복
+        where = {"intent": "clarify", "field": "target", "question": "어느 곳에?", "options": ["table_2_0(2인 테이블, 안쪽)"]}
+        self.assertIn("가능:", guide.check_unclear(where, "러그 깔아 줘", None, None)[0]["question"])
+        self.assertEqual(guide.check_unclear(where, "이거 옮겨 줘", None, None)[0]["options"], [])
+
+    def test_user_finish_beats_style(self) -> None:
+        guide, viewer = app_module.guide, app_module.viewer3d
+        finish = guide.record({}, [{"op": "set_color", "target": "wall", "value": "sage_green"},
+                                   {"op": "set_material", "target": "floor", "value": "floor_wood"}])
+        styles = viewer.style_overrides(finish, {"brightness": 0, "warmth": 0})
+        for style in styles.values():
+            self.assertEqual(style["finish"]["floor"]["material"], "floor_wood")
+            self.assertEqual(style["finish"]["wall"]["color"], "sage_green")
+        self.assertEqual(styles["vintage_industrial"]["finish"]["wall"]["material"], "wall_paint")  # 벽돌 위 색 = 칠함
+        finish = guide.record(finish, [{"op": "set_material", "target": "wall", "value": "wall_brick"}])
+        self.assertEqual(finish["wall"], {"material": "wall_brick"})
+
+
 class AxInputTest(unittest.TestCase):
     def test_space_line(self) -> None:
         space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
