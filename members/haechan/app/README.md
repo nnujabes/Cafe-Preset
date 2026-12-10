@@ -81,6 +81,6 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 | --- | --- |
 | 모델·질감 | `CAFEPRESET_VIEWER_DATA`(기본 `D:/cafe-preset`)의 `assets/models`·`materials`·`textures` 만 내줌. 비우면 3D 끔 |
 | 장면 | `GET /assets/c1view/app_<매장>_<empty|a|b|c>_<표시>.json` |
-| 3D 에서 옮기기 | 혁준 viewer 의 고르기·끌기·버튼(0.3m)을 그대로 씀. `POST /api/c1/move` `{scene, target, dx, dy}` 를 앱이 받아 그 매장 후보를 C1 으로 고치고, 도면·카드도 같이 바뀜. viewer 패널은 이 칸만 보임 |
+| 3D 에서 옮기기 | 혁준 viewer 의 고르기·끌기·버튼(0.3m)을 그대로 씀. `POST /api/c1/move` `{scene, target, dx, dy}` 를 앱이 받아 그 매장 후보를 C1 으로 고치고, 도면·카드도 같이 바뀜. viewer 패널은 이 칸만 보임. 9739054 의 끌기는 `pickRay.pickRay` 오류가 있어 `plan.html` 의 `fix3dDrag` 로 우회(고쳐지면 지움) |
 | 인터넷 | viewer 가 three.js 를 CDN 에서 받아서 필요함 |
 | 아직 안 보이는 것 | 화분·러그·커튼, 말로 바꾼 바닥·벽 재질과 색(스타일 값이 덮음), 조명 밝기 말 |

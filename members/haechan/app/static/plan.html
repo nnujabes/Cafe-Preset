@@ -823,6 +823,7 @@
         frame.contentDocument.head.append(style);
         nameScene(want.scene);
         watch3dMoves(frame.contentWindow);
+        fix3dDrag(frame.contentWindow);
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
@@ -861,6 +862,14 @@
         }
         return res;
       };
+    }
+
+    // viewer main.js(9739054)의 끌기가 pickRay.pickRay 를 읽어 오류가 남 → 같은 뜻(ray)으로 이어 줌. 혁준이 고치면 지움
+    function fix3dDrag(win) {
+      const proto = win.__viewer?.THREE.Raycaster.prototype;
+      if (proto && !("pickRay" in proto)) {
+        Object.defineProperty(proto, "pickRay", { get() { return this.ray; } });
+      }
     }
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
