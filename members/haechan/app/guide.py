@@ -108,6 +108,59 @@ def model_choices(selected: str | None, candidate: dict[str, Any] | None) -> lis
     return [SPEC["material_ko"][k] for k in dict.fromkeys(found) if k != now]
 
 
+PRESETS = json.loads((Path(__file__).resolve().parents[2] / "hyukjun" / "assets" / "style_presets.json")
+                     .read_text(encoding="utf-8"))["styles"]
+CHAIR_TYPES = ("seat_single", "bar_stool", "armchair")
+ONE_ONLY = re.compile(r"이 (의자|암체어|스툴)|(하나|한 개|1개)만")
+NOUNS = {"seat_single": "의자", "bar_stool": "바 의자", "armchair": "암체어", "sofa": "소파",
+         "table_2": "테이블", "table_4": "테이블", "bar_table": "테이블"}
+
+
+def all_chairs(ops: list[dict[str, Any]], message: str, candidate: dict[str, Any]) -> list[dict[str, Any]]:
+    """의자 교체는 같은 종류를 모두 (하나만 바꾸면 3D 에서 알아보기 어려움). "이 의자만" 이면 고른 것만."""
+    if ONE_ONLY.search(message):
+        return ops
+    kinds = {f["id"]: f["type"] for f in candidate["furniture"]}
+    targets = {op.get("target") for op in ops if op.get("op") == "replace"}
+    out = []
+    for op in ops:
+        out.append(op)
+        kind = kinds.get(op.get("target"))
+        if op.get("op") != "replace" or kind not in CHAIR_TYPES or not str(op.get("with")).startswith(kind + "_"):
+            continue
+        for item in candidate["furniture"]:
+            if item["type"] == kind and item["id"] not in targets and item.get("model") != op["with"]:
+                targets.add(item["id"])
+                out.append({**op, "target": item["id"]})
+    return out
+
+
+def change_texts(applied: list[dict[str, Any]], space: dict[str, Any],
+                 candidate: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """바꾼 것을 말로 (space·candidate 는 바꾸기 전). 반환: (바꾼 문장, 알림)."""
+    texts, notes = [], []
+    kinds = {f["id"]: f["type"] for f in candidate["furniture"]}
+    swapped: dict[tuple[str, str], int] = {}
+    for op in applied:
+        if op["op"] == "replace" and op.get("target") in kinds:
+            key = (kinds[op["target"]], op["with"])
+            swapped[key] = swapped.get(key, 0) + 1
+        elif op["op"] == "set_material" and op.get("target") in SURFACE_KO:
+            surface, value = op["target"], op["value"]
+            name = SPEC["surface_materials"][surface][value]
+            texts.append(f"{SURFACE_KO[surface]}을 {with_ro(name)} 바꿨어요.")
+            style = PRESETS.get(candidate.get("style"))
+            if style and user_finish(space, surface)[0] is None and style["finish"][surface]["material"] == value:
+                notes.append(f"{style['name']}은 원래 {name} {SURFACE_KO[surface]}이라 3D 에서는 크게 안 달라 보여요.")
+    for (kind, model), count in swapped.items():
+        material = SPEC["material_ko"].get(model.removeprefix(kind + "_").rsplit("_", 1)[0], "다른")
+        noun = NOUNS.get(kind, type_name(kind))
+        texts.append(f"{type_name(kind)} {count}개를 {with_ro(f'{material} {noun}')} 바꿨어요.")
+        if kind == "seat_single" and any(f["type"] in ("table_2", "table_4") for f in candidate["furniture"]):
+            notes.append("테이블에 딸린 의자는 아직 바꿀 수 없어요.")
+    return texts, notes
+
+
 def chosen_model(message: str, selected: str | None, candidate: dict[str, Any] | None) -> dict[str, Any] | None:
     """앱이 보여 준 선택지("가죽으로 바꿔 줘")를 누른 것 → replace 명령. A.X 가 이 답을 자주 못 알아들음."""
     names = [c for c in model_choices(selected, candidate) if message.strip() == f"{with_ro(c)} 바꿔 줘"]

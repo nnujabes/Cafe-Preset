@@ -990,12 +990,17 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
             store["acoustic"][other_id] = target
     step("checkup")
     with _lock:
-        names = [axlink.SPEC["ops"][op["op"]]["name"] for op in exec_result["applied"]]
+        texts, told = guide.change_texts(exec_result["applied"], space, candidate)
+        exec_result["notices"].extend(told)
+        # 문장으로 말한 것은 "바꾼 것: …" 목록에서 뺌
+        said = {"set_material"} | ({"replace"} if any(op["op"] == "replace" for op in exec_result["applied"]) else set())
+        names = list(dict.fromkeys(axlink.SPEC["ops"][op["op"]]["name"] for op in exec_result["applied"]
+                                   if not (texts and op["op"] in said)))
         added = [m for op in exec_result["applied"] for m in op.get("mods") or []]
         if added:
             store["mods"][cid] = list(dict.fromkeys(store["mods"].get(cid, []) + added))
             exec_result["notices"].append("분위기는 3D 보기의 조명·색에 반영해요.")
-        return {"exec_result": exec_result, "applied_names": names, "changed_candidates": changed,
+        return {"exec_result": exec_result, "applied_names": names, "change_texts": texts, "changed_candidates": changed,
                 "candidate": _candidate_summary(store, cid)}
 
 
@@ -1080,10 +1085,13 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
         if intent["intent"] == "modify":
             candidate = store["candidates"][payload.candidate_id]
             ops = guide.fix_targets(intent.get("ops") or [], candidate, payload.selected_object)
+            ops = guide.all_chairs(ops, payload.message, candidate)
             ops, notes, topic = guide.screen(ops, _plan_space(store), candidate, viewer3d.model_exists)
             if notes and not ops:
                 intent, notes, guided = guide.guided(" ".join(notes), topic), [], True
-                intent["options"] = [o for o in intent["options"] if o != payload.message]
+                same = re.search(r"이미 (.+?) (재질|색)이에요", intent["question"])  # 방금 말한 것을 다시 권하지 않음
+                intent["options"] = [o for o in intent["options"]
+                                     if o != payload.message and not (same and same.group(1) in o)]
             else:
                 intent = {**intent, "ops": ops}
         elif intent["intent"] in ("clarify", "reject"):

@@ -1352,7 +1352,7 @@
         const ex = result.exec_result;
         const lines = [];
         const movedTexts = result.move_texts || [];
-        lines.push(...movedTexts);
+        lines.push(...movedTexts, ...(result.change_texts || []));
         const names = (result.applied_names || []).filter((n) => !movedTexts.length || n !== "이동");
         if (names.length) lines.push(`바꾼 것: ${names.join(", ")}`);
         if (ex.changed && ex.changed.seats && ex.changed.seats[0] !== ex.changed.seats[1]) lines.push(`좌석 ${ex.changed.seats[0]}석 → ${ex.changed.seats[1]}석`);
@@ -1360,7 +1360,7 @@
         ex.failed.forEach((f) => lines.push(f.message));
         ex.notices.forEach((n) => lines.push(n));
         lastClarify = null;
-        const onlyMove = movedTexts.length && !names.length;
+        const onlyMove = movedTexts.length && !names.length && !(result.change_texts || []).length;
         addMsg("app", onlyMove ? movedTexts[0] : ex.applied.length ? `후보 ${ex.candidate_id.toUpperCase()}를 고쳤어요.` : "고치지 못했어요.",
           { list: onlyMove ? lines.filter((t) => t !== movedTexts[0]) : lines });
       }

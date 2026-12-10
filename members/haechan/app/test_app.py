@@ -817,6 +817,18 @@ class GuideTest(unittest.TestCase):
         intent, _guided = guide.check_unclear(ask, "다른 의자로 바꿔 줘", "seat_single_0", None, self.CANDIDATE)
         self.assertIn("가죽으로 바꿔 줘", intent["options"])
         self.assertIn("메탈로 바꿔 줘", intent["options"])
+        two = {"style": "vintage_industrial", "furniture": [
+            {"id": "seat_single_0", "type": "seat_single", "model": "seat_single_bentwood_i"},
+            {"id": "seat_single_1", "type": "seat_single", "model": "seat_single_bentwood_i"},
+            {"id": "table_2_0", "type": "table_2"}]}
+        swap = [{"op": "replace", "target": "seat_single_0", "with": "seat_single_metal_i"}]
+        ops = guide.all_chairs(swap, "메탈로 바꿔 줘", two)
+        self.assertEqual([op["target"] for op in ops], ["seat_single_0", "seat_single_1"])
+        self.assertEqual(guide.all_chairs(swap, "이 의자만 메탈로", two), swap)
+        texts, notes = guide.change_texts(ops + [{"op": "set_material", "target": "wall", "value": "wall_brick"}],
+                                          {"surfaces": {}, "walls": []}, two)
+        self.assertEqual(texts, ["벽을 벽돌로 바꿨어요.", "1인 의자 2개를 메탈 의자로 바꿨어요."])
+        self.assertTrue(any("원래 벽돌 벽" in n for n in notes) and any("테이블에 딸린" in n for n in notes), notes)
         picked = guide.chosen_model("가죽으로 바꿔 줘", "seat_single_0", self.CANDIDATE)
         self.assertEqual(picked, {"op": "replace", "target": "seat_single_0", "with": "seat_single_leather_m"})
         self.assertIsNone(guide.chosen_model("바닥을 나무로 바꿔 줘", "seat_single_0", self.CANDIDATE))
