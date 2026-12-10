@@ -1,7 +1,7 @@
 {
   "version": "0.3",
   "date": "2026-12-07",
-  "note": "스타일 정의표(docs/schemas/llm/style_table.md) 초안의 값. 12.07 혁준: MVP 스타일 = 화이트 미니멀·빈티지 인더스트리얼·모던 (참고 사진 47장, 바탕화면 '디자인'). 3D·C1은 이 파일만 읽음. '_tmp'가 붙은 숫자는 캡처를 보고 혁준 확정 뒤 1.0으로 올림. v0.1(nordic·industrial·vintage, PR #48)을 바꿈",
+  "note": "스타일 정의표(docs/schemas/style/스타일_정의표.md, v1.0, 혁준)의 값. 정의표와 같이 고침. 12.07 혁준: MVP 스타일 = 화이트 미니멀·빈티지 인더스트리얼·모던 (참고 사진 47장, 바탕화면 '디자인'). 3D·C1은 이 파일만 읽음. '_tmp'가 붙은 숫자는 캡처를 보고 혁준 확정 뒤 1.0으로 올림. v0.1(nordic·industrial·vintage, PR #48)을 바꿈",
   "colors": {
     "_note": "sRGB hex. ID 명세 1.5의 12색 + cognac(요청). 질감 color 맵에 곱함. oak·walnut은 나무 질감 그대로",
     "white": "#F4F2EE",

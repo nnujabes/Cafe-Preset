@@ -2,6 +2,7 @@
 """A.X 답 뒤처리 (안전장치, 12.03). A.X가 명세에 없는 값을 만들거나 고정 물체를 옮기는 답을 내도 앱에 그대로 넘기지 않음.
 사용: from postcheck import PostCheck; pc = PostCheck(spec_json 경로); fixed, notes = pc.fix(system_text, answer_text)
 - 수정 단계: 대상이 고정 물체(카운터·쇼케이스·기둥) → 거절(물체별 문장). 물체 목록에 없는 대상·없는 명령·없는 값 → 되묻기
+- 장비 거절(12.09, 명세 v2.2 fixed_object.equipment): 수정 단계에서 사장님이 주방·바 장비를 옮기거나 바꾸라고 하면 A.X 답과 상관없이 거절. 장비는 ID가 없어 말에서 이름을 찾음 (user를 넘겨야 동작)
 - 요구사항 단계: 없는 값은 버림. customer·stay·price가 없는 값이면 null로 두고 정해진 순서로 되묻기
 - 거절 문장: 고정 물체 거절은 명세 문장으로 맞춤, 명세 밖 거절 문장은 대체(요구사항 단계는 직전 요구사항 유지)
 - 되묻기(12.04): 명세 밖 항목은 대체, 요구사항 단계 되묻기는 명세 문구·선택지로 맞춤, 목록에 없는 대상은 null
@@ -13,6 +14,10 @@
 - 옛 ID(12.07, 명세 v1.10 legacy_ids): set_material 값이 옛 ID(floor_epoxy)면 새 ID(floor_concrete)로 바꿈. 옛 명세 json에서도 동작
 - 옛 스타일·모델 ID(12.07, 명세 v2.0 legacy_ids): 요구사항 style, set_style 값, replace 모델이 옛 ID(nordic, sofa_fabric_v 등)면 새 ID로 바꿈 (run7b처럼 옛 명세로 학습한 모델용)
 - 값 되묻기 선택지(12.05): 명세 밖 값으로 되묻기를 낼 때 명령별 명세 선택지를 채움 (색·재질·조명·스타일·분위기·구역·크기)
+- 좌석 필드(12.10, #94): set_seats는 delta(정수·"+"·"-")만 남김. value 같은 명세 밖 필드는 버리고, delta가 없거나 틀리면 좌석 되묻기
+- 값 되묻기 대상(12.10): target은 물체 목록의 ID만, floor·wall·ceiling은 null
+- 목표 좌석 수(12.10, 명세 seats_target): 사장님 말이 목표 수("28석으로", "스물여덟 곳으로", 좌석 되묻기의 답 "20석")이고 모델 답이 set_seats면
+  delta = 목표 − 현재로 덮어씀. 현재 = system "현재" 줄 seats + 앞 턴 set_seats 정수 delta (앞 턴에 "+"·"-"가 있으면 계산하지 않음). 늘릴 양("4석 늘려")은 그대로
 notes는 무엇을 고쳤는지 (로그용). 학습 데이터·평가 정답은 바꾸지 않음."""
 import json, re, sys
 D = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
@@ -69,6 +74,11 @@ class PostCheck:
             if isinstance(target, str) and (target == k or target.startswith(k + "_")): return k
     AMOUNT = re.compile(r"조금|약간|살짝|많이|꽤|크게|훨씬|한참|멀리|\d|cm|센티|미터|반 ?걸음|한 칸|두 칸")
     UNDO = re.compile(r"원래|되돌|돌려|제자리|그 자리|아까 옮긴|방금 옮긴|반대로")  # 되돌리기는 직전 이동의 반대라 거리를 그대로 둠
+    # 장비 이름 뒤에 옆·앞·쪽 같은 말이 오면 위치를 가리키는 것이라 거절하지 않음 ("냉장고 옆에 화분 놓아 줘")
+    EQUIP = re.compile(r"(?:머신|그라인더|포스(?:기|(?![기터트]))|제빙기|얼음 ?만드는 ?기계|냉장고|냉동고|싱크(?:대|(?!대))|개수대|정수기|온수기|블렌더|믹서기|오븐|(?:식기 ?)?세척기|작업대)"
+                       r"(?!(?:이|가)?\s*(?:있는|놓인)?\s*(?:바로\s*|그\s*|양\s*)?(?:옆|앞|뒤|근처|주변|쪽|위(?!치)|아래|밑|맞은편|반대편|건너편|가까이|에서|에 ))"
+                       r"(?!(?:이|가|은|는)\s*[^,.?!]{0,12}?있(?:는데|고|어서|으니|잖))")  # 12.09: "바로 옆", "양옆", "싱크가 기둥 옆에 있는데 그 옆"
+    CHANGE = re.compile(r"옮|옴겨|이동|바꿔|바꾸|바꿀|교체|치워|치우|치웠|빼|없애|돌려|밀어|당겨|키워|줄여|늘려|크게|작게|추가|놔|놓|넣|들여|해 ?줘|해 ?주|가져|배치|오도록|오게|붙여|붙이|보내|내려|올려")  # 12.09: 가져가·보내·내려·붙여 등 추가
     def fix(self, system_text, answer_text, history=None, user=None):
         """history: 이전 턴 [{"role","content"}] (있으면 명세 밖 답을 직전 요구사항으로 되돌릴 때 씀, 12.04)
         user: 이번 사장님 말 (있으면 거리 없는 이동 기본값 적용, 12.05)"""
@@ -91,6 +101,50 @@ class PostCheck:
     def _clar(self, f, retry=False):
         c = self.PC["fields"][f]; q = c.get("question_retry") if retry and c.get("question_retry") else c["question"]
         return {"intent": "clarify", "target": None, "field": f, "question": q, "options": c["options"]}
+    # 12.10 목표 좌석 수 (명세 seats_target): 모델이 계산을 틀려도 안전장치가 delta = 목표 − 현재로 맞춤
+    KTEN = {"열": 10, "스물": 20, "스무": 20, "서른": 30, "마흔": 40, "쉰": 50, "예순": 60, "일흔": 70, "여든": 80, "아흔": 90}
+    KONE = {"하나": 1, "한": 1, "둘": 2, "두": 2, "셋": 3, "세": 3, "넷": 4, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
+    SEATN = re.compile(r"(?<![가-힣0-9])(\d+|(?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)?(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?)\s*(석|자리|곳|좌석|개|명)?")
+    S_AMOUNT = re.compile(r"\s*(?:분|을|를|만|씩|이|가)?\s*(?:더|늘|줄|빼|추가|비워|비우|덜|많|적|확보|만큼|넣|놓|보태|플러스|확장|없애|없앤)")  # "6석 줄인", "셋 추가" = 늘릴 양
+    S_TARGET = re.compile(r"\s*(?:(?:자리|좌석)\s*)?(?:으로|로|이\s*되|가\s*되|되|을\s*목표|를\s*목표|에\s*맞|맞춰|이면|정도로|인\s|(?:이|가|은|는)?\s*(?:남게|남도록|나오|나올|들어가|앉|한꺼번에|동시에)|까지|짜리|규모|만\s*쓰)")
+    S_BEFORE = re.compile(r"(?:목표는?|총|최종|전체)\s*$")  # "목표는 33석", "총 21석"
+    def _num(self, s):
+        if s.isdigit(): return int(s)
+        m = re.fullmatch(r"(열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)?(하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?", s)
+        return (self.KTEN.get(m.group(1), 0) + self.KONE.get(m.group(2), 0)) if m and s else None
+    def _seat_target(self, system_text):
+        """사장님 말이 목표 좌석 수면 (목표, 현재)를 돌려줌. 현재 = system "현재" 줄 seats + 앞 턴 set_seats 정수 delta.
+        늘릴 양("4석 늘려")이거나, 앞 턴에 "+"·"-"가 있어 현재를 모르면 None"""
+        u = self._user or ""
+        if not re.search(r"좌석|자리|석|앉|수용|곳|정원|인원|명", u): return None
+        asked = self._last_asked() == "seats"  # 좌석 되묻기의 답("24석")은 목표 수
+        tgt = None
+        for m in self.SEATN.finditer(u):
+            n = self._num(m.group(1)) if m.group(1) else None
+            if not n: continue
+            rest = u[m.end():]
+            if m.group(2) and self.S_AMOUNT.match(rest): return None
+            if not m.group(2):  # 단위 없는 숫자("2인 소파", "마흔으로")는 "으로·로·이 되" 등이 붙을 때만
+                if re.match(r"\s*(?:으로|로|이\s*되|가\s*되|이\s*한꺼번에|이\s*동시에)", rest): tgt = n if tgt in (None, n) else -1
+                continue
+            if self.S_TARGET.match(rest) or self.S_BEFORE.search(u[:m.start()]) or asked:
+                if tgt is not None and tgt != n: return None  # 목표 수가 둘 → 모름
+                tgt = n
+        if tgt is None or tgt < 0: return None
+        c = re.search(r"seats=(\d+)", system_text)
+        if not c: return None
+        cur = int(c.group(1))
+        for h in self._hist:
+            if h.get("role") != "assistant": continue
+            try: j = json.loads(h["content"])
+            except Exception: continue
+            if not isinstance(j, dict) or j.get("intent") != "modify": continue
+            for o in j.get("ops", []):
+                if o.get("op") == "set_seats":
+                    d = o.get("delta")
+                    if not isinstance(d, int) or isinstance(d, bool): return None
+                    cur += d
+        return tgt, cur
     def _last_asked(self):  # 직전 assistant가 되묻기였으면 그 항목
         for m in reversed(self._hist):
             if m.get("role") == "assistant":
@@ -113,8 +167,24 @@ class PostCheck:
         else: txt = self.AT[t]
         if j.get("text") != txt: notes.append(f"{t} 설명 문장 → 명세 문장")
         return D({"intent": "answer", "topic": t, "text": txt}), notes
+    def _furniture_named(self, answer_text):
+        """12.09: 모델 답이 가구 수정이고, 그 가구 이름(화분·선반·소파 등)이 사장님 말에 있으면 장비는 위치를 가리킨 말로 보고 거절하지 않음
+        ("오븐 바로 옆에 선반 추가해 줘" → add shelf 그대로)"""
+        try: j = json.loads(answer_text)
+        except Exception: return False
+        ops = j.get("ops") if isinstance(j, dict) and j.get("intent") == "modify" else None
+        if not ops: return False
+        FT = self.S.get("furniture_types", {})
+        for o in ops:
+            t = o.get("type") or re.sub(r"_\d+$", "", str(o.get("target") or ""))
+            n = FT.get(t, {}).get("name") if isinstance(FT.get(t), dict) else None
+            if not n or n.split()[-1] not in self._user: return False
+        return True
     def _fix(self, system_text, answer_text):
         notes = []
+        eq = self.FXS.get("equipment")  # v2.2: 옛 명세 json에는 없음
+        if eq and system_text.startswith("TASK=modify") and self._user and self.EQUIP.search(self._user) and self.CHANGE.search(self._user) and not self._furniture_named(answer_text):
+            return D({"intent": "reject", "reason": eq}), ["장비 변경 요청 → 거절"]
         try: j = json.loads(answer_text)
         except Exception: j = None
         if not isinstance(j, dict) or "intent" not in j:
@@ -164,6 +234,17 @@ class PostCheck:
                     c = o["value"][len(tg) + 1:] if o["value"].startswith(tg + "_") else o["value"]
                     if c in self.COL: o.clear(); o.update({"op": "set_color", "target": tg, "value": c}); op = "set_color"; notes.append(f"재질 명령의 색 값 → set_color {tg} {c}")
                 if op not in self.OPS: return D(self._clarify(None, "value", "어떻게 바꿀지 조금 더 자세히 말씀해 주시겠어요?")), notes + [f"없는 명령 {op} → 되묻기"]
+                if op == "set_seats":  # 12.10 (#94): 필드는 delta만 (정수 또는 "+"·"-"). value 같은 명세 밖 필드는 C1에 넘기지 않음
+                    st = self._seat_target(system_text)  # 12.10: 목표 좌석 수는 안전장치가 계산 (모델 계산을 믿지 않음)
+                    if st and st[0] != st[1] and (o.get("delta") != st[0] - st[1] or len(o) != 2):
+                        notes.append(f"목표 좌석 {st[0]}석, 현재 {st[1]}석 → delta {st[0] - st[1]} (모델 {o})"); o.clear(); o.update({"op": "set_seats", "delta": st[0] - st[1]})
+                    d = o.get("delta")
+                    if not (d in ("+", "-") or (isinstance(d, int) and not isinstance(d, bool))):
+                        ask = self._clar("seats") if "seats" in self.PC["fields"] else self._clarify(None, "value", "어떤 걸로 할지 조금 더 알려 주시겠어요?")
+                        return D(ask), notes + [f"명세 밖 값 {o} → 좌석 되묻기"]
+                    extra = [x for x in o if x not in ("op", "delta")]
+                    for x in extra: del o[x]
+                    if extra: notes.append(f"set_seats 명세 밖 필드 버림 {extra}")
                 if tg is not None and op in ("move", "remove", "resize", "replace") and ids is not None and tg not in ids:
                     return D(self._clarify(None, "target", "어떤 걸 말씀하시는 건가요?")), notes + [f"목록에 없는 대상 {tg} → 되묻기"]
                 bad = ((op == "replace" and o.get("with") not in self.MODELS) or (op == "set_color" and o.get("value") not in self.COL)
@@ -173,7 +254,8 @@ class PostCheck:
                        or (op == "set_zone_target" and (o.get("zone") not in self.AREA or o.get("level") not in ("quieter", "louder")))
                        or (op == "set_light" and o.get("level") not in ("brighter", "dimmer", "warmer", "cooler"))
                        or (op == "set_style" and ((o.get("value") is not None and o["value"] not in self.STY - {"recommend"}) or any(x not in self.MODS for x in o.get("mods", [])))))
-                if bad: return D(self._clarify(tg if op in ("replace", "set_color", "resize", "move") else None, "value", "어떤 걸로 할지 조금 더 알려 주시겠어요?", self._value_options(op, tg))), notes + [f"명세 밖 값 {o} → 되묻기"]
+                # 12.10: 되묻기 target은 물체 목록의 ID만. floor·wall·ceiling처럼 목록에 없으면 null
+                if bad: return D(self._clarify(tg if op in ("replace", "set_color", "resize", "move") and (ids is None or tg in ids) else None, "value","어떤 걸로 할지 조금 더 알려 주시겠어요?", self._value_options(op, tg))), notes + [f"명세 밖 값 {o} → 되묻기"]
             if self.MOVE_DEF and self._user is not None:  # 12.05: 거리를 말하지 않은 이동 → 조금(0.3)
                 said = self._user
                 if OBJ.fullmatch(said.strip()) or said.strip() in (ids or set()):  # 대상 되묻기 선택지로 답함 → 그 앞 사장님 말까지 봄
