@@ -1,5 +1,5 @@
 {
- "version": "v2.2",
+ "version": "v2.3",
  "source": "docs/id_spec/cafepreset_id_spec.md",
  "_note": "md가 기준. 이 파일은 tools/gen_id_spec_json.py로 만듦",
  "furniture_types": {
@@ -559,6 +559,16 @@
     ],
     "question_retry": "좌석 수가 있어야 배치를 만들 수 있어요. 대략적인 숫자라도 알려 주세요.",
     "rules": "숫자 답은 그대로(스무 석→20), 범위는 가운데 값(20~30석→25), \"50석 이상\"→50, \"모름\"이면 question_retry로 다시 물음(같은 선택지). 첫 말에 좌석이 있으면 묻지 않음"
+   },
+   "style": {
+    "question": "스타일은 화이트 미니멀, 빈티지 인더스트리얼, 모던 세 가지예요. 어떤 걸로 할까요? 정하기 어려우시면 추천해 드릴게요.",
+    "options": [
+     "화이트 미니멀",
+     "빈티지 인더스트리얼",
+     "모던",
+     "추천해 주세요"
+    ],
+    "rules": "사장님이 스타일을 물을 때만 냄(\"스타일은 뭐가 있어요?\"). 답이 스타일 이름이면 그 스타일 ID, \"추천해 주세요\"·모름이면 `recommend`. 다른 되묻기 중에 물었으면 고른 뒤 그 되묻기를 다시 냄. 스타일을 말하지 않고 넘어가면 지금처럼 `recommend`"
    }
   },
   "rules": "빠진 항목을 customer→stay→price→seats 순서로 하나씩 물음. customer·stay·price는 \"모름\"이면 null로 두고 다음으로, seats는 사장님 답을 꼭 받음(12.04 결정). 5개 밖 손님·\"기타\"는 customer=other(원래 말은 저장 안 함). 반려인 손님은 other + extras pet, 유학생은 student (12.04)"
@@ -604,6 +614,33 @@
   "peak": "붐비는 때",
   "price": "가격대",
   "seats": "좌석"
+ },
+ "peak_rules": {
+  "lunch_after": "\"점심 먹고 들르는\" 손님 → `lunch` (오후가 아님)",
+  "visit_time": "바쁘다·몰린다는 말이나 손님이 오는 때를 말하면 `peak` (퇴근길에 들러요 → `evening`, 출근 전에 사 가요 → `morning`). 여러 때를 말하면 모두 넣음",
+  "not_peak": "시간 말이 메뉴·영업시간을 꾸미면 `peak`에 넣지 않음 (점심 메뉴로 샌드위치, 아침 8시에 열어요)"
+ },
+ "seats_target": {
+  "rule": "배치 수정 단계에서 목표 좌석 수를 말하면(\"24석으로\", \"15석으로 줄여\") `set_seats.delta` = 목표 − 현재. 현재는 \"현재\" 줄의 `seats`에 앞 턴 좌석 변경(정수 `delta`)을 더한 값. 늘릴 양(\"4석 늘려\")은 그대로 `delta`, \"좀 늘려\"는 \"+\"",
+  "computed_by": "postcheck",
+  "example": {
+   "현재": 19,
+   "말": "좌석 24석으로 해 줘",
+   "ops": [
+    {
+     "op": "set_seats",
+     "delta": 5
+    }
+   ]
+  }
+ },
+ "revert_rules": {
+  "style_first": "\"처음 스타일로\" → 첫 턴 \"현재\" 줄의 `style`",
+  "known_value": "앞 턴에서 고른 색·재질로 돌리기(\"아까 그 색\") → 대화에 나온 그 값",
+  "unknown_value": "바꾸기 전 원래 색·재질(\"벽은 처음으로\")은 입력에 없어 모름 → `clarify` `field` `value`, 그 명령의 명세 선택지(색이면 1.5 색 이름 13개)",
+  "light": "\"아까 바꾼 조명 되돌려\" → 앞 턴 `set_light`의 반대 한 단계 (brighter↔dimmer, warmer↔cooler)",
+  "seats_first": "\"좌석 처음대로\" → `clarify` `field` `seats`, 2.4 `seats` 질문·선택지. 답은 2.9로 계산",
+  "unknown_color": "명세 13색에 없는 색(보라색, 분홍색, 하늘색, 금색 등) → 값 되묻기. 질문 \"어떤 색으로 바꿀까요?\", 선택지는 1.5 색 이름 13개. `target`은 물체면 그 물체 ID, 바닥·벽·천장이면 `null` (12.10 병수 결정). 비슷한 색이 있는 말(남색 → `navy`, 겨자색 → `mustard`, 와인색 → `burgundy`, 벽돌색 → `terracotta`)은 그 색"
  },
  "forbidden": [
   "가능합니다",
@@ -691,6 +728,15 @@
   "checkup": "점검 항목을 확인하고 있어요.",
   "capture": "3D 화면을 찍고 있어요.",
   "mood_image": "분위기 참고 이미지를 그리고 있어요. (1장에 3분쯤 걸려요)"
+ },
+ "postcheck_clarify": {
+  "unknown_op": "어떻게 바꿀지 조금 더 자세히 말씀해 주시겠어요?",
+  "bad_value": "어떤 걸로 할지 조금 더 알려 주시겠어요?",
+  "unknown_target": "어떤 걸 말씀하시는 건가요?",
+  "bad_format": "조금 더 자세히 말씀해 주시겠어요?"
+ },
+ "notice_sentences": {
+  "photo_zone": "포토존은 아직 배치에 반영하지 않아요."
  },
  "confirm_question": {
   "format": "{위치}에 {이름}이(가) 있는 것 같은데, 맞나요?",

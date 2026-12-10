@@ -13,7 +13,7 @@
 
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
-| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.2 (12.09) |
+| 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.3 (12.10) |
 | 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.9 (12.08)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
@@ -84,3 +84,4 @@
 | 12.08 | 7 | v0.3 | 오류에 `reason` 추가: `not_ready` = `order`·`warming` (#79), 단계 담당 C4 혁준 (#81), 참조 음향 v4.4 | 해찬 |
 | 12.08 | 1 | v2.1 | 문장만: 머리말의 기준을 통합 ID 시트(xlsx) → 이 문서(md)로. 시트는 더 고치지 않음 (이슈 #55). 형식·json 그대로 | 병수 |
 | 12.09 | 1 | v2.2 | 기존 JSON 통과, 추가만: 스타일 정의표 기준 혁준으로(0장, 4장 2번 → 정의표 v1.0 6장, 이슈 #81), 고정 물체 거절 `equipment`(주방·바 장비, #81), `same_model` 스타일 문장(#82), 오류 문장 3.6·진행 문장 3.7(#79, API v0.3). json `error_sentences`·`step_sentences` | 병수 |
+| 12.10 | 1 | v2.3 | 기존 JSON 통과, 추가만 (이슈 #97): 요구사항 `style` 되묻기(2.4), 붐비는 때 규칙(2.8), 목표 좌석 수(2.9, 안전장치 계산), 되돌리기·명세 밖 색 값 되묻기(2.10), 안전장치 되묻기 문장(3.8), `photo_zone` 안내 문장(3.9, 앱 표시). 미반영: `hand_sink` 장비 종류·창 벽 줄·법령 숫자(명세 4장 3~5번). json `peak_rules`·`seats_target`·`revert_rules`·`postcheck_clarify`·`notice_sentences` | 병수 |
