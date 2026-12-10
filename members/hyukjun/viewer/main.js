@@ -38,8 +38,13 @@ const status = (t) => { $('status').textContent = t; };
 
 // ---------- 렌더러 ----------
 const canvas = $('c3');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+// 12.10 가벼운 보기(기본): 그래픽 카드 고성능 쪽, 화면 배율 1, 움직일 때만 그림, 점조명 수 줄임, AO·그림자 끔
+// 고화질(캡처·M6): ?hq=1 또는 ?m6=…
+const _q = new URLSearchParams(location.search);
+const LITE = !(_q.get('hq') || _q.get('m6'));
+const LIGHT_MAX = LITE ? 3 : 8;  // 펜던트 점조명 최대 개수
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -68,6 +73,7 @@ function resize() {
   composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  window.__redraw?.();
 }
 window.addEventListener('resize', resize);
 
@@ -93,7 +99,14 @@ function tex(url, srgb, repeat = 1) {
 function loadModel(name) {
   return once(`glb:${name}`, () => gltfLoader.loadAsync(`${A}/models/${name}.glb`).then((g) => {
     const root = g.scene;
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      // 12.10 가벼운 보기: 투과 유리(transmission)는 장면 전체를 한 번 더 그려 3배 느려짐 (Intel 내장 32 → 9 ms) → 반투명으로
+      if (LITE) [].concat(o.material).forEach((m) => {
+        if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, 0.3); m.depthWrite = false; }
+      });
+    });
     const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
     return { root, size };
   }));
@@ -531,8 +544,8 @@ async function build(spec, styleKey, mods = []) {
         c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
         group.add(c);
       }
-      if (pl < 8) {
-        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+      if (pl < LIGHT_MAX) {
+        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], top - 0.3));
         group.add(L);
         pl++;
@@ -547,8 +560,8 @@ async function build(spec, styleKey, mods = []) {
       c.position.copy(P(t.center[0], t.center[1], (H + top) / 2));
       c.visible = pSize.h <= 0.8;
       group.add(c);
-      if (pl < 8) {
-        const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+      if (pl < LIGHT_MAX) {
+        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], z0 - 0.1));
         group.add(L);
         pl++;
@@ -561,8 +574,8 @@ async function build(spec, styleKey, mods = []) {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.6, 6), cord);
     c.position.copy(P(t.center[0], t.center[1], H - 0.3));
     group.add(c);
-    if (pl < 8) {
-      const L = new THREE.PointLight(warm, 6 * lightCfg.pendant, 6, 2);
+    if (pl < LIGHT_MAX) {
+      const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
       L.position.copy(P(t.center[0], t.center[1], top - 0.45));
       group.add(L);
       pl++;
@@ -606,7 +619,7 @@ async function build(spec, styleKey, mods = []) {
   sun.position.copy(P(ctr[0] + f.out[0] * 12 + 4, ctr[1] + f.out[1] * 12, 9));
   sun.target.position.copy(P(ctr[0], ctr[1], 0));
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   const sc = sun.shadow.camera;
@@ -623,8 +636,8 @@ async function build(spec, styleKey, mods = []) {
     const d = new THREE.Mesh(disc, dl);
     d.position.copy(P(x, y, H - 0.005));
     group.add(d);
-    if (i % Math.max(1, Math.ceil(spots.length / 6)) === 0) {
-      const L = new THREE.PointLight(warm, 10 * lightCfg.ambient, 9, 2);
+    if (i % Math.max(1, Math.ceil(spots.length / (LITE ? 3 : 6))) === 0) {
+      const L = new THREE.PointLight(warm, (LITE ? 16 : 10) * lightCfg.ambient, LITE ? 12 : 9, 2);
       L.position.copy(P(x, y, H - 0.3));
       group.add(L);
     }
@@ -644,6 +657,7 @@ function overview() {
   controls.target.copy(P(ctr[0], ctr[1], 0.5));
   controls.update();
   drawPlan();
+  window.__redraw?.();
 }
 function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   walk = { x, y, yaw };
@@ -652,6 +666,7 @@ function goTo(x, y, yaw) {  // yaw: spec 각도 (rad, +x 기준 반시계)
   controls.target.copy(P(x + Math.cos(yaw) * 0.1, y + Math.sin(yaw) * 0.1, EYE - 0.01));
   controls.update();
   drawPlan();
+  window.__redraw?.();
 }
 // 12.09: 카운터를 보는 눈높이 자리. 정면 2.2 m가 가구(음료 냉장고 등)에 막히면 각도·거리를 바꿔 빈 시선을 찾음
 const ray = new THREE.Raycaster();
@@ -860,6 +875,7 @@ async function load(id, styleKey, mods = current.mods || []) {
   let tris = 0;
   b.group.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   window.__ready = true;
+  window.__redrawFor?.(90);  // 질감이 늦게 들어와도 보이게 잠깐 계속 그림
   document.title = 'READY';
   status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
 }
@@ -868,7 +884,9 @@ function applyToggles() {
   gtao.enabled = $('ao').checked;
   renderer.shadowMap.enabled = $('shadow').checked;
   scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+  window.__redraw?.();
 }
+if (LITE) { $('ao').checked = false; $('shadow').checked = false; }
 $('ao').onchange = applyToggles;
 $('shadow').onchange = applyToggles;
 
@@ -916,8 +934,16 @@ load(startScene, startStyle, startMods).then(async () => {
 }).catch((e) => { console.error(e); status('오류: ' + e.message); });
 
 let frames = 0, last = performance.now();
+
+let dirty = 3;  // 다시 그릴 프레임 수 (가벼운 보기: 움직일 때만)
+window.__redraw = () => { dirty = Math.max(dirty, 2); };
+window.__redrawFor = (n) => { dirty = Math.max(dirty, n); };
+controls.addEventListener('change', window.__redraw);
+canvas.addEventListener('pointermove', () => { if (drag) window.__redraw(); });
 renderer.setAnimationLoop(() => {
-  controls.update();
+  const moved = controls.update();
+  if (LITE && !moved && dirty <= 0) return;
+  dirty--;
   composer.render();
   frames++;
   const now = performance.now();
@@ -927,7 +953,7 @@ renderer.setAnimationLoop(() => {
     if (walk || true) drawPlan();
   }
 });
-window.__viewer = { THREE, scene, camera, controls, goTo, overview, load };
+window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao };
 
 
 // ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
@@ -962,16 +988,18 @@ function groupsOf(id) {
 function select(id) {
   if (sel?.box) scene.remove(sel.box);
   sel = null;
-  if (!id) { renderSel(); return; }
+  if (!id) { window.__redraw?.(); renderSel(); return; }
   const groups = groupsOf(id);
   const bb = new THREE.Box3();
   groups.forEach((g) => bb.expandByObject(g));
   const box = new THREE.Box3Helper(bb, 0xff7a00);
   scene.add(box);
   sel = { id, groups, box };
+  window.__redraw?.();
   renderSel();
 }
 function refreshBox() {
+  window.__redraw?.();
   if (!sel) return;
   sel.box.box.makeEmpty();
   sel.groups.forEach((g) => sel.box.box.expandByObject(g));
