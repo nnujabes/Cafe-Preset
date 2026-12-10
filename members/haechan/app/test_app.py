@@ -832,6 +832,8 @@ class GuideTest(unittest.TestCase):
         picked = guide.chosen_model("가죽으로 바꿔 줘", "seat_single_0", self.CANDIDATE)
         self.assertEqual(picked, {"op": "replace", "target": "seat_single_0", "with": "seat_single_leather_m"})
         self.assertIsNone(guide.chosen_model("바닥을 나무로 바꿔 줘", "seat_single_0", self.CANDIDATE))
+        for said in ("가죽 의자로 바꿔 줘", "의자를 가죽으로 해 줘"):
+            self.assertEqual(guide.chosen_model(said, "seat_single_0", self.CANDIDATE), picked, said)
         ask = {"intent": "clarify", "field": "value", "question": "어떤 재질로 할까요?", "options": ["벽돌", "유리"]}
         intent, guided = guide.check_unclear(ask, "벽 재질 바꿔 줘", None, None)
         self.assertEqual((guided, intent["options"]), (False, ["벽돌"]))

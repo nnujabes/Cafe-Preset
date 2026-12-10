@@ -163,10 +163,15 @@ def change_texts(applied: list[dict[str, Any]], space: dict[str, Any],
 
 def chosen_model(message: str, selected: str | None, candidate: dict[str, Any] | None) -> dict[str, Any] | None:
     """앱이 보여 준 선택지("가죽으로 바꿔 줘")를 누른 것 → replace 명령. A.X 가 이 답을 자주 못 알아들음."""
-    names = [c for c in model_choices(selected, candidate) if message.strip() == f"{with_ro(c)} 바꿔 줘"]
-    if not names:
+    choices = model_choices(selected, candidate)
+    if not choices:
         return None
     kind = next(f for f in candidate["furniture"] if f["id"] == selected)["type"]
+    noun = NOUNS.get(kind, type_name(kind))
+    names = [c for c in choices if re.fullmatch(  # "가죽으로 바꿔 줘", "가죽 의자로 바꿔 줘", "의자를 가죽으로 해 줘"
+        rf"(?:이 )?(?:{noun}[를을만]? )?{c}(?: {noun})?(?:으)?로 ?(?:바꿔|해)(?: ?(?:줘|주세요))?[.!]?", message.strip())]
+    if not names:
+        return None
     material = next(k for k, v in SPEC["material_ko"].items() if v == names[0])
     models = [m for m in CAN["replace_models"] if m.startswith(f"{kind}_{material}_")]
     letter = SPEC["style_letter"].get(candidate.get("style"), "")
