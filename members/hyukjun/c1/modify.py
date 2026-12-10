@@ -293,6 +293,68 @@ class State:
         return "no_space"
 
 
+MODS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "assets" / "style_presets.json").read_text(encoding="utf-8"))["mods"]
+
+
+def _apply_mods(st, mods, res, changed_ids, removed_ids):
+    """12.10 스타일 정의표 5장 "가구 수 (C1)" 열. 색·재질·조명은 3D가 후보 mods로 읽음.
+    더하는 가구는 모두 Planner 규칙(통로·문 앞·주문 줄)을 지킴. 자리가 있는 가구는 탁자와 함께(라운지·소파 세트·바 묶음)."""
+    p, eff = st.p, []
+
+    def add_one(t, near=None, wall=False):
+        f = st.place(t, near, wall=wall)
+        if isinstance(f, str) and near:
+            f = st.place(t, None, wall=wall)
+        if isinstance(f, str):
+            return []
+        changed_ids.add(f["id"])
+        return [f["id"]]
+
+    def add_set(*tries):
+        for fn in tries:
+            got = fn()
+            if got:
+                for f in got:
+                    changed_ids.add(f["id"])
+                return [f["id"] for f in got]
+        return []
+
+    def drop(t, keep):
+        out = [f for f in p.items if f["type"] == t][keep:]
+        for f in out:
+            p.items.remove(f)
+            removed_ids.add(f["id"])
+        return [f["id"] for f in out]
+
+    for m in mods:
+        spec = MODS.get(m) or {}
+        added, removed, miss = [], [], 0
+        adds = spec.get("add") or {}
+        for t, n in adds.items():
+            if t == "bar_stool" or (t == "armchair" and "sofa" in adds):  # 스툴은 바 묶음에, 소파·암체어가 같이 오면 세트 하나
+                continue
+            for _ in range(n):
+                if t in ("sofa", "armchair"):  # 혼자 놓인 자리 없음 (12.09): 탁자와 세트로
+                    got = add_set(p.try_sofa_set, p.try_lounge)
+                elif t == "bar_table":
+                    got = add_set(p.try_bar)
+                else:
+                    got = add_one(t, "window" if t == "curtain" else None, wall=t in ("plant", "shelf", "curtain"))
+                added += got
+                miss += not got
+                st.rebuild()
+        for t, how in (spec.get("remove") or {}).items():
+            if t in SIZE:
+                removed += drop(t, 1 if how == "all_but_1" else 0)
+        if spec.get("aisle_add_m"):
+            res["notices"].append(f"{spec.get('name', m)}: 통로를 더 넓히려면 새로 배치해야 해서 이번에는 색·재질만 바꿨어요.")
+        if miss:
+            res["notices"].append(f"{spec.get('name', m)}: 자리가 부족해서 가구 {miss}개는 더하지 못했어요.")
+        if added or removed:
+            eff.append({"mod": m, **({"added": added} if added else {}), **({"removed": removed} if removed else {})})
+    return eff
+
+
 def _fail(res, op, reason, msg=None, **kw):
     res["failed"].append({**{k: v for k, v in op.items() if k != "op"}, "op": op["op"], **kw, "reason": reason,
                           "message": msg or _msg(reason)})
@@ -474,7 +536,10 @@ def apply(space, cand, ops):
                     if m:
                         f["model"], f["color"] = m, None
                         changed_ids.add(f["id"])
-            res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {})})
+            eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids)
+            res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {}),
+                                   **({"mods_effects": eff} if eff else {})})
+            st.rebuild()
             cand_changed = True
 
         elif k == "set_color":
