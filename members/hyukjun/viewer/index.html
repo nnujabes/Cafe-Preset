@@ -68,6 +68,14 @@
         <div id="sel"></div>
       </div>
       <div id="info"></div>
+      <div>
+        <div class="label">말로 바꾸기</div>
+        <form id="request-form" style="display:flex;gap:4px">
+          <input id="request-text" aria-label="원하는 변경" placeholder="예: 바닥을 원목으로 바꿔 줘" style="min-width:0;flex:1;font-size:11px;padding:4px">
+          <button id="request-send" type="submit">변경</button>
+        </form>
+        <div id="request-result" class="sub" aria-live="polite" style="margin-top:4px"></div>
+      </div>
       <div style="display:flex;gap:10px">
         <label class="chk"><input type="checkbox" id="ao" checked> AO</label>
         <label class="chk"><input type="checkbox" id="shadow" checked> 그림자</label>

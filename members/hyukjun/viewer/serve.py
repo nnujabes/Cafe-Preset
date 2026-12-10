@@ -23,7 +23,9 @@ ROOTS = {"viewer": HERE, "assets": "D:/cafe-preset/assets", "final": "D:/cafe-pr
 
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "c1")))
 sys.path.insert(0, HERE)
-LOCK = threading.Lock()
+LOCK = threading.RLock()
+AX_LOCK = threading.Lock()
+AX_HISTORY = {}
 CHUNKS = os.path.normpath(os.path.join(HERE, "..", "..", "..", "data", "M5", "chunks.jsonl"))
 
 
@@ -47,6 +49,61 @@ def api_move(body):
             c1_view.save(st["sid"], st["spec"], s2, c2, st["notes"])
         res["seats"] = c2["metrics"]["seats"]
         return res
+
+
+def api_apply(body):
+    """A.X의 안전장치 뒤 출력 → C1 → 실제 보기 장면 저장. 앱 앞단과 별개인 시제품 API."""
+    import ax_bridge
+    import c1_view
+    import capabilities
+    with LOCK:
+        _, st = _state(body["scene"])
+        output = ax_bridge.normalize(body["ax_output"])
+        capabilities.check_output(output, st["cand"])
+        result = ax_bridge.apply(st["space"], st["cand"], output)
+        if result["intent"] == "modify":
+            if result["changed"]:
+                c1_view.save(st["sid"], st["spec"], result["space"], result["candidate"], st["notes"])
+            return {"intent": "modify", "result": result["exec_result"], "context": result["context"],
+                    "scene": body["scene"], "changed": result["changed"]}
+        if result["intent"] == "requirements":
+            scenes = []
+            for cand in result["candidates"]:
+                view, _ = c1_view.save(st["sid"], st["spec"], result["space"], cand, result["notes"])
+                scenes.append(view["store_id"])
+            return {"intent": "requirements", "scenes": scenes, "pending_fields": result["pending_fields"],
+                    "notes": result["notes"], "changed": True}
+        return {"intent": result["intent"], "response": result["response"], "changed": False}
+
+
+def api_chat(body):
+    """실제 A.X 서버에 요청. 연결이 없으면 실패를 표시하고 대체 출력을 만들지 않음."""
+    import ax_bridge
+    import pathlib
+    client_dir = pathlib.Path(HERE).parents[1] / "yappang/ax/client"
+    sys.path.insert(0, str(client_dir))
+    from ax_client import AXClient
+    spec_path = pathlib.Path(HERE).parents[2] / "docs/id_spec/cafepreset_id_spec.json"
+    client = AXClient(os.environ.get("CAFE_AX_URL", "http://127.0.0.1:8080"), str(spec_path))
+    user = body.get("text")
+    if not isinstance(user, str) or not user.strip():
+        raise ValueError("변경할 내용을 적어 주세요.")
+    with AX_LOCK:
+        with LOCK:
+            _, st = _state(body["scene"])
+            revision = (st["space"]["meta"]["version"], st["cand"].get("revision", 1))
+            prompt = ax_bridge.system_prompt(client, st["space"], st["cand"], body.get("selected"))
+        try:
+            answer = client.ask(prompt, AX_HISTORY.get(body["scene"], []), user.strip())
+        except (OSError, TimeoutError) as e:
+            raise ConnectionError("A.X 모델 서버가 응답하지 않습니다. 연결 주소와 모델 실행 상태를 확인해 주세요.") from e
+        with LOCK:
+            _, fresh = _state(body["scene"])
+            if revision != (fresh["space"]["meta"]["version"], fresh["cand"].get("revision", 1)):
+                return {"changed": False, "error": "요청 중 배치가 바뀌었어요. 현재 가구를 다시 골라 말씀해 주세요."}
+            result = api_apply({"scene": body["scene"], "ax_output": answer["final"]})
+        AX_HISTORY[body["scene"]] = answer["history"]
+        return {**result, "ax_ms": answer["ms"]}
 
 
 def api_objects(scene):
@@ -85,7 +142,15 @@ class H(http.server.SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
             if self.path == "/api/c1/move":
                 return self._json(api_move(body))
+            if self.path == "/api/c1/apply":
+                return self._json(api_apply(body))
+            if self.path == "/api/c1/chat":
+                return self._json(api_chat(body))
             self._json({"error": "없는 주소"}, 404)
+        except (ValueError, KeyError, TypeError) as e:
+            self._json({"error": str(e)[:300]}, 400)
+        except ConnectionError as e:
+            self._json({"error": str(e)}, 503)
         except Exception as e:  # noqa: BLE001
             self._json({"error": repr(e)[:300]}, 500)
 
@@ -108,6 +173,9 @@ class H(http.server.SimpleHTTPRequestHandler):
             try:
                 if u.path == "/api/c1/objects":
                     return self._json(api_objects(q["scene"][0]))
+                if u.path == "/api/c1/capabilities":
+                    import capabilities
+                    return self._json(capabilities.catalog())
                 if u.path == "/api/law":
                     return self._json(api_law(q.get("q", [""])[0]))
                 return self._json({"error": "없는 주소"}, 404)

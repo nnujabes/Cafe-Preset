@@ -457,6 +457,7 @@ def apply(space, cand, ops):
                 _fail(res, op, "same_model", _same("model"))
                 continue
             f["model"] = new
+            f["model_source"] = "user"
             changed_ids.add(f["id"])
             res["applied"].append({"op": "replace", "target": tg, "with": new})
             cand_changed = True
@@ -535,6 +536,7 @@ def apply(space, cand, ops):
                     m = DEFAULT_MODEL[letter].get(f["type"])
                     if m:
                         f["model"], f["color"] = m, None
+                        f.pop("model_source", None)
                         changed_ids.add(f["id"])
             eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids)
             res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {}),
@@ -545,6 +547,7 @@ def apply(space, cand, ops):
         elif k == "set_color":
             if tg in ("floor", "wall", "ceiling"):
                 space["surfaces"][f"{tg}_color"] = op["value"]
+                space["surfaces"][f"{tg}_color_source"] = "user"
                 space_changed = True
             else:
                 f = st.find(tg)
@@ -565,8 +568,10 @@ def apply(space, cand, ops):
                 for w in space["walls"]:
                     if w.get("material") != "wall_glass":
                         w["material"] = v
+                        w["material_source"] = "user"
             else:
                 space["surfaces"][tg] = v
+                space["surfaces"][f"{tg}_source"] = "user"
             space_changed = True
             res["applied"].append({"op": "set_material", "target": tg, "value": v})
 
@@ -622,6 +627,8 @@ def apply(space, cand, ops):
                               "area_type": layout.area_type(f, zone), "furniture": f["id"], "seat_type": f["type"]})
         cand["seats"] = seats
         cand["metrics"] = {"seats": len(seats), "min_aisle_m": p.min_aisle()}
+        import metrics as M
+        cand["metrics"].update(M.measure(space, cand))
         cand["changed_objects"] = sorted(changed_ids & {f["id"] for f in p.items})
         cand["removed_objects"] = sorted(removed_ids & {o["id"] for o in space["objects"]})  # 공간 JSON에 있던 물체만
         cand["revision"] = cand.get("revision", 1) + 1

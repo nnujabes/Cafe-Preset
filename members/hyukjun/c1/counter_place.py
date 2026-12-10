@@ -16,6 +16,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
+import strategy as ST
 from spec import BACKBAR_D, BARISTA_AISLE
 
 DEPTH, HEIGHT = 0.7, 1.0
@@ -44,7 +45,8 @@ def propose(space):
     """카운터 물체 하나 (dict) 또는 None (놓을 곳 없음)."""
     room = Z.room_poly(space)
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"].get("area_m2") or room.area  # 평수 판정과 같은 값
-    W = width_for(area)
+    policy = ST.policy(space)
+    W = policy['counter_m']
     ent = Z.entrance_door(space)
     walls = {w["id"]: w for w in space["walls"]}
     if ent:
@@ -125,6 +127,13 @@ def propose(space):
                             "center": [round(sx + nx * soff, 3), round(sy + ny * soff, 3), SHOW_H / 2],
                             "size": [SHOW_W, SHOW_D, SHOW_H], "rot_z": round(rot, 1)}
             score = dist + corner - 3.0 * win + (0.3 if show else 0.0)
+            if policy['wall_only']:
+                # 좁고 긴 매장: 긴 벽 + 입구에서 앞쪽 1/3을 우선. 기존 물체는 옮기지 않음.
+                bx0, by0, bx1, by1 = room.bounds
+                long_ = max(bx1 - bx0, by1 - by0)
+                score = -abs(dist - long_ / 3) + corner - 3.0 * win
+                if L < long_ * 0.8:
+                    score -= long_
             if best is None or score > best[0]:
                 best = (score, {"id": "counter_0", "type": "counter", "model": None, "center": [round(cx, 3), round(cy, 3), HEIGHT / 2],
                                 "size": [W, DEPTH, HEIGHT], "rot_z": round(rot, 1)}, show)

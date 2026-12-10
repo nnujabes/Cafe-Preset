@@ -14,11 +14,11 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.2 (12.09) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.10 (12.10)` |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.11 (12.10)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
-| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.3 (12.10)` |
+| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.4 (12.10)` |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.3 (12.08) |
 
 ## 바뀔 때 고치는 곳
@@ -34,6 +34,7 @@
 
 | 날짜 | 문서 | 버전 | 바뀐 점 | 누가 |
 | --- | --- | --- | --- | --- |
+| 12.10 | 2 | v1.11 | 후보 `metrics` 선택 필드 3개, 색·모델 변경 출처 선택 필드. 사용자 마감·모델을 3D에서 우선 적용. 기존 JSON 통과 | 혁준 |
 | 11.30 | 1 | v1.4 | 통합 시트 v1.4 확정 | 병수 |
 | 11.30 | 5 | v0.2 | 점검 결과 형식 올림 (`user_input`, `location`, `candidate_id`) | 병수 |
 | 12.01 | 5 | v0.3 | 후보별 항목에 `candidate_revision` (이슈 #19), 참조 공간 v1.6·음향 v4 | 병수 |
@@ -86,3 +87,4 @@
 | 12.09 | 1 | v2.2 | 기존 JSON 통과, 추가만: 스타일 정의표 기준 혁준으로(0장, 4장 2번 → 정의표 v1.0 6장, 이슈 #81), 고정 물체 거절 `equipment`(주방·바 장비, #81), `same_model` 스타일 문장(#82), 오류 문장 3.6·진행 문장 3.7(#79, API v0.3). json `error_sentences`·`step_sentences` | 병수 |
 | 12.10 | 6 | v1.3 | 공통 규칙표(필수·목표, 값은 `c1/rules.py`), 작업 구역에 테이블·의자 금지, 세부 규칙표 판정(평수 S·M·L × 모양, `c1/strategy.py`), 객석 칸막이 1.4 m(#97), 손 씻는 개수대·뚜껑 쓰레기통(#96·#97). 형식 그대로 | 혁준 |
 | 12.10 | 2 | v1.10 | 추가만 (기존 JSON 통과): 배치 후보 `partitions[].kind` `pet_gate`(반려동물 동반 작업 구역 낮은 문, 별표14 8.나.1)아)), 주방 벽 제안 문장을 '12.09부터 세우지 않음'으로 | 혁준 |
+| 12.10 | 6 | v1.4 | 공통 규칙표 자동 생성·준비 중 검사 구현·평수와 모양 전략 배치 적용. 자동 해결은 보강 중 | 혁준 |

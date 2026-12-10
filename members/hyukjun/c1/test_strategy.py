@@ -54,6 +54,20 @@ def main():
     ok = c["columns_many"] and c["columns_free"] == 2
     bad += not ok
     print(("통과" if ok else "실패"), "기둥 2개(벽 붙은 1개 뺌) →", c["columns_free"])
+    policies = [
+        ('S 4인 없음', sp(rect(5, 6)), lambda p: p['table4_cap'] == 0 and p['counter_m'] == 1.8),
+        ('M 4인 2개까지', sp(rect(7, 8)), lambda p: p['table4_cap'] == 2 and p['counter_m'] == 2.4),
+        ('L 30%는 목표, 상한 아님', sp(rect(10, 10)), lambda p: p['table4_cap'] is None and p['table4_share'] == .3),
+        ('좁은 매장 벽 배치', sp(rect(4, 15)), lambda p: p['wall_only']),
+    ]
+    for name, s, expect in policies:
+        ok = expect(S.policy(s))
+        bad += not ok
+        print(('통과' if ok else '실패'), name)
+    narrow = S.pattern_for(['communal', 'table_4', 'table_2', 'sofa_set'], sp(rect(4, 15)))
+    ok = not any(k in narrow for k in ('communal', 'table_4', 'table_2')) and 'table_2w' in narrow
+    bad += not ok
+    print(('통과' if ok else '실패'), '좁은 매장 가운데 섬 대신 벽 2인')
     print("실패", bad)
     return 1 if bad else 0
 

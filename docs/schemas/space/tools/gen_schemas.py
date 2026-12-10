@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.9 (ID 명세 v2.1)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.11 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -84,7 +84,9 @@ space = {
                    "floor_conf": nul(CONF), "ceiling_conf": nul(CONF),
                    "floor_color": nul({"enum": COLORS}), "wall_color": nul({"enum": COLORS}),
                    "ceiling_color": nul({"enum": COLORS}),
-                   "floor_source": nul(SOURCE), "ceiling_source": nul(SOURCE)},  # v1.9 선택
+                   "floor_source": nul(SOURCE), "ceiling_source": nul(SOURCE),
+                   "floor_color_source": nul(SOURCE), "wall_color_source": nul(SOURCE),
+                   "ceiling_color_source": nul(SOURCE)},  # 색 출처: v1.11 선택
                   required=["floor", "ceiling", "floor_conf", "ceiling_conf", "floor_color", "wall_color", "ceiling_color"]),
   "lighting": obj({"brightness": STEP, "warmth": STEP}),
   # v1.9: source(선택). source = "user"(사장님이 더함)면 위치를 몰라 pos·views·visible·conf가 null이어도 됨
@@ -113,12 +115,13 @@ space = {
 FURN_ITEM = obj({
     "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
     "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "seats": {"type": "integer", "minimum": 0},
-    "color": nul({"enum": COLORS}), "top_size": nul(WD), "top_h": nul(POS)},
+    "color": nul({"enum": COLORS}), "top_size": nul(WD), "top_h": nul(POS),
+    "model_source": nul(SOURCE)},
     required=["id", "type", "model", "center", "size", "rot_z", "seats", "color"])
 space["required"].remove("user_input")  # v1.1 선택 필드
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.10 (ID 명세 v2.2)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.11 (ID 명세 v2.2)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
@@ -133,7 +136,9 @@ candidate = {
       "gain_db": {"type": "number", "minimum": -12, "maximum": 6}})},
   "changed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
   "removed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
-  "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
+  "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG),
+                  "main_aisle_m": nul(NONNEG), "entrance_clear_m": nul(NONNEG),
+                  "wheelchair_turn": {"type": "boolean"}}, required=["seats", "min_aisle_m"]),
   # v1.9 선택: C1이 새로 세우자고 제안하는 벽 (주방 가벽). 천장까지, 문 하나. 후보 a·b·c에 같은 값
   "partitions": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen", "pet_gate"]},  # pet_gate: v1.10
