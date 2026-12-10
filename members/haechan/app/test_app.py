@@ -463,18 +463,18 @@ class PlanTest(AppTestBase):
         self.assertEqual(self.client.get(f"/stores/{store_id}/candidates/z/objects").status_code, 404)
 
     def test_screen_names_follow_ax_places(self) -> None:
-        zones = [{"id": "inner", "polygon": [[0, 0], [4, 0], [4, 4], [0, 4]]}]
-        furniture = [
-            {"id": "counter_0", "type": "counter", "center": [1, 1], "model": None},
-            {"id": "table_2_0", "type": "table_2", "center": [1, 1], "model": None},
-            {"id": "table_2_1", "type": "table_2", "center": [9, 9], "model": None},
-            {"id": "seat_single_0", "type": "seat_single", "center": [2, 2], "model": None},
-        ]
-        got = app_module.axlink.screen_objects({"furniture": furniture}, zones)
-        self.assertEqual([o["label"] for o in got], ["카운터", "2인 테이블 세트 1 (안쪽)", "2인 테이블 세트 2", "1인 의자 1 (안쪽)"])
-        self.assertEqual([o["fixed"] for o in got], [True, False, False, False])
-        ax = dict(app_module.axlink.object_list({"furniture": furniture}, zones))
-        self.assertEqual(ax["seat_single_0"], "1인 의자, 안쪽")
+        store_id = self._planned_store()
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        candidate = self.client.get(f"/stores/{store_id}/candidates/a").json()
+        said = dict(app_module.axlink.object_list(space, candidate))
+        got = app_module.axlink.screen_objects(space, candidate)
+        for obj in got:
+            name, _, place = said[obj["id"]].partition(", ")
+            self.assertTrue(obj["label"].startswith(name), obj)
+            if place:
+                self.assertTrue(obj["label"].endswith(f"({place})"), obj)
+        self.assertTrue(any("테이블 세트" in o["label"] for o in got))
+        self.assertTrue(any(o["fixed"] and o["label"] == "카운터" for o in got))
 
     def test_no_candidates_yet_is_empty_list(self) -> None:
         store_id = self._analyzed_store()
@@ -767,21 +767,11 @@ class Viewer3dTest(AppTestBase):
 
 
 class AxInputTest(unittest.TestCase):
-    def test_space_line_and_objects(self) -> None:
+    def test_space_line(self) -> None:
         space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
         line = app_module.axlink.space_line(space)
         self.assertTrue(line.startswith("전용 "))
         self.assertIn("㎡(폭 ", line)
-        candidate = {"furniture": [
-            {"id": "counter_0", "type": "counter", "model": None, "center": [1, 1, 0]},
-            {"id": "sofa_0", "type": "sofa", "model": "sofa_fabric_w", "center": [1, 1, 0]},
-            {"id": "table_2_0", "type": "table_2", "model": "table_2_oak_w", "center": [9, 9, 0]},
-        ], "speakers": [{"id": "speaker_0", "pos": [1, 1, 2.8]}]}
-        zones = [{"id": "inner", "polygon": [[0, 0], [2, 0], [2, 2], [0, 2]]}]
-        self.assertEqual(app_module.axlink.object_list(candidate, zones), [
-            ("counter_0", "카운터"), ("sofa_0", "2인 패브릭 소파, 안쪽"),
-            ("table_2_0", "2인 오크 테이블"), ("speaker_0", "스피커, 안쪽")])
-
     def test_auto_without_server_is_mock(self) -> None:
         with unittest.mock.patch.dict("os.environ", {"CAFEPRESET_AX_URL": "http://127.0.0.1:9"}):
             self.assertIsNone(app_module.axlink.client("auto"))
@@ -789,7 +779,6 @@ class AxInputTest(unittest.TestCase):
                 app_module.axlink.client("real")
 
 
-@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
 class MoveWordsTest(unittest.TestCase):
     def test_normalize_and_direction(self) -> None:
         m = app_module.moves
@@ -888,6 +877,30 @@ class MoveTest(PrecomputedData):
         self.assertIn(app_module.moves.NAME[key], done["result"]["move_texts"][0])
 
 
+class View3dMoveTest(PrecomputedData):
+    """혁준 viewer 가 부르는 /api/c1/move."""
+
+    _ready, _first = MoveTest._ready, MoveTest._first
+
+    def test_viewer_move_route(self) -> None:
+        store_id = self._ready()
+        _, items = self._first(store_id)
+        scene = f"app_{store_id}_a_1_1_"
+        res = None
+        for target in items:
+            for dx, dy in ((0.1, 0), (-0.1, 0), (0, 0.1), (0, -0.1)):
+                res = self.client.post("/api/c1/move", json={"scene": scene, "target": target, "dx": dx, "dy": dy}).json()
+                self.assertIn("applied", res, res)
+                if res["applied"]:
+                    break
+            if res["applied"]:
+                break
+        self.assertTrue(res["applied"] and res["seats"] >= 0)
+        for bad in ({"scene": f"app_{store_id}_empty_0", "target": "x"}, {"scene": "T1_a", "target": "x"}, {"scene": scene}):
+            self.assertIsInstance(self.client.post("/api/c1/move", json=bad).json()["error"], str)
+
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
 class AxFlowTest(PrecomputedData):
     """A.X 답(가짜 연결 모듈) → C1 배치·수정 → 음향."""
 

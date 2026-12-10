@@ -12,6 +12,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+import pipeline
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CLIENT_DIR = REPO_ROOT / "members" / "yappang" / "ax" / "client"
 SPEC_PATH = REPO_ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json"
@@ -19,15 +21,6 @@ DEFAULT_URL = "http://127.0.0.1:8080"
 HISTORY_MAX = {"requirements": 12, "modify": 6}  # 메시지 수. llama-server -c 2048 안에 들게
 
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
-# 위치 이름은 학습 예시(playground presets.json)와 같게. 앞 구역이 우선 (C1 zones 와 같은 순서)
-ZONE_KO = {"entrance": "입구", "counter": "카운터 앞", "column_side": "기둥 옆", "window": "창가", "inner": "안쪽"}
-# 학습 예시에서 쓴 이름
-NAMES = {"counter": "카운터", "showcase": "쇼케이스", "seat_single": "1인 의자", "table_2": "2인 테이블",
-         "table_4": "4인 테이블", "sofa": "소파", "armchair": "암체어", "bar_stool": "바 스툴",
-         "bar_table": "바 테이블", "plant": "화분", "shelf": "선반", "partition": "가벽", "rug": "러그",
-         "curtain": "커튼", "pendant_light": "펜던트 조명", "speaker": "스피커"}
-
-
 def client(mode: str) -> Any:
     """쓸 수 있는 AXClient, 가짜를 써야 하면 None. real 인데 서버가 꺼져 있으면 오류."""
     if mode == "mock":
@@ -58,61 +51,27 @@ def space_line(space: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
-def _inside(x: float, y: float, polygon: list[list[float]]) -> bool:
-    inside = False
-    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
-        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
-            inside = not inside
-    return inside
-
-
-def _place(pos: list[float], zones: list[dict[str, Any]]) -> str | None:
-    for name, ko in ZONE_KO.items():
-        if any(z["id"] == name and _inside(pos[0], pos[1], [p[:2] for p in z["polygon"]]) for z in zones):
-            return ko
-    return None
-
-
-def _describe(kind: str, model: str | None) -> str:
-    """`model` 이 있으면 재질까지 (ID 명세 2.1). 예: 2인 패브릭 소파"""
-    name = NAMES.get(kind, kind)
-    parts = (model or "").split("_")
-    material = SPEC["material_ko"].get(parts[-2]) if len(parts) > 2 else None
-    if not material:
-        return name
-    if kind == "sofa":
-        return f"2인 {material} {name}"
-    head, _, tail = name.partition(" ")
-    return f"{head} {material} {tail}" if head.endswith("인") and tail else f"{material} {name}"
-
-
-def object_list(candidate: dict[str, Any], zones: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """`물체:` 줄: 후보의 가구(고정 물체 포함) + 스피커. 카운터는 위치 없이."""
-    out = []
-    items = list(candidate.get("furniture", [])) + [{**s, "type": "speaker"} for s in candidate.get("speakers", [])]
-    for item in items:
-        text = _describe(item["type"], item.get("model") if item["type"] != "speaker" else None)
-        pos = item.get("center") or item.get("pos")
-        place = _place(pos, zones) if pos and item["type"] != "counter" else None
-        out.append((item["id"], f"{text}, {place}" if place else text))
-    return out
-
-
 FIXED_KINDS = ("counter", "showcase")
 
 
-def screen_objects(candidate: dict[str, Any], zones: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """화면용 가구 이름. 위치 말은 A.X 에 넘기는 물체 목록과 같음. 2·4인 테이블은 의자까지 한 상자라 "세트"."""
+def object_list(space: dict[str, Any], candidate: dict[str, Any]) -> list[tuple[str, str]]:
+    """`물체:` 줄: 혁준 c1/ax_context.py (이름은 ID 명세, 위치는 공간 구역. 러그·펜던트·스피커는 뺌)."""
+    return pipeline.ax_objects(space, candidate)
+
+
+def screen_objects(space: dict[str, Any], candidate: dict[str, Any]) -> list[dict[str, Any]]:
+    """화면용 가구 이름. 이름·위치 말은 A.X 물체 목록과 같고 번호를 붙임. 2·4인 테이블은 의자까지 한 상자라 "세트"."""
+    said = dict(object_list(space, candidate))
     out, count = [], {}
     for item in candidate.get("furniture", []):
-        kind = item["type"]
-        name = _describe(kind, item.get("model"))
-        if kind in ("table_2", "table_4"):
+        if item["id"] not in said:
+            continue
+        name, _, place = said[item["id"]].partition(", ")
+        if item["type"] in ("table_2", "table_4"):
             name += " 세트"
-        fixed = kind in FIXED_KINDS
+        fixed = item["type"] in FIXED_KINDS
         if not fixed:
-            count[kind] = count.get(kind, 0) + 1
-            name = f"{name} {count[kind]}"
-        place = _place(item["center"], zones) if item.get("center") and kind != "counter" else None
+            count[name] = count.get(name, 0) + 1
+            name = f"{name} {count[name]}"
         out.append({"id": item["id"], "label": f"{name} ({place})" if place else name, "fixed": fixed})
     return out

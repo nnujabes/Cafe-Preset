@@ -88,6 +88,12 @@ def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str,
     return _plain(new_space), _plain(new_candidate), _plain(result)
 
 
+def ax_objects(space: dict[str, Any], candidate: dict[str, Any]) -> list[tuple[str, str]]:
+    """A.X 에 넘기는 물체 목록 (혁준 c1/ax_context.py)."""
+    context = _module("members/hyukjun/c1", "ax_context")
+    return [(i, d) for i, d in context.objects(space, candidate)]
+
+
 def move_groups(space: dict[str, Any], candidate: dict[str, Any]) -> dict[str, list[str]]:
     """가구마다 C1 이 같이 움직이는 묶음 (벤치+상판, 암체어+낮은 탁자 …). C1 규칙을 그대로 읽기만 함."""
     c1 = _module("members/hyukjun/c1", "modify")

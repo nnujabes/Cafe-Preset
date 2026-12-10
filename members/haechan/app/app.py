@@ -798,7 +798,7 @@ def get_candidate_objects(store_id: str, cid: str) -> dict[str, Any]:
         candidate = copy.deepcopy(_candidate(store, cid))
         space = copy.deepcopy(_plan_space(store))
         real = store["precomputed"] is not None
-    objects = axlink.screen_objects(candidate, space.get("zones", []))
+    objects = axlink.screen_objects(space, candidate)
     groups: dict[str, list[str]] = {}
     if real:
         try:
@@ -888,7 +888,7 @@ def _understand(store: dict[str, Any], payload: ChatRequest) -> tuple[dict[str, 
             chat = {**chat, "selected": selected}
             if has:
                 cand = store["candidates"][payload.candidate_id]
-                objects = axlink.object_list(cand, _plan_space(store).get("zones", []))
+                objects = axlink.object_list(_plan_space(store), cand)
                 system = ax.sys_modify(*chat["first"], objects, selected=payload.selected_object)
             else:
                 system = ax.sys_requirements(axlink.space_line(store["space"]))
@@ -1213,6 +1213,36 @@ def get_view3d_scene(name: str) -> dict[str, Any]:
         return viewer3d.scene(space, candidate, name[:-5])
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"view3d: {exc}") from exc
+
+
+@app.post("/api/c1/move", include_in_schema=False)
+def post_view3d_move(body: dict[str, Any]) -> dict[str, Any]:
+    """혁준 viewer 의 3D 옮기기가 부르는 주소 (serve.py 와 같은 모양). 앱 매장의 후보를 C1 으로 고침."""
+    match = SCENE_RE.fullmatch(f"{body.get('scene')}.json")
+    if not match or match.group(2) == "empty":
+        return {"error": "빈 공실은 옮길 가구가 없어요."}
+    store_id, cid = match.groups()
+    try:
+        op = {"op": "move", "target": str(body["target"]), "dx": float(body.get("dx", 0)), "dy": float(body.get("dy", 0))}
+    except (KeyError, TypeError, ValueError):
+        return {"error": "옮길 가구와 거리를 알 수 없어요."}
+    with _lock:
+        store = _stores.get(store_id)
+        if store is None or store["precomputed"] is None or cid not in store["candidates"]:
+            return {"error": "이 장면은 옮길 수 없어요."}
+        if store["chat_job_id"] is not None:
+            return {"error": "앞의 말을 아직 처리하고 있어요."}
+        store["chat_job_id"] = _new_job("layout")
+    try:
+        result = _modify_real(store_id, cid, [op], lambda _name: None)
+    except Exception as exc:  # noqa: BLE001
+        print(f"3D 옮기기 실패: {exc}")
+        return {"error": "옮기지 못했어요."}
+    finally:
+        with _lock:
+            _jobs.pop(store["chat_job_id"], None)
+            store["chat_job_id"] = None
+    return {**result["exec_result"], "seats": result["candidate"]["seats"], "move_texts": _move_texts(result["exec_result"])}
 
 
 def _file_or_404(path: Path | None) -> FileResponse:

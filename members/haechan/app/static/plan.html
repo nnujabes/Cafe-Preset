@@ -591,7 +591,7 @@
           <div id="view3d-box" hidden>
             <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
             <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
-            <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 화분·러그·커튼과 바닥 재질 변경은 아직 3D에 안 보여요.</p>
+            <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 3D 안에서도 옮길 수 있어요. 화분·러그·커튼과 바닥 재질 변경은 아직 안 보여요.</p>
           </div>
         </section>
 
@@ -762,6 +762,7 @@
     let view3dReady = null; // null: 아직 모름, true/false
     let shown3d = ""; // 지금 틀에 띄운 장면
     let loading3d = Promise.resolve();
+    let movedIn3d = false; // 3D 안에서 옮긴 것: viewer 가 스스로 다시 그리므로 앱은 다시 부르지 않음
 
     function wanted3d() {
       const c = candidates.find((x) => x.candidate_id === view);
@@ -787,6 +788,7 @@
       const key = JSON.stringify(want);
       if (key === shown3d) return;
       shown3d = key;
+      if (movedIn3d) return;
       $("view3d-empty").hidden = true;
       $("view3d-box").hidden = false;
       loading3d = loading3d.then(() => open3d(want)).catch(() => {
@@ -801,23 +803,64 @@
       const frame = $("view3d");
       const viewer = frame.contentWindow && frame.contentWindow.__viewer;
       if (viewer) {
+        frame.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // 옛 선택 상자 지움
         await viewer.load(want.scene, want.style, want.mods);
+        nameScene(want.scene);
       } else {
         const query = new URLSearchParams({ scene: want.scene, style: want.style, mods: want.mods.join(","), ao: "0" });
         frame.src = `/viewer/index.html?${query}`;
         for (let i = 0; i < 120 && !(frame.contentWindow.__ready && frame.contentWindow.__viewer); i++) await sleep(500);
         if (!frame.contentWindow.__ready) throw new Error("viewer");
         const style = frame.contentDocument.createElement("style");
+        // 왼쪽 패널은 가리되, 혁준 viewer 의 "고른 가구·옮기기" 칸만 아래에 남김 (후보를 볼 때)
         style.textContent =
           "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
-          " main{height:100vh; min-height:0; overflow:hidden} aside, #status, #hud{display:none !important}";
+          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud{display:none !important}" +
+          " aside{position:absolute !important; left:8px; bottom:8px; z-index:5; display:block !important; width:220px;" +
+          " padding:8px !important; border:1px solid #e4ded6; border-radius:8px; background:rgba(255,255,255,.92); overflow:visible !important}" +
+          " aside .col:nth-child(2), aside .col > :not(:has(> #sel)){display:none !important}" +
+          " body.app-empty aside{display:none !important}";
         frame.contentDocument.head.append(style);
+        nameScene(want.scene);
+        watch3dMoves(frame.contentWindow);
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
+      frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderSpots();
       // 처음에는 눈높이(입구에서)로. 가구 모델이 다 뜬 뒤에 눌러야 막힌 자리를 피함
       const spots = $("spot-seg").children;
       if (spots.length > 1) spots[1].click();
+    }
+
+    // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
+    function nameScene(scene) {
+      const select = $("view3d").contentDocument.getElementById("scene");
+      if (!select) return;
+      if (![...select.options].some((o) => o.value === scene)) select.add(new Option(scene, scene));
+      select.value = scene;
+    }
+
+    // 3D 에서 옮기면 도면·카드도 바꾸고, viewer 가 다시 읽을 장면 이름을 새 것으로 (같은 이름은 캐시된 옛 장면)
+    function watch3dMoves(win) {
+      const original = win.fetch.bind(win);
+      win.fetch = async (url, options) => {
+        const res = await original(url, options);
+        if (url !== "/api/c1/move") return res;
+        const data = await res.clone().json().catch(() => null);
+        if (data && data.applied && data.applied.length) {
+          const before = positions();
+          movedIn3d = true;
+          try {
+            await loadCandidates();
+            nameScene(wanted3d().scene);
+            showGhosts(before);
+            $("move-result").textContent = (data.move_texts || []).join(" ");
+          } finally {
+            movedIn3d = false;
+          }
+        }
+        return res;
+      };
     }
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
