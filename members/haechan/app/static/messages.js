@@ -68,6 +68,7 @@
       note.textContent = test
         ? [`시험 공간 ${store.precomputed}`, "실제 매장이 아닌 합성 공간이에요.", extra].filter(Boolean).join(" · ")
         : [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
+      note.title = note.textContent;
       title.after(note);
     } catch (_err) {}
   }
