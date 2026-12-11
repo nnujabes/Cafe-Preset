@@ -68,8 +68,11 @@
       note.textContent = test
         ? [`시험 공간 ${store.precomputed}`, "실제 매장이 아닌 합성 공간이에요.", extra].filter(Boolean).join(" · ")
         : [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
-      note.title = note.textContent;
-      title.after(note);
+      const code = document.querySelector("[data-store-code]");
+      if (code) code.textContent = `· ${store.precomputed}`;
+      const slot = document.querySelector("[data-note-slot]");
+      if (slot) slot.prepend(note);
+      else title.after(note);
     } catch (_err) {}
   }
 

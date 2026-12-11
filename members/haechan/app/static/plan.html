@@ -76,15 +76,61 @@
       font-weight: 600;
       white-space: nowrap;
     }
-    /* messages.js 가 h1 뒤에 붙이는 매장 안내 */
+    .store-code {
+      margin-left: -10px;
+      font-size: 14px;
+      color: #57534e;
+      white-space: nowrap;
+    }
+    .info {
+      position: relative;
+    }
+    .info-btn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e3a5f;
+      background: #fff;
+      border: 1px solid rgba(30, 58, 95, 0.45);
+      border-radius: 50%;
+      cursor: help;
+    }
+    .info-pop {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 10;
+      width: 300px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #57534e;
+      background: #fff;
+      border: 1px solid rgba(28, 25, 23, 0.15);
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(28, 25, 23, 0.12);
+    }
+    .info:hover .info-pop,
+    .info:focus-within .info-pop {
+      display: block;
+    }
+    /* messages.js 가 넣는 매장 안내 */
     #precomputed-note {
-      flex: 1 1 0;
-      min-width: 0;
-      margin: 0 !important;
+      margin: 0 0 6px !important;
       padding: 0 !important;
       background: none !important;
       font-size: 12px !important;
-      line-height: 1.35;
+    }
+    #ax-badge {
+      padding: 1px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #92400e;
+      background: #fbf0e1;
+      border-radius: 999px;
+      white-space: nowrap;
     }
     .steps-nav {
       display: flex;
@@ -103,11 +149,6 @@
     .step-num {
       font-variant-numeric: tabular-nums;
       margin-right: 4px;
-    }
-    .notice-top {
-      font-size: 12px;
-      color: #78716c;
-      white-space: nowrap;
     }
     .back {
       font-size: 13px;
@@ -169,7 +210,6 @@
       .layout.side-closed .col-right {
         display: none;
       }
-      .notice-top,
       .steps-nav li:not([aria-current="step"]) {
         display: none;
       }
@@ -557,6 +597,12 @@
     .options:not(:empty) {
       margin-bottom: 8px;
     }
+    #chat-panel:not(:has(.msg-user)) .chat-log {
+      flex: 0 1 auto;
+    }
+    #chat-panel:not(:has(.msg-user)) .chat-form {
+      margin-top: auto;
+    }
     /* 되묻기 선택지가 있으면 추천 문장은 감춤 */
     #options:not(:empty) + #chips {
       display: none;
@@ -686,13 +732,20 @@
   <header class="topbar">
     <span class="brand">CAFE-PRESET</span>
     <h1>배치 후보</h1>
+    <span class="store-code" data-store-code></span>
+    <span class="info">
+      <button type="button" class="info-btn" aria-label="안내" aria-describedby="info-pop">i</button>
+      <span class="info-pop" id="info-pop" role="tooltip" data-note-slot>
+        <span id="ax-note"></span> 허가 판단이 아닌 사전 점검이에요.
+      </span>
+    </span>
+    <span id="ax-badge" hidden>A.X 꺼짐</span>
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
       <li><span class="step-num">3</span>분석 결과</li>
       <li aria-current="step"><span class="step-num">4</span>추천</li>
     </ol>
-    <p class="notice-top">허가 판단이 아닌 사전 점검이에요</p>
     <a class="back" id="material-link" href="#">분석 결과 다시 보기</a>
     <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true">대화 접기</button>
   </header>
@@ -728,7 +781,7 @@
       </div>
       <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
       <p class="caption" id="plan-caption"></p>
-      <p class="small" id="entrance-note" hidden>입구 위치는 영상만으로는 확실하지 않아요. 방향은 도면 기준이에요.</p>
+      <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
     </aside>
 
     <section class="col-center" aria-label="3D 보기">
@@ -749,7 +802,7 @@
             <div>
               <div class="stat-label">자리마다 차이</div>
               <div class="stat-value" id="spread-value">-</div>
-              <div class="stat-sub">좌석 기준</div>
+              <div class="stat-sub" id="spread-sub">좌석 기준</div>
             </div>
           </div>
           <p class="stale-note" id="stale-note" hidden>예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
@@ -808,9 +861,11 @@
       .then((res) => res.json())
       .then((ax) => ax.source === "real")
       .catch(() => false)
-      .then((real) =>
-        CafeMessages.showPrecomputedNotice(storeId, `배치·음향·점검은 지금 계산해요. 말 알아듣기(A.X)는 ${real ? "실제 모델이에요" : "가짜예요"}.`)
-      );
+      .then((real) => {
+        $("ax-badge").hidden = real;
+        $("ax-note").textContent = `말 알아듣기(A.X)는 ${real ? "실제 모델이에요" : "가짜예요"}.`;
+        CafeMessages.showPrecomputedNotice(storeId, "배치·음향·점검은 지금 계산해요.");
+      });
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
     const MODES = [["plan", "도면"], ["sound", "음향"]];
     // 후보 a·b·c = 세 스타일 (C1 추천 순서)
@@ -1076,7 +1131,7 @@
           " aside{position:absolute !important; left:8px; top:48px; z-index:5; display:block !important; width:200px;" +
           " padding:8px !important; border:1px solid #e4ded6; border-radius:8px; background:rgba(255,255,255,.92); overflow:visible !important}" +
           " aside .col:nth-child(2), aside .col > :not(:has(> #sel)){display:none !important}" +
-          " body.app-empty aside{display:none !important}";
+          " body.app-empty aside, aside:not(:has(#sel .row, #sel .msg)){display:none !important}";
         frame.contentDocument.head.append(style);
         nameScene(want.scene);
         watch3dMoves(frame.contentWindow);
@@ -1380,6 +1435,7 @@
         $("rt60-value").textContent = "-";
         $("rt60-sub").textContent = "";
         $("spread-value").textContent = "-";
+        $("spread-sub").textContent = "좌석 기준";
         setWarnings([CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")]);
         $("stale-note").hidden = true;
       } else {
@@ -1389,7 +1445,10 @@
         const over = rt > sum.rt60_limit;
         $("rt60-sub").textContent = over ? `목표 ${sum.rt60_limit}초보다 길어요` : `목표 ${sum.rt60_limit}초 안이에요`;
         $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
-        $("spread-value").textContent = sum.seats ? `${sum.seats.spread}dB` : "-";
+        // 1dB 미만은 귀로 구별하기 어려워 숫자 대신 말로
+        const flat = sum.seats && sum.seats.spread < 1;
+        $("spread-value").textContent = !sum.seats ? "-" : flat ? "거의 없음" : `${sum.seats.spread}dB`;
+        $("spread-sub").textContent = !flat ? "좌석 기준" : over ? "울림이 커서 비슷해요" : "좌석 사이 1dB 미만";
         setWarnings(data.warning_texts);
         $("stale-note").hidden = !data.stale;
       }
@@ -1419,7 +1478,7 @@
       const ys = poly.map((p) => p[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       const width = Math.max(180, Math.min(340, cv.parentElement.clientWidth));
-      const height = Math.max(180, Math.min(420, window.innerHeight - 420)); // 카드·버튼을 뺀 높이
+      const height = Math.max(180, Math.min(420, window.innerHeight - 450)); // 카드·버튼을 뺀 높이
       const pad = 8;
       const scale = Math.min((width - pad * 2) / (x1 - x0), height / (y1 - y0));
       cv.width = Math.round((x1 - x0) * scale + pad * 2);
@@ -1545,9 +1604,9 @@
         $("legend-min").textContent = `${heat.min}dB`;
         $("legend-max").textContent = `${heat.max}dB`;
         const occName = OCC.find(([id]) => id === heat.occupancy)[1];
-        $("plan-caption").textContent = `${occName} 음악 크기 (바닥에서 ${heat.height}m, ${heat.band}). 진할수록 커요. 아래쪽이 입구 쪽이에요.`;
+        $("plan-caption").textContent = `${occName} 음악 크기, 진할수록 커요.`;
       } else {
-        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : `아래쪽이 입구 쪽, 빨간 선이 문, 파란 선이 유리예요.${candidate ? " 가구를 누르면 골라져요." : ""}`;
+        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : `빨간 선은 문, 파란 선은 유리예요.${candidate ? " 가구를 눌러 고르세요." : ""}`;
       }
     }
 
