@@ -14,11 +14,11 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.2 (12.09) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.11 (12.10)` |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.12 (12.11)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
-| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.6 (12.11)` |
+| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.7 (12.11)` |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.3 (12.08) |
 
 ## 바뀔 때 고치는 곳
@@ -92,3 +92,5 @@
 | 12.10 | 6 | v1.5 | 필수 주 통로 우선 선택, 의자 여유·주문 중 통로·실제 접근 거리, 스타일 보존·정렬·반복·시선·안쪽 라운지 연출 점수. 전체 재검사 진행 중, 형식 변경 없음 | 혁준 |
 
 | 12.11 | 6 | v1.6 | 4인 의자 실제 방향, 최종 후보 동선 재검사·세트 축소 후 스타일별 재배치, 기존 고정 물체 보존·빈 상가 제안 카운터 개선. T2 24/24/26석 독립 검사 통과. 형식 변경 없음 | 혁준 |
+
+| 12.11 | 2·6 | v1.12·v1.7 | 후보 mods 저장·전달 보완, ID 명세 유지 | 혁준 |

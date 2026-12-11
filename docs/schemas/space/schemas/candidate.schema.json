@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "candidate.schema.json",
-  "title": "배치 후보 JSON v1.11 (ID 명세 v2.2)",
+  "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",
   "type": "object",
   "properties": {
     "candidate_id": {
@@ -28,6 +28,21 @@
     "revision": {
       "type": "integer",
       "minimum": 1
+    },
+    "mods": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "brighter",
+          "cozier",
+          "premium",
+          "minimal",
+          "natural",
+          "quieter",
+          "livelier"
+        ]
+      },
+      "uniqueItems": true
     },
     "furniture": {
       "type": "array",

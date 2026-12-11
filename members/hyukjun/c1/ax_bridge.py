@@ -87,7 +87,7 @@ def system_prompt(client, space, cand=None, selected=None):
         return client.sys_requirements(ax_context.space_line(space))
     c = context(space, cand, selected)
     # window_line은 별도 정보. 현 sys_modify가 받지 않는 인자로 넘기지 않음.
-    return client.sys_modify(style=c['style'], seats=c['seats'], objects=c['objects'], selected=c['selected'])
+    return client.sys_modify(style=c['style'], seats=c['seats'], objects=c['objects'], selected=c['selected']) + '\n분위기를 따뜻하게/포근하게/아늑하게 요청하면 set_style의 mods:["cozier"]로 처리한다. 스타일 value는 넣지 않는다. 조명만 따뜻하게는 set_light level warmer. 재질·분위기 수정은 현재 스타일을 유지한다.'
 
 
 def pending(req):

@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.11 (ID 명세 v2.2)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.12 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -121,11 +121,12 @@ FURN_ITEM = obj({
 space["required"].remove("user_input")  # v1.1 선택 필드
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.11 (ID 명세 v2.2)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
   "revision": {"type": "integer", "minimum": 1},  # v1.6 선택 필드: C1이 이 후보를 바꿀 때마다 +1
+  "mods": {"type": "array", "items": {"enum": ["brighter", "cozier", "premium", "minimal", "natural", "quieter", "livelier"]}, "uniqueItems": True},
   "furniture": {"type": "array", "items": FURN_ITEM},
   "seats": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^s_[0-9]{2,}$"}, "pos": XY, "zone": {"enum": ZONES},
@@ -146,6 +147,7 @@ candidate = {
       "door": nul(obj({"offset": NONNEG, "w": POS, "h": POS}))})},
  })
 }
+candidate["required"].remove("mods")
 candidate["required"].remove("revision")  # v1.6 선택 필드 (기존 JSON 그대로 통과)
 candidate["required"].remove("partitions")  # v1.9 선택 필드
 

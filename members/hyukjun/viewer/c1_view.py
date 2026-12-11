@@ -226,6 +226,7 @@ def view_of(spec, sid, space2, c, notes):
         nonglass = [w for w in space2["walls"] if w.get("material") != "wall_glass"]
         if nonglass and all(w["id"] in wall_changes for w in nonglass) and len({w["material"] for w in nonglass}) == 1:
             overrides.setdefault("wall", {})["material"] = nonglass[0]["material"]
+    v["c1_mods"] = copy.deepcopy(c.get("mods", []))
     v["finish_overrides"] = overrides
     v["c1_lighting"] = copy.deepcopy(space2.get("lighting") or {})
     v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)

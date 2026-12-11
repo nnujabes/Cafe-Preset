@@ -19,6 +19,20 @@ class ApiTests(unittest.TestCase):
         self.state = json.loads(pathlib.Path('D:/cafe-preset/assets/c1view/state/T2_a.json').read_text(encoding='utf-8'))
         serve.AX_HISTORY.clear()
 
+    def test_spoken_warmth_keeps_visible_vintage_style(self):
+        answer = {'final': {'intent': 'modify', 'ops': [
+            {'op': 'set_style', 'value': 'white_minimal', 'mods': ['cozier']}]},
+            'history': [], 'ms': 123}
+        with patch.object(serve, '_state', return_value=(None, self.state)), \
+             patch.object(AXClient, 'ask', return_value=answer) as ask, \
+             patch.object(serve, 'api_apply', return_value={'changed': True}) as apply:
+            serve.api_chat({'scene': 'T2_a', 'style': 'vintage_industrial', 'text': '따뜻한 분위기로 만들어줘'})
+            self.assertIn('style=vintage_industrial', ask.call_args.args[0])
+            self.assertEqual(ask.call_args.args[2], '따뜻한 분위기로 만들어줘')
+            ops = apply.call_args.args[0]['ax_output']['ops']
+            self.assertEqual(ops[0], {'op': 'set_style', 'value': 'vintage_industrial'})
+            self.assertEqual(ops[1], {'op': 'set_style', 'mods': ['cozier']})
+
     def test_apply_saves_actual_changed_space(self):
         with patch.object(serve, '_state', return_value=(None, self.state)), patch.object(c1_view, 'save') as save:
             result = serve.api_apply({'scene': 'T2_a', 'ax_output': {'intent': 'modify', 'ops': [

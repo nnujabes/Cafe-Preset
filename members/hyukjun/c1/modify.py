@@ -555,6 +555,11 @@ def apply(space, cand, ops):
                         f["model"], f["color"] = m, None
                         f.pop("model_source", None)
                         changed_ids.add(f["id"])
+
+            if "mods" in op:
+                cand["mods"] = list(dict.fromkeys(op["mods"]))
+            elif val:
+                cand["mods"] = []
             eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids)
             res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {}),
                                    **({"mods_effects": eff} if eff else {})})
