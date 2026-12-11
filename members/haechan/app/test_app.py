@@ -644,6 +644,15 @@ class NoDataTest(AppTestBase):
             self.assertEqual(res.status_code, 404)
 
 
+def _load_test_space() -> dict:
+    """S03 예시 공간의 고정 카운터·쇼케이스를 직원 출입 통로(0.9 m) 확보 위치로 보정."""
+    space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+    for obj in space.get("objects", []):
+        if obj.get("type") in ("counter", "showcase"):
+            obj["center"][1] = 9.8
+    return space
+
+
 @unittest.skipUnless(all(find_spec(m) for m in ("numpy", "shapely", "scipy", "PIL")), "C1·음향 패키지가 없음")
 class PrecomputedData(AppTestBase):
     """미리 복원해 둔 매장 시험 데이터: 예시 공간 + 빈 점 지도."""
@@ -656,7 +665,7 @@ class PrecomputedData(AppTestBase):
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name) / "S03"
         folder.mkdir()
-        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        space = _load_test_space()
         (folder / "S03_space.json").write_text(json.dumps(space, ensure_ascii=False), encoding="utf-8")
         np.save(folder / "S03_0000.npy", np.full((4, 4, 3), np.nan, dtype=np.float16))
         (folder / "transforms.json").write_text(json.dumps(
@@ -1061,7 +1070,7 @@ class DemoSpaceTest(AppTestBase):
         super().setUp()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        space = _load_test_space()
         zoned, cands, _notes = app_module.pipeline.make_candidates(space, None)
         folder = Path(self.tmp.name) / "T2"
         folder.mkdir()

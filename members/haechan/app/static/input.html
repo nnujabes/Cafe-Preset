@@ -105,6 +105,13 @@
     .secondary-btn:hover:not(:disabled) {
       background: #efece4;
     }
+    .skip-row {
+      margin-top: 12px;
+    }
+    .skip-btn {
+      width: 100%;
+      font-size: 14px;
+    }
     .status {
       margin: 16px 0 0;
       font-size: 14px;
@@ -249,6 +256,10 @@
       </div>
     </form>
 
+    <div class="skip-row">
+      <button id="skip-btn" type="button" class="secondary-btn skip-btn">주소를 아직 몰라요 (건너뛰기)</button>
+    </div>
+
     <p id="status-text" class="status" hidden></p>
     <section id="result-box" class="result-box" hidden></section>
   </main>
@@ -258,6 +269,7 @@
     const formEl = document.getElementById("address-form");
     const addressInputEl = document.getElementById("address-input");
     const lookupBtnEl = document.getElementById("lookup-btn");
+    const skipBtnEl = document.getElementById("skip-btn");
     const statusTextEl = document.getElementById("status-text");
     const resultBoxEl = document.getElementById("result-box");
 
@@ -266,6 +278,7 @@
 
     function setLoading(isLoading, message = "") {
       lookupBtnEl.disabled = isLoading;
+      skipBtnEl.disabled = isLoading;
       addressInputEl.disabled = isLoading;
       if (isLoading) {
         statusTextEl.textContent = message;
@@ -563,6 +576,21 @@
         renderFailedResult(err.message || "조회에 실패했어요. 다시 해 볼까요?");
       }
     }
+
+    async function skipAddress() {
+      stopPolling();
+      clearResult();
+      setLoading(true, "다음 단계로 이동하고 있어요...");
+      try {
+        const id = await ensureStore();
+        location.href = `/upload?store=${encodeURIComponent(id)}`;
+      } catch (err) {
+        setLoading(false);
+        renderFailedResult(err.message || "매장을 만들지 못했어요. 다시 해 볼까요?");
+      }
+    }
+
+    skipBtnEl.addEventListener("click", skipAddress);
 
     formEl.addEventListener("submit", (event) => {
       event.preventDefault();
