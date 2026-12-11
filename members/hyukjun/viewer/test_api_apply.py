@@ -51,12 +51,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(c1_store.get('T2_rules1211_a', 'white_minimal')['cand'], white0)
 
     def test_apply_saves_actual_changed_space(self):
-        with patch.object(serve, '_state', return_value=(None, self.state)), patch.object(c1_view, 'save') as save:
-            result = serve.api_apply({'scene': 'T2_a', 'ax_output': {'intent': 'modify', 'ops': [
-                {'op': 'set_material', 'target': 'floor', 'value': 'floor_wood'}]}})
-            self.assertTrue(result['changed'])
-            self.assertEqual(save.call_args.args[2]['surfaces']['floor'], 'floor_wood')
-            self.assertEqual(save.call_args.args[2]['surfaces']['floor_source'], 'user')
+        base = (c1_view.STATE / 'T2_rules1211_a.json').read_bytes()
+        result = serve.api_apply({'scene': 'T2_rules1211_a', 'style': 'white_minimal', 'ax_output': {'intent': 'modify', 'ops': [
+            {'op': 'set_material', 'target': 'floor', 'value': 'floor_tile'}]}})
+        self.assertTrue(result['changed'])
+        st = c1_store.get('T2_rules1211_a', 'white_minimal')
+        self.assertEqual(st['space']['surfaces']['floor'], 'floor_tile')
+        self.assertEqual(st['space']['surfaces']['floor_source'], 'user')
+        self.assertEqual((c1_view.STATE / 'T2_rules1211_a.json').read_bytes(), base)  # 원본은 그대로
+        self.assertNotEqual(c1_store.get('T2_rules1211_a', 'modern')['space']['surfaces'].get('floor'), 'floor_tile')
 
     def test_clarify_does_not_save(self):
         with patch.object(serve, '_state', return_value=(None, self.state)), patch.object(c1_view, 'save') as save:
@@ -75,17 +78,19 @@ class ApiTests(unittest.TestCase):
 
     def test_unknown_asset_is_blocked_before_save(self):
         with patch.object(serve, '_state', return_value=(None, self.state)), patch.object(c1_view, 'save') as save:
-            out = serve.api_apply({'scene': 'T2_a', 'ax_output': {'intent': 'modify', 'ops': [
+            out = serve.api_apply({'scene': 'T2_rules1211_a', 'style': 'white_minimal', 'ax_output': {'intent': 'modify', 'ops': [
                 {'op': 'replace', 'target': 'table_2_3', 'with': 'not_downloaded_model'}]}})
-            save.assert_not_called()  # 12.11: 오류 대신 그 명령만 빼고 이유 안내
+            save.assert_not_called()
+            self.assertEqual(c1_store.counts('T2_rules1211_a', 'white_minimal')['undo'], 0)  # 12.11: 오류 대신 그 명령만 빼고 이유 안내
             self.assertFalse(out['changed'])
             self.assertEqual(out['dropped'][0]['reason'], 'unsupported')
 
     def test_table_cannot_become_sofa_by_wrong_model_id(self):
         with patch.object(serve, '_state', return_value=(None, self.state)), patch.object(c1_view, 'save') as save:
-            out = serve.api_apply({'scene': 'T2_a', 'ax_output': {'intent': 'modify', 'ops': [
+            out = serve.api_apply({'scene': 'T2_rules1211_a', 'style': 'white_minimal', 'ax_output': {'intent': 'modify', 'ops': [
                 {'op': 'replace', 'target': 'table_2_3', 'with': 'sofa_leather_m'}]}})
-            save.assert_not_called()  # 12.11: 오류 대신 그 명령만 빼고 이유 안내
+            save.assert_not_called()
+            self.assertEqual(c1_store.counts('T2_rules1211_a', 'white_minimal')['undo'], 0)  # 12.11: 오류 대신 그 명령만 빼고 이유 안내
             self.assertFalse(out['changed'])
             self.assertEqual(out['dropped'][0]['reason'], 'unsupported')
 

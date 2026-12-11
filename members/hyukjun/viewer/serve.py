@@ -136,16 +136,18 @@ def api_apply(body):
     import c1_view
     import capabilities
     with LOCK:
-        _, st = _state(body["scene"])
         output = ax_bridge.normalize(body["ax_output"])
-        if output.get("intent") != "modify":
-            capabilities.check_output(output, st["cand"])  # 수정 명령은 ax_bridge.split_ops 가 명령별로 거름
+        if output.get("intent") == "modify":
+            # 12.11: 수정은 스타일별 상태에만 씀. 원본 상태(state/{장면}.json)를 덮으면 세 스타일이 모두 오염됨
+            # (Codex 시험 때 T2_rules1211_a 원본 바닥이 원목으로 바뀌어 세 스타일 모두 원목으로 시작한 원인)
+            import c1_store
+            style = _style_of(body["scene"], body.get("style"))
+            hist = c1_store.get(body["scene"], style)["ax_history"]
+            return {**_apply_styled(body["scene"], style, output["ops"], hist, body.get("label") or "직접 명령"),
+                    "scene": body["scene"]}
+        _, st = _state(body["scene"])
+        capabilities.check_output(output, st["cand"])
         result = ax_bridge.apply(st["space"], st["cand"], output)
-        if result["intent"] == "modify":
-            if result["changed"]:
-                c1_view.save(st["sid"], st["spec"], result["space"], result["candidate"], st["notes"])
-            return {"intent": "modify", "result": result["exec_result"], "dropped": result["dropped"], "context": result["context"],
-                    "scene": body["scene"], "changed": result["changed"]}
         if result["intent"] == "requirements":
             scenes = []
             for cand in result["candidates"]:
