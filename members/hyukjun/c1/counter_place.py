@@ -154,6 +154,11 @@ def ensure(space):
     c, show = propose(space)
     if c is None:
         return space, "카운터 자리 없음 (벽이 짧거나 문·창이 많음)"
+    for proposed in (c, show):
+        if proposed is not None:
+            proposed.setdefault('color', None)
+            # A proposed object is not a low-confidence VL observation.
+            proposed.setdefault('conf', 1.0)
     space.setdefault("objects", []).append(c)
     if show and not any(o["type"] == "showcase" for o in space["objects"]):
         space["objects"].append(show)

@@ -10,7 +10,7 @@ import rules as R
 import zones as Z
 
 
-def staff_access(space, cand):
+def staff_access(space, cand, equipment_override=None):
     """작업 구역 예약과 별개로 실제 물체·장비만 놓고 직원 진입 여부를 잼.
 
     좌석 REACH 완화를 쓰지 않음: 직원은 카운터 뒤 통로 중심까지 실제로 들어가야 함.
@@ -21,7 +21,9 @@ def staff_access(space, cand):
     g = layout.Grid(space, Z.zone_geoms(space), PT.inner_walls(space))
     bodies = [Z.obj_poly(f) for f in cand['furniture']
               if f['type'] not in ('counter', 'showcase', 'rug', 'pendant_light', 'pet_gate')]
-    equipment, _ = EQ.place(space, cand)
+    equipment = equipment_override
+    if equipment is None:
+        equipment, _ = EQ.place(space, cand)
     bodies += [Z.obj_poly(e) for e in equipment if e['region'] not in ('on_counter', 'under_counter')
                and e['kind'] != 'wall_shelf']
     free = g.inside & ~g.solid & ~g.raster(bodies)

@@ -1177,8 +1177,7 @@ def make_candidates(space, req, obstacles=()):
     import equipment as EQ
     equipment, _ = EQ.place(space, {'partitions': parts})
     # 뷰어에서 나중에 그리는 장비도 배치 전에 실제 장애물로 반영.
-    equipment_bodies = [Z.obj_poly(e) for e in equipment
-                        if e['region'] not in ('on_counter', 'under_counter') and e['kind'] != 'wall_shelf']
+    equipment_bodies = EQ.bodies(equipment)  # 12.11: 열린 장비 줄 앞 직원 통로도 좌석 금지
     obstacles = list(obstacles) + blocked + PT.inner_walls(space) + equipment_bodies
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     want = req.get("seats") or seat_target(area)  # 12.09: 평수별 평당 좌석 (실제 카페 평면 기준)

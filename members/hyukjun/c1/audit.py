@@ -78,7 +78,7 @@ SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
 MUST_CHECKS = frozenset(('배치 불가', '멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
     '직원 출입', '의자 빼기', '입구 앞', '다른 문 앞', '주문 줄', '카운터 안쪽',
-    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이'))
+    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이', '주방 장비 앞'))
 
 
 # ---------- 공간 ----------
@@ -366,6 +366,21 @@ def audit_cand(sp, space, cand, tg, glazing):
     bad += [("형식", e) for e in VS.errs[:3]]
     movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase")]
     seatf = [f for f in movable if f.get("seats", 0) > 0 or f["type"] in SEAT_FURN]
+    # Reconstruct the equipment frontage independently; do not trust its aisle polygon.
+    import equipment as EQ
+    equipment, _ = EQ.place(space, cand)
+    for e in equipment:
+        if e['region'] != 'open_kitchen':
+            continue
+        angle = math.radians(e['rot_z'])
+        off = (e['size'][1] + R.STAFF_ENTRY) / 2
+        center = [e['center'][0] - math.sin(angle) * off,
+                  e['center'][1] + math.cos(angle) * off, 0]
+        front = foot_poly({'center': center, 'size': [e['size'][0], R.STAFF_ENTRY, 1], 'rot_z': e['rot_z']})
+        hit = [f['id'] for f in movable if f['type'] not in ('rug', 'pendant_light')
+               and foot_poly(f).intersection(front).area > R.OVERLAP_MIN]
+        if hit:
+            bad.append(('주방 장비 앞', e['kind'] + ': ' + ', '.join(hit[:3])))
     m = measure(space, cand)
     if not m["queue_ok"]:
         bad.append(("주문 중 통로", "줄 선 상태에서 입구→좌석 0.9 m 길 끊김"))

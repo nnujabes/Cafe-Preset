@@ -9,6 +9,9 @@
 결과는 3D 보기용 (viewer/equip3d.js). 배치 후보 스키마에는 아직 없음.
 """
 import math
+import copy
+import json
+from functools import lru_cache
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -16,7 +19,7 @@ from shapely.ops import unary_union
 import partition as PT
 import zones as Z
 from spec import BACKBAR_D, BARISTA_AISLE, EQUIP, EQUIP_FRONT, KITCHEN_WALLS
-from rules import DOOR_FRONT, DOOR_SIDE, ENTRANCE_DEPTH, ENTRANCE_SIDE
+from rules import DOOR_FRONT, DOOR_SIDE, ENTRANCE_DEPTH, ENTRANCE_SIDE, STAFF_ENTRY
 
 STEP = 0.05
 
@@ -92,6 +95,102 @@ def fill_region(region, items, avoid, far_from=None, front=EQUIP_FRONT, wfar=1.0
     return placed, left
 
 
+OPEN_PR4_AREA = 80.0   # 이보다 작은 매장은 예비 선반(우선순위 4)은 빼고 놓음
+STAFF_AISLE = STAFF_ENTRY
+
+
+def _staff_route(space, room, solid):
+    """Exact polygon clearance gate, independent from the audit's grid calculation."""
+    counter = next(o for o in space['objects'] if o['type'] == 'counter')
+    c, _, front, _, depth = PT.counter_frame(counter, room)
+    target = Point(c[0] - front[0] * (depth / 2 + BARISTA_AISLE / 2),
+                   c[1] - front[1] * (depth / 2 + BARISTA_AISLE / 2))
+    # Leave a grid-cell margin so a mathematically exact 0.9 m gap is not lost
+    # when the separate 5 cm checker rasterizes furniture and walls.
+    free = room.difference(unary_union(solid)).buffer(-(STAFF_AISLE + .05) / 2)
+    entrance = unary_union(Z.zone_geoms(space).get('entrance', []))
+    return any(p.distance(target) <= .051 and p.intersects(entrance)
+               for p in getattr(free, 'geoms', [free]) if p.geom_type == 'Polygon')
+
+
+def open_line(space, room, todo, fronts, existing=()):
+    """12.11: 창고 벽 없이, 카운터 작업 구역에서 끊기지 않게 이어서 실내 벽을 따라 장비를 한 줄로 놓음.
+    문 앞·유리 전면·고정 물체·작업 구역은 피하고, 장비 앞 STAFF_AISLE 는 비움(좌석 금지: bodies())."""
+    _, blocked, _ = PT.plan(space)
+    zone = unary_union(blocked) if blocked else None
+    if zone is None or zone.is_empty:
+        return [], [m[1] for m in todo]
+    walls = {w["id"]: w for w in space["walls"]}
+    fixed = [Z.obj_poly(o) for o in space["objects"]]
+    fixed += [Z.column_poly(c) for c in space.get("columns", [])]
+    fixed += [Z.obj_poly(e) for e in existing if e['region'] not in ('on_counter', 'under_counter')
+              and e['kind'] != 'wall_shelf']
+    hard = list(fixed)
+    for op in space["openings"]:  # 유리 전면·창 앞에는 장비를 세우지 않음
+        if op.get("type") in ("glass_front", "window") and op["wall"] in walls:
+            hard.append(Z.wall_band(walls[op["wall"]], 0.3, op["offset"] - op["w"] / 2, op["offset"] + op["w"] / 2))
+    soft = list(fronts)  # 문 앞: 장비 몸통도 통로도 들어가면 안 됨
+    inner = room.buffer(0.01)
+    placed, bodies, aisles, left = [], [], [], []
+    pending = list(todo)
+    while pending:
+        for kind, name, w, d, h, region, pr in pending:
+            best = None
+            cluster = [zone] + bodies
+            for p0, u, n, L in _edges(room):
+                for k in range(int((L - w) / STEP) + 1):
+                    s = k * STEP
+                    q = (p0[0] + u[0] * s, p0[1] + u[1] * s)
+                    body = _rect(q, u, n, w, d)
+                    if not inner.contains(body) or min(body.distance(g) for g in cluster) > 0.05:
+                        continue  # 작업 구역·앞 장비에 붙어 있어야 함 (가운데 따로 떨어진 창고 금지)
+                    if body.intersection(zone).area > 0.08 * w or any(body.intersection(g).area > 0.01 for g in hard + soft + bodies + aisles):
+                        continue  # 작업 구역 끝에 10 cm 까지 걸치는 건 됨
+                    fr = _rect((q[0] + n[0] * d, q[1] + n[1] * d), u, n, w, STAFF_AISLE)
+                    if not inner.contains(fr) or any(fr.intersection(g).area > 0.01 for g in hard + soft + bodies):
+                        continue
+                    if not _staff_route(space, room, fixed + bodies + [body]):
+                        continue
+                    # 카운터 가까이부터, 앞 통로를 작업 구역과 같이 쓰는 자리 우선 (모서리에서 통로를 막지 않게)
+                    sc = -body.centroid.distance(zone.centroid) + 2.0 * fr.intersection(zone).area / w
+                    if aisles and sum(fr.intersection(g).area for g in aisles) <= 1e-6:
+                        sc -= 1.5
+                    if best is None or sc > best[0]:
+                        # Explicit equipment avoids recursive place().
+                        import metrics
+                        trial = _item(kind, name, body, n, w, d, h, 'open_kitchen')
+                        if not metrics.staff_access(space, {'furniture': space['objects']},
+                                                    equipment_override=list(existing) + placed + [trial]):
+                            continue
+                        best = (sc, body, fr, n)
+            if best is None:
+                continue
+            _, body, fr, n = best
+            it = _item(kind, name, body, n, w, d, h, "open_kitchen")
+            it["aisle"] = [[round(x, 3), round(y, 3)] for x, y in list(fr.exterior.coords)[:-1]]
+            placed.append(it)
+            bodies.append(body)
+            aisles.append(fr)
+            pending.remove((kind, name, w, d, h, region, pr))
+            break
+        else:
+            left.extend(item[1] for item in pending)
+            break
+    return placed, left
+
+
+def bodies(equipment):
+    """배치·검사용 장애물: 바닥에 서는 장비 몸통 + 열린 장비 줄 앞 직원 통로."""
+    out = []
+    for e in equipment:
+        if e["region"] in ("on_counter", "under_counter") or e["kind"] == "wall_shelf":
+            continue
+        out.append(Z.obj_poly(e))
+        if e.get("aisle"):
+            out.append(Polygon(e["aisle"]))
+    return out
+
+
 def placed_bodies(placed):
     return [p["_body"] for p in placed if "_body" in p]
 
@@ -121,6 +220,18 @@ def doors(partitions):
 
 
 def place(space, cand):
+    """Cache geometry by input, return independent mutable results to callers."""
+    key = json.dumps({'space': space, 'parts': cand.get('partitions') or []}, sort_keys=True)
+    return copy.deepcopy(_cached_place(key))
+
+
+@lru_cache(maxsize=64)
+def _cached_place(key):
+    value = json.loads(key)
+    return _place(value['space'], {'partitions': value['parts']})
+
+
+def _place(space, cand):
     """→ (장비 목록, 메모). 카운터 하나 기준 (여러 개면 첫 카운터)."""
     room = Z.room_poly(space)
     notes = []
@@ -149,8 +260,7 @@ def place(space, cand):
                                      op["offset"] - op["w"] / 2 - side, op["offset"] + op["w"] / 2 + side))
     bar_items = [e for e in EQUIP if e[5] == "bar"]
     kit_items = [e for e in EQUIP if e[5] == "kitchen"]
-    if not KITCHEN_WALLS:  # 12.09 혁준: 창고 없음 → 창고 장비(4도어·2조 싱크·오븐·선반) 빼고, 음료 냉장고는 백바 끝
-        kit_items = []
+    if not KITCHEN_WALLS:  # 12.09 혁준: 창고(가벽 방) 없음. 12.11 혁준: 장비를 없애라는 게 아님 → 열린 작업 구역 벽 줄 (open_line)
         bar_items = bar_items + [("drink_fridge", "음료 냉장고 (유리문)", 0.75, 0.65, 1.9, "bar", 2)]
     span = L / 2 + (0.3 if not KITCHEN_WALLS else 0.0)  # 백바는 카운터 양끝 0.3 m 까지
 
@@ -238,7 +348,17 @@ def place(space, cand):
 
     # 2) 주방
     if not KITCHEN_WALLS:
-        return out, notes + ["창고·주방 벽 없음 (12.09 혁준)"]
+        todo = sorted([m for m in moved if m[0] not in ("water_station", "blender_station")] + kit_items,
+                      key=lambda e: (0 if e[0] == 'hand_sink' else e[6], -e[2] * e[3]))
+        if any(e[0] == "sink_2" for e in todo):  # 2조 싱크가 있으면 바 싱크는 따로 두지 않음
+            todo = [m for m in todo if m[0] != "bar_sink"]
+        if room.area < OPEN_PR4_AREA:
+            todo = [m for m in todo if m[6] < 4]
+        got, left = open_line(space, room, todo, fronts, existing=out)
+        out += got
+        notes.append(f"창고 없음 → 작업 구역에 이어 벽을 따라 장비 {len(got)}개 (앞 {STAFF_AISLE} m 직원 통로)"
+                     + (f", 자리 없어 못 놓음: {', '.join(left)}" if left else ""))
+        return out, notes
     if not kits:
         if moved or kit_items:
             notes.append("주방 벽 없음 → 주방 장비를 놓지 않음 (C1 메모, 점검은 사장님 답 기준)")
