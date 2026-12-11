@@ -136,7 +136,9 @@ def _rotate_furniture(space: dict[str, Any], candidate: dict[str, Any], target: 
     if item is None or state.is_fixed(target):
         return fail("이 가구는 돌릴 수 없어요.")
     group = state.group(item)
-    cx, cy = item["center"][0], item["center"][1]
+    bounds = [c1._box(g).bounds for g in group]
+    cx = (min(b[0] for b in bounds) + max(b[2] for b in bounds)) / 2
+    cy = (min(b[1] for b in bounds) + max(b[3] for b in bounds)) / 2
     rad = math.radians(angle)
     cos_a, sin_a = math.cos(rad), math.sin(rad)
     for g in group:

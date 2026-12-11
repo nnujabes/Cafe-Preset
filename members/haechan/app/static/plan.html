@@ -749,6 +749,7 @@
           <div class="seg" role="group" aria-label="옮기는 방향" id="arrow-seg"></div>
           <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
           <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
+          <button type="button" class="option-btn" id="flip-btn">180° 뒤집기</button>
         </div>
         <p class="small" id="move-result" role="status"></p>
       </div>
@@ -1362,6 +1363,7 @@
       }
     }
     $("rotate-btn").addEventListener("click", () => rotateBy(90));
+    $("flip-btn").addEventListener("click", () => rotateBy(180));
     let ghosts = [];
     let ghostTimer = null;
     const positions = () => (candidate ? candidate.furniture.map((f) => ({ ...f, center: [...f.center] })) : []);

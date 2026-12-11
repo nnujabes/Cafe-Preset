@@ -1037,7 +1037,8 @@ def _move_texts(exec_result: dict[str, Any]) -> list[str]:
             if t:
                 out.append(t)
         elif op["op"] == "rotate":
-            out.append(f"{op.get('angle', 90)}° 돌렸어요.")
+            ang = op.get("angle", 90)
+            out.append("180° 뒤집었어요." if ang == 180 else f"{ang}° 돌렸어요.")
     return out
 
 
