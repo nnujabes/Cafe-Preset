@@ -48,6 +48,7 @@ import sys
 import time
 import traceback
 from collections import deque
+from contextlib import nullcontext
 from multiprocessing import Pool
 
 from shapely.geometry import Point, Polygon, box
@@ -70,10 +71,14 @@ import test_spaces as TS  # noqa: E402
 import validate_space as VS  # noqa: E402
 
 OUT = pathlib.Path("D:/cafe-preset/c1_audit")
+READ_ONLY = False
 SYNTH = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 TSET = pathlib.Path("D:/cafe-preset/c1_testset/v1")  # 고정 시험 세트 (공간 JSON)
 SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table", "bar_stool", "chair", "bench", "table")
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
+MUST_CHECKS = frozenset(('멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
+    '직원 출입', '의자 빼기', '입구 앞', '다른 문 앞', '주문 줄', '카운터 안쪽',
+    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이'))
 
 
 # ---------- 공간 ----------
@@ -509,7 +514,8 @@ def check(name, sp):
         orig = O.score
 
         def sc(cand, p, *a):
-            keep[id(cand)] = p
+            # 보고서에는 폭만 필요함. 모든 비교안의 큰 격자 지도를 붙잡아 두지 않음.
+            keep[id(cand)] = getattr(p, "main_w", None)
             return orig(cand, p, *a)
         O.score = sc
         try:
@@ -521,6 +527,13 @@ def check(name, sp):
         rec["sec"] = round(time.time() - t0)
         return rec
     rec["sec"] = round(time.time() - t0)
+    # 수정 전후의 같은 후보를 재생성 없이 다시 측정·그림 확인할 수 있게 남김.
+    if not READ_ONLY:
+        snapshots = OUT / 'candidates'
+        snapshots.mkdir(parents=True, exist_ok=True)
+        (snapshots / f'{name}.json').write_text(json.dumps(
+            {'spec': sp, 'space': space, 'candidates': cands, 'notes': notes},
+            ensure_ascii=False, default=str), encoding='utf-8')
     if rec["sec"] > 120:
         rec["problems"].append(("시간", "-", f"{rec['sec']} s"))
     area = space["room"]["area_m2"]
@@ -532,7 +545,7 @@ def check(name, sp):
     mix = []
     for cand, tg in zip(cands, targets):
         cid = cand["candidate_id"]
-        p = keep.get(id(cand))
+        main_w = keep.get(id(cand))
         bad, m = audit_cand(sp, space, cand, tg, glazing)
         # 배치기가 스스로 말한 값과 다시 잰 값이 다르면 그것도 문제 (검사의 검사)
         if cand["metrics"]["min_aisle_m"] is not None and m["min_aisle"] is not None and cand["metrics"]["min_aisle_m"] - m["min_aisle"] > 0.051:  # 배치기가 더 넓다고 말할 때만 (좁게 잰 것은 안전)
@@ -542,10 +555,10 @@ def check(name, sp):
         mx, kinds = mix_of(cand)
         mix.append(mx)
         n = len(cand["seats"])
-        rec["rows"].append({"cid": cid, "seats": n, "target": tg, "aisle": m["min_aisle"], "kinds": kinds, "main_w": getattr(p, "main_w", None)})
+        rec["rows"].append({"cid": cid, "seats": n, "target": tg, "aisle": m["min_aisle"], "kinds": kinds, "main_w": main_w})
         for k, v in bad:
             rec["problems"].append((k, f"{cid} {STYLE_NAME[cid]}", v))
-        if bad:
+        if bad and not READ_ONLY:
             OUT.mkdir(parents=True, exist_ok=True)
             try:
                 run_c1.draw(OUT / f"{name}_{cid}.png", space, cand)
@@ -660,6 +673,12 @@ def job(a):
     return check(name, sp)
 
 
+def set_output(path, read_only=False):
+    global OUT, READ_ONLY
+    OUT = pathlib.Path(path)
+    READ_ONLY = read_only
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rand", type=int, default=20)
@@ -668,13 +687,17 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--add", default="", help="합성 상가 id 더하기 (쉼표)")
     ap.add_argument("--selftest", default="")
+    ap.add_argument("--out", default=str(OUT), help="이번 점검만 저장할 별도 폴더")
+    ap.add_argument('--read-only', action='store_true', help='파일·그림을 쓰지 않고 CPU 검사 결과만 출력')
     a = ap.parse_args()
+    set_output(a.out, a.read_only)
     if a.selftest:
         rows = []
         for nm in a.selftest.split(","):
             rows += selftest(nm) + [""]
-        OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / "검사의검사.md").write_text(chr(10).join(rows), encoding="utf-8")
+        if not READ_ONLY:
+            OUT.mkdir(parents=True, exist_ok=True)
+            (OUT / "검사의검사.md").write_text(chr(10).join(rows), encoding="utf-8")
         return
     sps = {}
     sps.update(TS.spaces())
@@ -689,28 +712,47 @@ def main():
     if a.only:
         sps = {k: v for k, v in sps.items() if k.startswith(tuple(a.only.split(",")))}
     # 12.09 고정 시험 세트: 같은 공간으로 매번 비교 (무작위는 씨앗 고정). 공간 JSON 을 남겨 둠
-    TSET.mkdir(parents=True, exist_ok=True)
-    for k, v in sps.items():
-        f = TSET / f"{k}.json"
-        if not f.exists():
-            f.write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
-    (TSET / "목록.txt").write_text(chr(10).join(sorted(sps)), encoding="utf-8")
+    if not READ_ONLY:
+        TSET.mkdir(parents=True, exist_ok=True)
+        for k, v in sps.items():
+            f = TSET / f"{k}.json"
+            if not f.exists():
+                f.write_text(json.dumps(v, ensure_ascii=False), encoding="utf-8")
+        (TSET / "목록.txt").write_text(chr(10).join(sorted(sps)), encoding="utf-8")
     t0 = time.time()
-    with Pool(a.jobs) as pool:
-        recs = pool.map(job, list(sps.items()), chunksize=1)
+    # 긴 점검이 중단돼도 완료한 공간 결과는 잃지 않음. 전체 보고서는 전부 끝난 뒤 교체.
+    if not READ_ONLY:
+        OUT.mkdir(parents=True, exist_ok=True)
+    progress = OUT / f"진행_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
+    recs = []
+    with (nullcontext(None) if READ_ONLY else progress.open("w", encoding="utf-8")) as saved, Pool(a.jobs, initializer=set_output, initargs=(str(OUT), READ_ONLY)) as pool:
+        for rec in pool.imap_unordered(job, list(sps.items()), chunksize=1):
+            recs.append(rec)
+            encoded = json.dumps(rec, ensure_ascii=False, default=str)
+            if saved:
+                saved.write(encoded + "\n")
+                saved.flush()
+            else:
+                print(encoded, flush=True)
+            print(f"[{len(recs)}/{len(sps)}] {rec['name']}: 문제 {len(rec['problems'])}개 ({rec.get('sec', 0)} s)", flush=True)
+    order = {name: i for i, name in enumerate(sps)}
+    recs.sort(key=lambda rec: order[rec['name']])
     report(recs, time.time() - t0)
 
 
 def report(recs, sec):
-    OUT.mkdir(parents=True, exist_ok=True)
+    if not READ_ONLY:
+        OUT.mkdir(parents=True, exist_ok=True)
     kinds = {}
     for r in recs:
         for k, who, v in r["problems"]:
             kinds.setdefault(k, []).append((r["name"], who, v))
     n_c = sum(len(r["rows"]) for r in recs)
+    mandatory_ok = sum(not any(k in MUST_CHECKS for k, _, _ in r['problems']) for r in recs)
     lines = [f"# C1 배치 전문가 점검 ({time.strftime('%m.%d %H:%M')})", "",
              f"- 공간 {len(recs)}개 × 3안 = {n_c}안, {sec:.0f} s (공간 하나 평균 {sum(r.get('sec', 0) for r in recs) / max(len(recs), 1):.0f} s, 가장 긴 것 {max(r.get('sec', 0) for r in recs)} s)",
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
+             f"- 세 후보 모두 필수 위반이 없는 공간 {mandatory_ok}/{len(recs)} (좌석 목표·창가·스타일·시간 제외)", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
     order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "주문 중 통로", "직원 출입", "의자 빼기", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
     for k in order:
@@ -721,9 +763,10 @@ def report(recs, sec):
     for r in recs:
         cells = [f"{x['seats']}/{x['target']}" for x in r["rows"]] or ["-"] * 3
         lines.append(f"| {r['name']} | | {r.get('sec', '')} | " + " | ".join(cells) + f" | {'; '.join(f'{k}({b})' for k, b, _ in r['problems'])} |")
-    (OUT / "보고.md").write_text("\n".join(lines), encoding="utf-8")
-    (OUT / "보고.json").write_text(json.dumps(recs, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    print("\n".join(lines[:22]))
+    if not READ_ONLY:
+        (OUT / "보고.md").write_text("\n".join(lines), encoding="utf-8")
+        (OUT / "보고.json").write_text(json.dumps(recs, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print("\n".join(lines if READ_ONLY else lines[:22]))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,34 @@ import rules as R
 import zones as Z
 
 
+def staff_access(space, cand):
+    """작업 구역 예약과 별개로 실제 물체·장비만 놓고 직원 진입 여부를 잼.
+
+    좌석 REACH 완화를 쓰지 않음: 직원은 카운터 뒤 통로 중심까지 실제로 들어가야 함.
+    """
+    cnt = next((o for o in space['objects'] if o['type'] == 'counter'), None)
+    if not cnt:
+        return None
+    g = layout.Grid(space, Z.zone_geoms(space), PT.inner_walls(space))
+    bodies = [Z.obj_poly(f) for f in cand['furniture']
+              if f['type'] not in ('counter', 'showcase', 'rug', 'pendant_light', 'pet_gate')]
+    equipment, _ = EQ.place(space, cand)
+    bodies += [Z.obj_poly(e) for e in equipment if e['region'] not in ('on_counter', 'under_counter')
+               and e['kind'] != 'wall_shelf']
+    free = g.inside & ~g.solid & ~g.raster(bodies)
+    walk = free & (ndimage.distance_transform_edt(free) * layout.CELL - layout.CELL / 2
+                   >= R.STAFF_ENTRY / 2 - 1e-9)
+    labels, _ = ndimage.label(walk)
+    start = np.unique(labels[g.entrance & walk])
+    connected = np.isin(labels, start[start > 0])
+    center, _, front, _, depth = PT.counter_frame(cnt, Z.room_poly(space))
+    off = depth / 2 + R.BARISTA_AISLE / 2
+    j, i = g.ij(center[0] - front[0] * off, center[1] - front[1] * off)
+    if not (0 <= j < g.ny and 0 <= i < g.nx):
+        return False
+    return bool(connected[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any())
+
+
 def measure(space, cand):
     geoms = Z.zone_geoms(space)
     _, blocked, _ = PT.plan(space)

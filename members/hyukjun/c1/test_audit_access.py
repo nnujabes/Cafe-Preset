@@ -8,13 +8,105 @@ from shapely.geometry import box
 
 import audit as A
 import layout
+import counter_place
 import metrics
+import modify
 import synth_to_space
 import test_spaces as TS
 import zones as Z
 
 
 class AccessTests(unittest.TestCase):
+    def planner(self):
+        sp = TS.spec('pull', 0, [[0, 0], [8, 0], [8, 8], [0, 8]],
+                     [TS.door('wall_0', 4, 1.2)], [])
+        space = synth_to_space.convert(sp)
+        return layout.Planner(space, Z.zone_geoms(space), 'w')
+
+    def test_placement_rejects_table_chair_back_against_wall(self):
+        for rot, x, y in ((0, .85, 4), (90, 4, .85)):
+            with self.subTest(rot=rot):
+                p = self.planner()
+                f = p.make('table_2', x, y, rot)
+                w, d = f['size'][:2]
+                self.assertFalse(p.accept(f, w if rot == 0 else d, d if rot == 0 else w))
+                self.assertEqual(p.items, [])
+
+    def test_placement_keeps_usable_chair_pull_space(self):
+        p = self.planner()
+        f = p.make('table_2', 4, 4, 0)
+        self.assertTrue(p.accept(f, *f['size'][:2]))
+        # 실제 3D 의자로 다시 풀어 재는 독립 검사도 통과해야 함.
+        hits, _ = A.chair_clearance({'furniture': [f], 'style': 'white_minimal'}, p.g.room, [])
+        self.assertEqual(hits, [])
+        j, i = p.g.ij(5.0, 4)
+        self.assertTrue(p.furn[j, i])
+
+    def test_modify_also_rejects_chair_pull_into_wall(self):
+        p = self.planner()
+        f = p.make('table_2', 4, 4, 0)
+        state = modify.State(p.space, {'style': 'white_minimal', 'furniture': [f]})
+        self.assertEqual(state.check(f, center=(.85, 4)), 'overlap_wall')
+        self.assertIsNone(state.check(f, center=(4, 4)))
+
+    def test_placement_does_not_walk_through_occupied_queue(self):
+        p = self.planner()
+        p.queue[:] = (p.g.Y > 3) & (p.g.Y < 4)
+        f = p.make('table_2', 4, 6, 0)
+        self.assertFalse(p.accept(f, *f['size'][:2]))
+        clear = self.planner()
+        f = clear.make('table_2', 4, 6, 0)
+        self.assertTrue(clear.accept(f, *f['size'][:2]))
+
+    def test_rotated_placement_also_checks_queue_and_chair_pull(self):
+        p = self.planner()
+        p.queue[:] = (p.g.Y > 3) & (p.g.Y < 4)
+        f = p.make('table_2', 4, 6, 30)
+        self.assertFalse(p.accept_mask(f, p.g.raster([Z.obj_poly(f)])))
+        p = self.planner()
+        f = p.make('table_2', .85, 4, 0)
+        self.assertFalse(p.accept_mask(f, p.g.raster([Z.obj_poly(f)])))
+
+    def test_turn_reservation_rejects_furniture_in_reserved_circle(self):
+        p = self.planner()
+        center = p.reserve_turn()
+        self.assertIsNotNone(center)
+        x, y = center
+        j, i = p.g.ij(x, y)
+        self.assertTrue(p.g.keep[j, i])
+        f = p.make('table_2', x, y, 0)
+        self.assertFalse(p.accept(f, *f['size'][:2]))
+        f = p.make('plant', x, y, 0)
+        self.assertFalse(p.accept(f, *f['size'][:2]))
+
+    def test_diagonal_square_corner_is_not_a_reachable_approach(self):
+        p = self.planner()
+        walk = np.zeros_like(p.furn)
+        j, i = p.g.ij(4, 4)
+        walk[j, i] = True
+        p.g.entrance = walk.copy()
+        p._blocked = lambda furn, radius: ~walk
+        x, y = p.g.xy(j, i)
+        self.assertFalse(p.reachable([(x + .8, y + .8)], p.furn, .45))
+        self.assertTrue(p.reachable([(x + .6, y)], p.furn, .45))
+
+    def test_fixed_counter_can_make_staff_access_impossible(self):
+        for name, expected in (('T1', False), ('T2', True)):
+            with self.subTest(name=name):
+                space = synth_to_space.convert(TS.spaces()[name])
+                candidate = {'furniture': space['objects']}
+                self.assertIs(metrics.staff_access(space, candidate), expected)
+
+    def test_generated_counter_does_not_cut_off_narrow_empty_shop(self):
+        openings = [TS.glass('wall_0', 2.23, 4.21), TS.door('wall_0', 1.38, 1.27),
+                    {**TS.door('wall_2', 2.71, .82), 'id': 'door_1', 'is_entrance': False},
+                    {**TS.door('wall_2', 1.05, .89), 'id': 'door_2', 'is_entrance': False}]
+        sp = TS.spec('empty_narrow', 0, [[0, 0], [4.53, 0], [4.53, 9.22], [0, 9.22]], openings, [])
+        space, _ = counter_place.ensure(synth_to_space.convert(sp))
+        counter = next(o for o in space['objects'] if o['type'] == 'counter')
+        self.assertGreater(counter['center'][1], 9.22 / 2)
+        self.assertTrue(metrics.staff_access(space, {'furniture': space['objects']}))
+
     def grid(self):
         inside = np.zeros((160, 160), dtype=bool)
         inside[1:-1, 1:-1] = True

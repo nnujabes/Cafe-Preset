@@ -81,3 +81,13 @@ CPU 연결 시험: `python replay_ax_samples.py --jobs 2 --out D:/cafe-preset/c1
 CPU에서 요청당 5.5–11.1초, 위 9개 모두 적용·공간 형식 통과. ‘선택한 테이블을 월넛 테이블로’는 A.X가 되물어 시연에서 제외했습니다. 3D 브라우저 자동 연결은 host unavailable이라 **실제 화면 육안 확인은 별도**입니다. 자료는 `D:/cafe-preset/c1_audit/ax_live_demo_1210.json`입니다.
 
 run8a: `D:/cafe-preset/models/ax_run8a_1210/model/ax-run8a-Q4_K_M.gguf`, 실행 파일은 같은 폴더의 `llama/llama-server.exe`. 외장 E:에서 35개 파일을 복사하고 SHA256을 비교했습니다. CPU `--device none -ngl 0 -c 4096 -np 1 -t 6 --host 127.0.0.1 --port 8080`으로 실행 중이며, 모델 주소 변경은 뷰어 서버의 `CAFE_AX_URL` 환경변수입니다. 모델이 응답하지 않으면 성공을 만들지 않고 연결 오류를 표시합니다.
+
+
+## 12.10 규칙표 재검증·연출 보강
+
+- composition.py: 정렬·반복 간격·안쪽 라운지·주문 위치 시선 비교. 팀 휴리스틱이며 안전 검사를 대신하지 않음.
+- 의자 뒤 0.3 m 및 주문 대기 중 좌석 접근 검사. 접근 범위는 실제 거리로 판정.
+- 모양별 전략이 모든 스타일에 같은 가구를 강제하던 부분 보완. 좁은 모던은 벽 소파 세트 검토.
+- 주 통로 통과 후보를 위반 후보보다 먼저 선택. 직원 출입 불가능은 메모 표시.
+- audit.py --out <별도폴더>: 공간별 JSONL 즉시 저장, 후보 원본은 candidates/에 저장. 중간 결과를 전체 통과로 부르지 않음.
+- 검사기가 비교안의 큰 격자를 모두 보관하던 부분 제거. BLAS1·jobs2 권장. 전체 재검사 진행 중.

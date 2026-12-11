@@ -18,14 +18,22 @@ import numpy as np
 from scipy import ndimage
 
 import layout
+import composition
 import zones as Z
 from spec import AISLE, CELL, SMALL_AREA, SMALL_PATTERN, STYLE_LAYOUT, TINY_AREA, TINY_PATTERN
 
 from rules import MAIN_AISLE
-W = {"seats": 3.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0, "back": 1.0}
+W = {"seats": 3.0, "main": 2.0, "aisle": 0.4, "window": 1.0, "hole": 2.0, "style": 1.5, "zone": 1.0, "back": 1.0,
+     "composition": 1.5}
 MAX_VARIANTS = 8
 REFINE_TOP = 2   # 2단계에서 주 통로 모양을 바꿔 볼 상위 안 수
 ROUTE_NAME = {"short": "", "ell": "곧은 통로", "hug": "벽 쪽 통로"}
+
+
+def candidate_rank(row):
+    aisle = row[1]['metrics'].get('min_aisle_m')
+    safe = row[2]['main_ok'] is not False and (aisle is None or aisle >= AISLE - 1e-6)
+    return safe, row[0]
 
 
 def variants(style, lead, area):
@@ -107,6 +115,7 @@ def score(cand, p, space, geoms, style, target, area):
         kinds[f["type"]] = kinds.get(f["type"], 0) + f.get("seats", 0)
     s["zone"] = zoning(cand["furniture"])
     s["back"] = backed(cand, p)
+    s['composition'] = composition.evaluate(space, cand)['score']
     if style == "white_minimal":
         s["style"] = min(1.0, (area / max(n, 1)) / 4.0)                  # 좌석당 4㎡면 만점
     elif style == "vintage_industrial":
@@ -138,18 +147,23 @@ def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
     for v in vs:
         for r in routes:
             run(*v, r)
-    first = sorted(range(len(vs)), key=lambda k: -tried[k * len(routes)][0])[:REFINE_TOP]
+    def rank(row):
+        # 주 통로·좌석 통로 위반을 좌석·연출 가점으로 상쇄하지 않음.
+        return candidate_rank(row)
+
+    first = sorted(range(len(vs)), key=lambda k: rank(tried[k * len(routes)]), reverse=True)[:REFINE_TOP]
     for k in first:
         if geoms.get("counter"):
             for route in ("ell", "hug"):
                 run(*vs[k], route)
         run(*vs[k], "short", cluster=0)  # 구역 묶기가 좌석을 너무 깎는 방(기둥 많은 곳 등)이면 묶기 없는 안이 이김
     # 12.09: 좌석이 적은 방은 간격을 넓혀 고르게 펼친 안도 (빈 땅 점수가 고름)
-    k = max(range(len(tried)), key=lambda q: tried[q][0])
+    k = max(range(len(tried)), key=lambda q: rank(tried[q]))
     base = next(v for v in vs if tried[k][2]["name"].startswith(v[0]))
     for extra in (0.3, 0.6):
         n0, pat, dv, gp, dens = base
         run(n0 + f" 간격 +{extra}", pat, dv, gp + extra, dens, "short")
-    top = max(tried, key=lambda r: r[0])
+    top = max(tried, key=rank)
     top[2]["tried"] = len(tried)
+    top[2]['composition'] = composition.evaluate(space, top[1])
     return top[1], top[2]
