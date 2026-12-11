@@ -653,6 +653,47 @@
     .law-text {
       white-space: pre-wrap;
     }
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(247, 245, 240, 0.72);
+      backdrop-filter: blur(4px);
+    }
+    #loading-overlay[hidden] {
+      display: none;
+    }
+    .loading-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 24px 32px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(28, 25, 23, 0.12);
+      box-shadow: 0 8px 24px rgba(28, 25, 23, 0.08);
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(30, 58, 95, 0.18);
+      border-top-color: #1e3a5f;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    #loading-text {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e3a5f;
+    }
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -785,6 +826,12 @@
       </section>
     </aside>
   </main>
+  <div id="loading-overlay" hidden role="status" aria-live="polite">
+    <div class="loading-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">A·B·C 배치 후보를 만들고 있어요.</p>
+    </div>
+  </div>
 
   <script src="/static/messages.js"></script>
   <script>
@@ -1624,6 +1671,7 @@
     function showProgress(text) {
       $("progress").textContent = text;
       $("progress").hidden = !text;
+      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
     }
 
     async function waitJob(jobId) {
@@ -1864,6 +1912,8 @@
     async function recommend() {
       busy = true;
       $("cards").inert = true;
+      $("loading-overlay").hidden = false;
+      $("loading-text").textContent = "A·B·C 배치 후보를 만들고 있어요.";
       showProgress("배치 후보를 만들고 있어요.");
       let errMsg = "";
       try {
@@ -1874,6 +1924,7 @@
       } catch (err) {
         errMsg = err.message || "추천을 만들지 못했어요.";
       } finally {
+        $("loading-overlay").hidden = true;
         showProgress(errMsg);
         busy = false;
         $("cards").inert = false;
