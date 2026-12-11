@@ -41,14 +41,15 @@ def frame(space):
     return counter, room, c, u, f, length, depth, at
 
 
-def plan(space):
+def plan(space, equipment_side='rear'):
     import partition as PT
     counter, room, c, u, f, length, depth, at = frame(space)
     back = -depth / 2
     actual_gap = PT.ray(room, at(0, back), (-f[0], -f[1]))
-    if actual_gap < MIN_BACK - .005:
+    minimum = MIN_BACK if equipment_side == 'rear' else WORK_AISLE + .02
+    if actual_gap < minimum - .005:
         raise ValueError('카운터 뒤 주방의 직원 통로를 확보할 수 없어요. 카운터 위치를 먼저 검토해야 해요.')
-    gap = min(actual_gap, MIN_BACK + .1)
+    gap = min(actual_gap, minimum + .1)
     # Keep the original fixed counter. Add a short matching service run at one end.
     needed = sum(e[1] for e in UNITS)
     extension = max(0, needed - length)
@@ -81,7 +82,7 @@ def plan(space):
         if actual_gap > gap + .1:
             segments.append((at(left, rear), at(right, rear)))
         # Entry opens into the working aisle, not into the rear appliance bodies.
-        entry_a = rear + BACK_DEPTH + .05
+        entry_a = rear + BACK_DEPTH + .05 if equipment_side == 'rear' else rear
         entry_b = entry_a + ENTRY
         outside = -1 if enter_lo else 1
         approach = Polygon([at(entry_x, entry_a), at(entry_x, entry_b),
@@ -97,7 +98,8 @@ def plan(space):
         return {'counter_id': counter['id'], 'polygon': list(map(list, polygon.exterior.coords))[:-1],
                 'entry': [at(entry_x, entry_a), at(entry_x, entry_b)],
                 'profile': 'coffee_basic', 'staff_count': 1, 'service_span': [lo, hi],
-                'screens': screens}
+                'screens': screens, 'equipment_side': equipment_side,
+                'entry_approach': list(map(list, approach.exterior.coords))[:-1]}
     raise ValueError('현재 카운터 뒤에 작업·세척·직원 출입을 갖춘 별도 주방을 확보하지 못했어요. 카운터 위치 조정이 필요해요.')
 
 
@@ -127,9 +129,50 @@ def prepare(space):
                 import metrics
                 if not metrics.staff_access(trial, {'furniture': trial['objects']}):
                     continue
-                trial['meta']['schema'] = 'space_json_v1.13 (12.11)'
+                trial['meta']['schema'] = 'space_json_v1.14 (12.11)'
                 return trial, (f'주방 우선 확보: 카운터 앞뒤 {distance:.1f} m·좌우 {lateral:.1f} m·회전 {turn}° 재계획, '
                                f'뒤 작업 통로 목표 {WORK_AISLE:.1f} m')
+    return _prepare_single_sided(space)
+
+
+def _prepare_single_sided(space):
+    """좁은 매장: 카운터를 긴 벽과 나란히 두고 하부에 장비를 통합한다."""
+    room = Z.room_poly(space)
+    original = next(o for o in space['objects'] if o['type'] == 'counter')
+    length = max(original['size'][0], sum(e[1] for e in UNITS))
+    depth = max(.7, original['size'][1])
+    entrance = Z.entrance_door(space)
+    entrance_wall = next(w for w in space['walls'] if entrance and w['id'] == entrance['wall']) if entrance else None
+    center_entry = LineString([entrance_wall['p1'], entrance_wall['p2']]).interpolate(entrance['offset']) if entrance else room.centroid
+    options = []
+    for wall in space['walls']:
+        if wall.get('neighbor') == 'inner':
+            continue
+        u, inward, total = Z.wall_axes(wall)
+        if total < length + ENTRY + 1.3:
+            continue
+        for index in range(int(total*4)+1):
+            t = index*.25
+            offset = WORK_AISLE + .025 + depth/2
+            center = [wall['p1'][0]+u[0]*t+inward[0]*offset,
+                      wall['p1'][1]+u[1]*t+inward[1]*offset]
+            options.append((-Point(center).distance(center_entry), wall, center, math.degrees(math.atan2(u[1], u[0]))%360))
+    for _, wall, center, angle in sorted(options, key=lambda o: o[0]):
+        trial = copy.deepcopy(space)
+        trial.pop('kitchen', None)
+        counter = next(o for o in trial['objects'] if o['type'] == 'counter')
+        counter['center'][:2] = center
+        counter['size'][:2] = [length, depth]
+        counter['rot_z'] = angle
+        try:
+            trial['kitchen'] = plan(trial, equipment_side='counter')
+        except ValueError:
+            continue
+        import metrics
+        if not metrics.staff_access(trial, {'furniture': trial['objects']}):
+            continue
+        trial['meta']['schema'] = 'space_json_v1.14 (12.11)'
+        return trial, '좁은 매장: 긴 벽을 따라 세로 카운터·하부 필수 장비·뒤 직원 작업 통로를 확보'
     raise ValueError('필수 장비와 직원 출입을 갖춘 주방을 찾지 못했어요. 카운터·문·기둥 위치를 검토해야 해요.')
 
 
@@ -139,21 +182,23 @@ def equipment(space):
     lo, hi = kitchen['service_span']
     x = lo
     result = []
-    rot = math.degrees(math.atan2(-f[0], f[1])) % 360  # rear units face the counter
+    integrated = kitchen.get('equipment_side') == 'counter'
+    rot = math.degrees(math.atan2(f[0], -f[1]) if integrated else math.atan2(-f[0], f[1])) % 360
     # Rear boundary is expressed in the counter's local coordinates.
     rear = min((p[0]-c[0])*f[0] + (p[1]-c[1])*f[1] for p in kitchen['polygon'])
-    for kind, w, d, h in UNITS:
+    units = sorted(UNITS, key=lambda e: ['prep_table','ice_maker','table_fridge','bar_sink','hand_sink'].index(e[0])) if integrated else UNITS
+    for kind, w, d, h in units:
         mid = x + w/2
-        center = at(mid, rear + .03 + d/2)
+        center = at(mid, 0 if integrated else rear + .03 + d/2)
         result.append({'kind': kind, 'name': NAMES[kind], 'center': [*center, h/2],
-                       'size': [w, d, h], 'rot_z': rot, 'region': 'kitchen'})
+                       'size': [w, d, h], 'rot_z': rot, 'region': 'under_counter' if integrated else 'kitchen'})
         x += w
     # Leave the center of the bar for espresso production; utilities use an end.
     center = at(min(length/2-.25, hi-.25), 0)
     top = counter['center'][2] + counter['size'][2]/2
     result.append({'kind': 'water_station', 'name': NAMES['water_station'],
                    'center': [*center, top+.25], 'size': [.3, .35, .5],
-                   'rot_z': (rot+180)%360, 'region': 'on_counter'})
+                   'rot_z': rot if integrated else (rot+180)%360, 'region': 'on_counter'})
     prep = next(e for e in result if e['kind'] == 'prep_table')
     center = prep['center'][:2]
     result.append({'kind': 'waste_bin', 'name': NAMES['waste_bin'],

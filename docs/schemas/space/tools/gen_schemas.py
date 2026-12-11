@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.13 (ID 명세 v2.2)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.14 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -129,6 +129,10 @@ space['properties']['kitchen'] = obj({
         'kind': {'const': 'kitchen'}, 'p1': XY, 'p2': XY,
         'h': POS, 'thickness': POS, 'material': {'enum': WALL}, 'door': {'type': 'null'}})}
 })  # v1.13 선택: 기존 장면·스타일별 사용자 상태는 그대로 유효
+space['properties']['kitchen']['properties'].update({
+    'equipment_side': {'enum': ['rear', 'counter']},
+    'entry_approach': POLY,
+})  # v1.14 선택: 후면 장비 줄 / 하부 장비 통합, 직원 출입 앞 예약
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",

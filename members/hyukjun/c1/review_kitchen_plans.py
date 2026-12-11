@@ -123,17 +123,23 @@ def draw(path, number, title, space, cand, result):
         else:
             fill='#99816d' if kind=='counter' else '#d2d0ca'
             poly(list(Z.obj_poly(item).exterior.coords)[:-1],fill,'#5b625c',2)
-            if kind=='counter':
+            if kind=='counter' and (kitchen or {}).get('equipment_side') != 'counter':
                 px,py=at(item['center']);d.text((px-28,py-9),'카운터',font=font(15),fill='white')
     for wall in (kitchen or {}).get('screens',[]):
         d.line([at(wall['p1']),at(wall['p2'])],fill='#344f41',width=max(4,int(wall['thickness']*scale)))
     if kitchen:
         units,_=EQ.place(space,cand or {})
-        for i,unit in enumerate(units):
-            if unit['region']!='kitchen':continue
+        labels = {'table_fridge':1,'ice_maker':2,'prep_table':3,'bar_sink':4,'hand_sink':5}
+        for unit in units:
+            if unit['kind'] not in labels:continue
             fill='#9cc3d4' if unit['kind']=='table_fridge' else '#c0d7df'
             poly(list(Z.obj_poly(unit).exterior.coords)[:-1],fill,'#4f7282',2)
-            px,py=at(unit['center']);d.text((px-4,py-8),str(i+1),font=font(14),fill='#193e51')
+            px,py=at(unit['center']);d.text((px-4,py-8),str(labels[unit['kind']]),font=font(14),fill='#193e51')
+        if kitchen.get('equipment_side') == 'counter':
+            counter = next(o for o in space['objects'] if o['type']=='counter')
+            px,py=at(counter['center'])
+            d.line([(px+18,py),(710,py)],fill='#967c52',width=2)
+            d.text((725,py-18),'세로 카운터\n(하부 장비 통합)',font=font(20),fill='#705b43')
         d.line([at(p) for p in kitchen['entry']],fill='#ed8f36',width=6)
     walls={w['id']:w for w in space['walls']}
     for opening in space['openings']:
@@ -151,6 +157,8 @@ def draw(path, number, title, space, cand, result):
         lines=['① 주방·카운터',f"주방 구역 {result['kitchen_m2']}㎡",'뒤 작업 통로 목표 1.2m','직원 출입구 1.1m','가벽은 카운터 끝에 연결','',
                '필수 장비 위치', '1 냉장고   2 제빙기','3 작업대·수납   4 세척 싱크','5 손 씻는 개수대','정수·온수: 카운터 위','폐기물 용기: 작업대 아래','',
                '② 테이블 배치','손님 통로·의자 여유 검사','', '③ 최종 개수',f"테이블 {result['tables']}개 / 좌석 {result['seats']}석"]
+        if kitchen.get('equipment_side') == 'counter':
+            lines[4] = '세로 카운터에 장비 통합'
     else:
         lines=['① 주방·카운터','현재 규칙으로 주방 확보 실패','', '필수 장비와 작업 통로를','넣으면 폭이 부족합니다.','', '② 테이블 배치','주방이 정해지지 않아 보류','', '③ 최종 개수','테이블·좌석 수는 확정 안 함','', '개선할 부분','좁은 매장용 ㄱ자 작업대와','주방 출입 방식 추가 필요']
     yy=207
@@ -162,10 +170,13 @@ def draw(path, number, title, space, cand, result):
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,required=True);a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--out',type=Path,required=True)
+    ap.add_argument('--only', nargs='+', help='예: --only 01 (나머지 평면을 다시 만들지 않음)')
+    a=ap.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     records=[]
     for number,title,sp,style in cases():
+        if a.only and number not in a.only:continue
         space,cand,result=generate(sp,style)
         row={'number':number,'title':title,'style':style,**result}
         (a.out/f'{number}.json').write_text(json.dumps({'spec':sp,'space':space,'cand':cand,'result':row},ensure_ascii=False,indent=1),encoding='utf-8')

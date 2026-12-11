@@ -17,7 +17,7 @@ class KitchenTests(unittest.TestCase):
         return K.prepare(synth_to_space.convert(TS.spaces()[name]))[0]
 
     def test_four_shapes_have_real_staff_access_to_every_station(self):
-        for name in ('T2', 'T3', 'T4', 'T5'):
+        for name in ('T1', 'T2', 'T3', 'T4', 'T5'):
             with self.subTest(name=name):
                 s = self.space(name)
                 self.assertTrue(metrics.staff_access(s, {'furniture': s['objects']}))
@@ -87,6 +87,25 @@ class KitchenTests(unittest.TestCase):
             self.assertLess(screen.distance(Point(at(sign*length/2, depth/2))), .001)
         self.assertTrue(all(e['region'] == 'kitchen' for e in EQ.place(s, {})[0]
                             if e['kind'] in {'table_fridge', 'bar_sink', 'hand_sink'}))
+
+    def test_narrow_room_uses_vertical_counter_with_integrated_equipment(self):
+        s = self.space('T1')
+        counter = s['objects'][0]
+        self.assertAlmostEqual(counter['rot_z'] % 180, 90)
+        self.assertEqual(s['kitchen']['equipment_side'], 'counter')
+        self.assertGreaterEqual(counter['size'][0], sum(e[1] for e in K.UNITS)-1e-6)
+        items,_ = EQ.place(s,{})
+        self.assertEqual(K.check_inventory(items), [])
+        self.assertTrue(all(Z.obj_poly(counter).buffer(.001).covers(Z.obj_poly(e))
+                            for e in items if e['region']=='under_counter'))
+        self.assertTrue(metrics.staff_access(s,{'furniture':s['objects']}))
+        _, blocked, _ = PT.plan(s)
+        self.assertEqual(len(blocked), 1)
+        import layout
+        grid = layout.Grid(s,Z.zone_geoms(s))
+        apron = grid.raster([Polygon(s['kitchen']['entry_approach'])])
+        self.assertTrue((grid.keep & apron).any())
+        self.assertFalse((grid.solid & apron).any())
 
 
 if __name__ == '__main__':

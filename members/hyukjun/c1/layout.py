@@ -74,6 +74,9 @@ class Grid:
         solid = [Z.column_poly(c) for c in space["columns"]] + [Z.obj_poly(o) for o in space["objects"] if o["type"] in FIXED]
         self.solid = self.raster(solid + list(extra))  # 기둥·고정 물체·점유 지도의 모르는 물체
         keep = geoms["entrance"] + geoms["counter"] + [queue_poly(o) for o in space["objects"] if o["type"] == "counter"]
+        if (space.get('kitchen') or {}).get('entry_approach'):
+            # 비워 둘 바닥이다. 실제 벽으로 막으면 손님 통로까지 끊긴다.
+            keep.append(Polygon(space['kitchen']['entry_approach']))
         walls = {w["id"]: w for w in space["walls"]}
         for o in space["openings"]:  # 주 출입구가 아닌 문 앞
             if o.get("type") == "door" and not o.get("is_entrance"):

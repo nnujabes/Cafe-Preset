@@ -46,7 +46,7 @@ def plan(space, pet=False):
     """→ (partitions, blocked 도형 목록, 메모 목록)."""
     if space.get('kitchen'):
         kitchen = space['kitchen']
-        return kitchen['screens'], [Polygon(kitchen['polygon'])], ['별도 직원 전용 주방: 손님 좌석 배치 제외']
+        return kitchen['screens'], [Polygon(kitchen['polygon'])], ['별도 직원 전용 주방·직원 출입 앞: 손님 좌석 배치 제외']
     room = Z.room_poly(space)
     H = space["room"]["ceiling_h"]
     kp = (space.get("user_input") or {}).get("kitchen_partition")

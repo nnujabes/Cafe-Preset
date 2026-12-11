@@ -70,6 +70,12 @@ class ApiTests(unittest.TestCase):
 
     def test_infeasible_requirements_does_not_save_scenes(self):
         state = json.loads(pathlib.Path('D:/cafe-preset/assets/c1view/state/T1_a.json').read_text(encoding='utf-8'))
+        # T1 now has a valid vertical-counter proposal. Use a genuinely impossible width.
+        import test_spaces as TS
+        import synth_to_space
+        state['space'] = synth_to_space.convert(TS.spec('impossible', 0,
+            [[0,0],[2.5,0],[2.5,10],[0,10]], [TS.door('wall_0',1.25,1.0)],
+            [TS.counter(1.25,8.6,180,2.2)]))
         with patch.object(serve, '_state', return_value=(None, state)), patch.object(c1_view, 'save') as save:
             with self.assertRaises(layout.LayoutInfeasible):
                 serve.api_apply({'scene': 'T1_a', 'ax_output': {'intent': 'requirements',
