@@ -76,7 +76,7 @@ SYNTH = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 TSET = pathlib.Path("D:/cafe-preset/c1_testset/v1")  # 고정 시험 세트 (공간 JSON)
 SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table", "bar_stool", "chair", "bench", "table")
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
-MUST_CHECKS = frozenset(('멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
+MUST_CHECKS = frozenset(('배치 불가', '멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
     '직원 출입', '의자 빼기', '입구 앞', '다른 문 앞', '주문 줄', '카운터 안쪽',
     '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이'))
 
@@ -522,6 +522,10 @@ def check(name, sp):
             space, cands, notes = layout.make_candidates(space0, {"style": "recommend", "purpose": {}, "seats": None})
         finally:
             O.score = orig
+    except layout.LayoutInfeasible as exc:
+        rec['problems'].append(('배치 불가', '-', str(exc)))
+        rec['sec'] = round(time.time() - t0)
+        return rec
     except Exception:
         rec["problems"].append(("멈춤", "-", traceback.format_exc().strip().splitlines()[-1]))
         rec["sec"] = round(time.time() - t0)
@@ -754,7 +758,7 @@ def report(recs, sec):
              f"- 문제 없는 공간 {sum(1 for r in recs if not r['problems'])}/{len(recs)}", "",
              f"- 세 후보 모두 필수 위반이 없는 공간 {mandatory_ok}/{len(recs)} (좌석 목표·창가·스타일·시간 제외)", "",
              "| 검사 | 걸린 수 | 예 |", "|---|---|---|"]
-    order = ["멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "주문 중 통로", "직원 출입", "의자 빼기", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
+    order = ["배치 불가", "멈춤", "시간", "형식", "값 어긋남", "주 통로", "좌석 통로", "주문 중 통로", "직원 출입", "의자 빼기", "입구 앞", "다른 문 앞", "주문 줄", "카운터 안쪽", "카운터 문 가림", "좌석 채움", "너무 빽빽", "빈 땅", "창가", "마주 보는 자리", "테이블 없는 자리", "휠체어·유모차", "의자 방향", "객석 칸막이", "스타일 특징", "스타일 차이"]
     for k in order:
         v = kinds.get(k, [])
         ex = "; ".join(f"{a} {b}: {c}" for a, b, c in v[:3])

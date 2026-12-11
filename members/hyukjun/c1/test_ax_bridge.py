@@ -9,6 +9,7 @@ from unittest.mock import patch
 import ax_bridge as B
 import metrics
 import optimize
+import safety
 from replay_ax_samples import fixture
 
 SAMPLES = pathlib.Path(__file__).resolve().parents[2] / 'yappang/ax/c1_link'
@@ -78,7 +79,10 @@ class BridgeTests(unittest.TestCase):
         space, cand = fixture()
         info = {'tried': 1, 'name': 'test', 'score': 1, 'main_ok': True, 'window': 2}
         with patch.object(optimize, 'best', side_effect=lambda *a: (copy.deepcopy(cand), info)) as best, \
-             patch.object(metrics, 'measure', return_value={}):
+             patch.object(metrics, 'measure', return_value={}), \
+             patch.object(metrics, 'staff_access', return_value=True), \
+             patch.object(safety, 'repair', side_effect=lambda s, c: (c, [])), \
+             patch.object(safety.Inspector, 'measure', return_value={'penalty': 0}):
             B.apply(space, None, {'intent': 'requirements', 'purpose': {'stay': 'takeout'},
                                   'style': 'recommend', 'seats': 20, 'mods': []})
             self.assertEqual([c.args[5] for c in best.call_args_list], [20, 20, 20])

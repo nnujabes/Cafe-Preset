@@ -32,6 +32,13 @@ class AccessTests(unittest.TestCase):
                 self.assertFalse(p.accept(f, w if rot == 0 else d, d if rot == 0 else w))
                 self.assertEqual(p.items, [])
 
+    def test_four_seat_diagonal_chair_corner_needs_side_clearance(self):
+        p = self.planner()
+        f = p.make('table_4', .65, 4, 0)
+        hits, _ = A.chair_clearance({'furniture': [f], 'style': 'modern'}, p.g.room, [])
+        self.assertEqual(hits, [f['id']])
+        self.assertFalse(p.accept(f, *f['size'][:2]))
+
     def test_placement_keeps_usable_chair_pull_space(self):
         p = self.planner()
         f = p.make('table_2', 4, 4, 0)
@@ -96,6 +103,11 @@ class AccessTests(unittest.TestCase):
                 space = synth_to_space.convert(TS.spaces()[name])
                 candidate = {'furniture': space['objects']}
                 self.assertIs(metrics.staff_access(space, candidate), expected)
+
+    def test_infeasible_fixed_counter_is_not_returned_as_recommendation(self):
+        space = synth_to_space.convert(TS.spaces()['T1'])
+        with self.assertRaisesRegex(layout.LayoutInfeasible, '직원 출입'):
+            layout.make_candidates(space, {'style': 'recommend', 'purpose': {}})
 
     def test_generated_counter_does_not_cut_off_narrow_empty_shop(self):
         openings = [TS.glass('wall_0', 2.23, 4.21), TS.door('wall_0', 1.38, 1.27),

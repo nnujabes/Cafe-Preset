@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import serve
 import c1_view
+import layout
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'yappang/ax/client'))
 from ax_client import AXClient
@@ -31,6 +32,14 @@ class ApiTests(unittest.TestCase):
             result = serve.api_apply({'scene': 'T2_a', 'ax_output': {'intent': 'clarify',
                 'target': None, 'field': 'target', 'question': '어떤 가구인가요?', 'options': []}})
             self.assertFalse(result['changed'])
+            save.assert_not_called()
+
+    def test_infeasible_requirements_does_not_save_scenes(self):
+        state = json.loads(pathlib.Path('D:/cafe-preset/assets/c1view/state/T1_a.json').read_text(encoding='utf-8'))
+        with patch.object(serve, '_state', return_value=(None, state)), patch.object(c1_view, 'save') as save:
+            with self.assertRaises(layout.LayoutInfeasible):
+                serve.api_apply({'scene': 'T1_a', 'ax_output': {'intent': 'requirements',
+                    'style': 'recommend', 'purpose': {}}})
             save.assert_not_called()
 
     def test_unknown_asset_is_blocked_before_save(self):

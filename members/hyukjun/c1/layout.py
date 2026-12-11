@@ -31,6 +31,10 @@ LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
 
 
+class LayoutInfeasible(ValueError):
+    """현재 고정 조건·탐색 범위에서 필수 규칙을 지키는 배치를 찾지 못함."""
+
+
 # ---------------------------------------------------------------- 격자
 CLUSTER_W = 0.1     # 구역 묶기: 같은 종류에서 1 m 멀어질 때 더하는 벌점 (m 단위 점수)
 CLUSTER_CAP = 6.0   # 이 거리 넘으면 같은 벌점
@@ -195,7 +199,7 @@ class Planner:
     def reserve_turn(self):
         """손님 길 옆에 회전 원 한 곳을 먼저 비움. 실제 사용 가능 여부는 완성 후 다시 잼."""
         g = self.g
-        free = g.inside & ~g.solid & ~self.queue
+        free = g.inside & ~g.solid & ~self.queue & ~self.furn
         clear = ndimage.distance_transform_edt(free) * CELL - CELL / 2
         walk = free & (clear >= AISLE / 2 - 1e-9)
         labels, _ = ndimage.label(walk)
@@ -507,12 +511,29 @@ class Planner:
                 d += CHAIR_PULL
             elif obj['type'] == 'table_2':
                 one = obj.get('seats') == 1
-                w += CHAIR_PULL * (1 if one else 2)
+                pull = CHAIR_PULL + (CELL if one else 0)
+                w += pull * (1 if one else 2)
                 if one:
-                    cx += math.cos(angle) * CHAIR_PULL / 2
-                    cy += math.sin(angle) * CHAIR_PULL / 2
+                    cx += math.cos(angle) * pull / 2
+                    cy += math.sin(angle) * pull / 2
             else:
-                d += 2 * CHAIR_PULL
+                # 4인 의자는 상판 중심을 향해 비스듬히 놓임. 모서리의 뒤 여유도 계산.
+                cw, cd, ch = SIZE['seat_single']
+                for px, py in seat_points(obj):
+                    dx, dy = px - cx, py - cy
+                    length = math.hypot(dx, dy)
+                    if not length:
+                        continue
+                    back_x, back_y = dx / length, dy / length
+                    chair = {'center': [px + back_x * CHAIR_PULL / 2,
+                                        py + back_y * CHAIR_PULL / 2, ch / 2],
+                             'size': [cw, cd + CHAIR_PULL, ch],
+                             'rot_z': math.degrees(math.atan2(back_x, -back_y))}
+                    swept = Z.obj_poly(chair)
+                    if not self.g.room.buffer(1e-6).covers(swept):
+                        return None
+                    pulls.append(swept.difference(Z.obj_poly(obj)))
+                continue
             envelope = Z.obj_poly({**obj, 'size': [w, d, h], 'center': [cx, cy, z],
                                   'rot_z': math.degrees(angle)})
             if not self.g.room.buffer(1e-6).covers(envelope):
@@ -1141,6 +1162,10 @@ def make_candidates(space, req, obstacles=()):
     space["zones"] = Z.zones_json(geoms)
     pet = "pet" in ((req.get("purpose") or {}).get("extras") or [])
     parts, blocked, notes = PT.plan(space, pet=pet)
+    import metrics as M
+    if M.staff_access(space, {'furniture': space['objects'], 'partitions': parts}) is False:
+        raise LayoutInfeasible('현재 고정 카운터·장비 상태에서 직원 출입 통로 0.9 m를 확보하지 못했습니다. '
+                               '카운터 양끝과 뒤쪽 작업 공간을 확인해 주세요.')
     area_l = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     if area_l >= R.EVAC_AREA:  # 12.10 법령 알림 (숫자 판정은 병수 법령 숫자 #97 받은 뒤)
         notes.append(f"영업장 {area_l:.0f} ㎡: 100 ㎡ 이상이면 피난통로 등 안전시설 확인 (식품위생법 시행규칙 별표14 8.나.1)라), 1층·주출입구가 땅에 닿으면 예외 있음)")
@@ -1172,6 +1197,13 @@ def make_candidates(space, req, obstacles=()):
                 _, candidates[i], result = modify.apply(space, cand, [{'op': 'set_style', 'mods': req['mods']}])
                 candidates[i]['revision'] = 1  # 초기 요구사항까지 반영한 첫 후보
                 notes.extend(f"후보 {cand['candidate_id']}: {n}" for n in result['notices'])
+        import safety
+        for i, cand in enumerate(candidates):
+            candidates[i], repaired = safety.repair(space, cand)
+            notes.extend(repaired)
+            if safety.Inspector(space, candidates[i]).measure(candidates[i])['penalty']:
+                raise LayoutInfeasible(f"현재 탐색에서 후보 {cand['candidate_id']}의 손님 통로·의자 여유·회전 공간을 "
+                                       "함께 지키는 배치를 찾지 못했습니다. 좌석 목표나 고정 조건 검토가 필요합니다.")
         for cand in candidates:
             cand['metrics'].update(M.measure(space, cand))
             aisle = cand['metrics'].get('min_aisle_m')
