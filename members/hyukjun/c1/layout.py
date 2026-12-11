@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 import shapely
+from shapely.ops import nearest_points
 from scipy import ndimage
 from shapely.geometry import Polygon, box
 
@@ -20,7 +21,7 @@ import strategy as ST
 import rules as R
 import counter_place as CP
 import zones as Z
-from rules import DOOR_SIDE, FACE_MIN as _FM  # noqa: F401 (12.10 rules.py)
+from rules import CHAIR_PULL, MAIN_AISLE, TURN_D, DOOR_SIDE, FACE_MIN as _FM  # noqa: F401 (12.10 rules.py)
 from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MODEL, DOOR_FRONT, FIXED, LEGACY_STYLE, PENDANT_DROP,
                   RECOMMEND_STYLES, REACH, SEATS, SIZE, SPEAKER_AREA, SPEAKER_CEILING, SPEAKER_POWER_W,
                   SPEAKER_WALL, STYLE_LAYOUT, STYLE_LETTER, TOP, BENCH_D, BENCH_SET_D, BENCH_PITCH, SMALL_AREA, SMALL_PATTERN,
@@ -28,6 +29,10 @@ from spec import (AISLE, ALIGN_BONUS, AREA_PER_SEAT, BAR_TOP_H, CELL, DEFAULT_MO
 
 LAYER = ("rug", "pendant_light")  # 다른 가구와 겹쳐도 됨
 ROW_TYPES = ("table_2", "table_4", "bar_table", "sofa", "armchair", "seat_single")  # 줄 맞춤 대상
+
+
+class LayoutInfeasible(ValueError):
+    """현재 고정 조건·탐색 범위에서 필수 규칙을 지키는 배치를 찾지 못함."""
 
 
 # ---------------------------------------------------------------- 격자
@@ -169,6 +174,8 @@ class Planner:
         self.space, self.g, self.letter = space, Grid(space, geoms, obstacles), style_letter
         self.gap = max(gap, AISLE)  # 통로 최소 0.9는 모든 스타일 공통
         self.furn = np.zeros(self.g.X.shape, bool)
+        # 사람이 선 주문 대기 구역은 좌석으로 가는 길로 사용할 수 없음.
+        self.queue = self.g.raster([queue_poly(o) for o in space["objects"] if o["type"] == "counter"])
         self.items = []   # 놓은 가구 (JSON 형태)
         self.seats = []   # (x, y)
         self.counter = {}
@@ -188,6 +195,30 @@ class Planner:
         n = self.counter.get(t, 0)
         self.counter[t] = n + 1
         return f"{t}_{n}"
+
+    def reserve_turn(self):
+        """손님 길 옆에 회전 원 한 곳을 먼저 비움. 실제 사용 가능 여부는 완성 후 다시 잼."""
+        g = self.g
+        free = g.inside & ~g.solid & ~self.queue & ~self.furn
+        clear = ndimage.distance_transform_edt(free) * CELL - CELL / 2
+        walk = free & (clear >= AISLE / 2 - 1e-9)
+        labels, _ = ndimage.label(walk)
+        start = np.unique(labels[walk & g.entrance])
+        connected = np.isin(labels, start[start > 0])
+        eligible = connected & ~g.keep & (clear >= TURN_D / 2 + CELL)
+        if not eligible.any():
+            return None
+        path = getattr(self, 'main_path', g.entrance)
+        near_path = ndimage.distance_transform_edt(~path) * CELL
+        near_entry = ndimage.distance_transform_edt(~g.entrance) * CELL
+        priority = near_path + .05 * near_entry
+        priority[~eligible] = np.inf
+        j, i = np.unravel_index(np.argmin(priority), priority.shape)
+        x, y = g.xy(j, i)
+        circle = (g.X - x) ** 2 + (g.Y - y) ** 2 <= (TURN_D / 2 + CELL) ** 2
+        g.keep |= circle
+        g.hard = ~g.inside | g.solid | g.keep
+        return x, y
 
     def make(self, t, x, y, rot, size=None):
         w, d, h = size or SIZE[t]
@@ -242,10 +273,20 @@ class Planner:
             return False
         ok = np.isin(lab, start)
         k = math.ceil(REACH / CELL)
+        disk = getattr(self, '_approach_disk', None)
+        if disk is None:
+            off = np.arange(-k, k + 1) * CELL
+            disk = off[:, None] ** 2 + off[None, :] ** 2 <= REACH ** 2 + 1e-9
+            self._approach_disk = disk
         for x, y in seats:
             j, i = g.ij(x, y)
-            win = ok[max(0, j - k):j + k + 1, max(0, i - k):i + k + 1]
-            if not win.any():
+            j0, j1 = max(0, j - k), min(g.ny, j + k + 1)
+            i0, i1 = max(0, i - k), min(g.nx, i + k + 1)
+            if j0 >= j1 or i0 >= i1:
+                return False
+            # 사각 창의 모서리는 REACH보다 최대 √2배 멀었음. 실제 거리로 판정.
+            near = disk[j0 - j + k:j1 - j + k, i0 - i + k:i1 - i + k]
+            if not (ok[j0:j1, i0:i1] & near).any():
                 return False
         return True
 
@@ -444,6 +485,62 @@ class Planner:
             self.counter[t] -= 1  # 번호 되돌림
         return None
 
+    def _pull_mask(self, f, extra=()):
+        """의자 뒤 여유. 축에 나란한 가구와 사선 가구에 같은 기준 적용."""
+        pulls = []
+        for obj in (f, *extra):
+            if obj['type'] not in ('table_2', 'table_4', 'seat_single', 'bar_stool'):
+                continue
+            w, d, h = obj['size']
+            cx, cy, z = obj['center']
+            angle = math.radians(obj.get('rot_z') or 0)
+            if obj['type'] in ('seat_single', 'bar_stool'):
+                tops = [q for q in (*self.items, f, *extra) if q['type'] in ('table_2', 'table_4', 'bar_table')
+                        and (q['type'] != 'bar_table' or
+                             (q['size'][2] >= .8 if obj['type'] == 'bar_stool' else q['size'][2] < .85))]
+                if tops:
+                    top = min(tops, key=lambda q: Z.obj_poly(q).distance(shapely.Point(cx, cy)))
+                    tx, ty = top['center'][:2]
+                    if obj['type'] == 'bar_stool':
+                        pt = nearest_points(Z.obj_poly(top), shapely.Point(cx, cy))[0]
+                        tx, ty = pt.x, pt.y
+                    angle = math.atan2(-(tx - cx), ty - cy)
+                # 의자 본체+뒤로 빼는 부분을 하나의 방향 있는 사각형으로 보존.
+                cx += math.sin(angle) * CHAIR_PULL / 2
+                cy -= math.cos(angle) * CHAIR_PULL / 2
+                d += CHAIR_PULL
+            elif obj['type'] == 'table_2':
+                one = obj.get('seats') == 1
+                pull = CHAIR_PULL + (CELL if one else 0)
+                w += pull * (1 if one else 2)
+                if one:
+                    cx += math.cos(angle) * pull / 2
+                    cy += math.sin(angle) * pull / 2
+            else:
+                # 4인 의자는 상판 중심을 향해 비스듬히 놓임. 모서리의 뒤 여유도 계산.
+                cw, cd, ch = SIZE['seat_single']
+                for px, py in seat_points(obj):
+                    dx, dy = px - cx, py - cy
+                    length = math.hypot(dx, dy)
+                    if not length:
+                        continue
+                    back_x, back_y = dx / length, dy / length
+                    chair = {'center': [px + back_x * CHAIR_PULL / 2,
+                                        py + back_y * CHAIR_PULL / 2, ch / 2],
+                             'size': [cw, cd + CHAIR_PULL, ch],
+                             'rot_z': math.degrees(math.atan2(back_x, -back_y))}
+                    swept = Z.obj_poly(chair)
+                    if not self.g.room.buffer(1e-6).covers(swept):
+                        return None
+                    pulls.append(swept.difference(Z.obj_poly(obj)))
+                continue
+            envelope = Z.obj_poly({**obj, 'size': [w, d, h], 'center': [cx, cy, z],
+                                  'rot_z': math.degrees(angle)})
+            if not self.g.room.buffer(1e-6).covers(envelope):
+                return None
+            pulls.append(envelope.difference(Z.obj_poly(obj)))
+        return self.g.raster(pulls) if pulls else np.zeros_like(self.furn)
+
     def accept(self, f, fw, fd, extra=(), center=None, inner=()):
         """inner: 통로 확인을 빼는 가구 (벽 벤치: 상판 사이로 들어가 앉음, 맞은편 의자가 통로에 닿으면 됨)."""
         x, y = center or (f["center"][0], f["center"][1])  # 묶음(바 테이블 + 스툴)은 묶음 중심
@@ -451,13 +548,24 @@ class Planner:
         if not self.g.room.buffer(1e-6).contains(poly):
             return False
         m = self.g.raster([poly])
+        if (m & (self.g.hard | self.furn)).any():
+            return False
+        # 테이블 세트 치수는 앉은 의자까지. 뒤로 빼는 여유는 별도로 비움.
+        pulled = self._pull_mask(f, extra)
+        if pulled is None or (pulled & (self.g.hard | self.furn)).any():
+            return False
+        m |= pulled
         furn = self.furn | m
         ids = {id(e) for e in inner}
         for e in inner:
             self.inner_pts.update(seat_points(e))
         check = [p for e in [f, *extra] if id(e) not in ids for p in seat_points(e)]
         seats = self.seats + [p for e in [f, *extra] for p in seat_points(e)]
-        if not self.reachable(self.seats + check, self.furn, AISLE / 2, add=m & ~self.furn):
+        cached = getattr(self, '_customer_furn_cache', None)
+        if cached is None or cached[0] is not self.furn:
+            cached = (self.furn, self.furn | self.queue)
+            self._customer_furn_cache = cached
+        if not self.reachable(self.seats + check, cached[1], AISLE / 2, add=m & ~self.furn):
             for e in inner:
                 self.inner_pts.difference_update(seat_points(e))
             return False
@@ -672,9 +780,15 @@ class Planner:
 
     def accept_mask(self, f, m, extra=()):
         """돌린 가구: 차지하는 칸(m)으로 통로만 확인하고 놓음."""
+        if (m & (self.g.hard | self.furn)).any():
+            return False
+        pulled = self._pull_mask(f, extra)
+        if pulled is None or (pulled & (self.g.hard | self.furn)).any():
+            return False
+        m |= pulled
         furn = self.furn | m
         seats = self.seats + seat_points(f) + [p for e in extra for p in seat_points(e)]
-        if not self.reachable(seats, furn, AISLE / 2):
+        if not self.reachable(seats, furn | self.queue, AISLE / 2):
             return False
         self.furn = furn
         self.items.append(f)
@@ -747,12 +861,15 @@ def _fill_rows(p, t, target, sc=1.0):
     best = None
     for rot in (0, 90):
         fw, fd = (w, d) if rot == 0 else (d, w)
-        ok = ~grow(g.hard, fw / 2, fd / 2, 1) & ~grow_geo(p.furn, fw / 2 + p.gap, fd / 2 + p.gap, g.struct) & g.inside
+        chair_x = (t == "table_2") == (rot == 0)
+        # 벽·문·예약 통로에 의자 뒤 여유가 들어가는 칸은 비싼 경로 계산 전에 제외.
+        clear_w = fw + (2 * CHAIR_PULL if chair_x else 0)
+        clear_d = fd + (0 if chair_x else 2 * CHAIR_PULL)
+        ok = ~grow(g.hard, clear_w / 2, clear_d / 2, 1) & ~grow_geo(p.furn, fw / 2 + p.gap, fd / 2 + p.gap, g.struct) & g.inside
         if p.region is not None:
             ok &= p.region
         if not ok.any():
             continue
-        chair_x = (t == "table_2") == (rot == 0)  # 의자가 x 방향 끝에 있음
         for row_x in (True, False):  # 줄이 x 방향 (촘촘) / y 방향
             # 같은 줄 이웃 세트 사이: 의자 등–등 0.6 m, 상판 옆–옆 0.6 m (Robson 외 2011: 15–30 cm는 불편, 60 cm부터 괜찮음)
             tight_x = (fw + ROW_GAP) * sc
@@ -798,11 +915,13 @@ def _fill_rows(p, t, target, sc=1.0):
                                 placed_row += 1
                                 u += step
                                 continue
-                        u += CELL * 2
+                        # 실패한 줄을 10 cm마다 전부 재검사하면 불가 공간에서 탐색이 폭증.
+                        # 줄 배치는 최대 30 cm씩 탐색하고, 남은 자리는 정밀 try_place가 보완.
+                        u += max(CELL * 2, min(.3, step / 6))
                     k += 1
-                    v += (py if row_x else px) if placed_row else CELL * 2
+                    v += (py if row_x else px) if placed_row else max(CELL * 2, min(.3, (py if row_x else px) / 6))
                 else:
-                    v += CELL * 2
+                    v += max(CELL * 2, min(.3, (py if row_x else px) / 6))
             fx, fy = getattr(p, "flow", (0.0, 0.0))
             along = (abs(fx) >= abs(fy)) == row_x if (fx or fy) else ((x1 - x0) >= (y1 - y0)) == row_x
             score = (len(p.seats) + 2 * along, along)  # 12.09 동선: 줄 사이 통로가 입구→카운터 흐름과 나란하면 좌석 2개 값
@@ -989,7 +1108,7 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
     letter = STYLE_LETTER[style]
     p = Planner(space, geoms, letter, obstacles, gap)
     p.policy = ST.policy(space)
-    pattern = ST.pattern_for(pattern, space)
+    pattern = ST.pattern_for(pattern, space, style)
     if cluster is not None:
         p.cluster_w = cluster
     p.cap = dict(STYLE_LAYOUT.get(style, {}).get("cap", {}))
@@ -1001,6 +1120,8 @@ def candidate(space, zones_list, geoms, cid, style, pattern, target, plants=0, p
         c = geoms["counter"][0].centroid
         p.main_w = p.reserve_main((c.x, c.y), route=route)
         p.route = route
+    if target >= 6:
+        p.turn_center = p.reserve_turn()
     fill(p, pattern, target)
     if holes:
         fill_holes(p, pattern, target)
@@ -1041,6 +1162,10 @@ def make_candidates(space, req, obstacles=()):
     space["zones"] = Z.zones_json(geoms)
     pet = "pet" in ((req.get("purpose") or {}).get("extras") or [])
     parts, blocked, notes = PT.plan(space, pet=pet)
+    import metrics as M
+    if M.staff_access(space, {'furniture': space['objects'], 'partitions': parts}) is False:
+        raise LayoutInfeasible('현재 고정 카운터·장비 상태에서 직원 출입 통로 0.9 m를 확보하지 못했습니다. '
+                               '카운터 양끝과 뒤쪽 작업 공간을 확인해 주세요.')
     area_l = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     if area_l >= R.EVAC_AREA:  # 12.10 법령 알림 (숫자 판정은 병수 법령 숫자 #97 받은 뒤)
         notes.append(f"영업장 {area_l:.0f} ㎡: 100 ㎡ 이상이면 피난통로 등 안전시설 확인 (식품위생법 시행규칙 별표14 8.나.1)라), 1층·주출입구가 땅에 닿으면 예외 있음)")
@@ -1049,7 +1174,12 @@ def make_candidates(space, req, obstacles=()):
     notes = ["매장 판정: " + ST.classify(space)["note"]] + list(notes)  # 12.10 세부 규칙표
     if cnote:
         notes = [cnote] + list(notes)
-    obstacles = list(obstacles) + blocked + PT.inner_walls(space)
+    import equipment as EQ
+    equipment, _ = EQ.place(space, {'partitions': parts})
+    # 뷰어에서 나중에 그리는 장비도 배치 전에 실제 장애물로 반영.
+    equipment_bodies = [Z.obj_poly(e) for e in equipment
+                        if e['region'] not in ('on_counter', 'under_counter') and e['kind'] != 'wall_shelf']
+    obstacles = list(obstacles) + blocked + PT.inner_walls(space) + equipment_bodies
     area = (space.get("building") or {}).get("area_registered_m2") or space["room"]["area_m2"]
     want = req.get("seats") or seat_target(area)  # 12.09: 평수별 평당 좌석 (실제 카페 평면 기준)
     explicit_seats = req.get('seats') is not None
@@ -1067,8 +1197,26 @@ def make_candidates(space, req, obstacles=()):
                 _, candidates[i], result = modify.apply(space, cand, [{'op': 'set_style', 'mods': req['mods']}])
                 candidates[i]['revision'] = 1  # 초기 요구사항까지 반영한 첫 후보
                 notes.extend(f"후보 {cand['candidate_id']}: {n}" for n in result['notices'])
+        import safety
+        for i, cand in enumerate(candidates):
+            candidates[i], repaired = safety.repair(space, cand)
+            notes.extend(repaired)
+            if safety.Inspector(space, candidates[i]).measure(candidates[i])['penalty']:
+                raise LayoutInfeasible(f"현재 탐색에서 후보 {cand['candidate_id']}의 손님 통로·의자 여유·회전 공간을 "
+                                       "함께 지키는 배치를 찾지 못했습니다. 좌석 목표나 고정 조건 검토가 필요합니다.")
         for cand in candidates:
             cand['metrics'].update(M.measure(space, cand))
+            aisle = cand['metrics'].get('min_aisle_m')
+            if aisle is not None and aisle < AISLE - 1e-6:
+                notes.append(f"확인 필요: 후보 {cand['candidate_id']} 좌석 통로 {aisle:.2f} m. "
+                             f"필수 {AISLE} m를 확보하지 못해 배치 검토 필요")
+            if M.staff_access(space, cand) is False:
+                notes.append(f"확인 필요: 후보 {cand['candidate_id']}는 직원 출입 0.9 m가 확보되지 않음. "
+                             "고정 카운터·장비 위치 또는 좌석 배치를 검토해야 하며 필수 규칙 통과안이 아님")
+            main = cand['metrics'].get('main_aisle_m')
+            if main is not None and main < MAIN_AISLE - 1e-6:
+                notes.append(f"확인 필요: 후보 {cand['candidate_id']} 주 통로 {main:.2f} m. "
+                             f"필수 {MAIN_AISLE} m를 확보하지 못해 고정 조건·배치 검토 필요")
         return candidates
     if style == "recommend":  # 12.08: 스타일마다 여러 안을 만들어 점수로 고름 (optimize.py)
         import optimize as OPT
@@ -1079,6 +1227,11 @@ def make_candidates(space, req, obstacles=()):
             cand, info = OPT.best(space, geoms, cid, st, lead, target, obstacles, parts, area)
             notes.append(f"후보 {cid} ({st}): 안 {info['tried']}개 중 '{info['name']}' 점수 {info['score']:.2f} "
                          f"(좌석 {cand['metrics']['seats']}/{target}, 주 통로 {'카운터 없음' if info['main_ok'] is None else '1.2m 이상' if info['main_ok'] else '좁음'}, 창가 {info['window']}석)")
+            design = info.get('composition')
+            if design:
+                notes.append(f"연출 {cid}: 정렬 {design['alignment']:.0%}, 반복 간격 {design['rhythm']:.0%}, "
+                             f"주문 위치 시선 {'확보' if design['order_visibility'] == 1 else '검토 필요'} "
+                             "(후보 비교용 휴리스틱, 안전 검사와 별개)")
             out.append(cand)
         return space, finish(out), notes
     else:

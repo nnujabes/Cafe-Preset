@@ -93,11 +93,15 @@ def policy(space):
                     ['sofa_set'] if c['shape'] == 'bent' else []}
 
 
-def pattern_for(pattern, space):
+def pattern_for(pattern, space, style=None):
     p = policy(space)
-    order = list(dict.fromkeys(p['lead'] + list(pattern)))
+    # 평수·모양은 배치 전략이며, 모든 스타일에 같은 바·벤치를 강제로 넣는 명령이 아님.
+    lead = [k for k in p['lead'] if style is None or k in pattern]
+    order = list(dict.fromkeys(lead + list(pattern)))
     if p['wall_only']:
         order = [k for k in order if k not in ('communal', 'table_2', 'table_4', 'lounge')]
+        if style == 'modern':
+            order = ['sofa_set'] + [k for k in order if k != 'sofa_set']
         order.append('table_2w')
     elif p['table4_cap'] == 0:
         order = [k for k in order if k not in ('communal', 'table_4')]

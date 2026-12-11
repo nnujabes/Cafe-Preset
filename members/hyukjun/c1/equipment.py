@@ -16,6 +16,7 @@ from shapely.ops import unary_union
 import partition as PT
 import zones as Z
 from spec import BACKBAR_D, BARISTA_AISLE, EQUIP, EQUIP_FRONT, KITCHEN_WALLS
+from rules import DOOR_FRONT, DOOR_SIDE, ENTRANCE_DEPTH, ENTRANCE_SIDE
 
 STEP = 0.05
 
@@ -143,7 +144,9 @@ def place(space, cand):
     walls = {w["id"]: w for w in space["walls"]}
     for op in space["openings"]:
         if op.get("type") == "door":
-            fronts.append(Z.wall_band(walls[op["wall"]], 1.5 if op.get("is_entrance") else 0.9, op["offset"] - op["w"] / 2 - 0.2, op["offset"] + op["w"] / 2 + 0.2))
+            side = ENTRANCE_SIDE if op.get('is_entrance') else DOOR_SIDE
+            fronts.append(Z.wall_band(walls[op["wall"]], ENTRANCE_DEPTH if op.get("is_entrance") else DOOR_FRONT,
+                                     op["offset"] - op["w"] / 2 - side, op["offset"] + op["w"] / 2 + side))
     bar_items = [e for e in EQUIP if e[5] == "bar"]
     kit_items = [e for e in EQUIP if e[5] == "kitchen"]
     if not KITCHEN_WALLS:  # 12.09 혁준: 창고 없음 → 창고 장비(4도어·2조 싱크·오븐·선반) 빼고, 음료 냉장고는 백바 끝

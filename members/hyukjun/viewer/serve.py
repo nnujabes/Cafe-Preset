@@ -92,7 +92,13 @@ def api_chat(body):
         with LOCK:
             _, st = _state(body["scene"])
             revision = (st["space"]["meta"]["version"], st["cand"].get("revision", 1))
-            prompt = ax_bridge.system_prompt(client, st["space"], st["cand"], body.get("selected"))
+            import copy
+            active = body.get("style", st["cand"]["style"])
+            if active not in ("white_minimal", "vintage_industrial", "modern"):
+                active = st["cand"]["style"]
+            prompt_cand = copy.deepcopy(st["cand"])
+            prompt_cand["style"] = active
+            prompt = ax_bridge.system_prompt(client, st["space"], prompt_cand, body.get("selected"))
         try:
             answer = client.ask(prompt, AX_HISTORY.get(body["scene"], []), user.strip())
         except (OSError, TimeoutError) as e:
@@ -101,8 +107,25 @@ def api_chat(body):
             _, fresh = _state(body["scene"])
             if revision != (fresh["space"]["meta"]["version"], fresh["cand"].get("revision", 1)):
                 return {"changed": False, "error": "요청 중 배치가 바뀌었어요. 현재 가구를 다시 골라 말씀해 주세요."}
-            result = api_apply({"scene": body["scene"], "ax_output": answer["final"]})
-        AX_HISTORY[body["scene"]] = answer["history"]
+            output = ax_bridge.normalize(answer["final"])
+            if output["intent"] == "modify":
+                import re
+                explicit_style = re.search(r"화이트|미니멀|빈티지|인더스트리얼|모던|white_minimal|vintage_industrial|modern", user)
+                if not explicit_style:
+                    for op in output["ops"]:
+                        if op.get("op") == "set_style":
+                            op.pop("value", None)
+                    output["ops"] = [op for op in output["ops"] if op.get("op") != "set_style" or op.get("mods")]
+                if active != fresh["cand"]["style"]:
+                    output["ops"].insert(0, {"op": "set_style", "value": active})
+                if not output["ops"]:
+                    return {"changed": False, "error": "현재 스타일을 유지했어요. 요청한 변경을 명령으로 확인하지 못했어요."}
+            result = api_apply({"scene": body["scene"], "ax_output": output})
+        history = list(answer["history"])
+        if len(history) >= 2:
+            history[-2] = {"role": "user", "content": user.strip()}
+            history[-1] = {"role": "assistant", "content": json.dumps(output, ensure_ascii=False)}
+        AX_HISTORY[body["scene"]] = history
         return {**result, "ax_ms": answer["ms"]}
 
 

@@ -181,8 +181,25 @@ class State:
         if (m & others).any():
             return "overlap_object"
         moved = {**f, "center": [*(center or f["center"][:2]), f["center"][2]], "size": list(size or f["size"])}
-        if f["type"] not in LAYER and not p.reachable(seats + ([] if _bench(f) else layout.seat_points(moved)), others | m, AISLE / 2):
-            return "aisle_too_narrow"
+        if f['type'] not in LAYER:
+            pulled = p._pull_mask(moved)
+            if pulled is None:
+                return 'overlap_wall'
+            if cols is not None and (pulled & cols).any():
+                return 'blocked_by_column'
+            if (pulled & (solid | others)).any():
+                return 'overlap_object'
+            if (pulled & g.keep).any():
+                return 'entrance_blocked'
+            occupancy = others | m | pulled | p.queue
+            for o in p.items:
+                if o is f or o['id'] in ignore or o['type'] in LAYER:
+                    continue
+                reserve = p._pull_mask(o)
+                if reserve is not None:
+                    occupancy |= reserve
+            if not p.reachable(seats + ([] if _bench(f) else layout.seat_points(moved)), occupancy, AISLE / 2):
+                return 'aisle_too_narrow'
         return None
 
     def find(self, fid):
@@ -538,6 +555,11 @@ def apply(space, cand, ops):
                         f["model"], f["color"] = m, None
                         f.pop("model_source", None)
                         changed_ids.add(f["id"])
+
+            if "mods" in op:
+                cand["mods"] = list(dict.fromkeys(op["mods"]))
+            elif val:
+                cand["mods"] = []
             eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids)
             res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {}),
                                    **({"mods_effects": eff} if eff else {})})

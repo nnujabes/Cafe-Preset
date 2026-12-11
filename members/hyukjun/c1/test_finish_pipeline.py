@@ -12,6 +12,20 @@ STATE = pathlib.Path('D:/cafe-preset/assets/c1view/state/T2_a.json')
 
 
 class FinishTests(unittest.TestCase):
+    def test_atmosphere_persists_across_turns(self):
+        space, cand = fixture()
+        result = B.apply(space, cand, {'intent': 'modify', 'ops': [
+            {'op': 'set_style', 'mods': ['brighter']}]})
+        self.assertEqual(result['candidate']['mods'], ['brighter'])
+        result = B.apply(result['space'], result['candidate'], {'intent': 'modify', 'ops': [
+            {'op': 'set_material', 'target': 'floor', 'value': 'floor_wood'}]})
+        scene, _ = A.C1V.view_of(json.loads(STATE.read_text(encoding='utf-8'))['spec'], 'T2', result['space'], result['candidate'], [])
+        self.assertEqual(scene['c1_mods'], ['brighter'])
+        self.assertEqual(scene['finish_overrides']['floor']['material'], 'floor_wood')
+        A.VS.errs.clear()
+        A.VS.shape_check(result['candidate'], 'cand', A.VS.schema('candidate.schema.json'))
+        self.assertEqual(A.VS.errs, [])
+
     def test_added_plant_is_in_view_and_removed_plant_is_gone(self):
         space, cand = fixture()
         result = B.apply(space, cand, {'intent': 'modify', 'ops': [

@@ -17,16 +17,17 @@ from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
 import strategy as ST
-from spec import BACKBAR_D, BARISTA_AISLE
+from spec import BACKBAR_D, BARISTA_AISLE, CELL
 
 DEPTH, HEIGHT = 0.7, 1.0
-BACK = BARISTA_AISLE + BACKBAR_D  # 바리스타 통로 + 열린 백바 (장비는 여기, 창고 없음)
+BACK = BARISTA_AISLE + BACKBAR_D + 2 * CELL  # 격자 경계 오차까지 포함해 실제 통로 0.9 m 확보
 SHOW_W, SHOW_D, SHOW_H = 1.2, 0.6, 1.2  # 케이크 쇼케이스
 SHOW_FRONT = 0.9
 from rules import QUEUE_DEPTH as QUEUE  # 주문 줄 (rules.py)
-END_OPEN = 0.9  # 바리스타 출입
+from rules import AISLE, STAFF_ENTRY
+END_OPEN = STAFF_ENTRY + 2 * CELL  # 실제 출입 폭을 남기는 배치 여유
 STEP = 0.1
-from rules import DOOR_FRONT  # 문 앞 비움 (rules.py)
+from rules import DOOR_FRONT, DOOR_SIDE, ENTRANCE_DEPTH, ENTRANCE_SIDE  # 문 앞 비움 (rules.py)
 
 
 def width_for(area):
@@ -66,7 +67,9 @@ def propose(space):
         dw = walls[o["wall"]]
         (dux, duy), (dnx, dny), _ = Z.wall_axes(dw)
         ox, oy = dw["p1"][0] + dux * o["offset"], dw["p1"][1] + duy * o["offset"]
-        door_fronts.append(_rect(ox + dnx * DOOR_FRONT / 2, oy + dny * DOOR_FRONT / 2, dux, duy, dnx, dny, o["w"] + 0.6, DOOR_FRONT))
+        depth = ENTRANCE_DEPTH if o.get('is_entrance') else DOOR_FRONT
+        side = ENTRANCE_SIDE if o.get('is_entrance') else DOOR_SIDE
+        door_fronts.append(_rect(ox + dnx * depth / 2, oy + dny * depth / 2, dux, duy, dnx, dny, o["w"] + 2 * side, depth))
     # 유리창 앞 1.8 m = 창가 자리 (손님 몫, 카운터가 차지하면 점수 깎음)
     glaze = []
     for o in space["openings"]:
@@ -131,7 +134,10 @@ def propose(space):
                 # 좁고 긴 매장: 긴 벽 + 입구에서 앞쪽 1/3을 우선. 기존 물체는 옮기지 않음.
                 bx0, by0, bx1, by1 = room.bounds
                 long_ = max(bx1 - bx0, by1 - by0)
-                score = -abs(dist - long_ / 3) + corner - 3.0 * win
+                short = min(bx1 - bx0, by1 - by0)
+                bypass = short >= BACK + DEPTH + QUEUE + AISLE
+                # 폭이 부족하면 앞쪽 바가 손님 공간을 둘로 끊음. 긴 벽 안쪽에 둬 홀을 앞에 모음.
+                score = (-abs(dist - long_ / 3) if bypass else dist) + corner - 3.0 * win
                 if L < long_ * 0.8:
                     score -= long_
             if best is None or score > best[0]:

@@ -887,10 +887,14 @@ function renderInfo(spec, b) {
 async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
-  const spec = await getJSON(id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`);
+  const sceneURL = id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`;
+  const response = await fetch(sceneURL, { cache: 'no-store' });
+  if (!response.ok) throw new Error(sceneURL);
+  const spec = await response.json();
+  const effectiveMods = [...new Set([...(spec.c1_mods || []), ...mods])];
   const keepView = current.spec && current.id === id ? (walk ? { ...walk } : 'over') : null;
   current = { spec, style: styleKey, mods, id };
-  const b = await build(spec, styleKey, styleKey === 'spec' ? [] : mods);
+  const b = await build(spec, styleKey, styleKey === 'spec' ? [] : effectiveMods);
   if (world) {
     scene.remove(world.group);
     world.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose?.(); });
@@ -1135,7 +1139,7 @@ if ($('request-form')) $('request-form').onsubmit = async e => {
   button.disabled = true; result.textContent = '요청을 처리하고 있어요…';
   try {
     const response = await fetch('/api/c1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), selected, text: input.value.trim() }) });
+      body: JSON.stringify({ scene: sceneId(), style: current.style, selected, text: input.value.trim() }) });
     const data = await response.json();
     if (data.error) throw new Error(data.error);
     if (data.changed) {
