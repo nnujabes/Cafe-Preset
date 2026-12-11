@@ -14,11 +14,11 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.2 (12.09) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.12 (12.11)` |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.13 (12.11)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
-| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.7 (12.11)` |
+| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.8 (12.11)` |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.3 (12.08) |
 
 ## 바뀔 때 고치는 곳
@@ -34,6 +34,7 @@
 
 | 날짜 | 문서 | 버전 | 바뀐 점 | 누가 |
 | --- | --- | --- | --- | --- |
+| 12.11 | 2·6 | v1.13·v1.8 | 카운터 뒤 별도 직원 주방·출입구·낮은 가벽, 커피 기본 장비로 축소. 기존 상태 보존 | 혁준 |
 | 12.10 | 2 | v1.11 | 후보 `metrics` 선택 필드 3개, 색·모델 변경 출처 선택 필드. 사용자 마감·모델을 3D에서 우선 적용. 기존 JSON 통과 | 혁준 |
 | 11.30 | 1 | v1.4 | 통합 시트 v1.4 확정 | 병수 |
 | 11.30 | 5 | v0.2 | 점검 결과 형식 올림 (`user_input`, `location`, `candidate_id`) | 병수 |

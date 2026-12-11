@@ -233,6 +233,9 @@ def _cached_place(key):
 
 def _place(space, cand):
     """→ (장비 목록, 메모). 카운터 하나 기준 (여러 개면 첫 카운터)."""
+    if space.get('kitchen'):
+        import kitchen_space
+        return kitchen_space.equipment(space)
     room = Z.room_poly(space)
     notes = []
     counters = [o for o in space["objects"] if o["type"] == "counter"]

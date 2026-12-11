@@ -18,6 +18,8 @@ import { applyFinishOverrides, mergeFinish, applyLightingSteps } from './finish-
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
 const SCENES = [
+  ...[['a', '화이트'], ['b', '빈티지'], ['c', '모던']].map(([c, name]) =>
+    ({id: `c1:T2_coffee_kitchen1211_${c}`, name: `별도 주방 · ${name}`})),
   ...[['a', '화이트 20석'], ['b', '빈티지 20석'], ['c', '모던 22석']].map(([c, name]) =>
     ({id: `c1:T2_kitchen1211_${c}`, name: `주방 보완 · ${name}`})),
   { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },

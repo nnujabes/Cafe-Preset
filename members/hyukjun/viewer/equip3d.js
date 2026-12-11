@@ -52,6 +52,13 @@ function top(g, w, d, h) {
 }
 
 const BUILD = {
+  prep_table(g, w, d, h) {
+    const m = mats(); legs(g, w, d);
+    g.add(bx(w, d, 0.12, h - 0.04, m.ssDark));
+    g.add(bx(w, d, h - 0.04, h, m.ss));
+    for (const sx of [-1, 1]) g.add(bx(w / 2 - 0.015, 0.02, 0.15, h - 0.07, m.ss,
+      sx * w / 4, d / 2));
+  },
   table_fridge(g, w, d, h) { const m = mats(); g.add(bx(w, d - 0.02, 0.1, h - 0.03, m.ss, 0, -0.01)); top(g, w, d, h); legs(g, w, d); doors(g, w, d, h, Math.max(2, Math.round(w / 0.6))); },
   ice_maker(g, w, d, h) {
     const m = mats(); g.add(bx(w, d - 0.02, 0.1, h, m.ss, 0, -0.01)); legs(g, w, d);

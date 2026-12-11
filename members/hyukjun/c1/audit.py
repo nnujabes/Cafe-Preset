@@ -366,6 +366,13 @@ def audit_cand(sp, space, cand, tg, glazing):
     bad += [("형식", e) for e in VS.errs[:3]]
     movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase")]
     seatf = [f for f in movable if f.get("seats", 0) > 0 or f["type"] in SEAT_FURN]
+    if space.get('kitchen'):
+        kitchen = Polygon(space['kitchen']['polygon'])
+        if not room.buffer(.005).covers(kitchen):
+            bad.append(('주방 공간', '주방이 매장 밖으로 나감'))
+        for furniture in movable:
+            if foot_poly(furniture).intersection(kitchen).area > .01:
+                bad.append(('주방 공간', furniture['id'] + ': 직원 전용 주방에 손님 가구'))
     # Reconstruct the equipment frontage independently; do not trust its aisle polygon.
     import equipment as EQ
     equipment, _ = EQ.place(space, cand)

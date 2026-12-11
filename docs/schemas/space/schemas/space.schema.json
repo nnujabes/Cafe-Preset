@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "space.schema.json",
-  "title": "공간 JSON v1.12 (ID 명세 v2.2)",
+  "title": "공간 JSON v1.13 (ID 명세 v2.2)",
   "type": "object",
   "properties": {
     "meta": {
@@ -1054,6 +1054,128 @@
       "required": [
         "area_check_ratio",
         "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "kitchen": {
+      "type": "object",
+      "properties": {
+        "counter_id": {
+          "type": "string"
+        },
+        "polygon": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 3
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "profile": {
+          "enum": [
+            "coffee_basic"
+          ]
+        },
+        "staff_count": {
+          "const": 1
+        },
+        "service_span": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^new_wall_[0-9]+$"
+              },
+              "kind": {
+                "const": "kitchen"
+              },
+              "p1": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "p2": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "thickness": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "material": {
+                "enum": [
+                  "wall_paint",
+                  "wall_gypsum",
+                  "wall_brick",
+                  "wall_tile",
+                  "wall_glass",
+                  "wall_wood"
+                ]
+              },
+              "door": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "p1",
+              "p2",
+              "h",
+              "thickness",
+              "material",
+              "door"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "counter_id",
+        "polygon",
+        "entry",
+        "profile",
+        "staff_count",
+        "service_span",
+        "screens"
       ],
       "additionalProperties": false
     }

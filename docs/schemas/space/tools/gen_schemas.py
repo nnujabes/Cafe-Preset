@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.12 (ID 명세 v2.2)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.13 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -119,6 +119,16 @@ FURN_ITEM = obj({
     "model_source": nul(SOURCE)},
     required=["id", "type", "model", "center", "size", "rot_z", "seats", "color"])
 space["required"].remove("user_input")  # v1.1 선택 필드
+space['properties']['kitchen'] = obj({
+    'counter_id': {'type': 'string'}, 'polygon': POLY,
+    'entry': {'type': 'array', 'items': XY, 'minItems': 2, 'maxItems': 2},
+    'profile': {'enum': ['coffee_basic']}, 'staff_count': {'const': 1},
+    'service_span': XY,
+    'screens': {'type': 'array', 'items': obj({
+        'id': {'type': 'string', 'pattern': '^new_wall_[0-9]+$'},
+        'kind': {'const': 'kitchen'}, 'p1': XY, 'p2': XY,
+        'h': POS, 'thickness': POS, 'material': {'enum': WALL}, 'door': {'type': 'null'}})}
+})  # v1.13 선택: 기존 장면·스타일별 사용자 상태는 그대로 유효
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",

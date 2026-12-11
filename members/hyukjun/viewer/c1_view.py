@@ -230,6 +230,8 @@ def view_of(spec, sid, space2, c, notes):
     v["c1_mods"] = copy.deepcopy(c.get("mods", []))
     v["finish_overrides"] = overrides
     v["c1_lighting"] = copy.deepcopy(space2.get("lighting") or {})
+    if space2.get('kitchen'):
+        v['kitchen'] = copy.deepcopy(space2['kitchen'])
     v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
     for item in v['equipment']:
         model = KITCHEN_MODELS.get(item['kind'])

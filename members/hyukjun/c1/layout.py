@@ -1158,6 +1158,13 @@ def make_candidates(space, req, obstacles=()):
     주방 벽은 세 후보 모두 같음 (partitions)."""
     space = copy.deepcopy(space)
     space, cnote = CP.ensure(space)  # 12.09: 빈 상가면 카운터부터 정함
+    if not space.get('kitchen'):
+        import kitchen_space
+        try:
+            space['kitchen'] = kitchen_space.plan(space)
+            space['meta']['schema'] = 'space_json_v1.13 (12.11)'
+        except ValueError as exc:
+            raise LayoutInfeasible(str(exc)) from exc
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
     pet = "pet" in ((req.get("purpose") or {}).get("extras") or [])
