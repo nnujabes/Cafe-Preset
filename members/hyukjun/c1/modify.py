@@ -453,6 +453,19 @@ def apply(space, cand, ops, mods_furniture=True):
                 continue
             size = [round(f["size"][0] * sc, 3), round(f["size"][1] * sc, 3), f["size"][2]]
             why = st.check(f, size=size)
+            if why in ('overlap_object', 'aisle_too_narrow') and sc > 1 and f['type'] in ('table_2', 'table_4'):
+                import flex_resize
+                plan = flex_resize.propose(st, cand, f, size)
+                if plan:
+                    p.items = plan['items']
+                    changed_ids.update(plan['moved'])
+                    removed_ids.update(plan['removed'])
+                    f = st.find(tg)
+                    why = None
+                    if plan['moved']:
+                        res['notices'].append(f"탁자를 키우려고 주변 가구 {len(plan['moved'])}개를 세트로 옮겼어요.")
+                    if plan['removed']:
+                        res['notices'].append(f"탁자를 키우려고 주변 가구 {len(plan['removed'])}개를 세트로 줄였어요. 좌석 수를 확인해 주세요.")
             if why:
                 _fail(res, op, why)
                 continue
