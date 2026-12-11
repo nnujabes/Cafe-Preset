@@ -1161,8 +1161,8 @@ def make_candidates(space, req, obstacles=()):
     if not space.get('kitchen'):
         import kitchen_space
         try:
-            space['kitchen'] = kitchen_space.plan(space)
-            space['meta']['schema'] = 'space_json_v1.13 (12.11)'
+            space, kitchen_note = kitchen_space.prepare(space)
+            cnote = (cnote + ' · ' if cnote else '') + kitchen_note
         except ValueError as exc:
             raise LayoutInfeasible(str(exc)) from exc
     geoms = Z.zone_geoms(space)

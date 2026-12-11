@@ -51,7 +51,7 @@ from collections import deque
 from contextlib import nullcontext
 from multiprocessing import Pool
 
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Point, Polygon, LineString, box
 from shapely import affinity
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -78,7 +78,7 @@ SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
 MUST_CHECKS = frozenset(('배치 불가', '멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
     '직원 출입', '의자 빼기', '입구 앞', '다른 문 앞', '주문 줄', '카운터 안쪽',
-    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이', '주방 장비 앞'))
+    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이', '주방 장비 앞', '주방 필수 장비', '주방 공간'))
 
 
 # ---------- 공간 ----------
@@ -307,6 +307,8 @@ def measure(space, cand):
     fixed = [Z.column_poly(c) for c in space["columns"]]
     fixed += [foot_poly(o) for o in space["objects"] if o["type"] in layout.FIXED]
     equipment, _ = EQ.place(space, cand)
+    fixed += [LineString([w['p1'], w['p2']]).buffer(w['thickness']/2, cap_style=2)
+              for w in (space.get('kitchen') or {}).get('screens', [])]
     fixed += [Z.obj_poly(e) for e in equipment
               if e["region"] not in ("on_counter", "under_counter") and e["kind"] != "wall_shelf"]
     out["chair_pull"], pulls = chair_clearance(cand, room, fixed)
@@ -353,6 +355,16 @@ def measure(space, cand):
         j, i = g.ij(x + math.sin(r) * off, y - math.cos(r) * off)
         out["staff_ok"] = bool(0 <= j < g.ny and 0 <= i < g.nx and
                                staff_walk[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any())
+        if space.get('kitchen'):
+            for item in equipment:
+                if item['kind'] in ('water_station', 'waste_bin'):
+                    continue
+                angle = math.radians(item['rot_z'])
+                distance = max(item['size'][1], cnt['size'][1])/2 + R.STAFF_ENTRY/2
+                j, i = g.ij(item['center'][0]-math.sin(angle)*distance,
+                            item['center'][1]+math.cos(angle)*distance)
+                out['staff_ok'] &= bool(0 <= j < g.ny and 0 <= i < g.nx and
+                                       staff_walk[max(0,j-1):j+2,max(0,i-1):i+2].any())
     return out
 
 
@@ -376,6 +388,10 @@ def audit_cand(sp, space, cand, tg, glazing):
     # Reconstruct the equipment frontage independently; do not trust its aisle polygon.
     import equipment as EQ
     equipment, _ = EQ.place(space, cand)
+    if space.get('kitchen'):
+        must = {'table_fridge', 'ice_maker', 'bar_sink', 'hand_sink', 'prep_table', 'water_station', 'waste_bin'}
+        missing = must - {e['kind'] for e in equipment}
+        bad.extend(('주방 필수 장비', kind + ' 누락') for kind in sorted(missing))
     for e in equipment:
         if e['region'] != 'open_kitchen':
             continue

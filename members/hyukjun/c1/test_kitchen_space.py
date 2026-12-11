@@ -14,9 +14,7 @@ import zones as Z
 
 class KitchenTests(unittest.TestCase):
     def space(self, name='T2'):
-        s = synth_to_space.convert(TS.spaces()[name])
-        s['kitchen'] = K.plan(s)
-        return s
+        return K.prepare(synth_to_space.convert(TS.spaces()[name]))[0]
 
     def test_four_shapes_have_real_staff_access_to_every_station(self):
         for name in ('T2', 'T3', 'T4', 'T5'):
@@ -24,7 +22,7 @@ class KitchenTests(unittest.TestCase):
                 s = self.space(name)
                 self.assertTrue(metrics.staff_access(s, {'furniture': s['objects']}))
                 self.assertTrue(Z.room_poly(s).buffer(.005).covers(Polygon(s['kitchen']['polygon'])))
-                self.assertAlmostEqual(LineString(s['kitchen']['entry']).length, 1)
+                self.assertAlmostEqual(LineString(s['kitchen']['entry']).length, K.ENTRY)
 
     def test_entire_kitchen_is_reserved_before_guest_layout(self):
         s = self.space()
@@ -49,10 +47,46 @@ class KitchenTests(unittest.TestCase):
     def test_plan_preserves_fixed_counter_and_source(self):
         s = synth_to_space.convert(TS.spaces()['T2'])
         before = copy.deepcopy(s)
-        K.plan(s)
+        proposed, note = K.prepare(s)
         self.assertEqual(s, before)
+        self.assertNotEqual(proposed['objects'][0]['center'], s['objects'][0]['center'])
+        self.assertIn('재계획', note)
         with self.assertRaises(ValueError):
             K.plan(synth_to_space.convert(TS.spaces()['T1']))
+
+    def test_missing_fridge_is_a_failure(self):
+        items, _ = EQ.place(self.space(), {})
+        self.assertEqual(K.check_inventory(items), [])
+        problems = K.check_inventory([e for e in items if e['kind'] != 'table_fridge'])
+        self.assertTrue(any('냉장고' in text for text in problems))
+
+    def test_independent_audit_rejects_missing_fridge(self):
+        from unittest.mock import patch
+        import audit
+        import layout
+        s = self.space()
+        geoms = Z.zone_geoms(s)
+        cand, _ = layout.candidate(s, s['zones'], geoms, 'a', 'white_minimal', [], 0,
+                                    dividers=False, holes=False)
+        items, _ = EQ.place(s, cand)
+        without_fridge = [e for e in items if e['kind'] != 'table_fridge']
+        with patch.object(EQ, 'place', return_value=(without_fridge, [])):
+            failures, _ = audit.audit_cand(TS.spaces()['T2'], s, cand, 0, True)
+        self.assertTrue(any(k == '주방 필수 장비' and 'table_fridge' in text for k, text in failures))
+
+    def test_front_screen_joins_counter_and_return_without_gaps(self):
+        from shapely.ops import unary_union
+        s = self.space()
+        counter, _, _, u, f, length, depth, at = K.frame(s)
+        lo, hi = s['kitchen']['service_span']
+        screen = unary_union([LineString([w['p1'], w['p2']]).buffer(w['thickness']/2, cap_style=2)
+                              for w in s['kitchen']['screens']])
+        # Both serving-counter ends meet the enclosing screen.
+        for sign in (-1, 1):
+            from shapely.geometry import Point
+            self.assertLess(screen.distance(Point(at(sign*length/2, depth/2))), .001)
+        self.assertTrue(all(e['region'] == 'kitchen' for e in EQ.place(s, {})[0]
+                            if e['kind'] in {'table_fridge', 'bar_sink', 'hand_sink'}))
 
 
 if __name__ == '__main__':

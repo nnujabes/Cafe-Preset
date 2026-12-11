@@ -16,9 +16,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--separate', action='store_true', help='직원 전용 별도 주방으로 새 장면 발행')
     separate = ap.parse_args().separate
-    sid = 'T2_coffee_kitchen1211' if separate else 'T2_kitchen1211'
+    sid = 'T2_kitchen_priority1211' if separate else 'T2_kitchen1211'
     source = pathlib.Path('D:/cafe-preset/c1_audit/rules_1211_final/candidates')
-    out = pathlib.Path('D:/cafe-preset/c1_audit/coffee_kitchen_1211' if separate else 'D:/cafe-preset/c1_audit/kitchen_1211')
+    out = pathlib.Path('D:/cafe-preset/c1_audit/kitchen_priority_1211' if separate else 'D:/cafe-preset/c1_audit/kitchen_1211')
     out.mkdir(parents=True, exist_ok=True)
     records = []
     for cid in 'abc':
@@ -26,8 +26,14 @@ def main():
         assert st['space']['surfaces'].get('floor_source') != 'user', 'Use a clean source, not an edited scene'
         if separate:
             import kitchen_space
-            st['space']['kitchen'] = kitchen_space.plan(st['space'])
+            st['space'], kitchen_note = kitchen_space.prepare(st['space'])
+            st['notes'].append(kitchen_note)
             st['cand']['partitions'] = st['space']['kitchen']['screens']
+            for item in st['cand']['furniture']:
+                if item['type'] == 'counter':
+                    proposed = next(o for o in st['space']['objects'] if o['id'] == item['id'])
+                    item['center'] = list(proposed['center'])
+                    item['rot_z'] = proposed['rot_z']
         cand, notes = safety.repair(st['space'], st['cand'])
         cand['metrics'].update(metrics.measure(st['space'], cand))
         schema_errors = []
