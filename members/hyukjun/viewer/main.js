@@ -409,9 +409,42 @@ async function build(spec, styleKey, mods = []) {
   };
   const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
   for (const e of spec.equipment || []) {  // 바·주방 장비 (c1/equipment.py)
+    if (e.asset_model && e.region !== 'under_counter') {
+      const parent = bh?.decor || group;
+      try {
+        if (e.region === 'on_counter') {
+          // These library files include a work cabinet. Keep only the appliance
+          // when C1 places it on the existing counter.
+          const { root } = await loadModel(e.asset_model);
+          const appliance = root.clone(true);
+          const keep = e.kind === 'water_station' ? /^(water_dispenser|hot_water_tank|spout)/ : /^(blender_motor|blender_jar|jar_lid)/;
+          const drop = [];
+          appliance.traverse(o => { if (o.isMesh && !keep.test(o.name)) drop.push(o); });
+          drop.forEach(o => o.removeFromParent());
+          const bounds = new THREE.Box3().setFromObject(appliance);
+          const dims = bounds.getSize(new THREE.Vector3());
+          if (bounds.isEmpty() || Math.min(dims.x, dims.y, dims.z) <= 0) throw new Error('appliance bounds');
+          const wrapper = new THREE.Group();
+          appliance.position.sub(new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.min.y, (bounds.min.z + bounds.max.z) / 2));
+          wrapper.add(appliance);
+          wrapper.scale.set(e.size[0] / dims.x, e.size[2] / dims.y, e.size[1] / dims.z);
+          wrapper.rotation.y = THREE.MathUtils.degToRad(e.rot_z) + Math.PI;
+          wrapper.position.copy(P(e.center[0], e.center[1], e.center[2] - e.size[2] / 2));
+          parent.add(wrapper);
+        } else if (e.asset_body_size) {
+          const [w, d, h] = e.asset_body_size;
+          await placeNative(e.asset_model, e.center[0], e.center[1], e.kind === 'wall_shelf' ? e.center[2] : 0,
+            e.rot_z, parent, e.size[0] / w, e.size[2] / h, e.size[1] / d);
+        } else {
+          await placeModel(e.asset_model, e.center, e.size, e.rot_z, null, parent);
+        }
+        continue;
+      } catch (error) {
+        console.warn('Equipment GLB fallback:', e.kind, error);
+      }
+    }
     if (e.kind === 'drink_fridge') {  // 12.09: 음료 냉장고도 C1 자리 (문 검사 받음), 모양은 키트
-      if (kit?.equipment.fridge) await placeBH(kit.equipment.fridge, e.center[0], e.center[1], 0, e.rot_z, bh?.decor || group);
-      continue;
+      if (kit?.equipment.fridge) { await placeBH(kit.equipment.fridge, e.center[0], e.center[1], 0, e.rot_z, bh?.decor || group); continue; }
     }
     const m = buildEquipment(e);
     if (m) (bh?.decor || group).add(m);
@@ -1100,7 +1133,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!h) return;
   if (!sel || sel.id !== h.id) select(h.id);
   const p = new THREE.Vector3();
-  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  if (!pickRay.ray.intersectPlane(pickPlane, p)) return;
   drag = { start: p, orig: sel.groups.map((g) => g.position.clone()), moved: false };
   controls.enabled = false;
   canvas.setPointerCapture(e.pointerId);
@@ -1109,7 +1142,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
   hitSet(e);  // pickRay 갱신
   const p = new THREE.Vector3();
-  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
+  if (!pickRay.ray.intersectPlane(pickPlane, p)) return;
   const d = p.clone().sub(drag.start);
   d.y = 0;
   if (d.length() > 0.03) drag.moved = true;

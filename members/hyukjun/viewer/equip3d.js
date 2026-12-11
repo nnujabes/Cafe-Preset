@@ -103,6 +103,22 @@ const BUILD = {
     g.add(bx(w, 0.02, h - 0.1, h - 0.02, m.black, 0, d / 2)); g.add(bx(0.12, 0.01, h - 0.08, h - 0.04, m.led, 0, d / 2 + 0.012));
   },
   freezer(g, w, d, h) { BUILD.fridge_4door(g, w, d, h); },
+  // 12.11: 음료 냉장고 (유리문 1도어, 병 진열) — 모양이 없어 3D에 안 보이던 것
+  drink_fridge(g, w, d, h) {
+    const m = mats(); legs(g, w, d);
+    g.add(bx(w, d - 0.02, 0.1, 0.16, m.black, 0, -0.01)); g.add(bx(w, d - 0.02, h - 0.14, h, m.black, 0, -0.01));
+    for (const sx of [-1, 1]) g.add(bx(0.03, d - 0.02, 0.1, h, m.black, sx * (w / 2 - 0.015), -0.01));
+    g.add(bx(w - 0.06, 0.02, 0.16, h - 0.14, m.white, 0, -d / 2 + 0.03)); // 안쪽 뒷면
+    const colors = [0x6b8f3a, 0xc9a227, 0xa8392b, 0xe8e2d0];
+    for (let z = 0.3; z < h - 0.3; z += 0.36) {
+      g.add(bx(w - 0.08, d - 0.12, z - 0.012, z, m.ssDark, 0, -0.02));  // 선반
+      for (let i = 0, x = -w / 2 + 0.09; x < w / 2 - 0.06; x += 0.085, i++)
+        g.add(cyl(0.032, 0.22, z, new THREE.MeshStandardMaterial({ color: colors[i % 4], roughness: 0.3 }), x, 0.02, 10));
+    }
+    g.add(bx(w - 0.06, 0.015, 0.16, h - 0.14, m.glass, 0, d / 2 - 0.01)); // 유리문
+    g.add(bx(0.025, 0.03, 0.6, h - 0.5, m.handle, w / 2 - 0.08, d / 2 + 0.015));
+    g.add(bx(w - 0.2, 0.01, h - 0.11, h - 0.04, m.led, 0, d / 2 + 0.003));
+  },
   sink_2(g, w, d, h) {
     const m = mats(); legs(g, w, d);
     g.add(bx(w, d, h - 0.03, h, m.ss)); g.add(bx(w, 0.03, h, h + 0.15, m.ss, 0, -d / 2 + 0.015)); // 뒷막이

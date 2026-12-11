@@ -1,0 +1,146 @@
+{
+  "equipment": {
+    "table_fridge": {
+      "file": "kitchen_1211/table_fridge",
+      "body_size": [
+        1.2,
+        0.65,
+        0.85
+      ]
+    },
+    "ice_maker": {
+      "file": "kitchen_1211/ice_maker",
+      "body_size": [
+        0.6,
+        0.65,
+        0.85
+      ]
+    },
+    "bar_sink": {
+      "file": "kitchen_1211/bar_sink",
+      "body_size": [
+        0.6,
+        0.65,
+        0.85
+      ]
+    },
+    "hand_sink": {
+      "file": "kitchen_1211/hand_sink",
+      "body_size": [
+        0.45,
+        0.65,
+        0.85
+      ]
+    },
+    "water_station": {
+      "file": "kitchen_1211/water_station",
+      "body_size": [
+        0.6,
+        0.65,
+        0.85
+      ]
+    },
+    "blender_station": {
+      "file": "kitchen_1211/blender_station",
+      "body_size": [
+        0.6,
+        0.65,
+        0.85
+      ]
+    },
+    "fridge_4door": {
+      "file": "kitchen_1211/fridge_4door",
+      "body_size": [
+        1.26,
+        0.8,
+        1.9
+      ]
+    },
+    "sink_2": {
+      "file": "kitchen_1211/sink_2",
+      "body_size": [
+        1.2,
+        0.6,
+        0.85
+      ]
+    },
+    "storage_shelf": {
+      "file": "kitchen_1211/storage_shelf",
+      "body_size": [
+        1.2,
+        0.45,
+        1.8
+      ]
+    },
+    "work_oven": {
+      "file": "kitchen_1211/work_oven",
+      "body_size": [
+        0.9,
+        0.7,
+        0.85
+      ]
+    },
+    "dishwasher": {
+      "file": "kitchen_1211/dishwasher",
+      "body_size": [
+        0.6,
+        0.6,
+        0.85
+      ]
+    },
+    "freezer": {
+      "file": "kitchen_1211/freezer",
+      "body_size": [
+        0.7,
+        0.75,
+        1.9
+      ]
+    },
+    "waste_bin": {
+      "file": "kitchen_1211/waste_bin",
+      "body_size": [
+        0.4,
+        0.5,
+        0.7
+      ]
+    },
+    "wall_shelf": {
+      "file": "kitchen_1211/wall_shelf",
+      "body_size": [
+        2.4,
+        0.3,
+        0.6
+      ]
+    },
+    "drink_fridge": {
+      "file": "v3/drink_fridge",
+      "fit_box": true
+    }
+  },
+  "pending_id_models": {
+    "table_2_glass_w": {
+      "file": "kitchen_1211/table_2_glass_w",
+      "body_size": [
+        0.6,
+        0.6,
+        0.75
+      ]
+    },
+    "table_2_glass_i": {
+      "file": "kitchen_1211/table_2_glass_i",
+      "body_size": [
+        0.6,
+        0.6,
+        0.75
+      ]
+    },
+    "table_2_glass_m": {
+      "file": "kitchen_1211/table_2_glass_m",
+      "body_size": [
+        0.6,
+        0.6,
+        0.75
+      ]
+    }
+  }
+}
