@@ -18,6 +18,8 @@
 - 값 되묻기 대상(12.10): target은 물체 목록의 ID만, floor·wall·ceiling은 null
 - 목표 좌석 수(12.10, 명세 seats_target): 사장님 말이 목표 수("28석으로", "스물여덟 곳으로", 좌석 되묻기의 답 "20석")이고 모델 답이 set_seats면
   delta = 목표 − 현재로 덮어씀. 현재 = system "현재" 줄 seats + 앞 턴 set_seats 정수 delta (앞 턴에 "+"·"-"가 있으면 계산하지 않음). 늘릴 양("4석 늘려")은 그대로
+- 창가 쪽으로(12.11, #97·#101): 앱이 창 줄(window, 예 "창: 오른쪽 벽")을 넘기고 사장님이 "창가 쪽으로·창가로·창 가까이"처럼 창을 목적지로 말하면
+  move의 방향을 창 벽 쪽으로 바꿈 (거리는 모델 값, 0이면 move_default). 창 줄은 A.X 입력에 넣지 않음 (run8a·run12a는 이 줄 없이 학습)
 notes는 무엇을 고쳤는지 (로그용). 학습 데이터·평가 정답은 바꾸지 않음."""
 import json, re, sys
 D = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
@@ -79,10 +81,28 @@ class PostCheck:
                        r"(?!(?:이|가)?\s*(?:있는|놓인)?\s*(?:바로\s*|그\s*|양\s*)?(?:옆|앞|뒤|근처|주변|쪽|위(?!치)|아래|밑|맞은편|반대편|건너편|가까이|에서|에 ))"
                        r"(?!(?:이|가|은|는)\s*[^,.?!]{0,12}?있(?:는데|고|어서|으니|잖))")  # 12.09: "바로 옆", "양옆", "싱크가 기둥 옆에 있는데 그 옆"
     CHANGE = re.compile(r"옮|옴겨|이동|바꿔|바꾸|바꿀|교체|치워|치우|치웠|빼|없애|돌려|밀어|당겨|키워|줄여|늘려|크게|작게|추가|놔|놓|넣|들여|해 ?줘|해 ?주|가져|배치|오도록|오게|붙여|붙이|보내|내려|올려")  # 12.09: 가져가·보내·내려·붙여 등 추가
-    def fix(self, system_text, answer_text, history=None, user=None):
+    # 12.11: 창을 목적지로 말함 ("창가 쪽으로", "창가로", "창문 가까이"). "창가 테이블을 안쪽으로"처럼 물체를 꾸미는 말은 아님
+    TO_WINDOW = re.compile(r"창(?:가|문)?\s*(?:쪽|방향)?\s*(?:으로|로)(?!\s*(?:있|놓|부터))|창(?:가|문)?\s*(?:쪽\s*)?(?:가까이|붙여|붙이)")
+    # 창 줄 → (dx, dy) 방향. 좌표: +x 입구에서 본 오른쪽, +y 안쪽. 정한 형식(#97)과 C1 window_line 형식 둘 다 읽음
+    WIN_DIR = (("오른쪽", (1, 0)), ("왼쪽", (-1, 0)), ("앞", (0, -1)), ("입구", (0, -1)), ("뒤", (0, 1)), ("안쪽", (0, 1)))
+    @classmethod
+    def window_dir(cls, window):
+        """창 줄 → (dx, dy) 단위 방향. 창이 여러 벽이면 길이(m)가 가장 긴 벽 (길이가 없으면 처음 벽). 없음·모름이면 None"""
+        if not isinstance(window, str): return None
+        body = window.split(":", 1)[-1].strip()
+        if not body or body.startswith("없음"): return None
+        best = None
+        for part in body.split(","):
+            d = next((v for k, v in cls.WIN_DIR if k in part), None)
+            if d is None: continue
+            m = re.search(r"(\d+(?:\.\d+)?)\s*m", part); L = float(m.group(1)) if m else 0.0
+            if best is None or L > best[0]: best = (L, d)
+        return best[1] if best else None
+    def fix(self, system_text, answer_text, history=None, user=None, window=None):
         """history: 이전 턴 [{"role","content"}] (있으면 명세 밖 답을 직전 요구사항으로 되돌릴 때 씀, 12.04)
-        user: 이번 사장님 말 (있으면 거리 없는 이동 기본값 적용, 12.05)"""
-        self._hist = history or []; self._user = user
+        user: 이번 사장님 말 (있으면 거리 없는 이동 기본값 적용, 12.05)
+        window: 창 줄 (예 "창: 오른쪽 벽", 12.11). 있으면 "창가 쪽으로" 이동 방향을 창 벽 쪽으로"""
+        self._hist = history or []; self._user = user; self._window = window
         try: return self._fix(system_text, answer_text)
         except Exception as e:  # 형식이 이상한 답에서 멈추지 않음 (12.04, 검토 지적) → 되묻기
             return D(self._clarify(None, "value", "조금 더 자세히 말씀해 주시겠어요?")), [f"형식 오류 {type(e).__name__} → 되묻기"]
@@ -270,6 +290,16 @@ class PostCheck:
                                 v = o.get(ax)
                                 if isinstance(v, (int, float)) and not isinstance(v, bool) and v and abs(v) != self.MOVE_DEF:
                                     o[ax] = self.MOVE_DEF if v > 0 else -self.MOVE_DEF; notes.append(f"거리 말 없는 이동 {ax} {v} → {o[ax]}")
+            wd = self.window_dir(self._window)
+            if wd and self._user and self.TO_WINDOW.search(OBJ.sub(" ", self._user)):  # 12.11: 창가 쪽으로 → 창 벽 방향
+                for o in j.get("ops", []):
+                    if o.get("op") != "move": continue
+                    vs = [abs(o[a]) for a in ("dx", "dy") if isinstance(o.get(a), (int, float)) and not isinstance(o.get(a), bool)]
+                    mag = max(vs, default=0) or self.MOVE_DEF or 0.3
+                    new = {"dx": wd[0] * mag, "dy": wd[1] * mag}
+                    new = {a: (0 if v == 0 else v) for a, v in new.items()}  # -0.0 → 0
+                    if (o.get("dx"), o.get("dy")) != (new["dx"], new["dy"]):
+                        notes.append(f"창가 쪽 이동 ({self._window}) dx {o.get('dx')}·dy {o.get('dy')} → {new['dx']}·{new['dy']}"); o.update(new)
             return D(j), notes
         if it == "requirements":
             p = j.get("purpose")
