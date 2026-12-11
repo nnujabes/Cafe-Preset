@@ -653,7 +653,9 @@ def get_store_checkup(store_id: str, candidate_id: str | None = None) -> dict[st
     try:
         if candidates and real and done:
             acoustic = {candidate_id: pipeline.make_acoustic(space, done, "occ_weekday")["summary"]}
-        return checkup.run(space, candidates, acoustic)
+        result = checkup.run(space, candidates, acoustic)
+        result["explain"] = axlink.explain_checkup_items(result)
+        return result
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"checkup: {exc}") from exc
 

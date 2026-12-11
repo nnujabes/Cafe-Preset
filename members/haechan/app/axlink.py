@@ -5,6 +5,7 @@
 - 병수 모듈은 import 만 함. 입력 줄 모양은 ID 명세 2.1
 """
 
+import functools
 import importlib
 import json
 import os
@@ -74,4 +75,36 @@ def screen_objects(space: dict[str, Any], candidate: dict[str, Any]) -> list[dic
             count[name] = count.get(name, 0) + 1
             name = f"{name} {count[name]}"
         out.append({"id": item["id"], "label": f"{name} ({place})" if place else name, "fixed": fixed})
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _explain_tools() -> tuple[Any, Any] | None:
+    """점검 설명 틀(PostCheck.explain_text)을 쓰기 위한 (AXClient 클래스, PostCheck 인스턴스). A.X 서버 없이 동작."""
+    if str(CLIENT_DIR) not in sys.path:
+        sys.path.append(str(CLIENT_DIR))
+    try:
+        ax_mod = importlib.import_module("ax_client")
+        pc_mod = importlib.import_module("postcheck")
+        spec_path = os.environ.get("CAFEPRESET_AX_SPEC") or str(SPEC_PATH)
+        return ax_mod.AXClient, pc_mod.PostCheck(spec_path)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def explain_checkup_items(result: dict[str, Any]) -> dict[str, str]:
+    """점검 항목별 설명 문장(명세 문장 틀 기반, A.X 호출 없음). playground /api/checkup 과 같은 방식."""
+    tools = _explain_tools()
+    if tools is None:
+        return {}
+    ax_cls, pc = tools
+    listing = result.get("listing_summary") or ""
+    out: dict[str, str] = {}
+    for item in result.get("items") or []:
+        if item.get("display_only"):
+            continue
+        sys_txt = ax_cls.sys_explain(item.get("name", ""), item.get("status_ax", ""), item.get("statute", ""), listing)
+        text = pc.explain_text(sys_txt, item.get("clause"))
+        if text:
+            out[item["id"]] = text
     return out
