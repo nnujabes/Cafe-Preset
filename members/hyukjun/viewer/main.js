@@ -887,7 +887,9 @@ function renderInfo(spec, b) {
 async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
-  const sceneURL = id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`;
+  // 12.11: C1 장면은 스타일마다 따로 저장된 상태 (서버 c1_store). 합성 정답 보기만 원본 파일
+  const sceneURL = id.startsWith('c1:') ? (STYLE_KEYS.includes(styleKey) && styleKey !== 'spec'
+    ? `/api/c1/view?scene=${encodeURIComponent(id.slice(3))}&style=${styleKey}` : `${A}/c1view/${id.slice(3)}.json`) : `${SPEC_DIR}/${id}.json`;
   const response = await fetch(sceneURL, { cache: 'no-store' });
   if (!response.ok) throw new Error(sceneURL);
   const spec = await response.json();
@@ -917,6 +919,8 @@ async function load(id, styleKey, mods = current.mods || []) {
   let tris = 0;
   b.group.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   window.__ready = true;
+  if (typeof chatRender === 'function') { chatRender(); renderUndo(spec.c1 || {}); }
+  lastTarget = null;
   window.__redrawFor?.(90);  // 질감이 늦게 들어와도 보이게 잠깐 계속 그림
   document.title = 'READY';
   status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
@@ -1067,7 +1071,7 @@ async function sendMove(id, dx, dy) {
   let res;
   try {
     res = await fetch('/api/c1/move', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
+      body: JSON.stringify({ scene: sceneId(), style: current.style, target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
   } catch (e) { res = { error: String(e) }; }
   if (res.error) { status('C1 오류: ' + res.error); revert(); renderSel('C1 오류: ' + res.error); return; }
   const ok = res.applied && res.applied.length;
@@ -1075,7 +1079,10 @@ async function sendMove(id, dx, dy) {
   if (ok) {
     await load('c1:' + sceneId(), current.style, current.mods);
     select(id);
-    renderSel(msg + ` (좌석 ${res.seats})`);
+    lastTarget = id;
+    renderSel(msg + ` (좌석 ${res.seats[1]})`);
+    chatAdd('sys', `끌어서 옮김: ${(res.applied_text || []).join(', ')}`);
+    renderUndo(res);
   } else {
     revert();
     renderSel(msg, res.alternatives || []);
@@ -1129,29 +1136,97 @@ async function lawSearch() {
 if ($('lawgo')) { $('lawgo').onclick = lawSearch; $('lawq').onkeydown = (e) => { if (e.key === 'Enter') lawSearch(); }; }
 renderSel();
 
-// 혁준 뷰어의 연결 시제품. A.X 응답 없이 성공 문장을 만들지 않음.
-if ($('request-form')) $('request-form').onsubmit = async e => {
+// 12.11 채팅창: 요청·응답을 대화로 계속 보여 줌. 실제로 바뀐 것이 있을 때만 "바꿨어요".
+// 대화는 (장면, 스타일)마다 따로, 새로고침해도 남게 브라우저에 저장. A.X 맥락은 서버가 스타일 상태와 같이 저장
+let lastTarget = null;  // 직전에 바꾼 가구 (선택이 없을 때 이어 받음)
+const chatKey = () => `c1chat:${sceneId()}:${current.style}`;
+function chatLog() { try { return JSON.parse(localStorage.getItem(chatKey()) || '[]'); } catch { return []; } }
+function chatRender() {
+  const box = $('chat-log');
+  if (!box) return;
+  box.innerHTML = chatLog().map((m) => `<div class="msg-${m.who}">${m.html}</div>`).join('') ||
+    '<div class="msg-sys">예: "바닥을 원목으로", "분위기 따뜻하게", "좌석 4개 늘려 줘", (가구를 고른 뒤) "이거 오른쪽으로 조금"</div>';
+  box.scrollTop = box.scrollHeight;
+  box.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => { $('chat-text').value = b.dataset.opt; $('chat-form').requestSubmit(); }));
+}
+function chatAdd(who, html) {
+  const log = chatLog();
+  log.push({ who, html });
+  localStorage.setItem(chatKey(), JSON.stringify(log.slice(-80)));
+  chatRender();
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderUndo(d) {
+  if (!$('chat-undo')) return;
+  $('chat-undo').disabled = !d?.undo; $('chat-redo').disabled = !d?.redo;
+  $('chat-undo').title = d?.undo_label ? `되돌리기: ${d.undo_label}` : '';
+  $('chat-redo').title = d?.redo_label ? `다시 실행: ${d.redo_label}` : '';
+}
+function replyHtml(d) {
+  const parts = [];
+  if (d.error) parts.push(`<b>못 바꿨어요.</b> ${esc(d.error)}`);
+  else if (d.response) {  // 되묻기·안내·거절: 배치 그대로
+    const q = d.response.question || d.response.reason || d.response.text || '';
+    parts.push(esc(q));
+    (d.response.options || []).slice(0, 8).forEach((o) => parts.push(`<button class="opt" data-opt="${esc(String(o).replace(/\(.*\)$/, ''))}">${esc(o)}</button>`));
+  } else if (d.changed) {
+    parts.push('<b>바꿨어요.</b>');
+    (d.applied_text || []).forEach((t) => parts.push('· ' + esc(t)));
+    const [a, b] = d.seats || [0, 0];
+    parts.push(`좌석 ${a} → ${b}` + (b !== a ? ` (${b > a ? '+' : ''}${b - a})` : ''));
+  } else if (d.switch_style) parts.push(`<b>${esc(STYLE_NAME[d.switch_style])}</b>로 넘어왔어요. 이 스타일에서 수정한 상태가 그대로 나와요.`);
+  else parts.push('<b>배치는 그대로예요.</b>');
+  (d.dropped || []).forEach((x) => parts.push(`<span class="bad">못 한 것: ${esc(x.message)}</span>`));
+  (d.result?.failed || []).forEach((x) => parts.push(`<span class="bad">${esc(x.message)}</span>`));
+  (d.result?.notices || []).forEach((x) => parts.push(`<span class="note">${esc(x)}</span>`));
+  return parts.join('<br>');
+}
+function setStyleButton(style) {
+  [...$('styles').children].forEach((b) => b.classList.toggle('on', b.dataset.k === style));
+  const url = new URL(location.href); url.searchParams.set('style', style); history.replaceState(null, '', url);
+}
+async function postC1(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+if ($('chat-form')) $('chat-form').onsubmit = async (e) => {
   e.preventDefault();
-  const input = $('request-text'), button = $('request-send'), result = $('request-result');
-  if (!input.value.trim()) return;
-  if (!current.id?.startsWith('c1:')) { result.textContent = 'C1 배치 장면을 먼저 골라 주세요.'; return; }
-  const selected = sel?.id;
-  button.disabled = true; result.textContent = '요청을 처리하고 있어요…';
-  try {
-    const response = await fetch('/api/c1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), style: current.style, selected, text: input.value.trim() }) });
-    const data = await response.json();
-    if (data.error) throw new Error(data.error);
-    if (data.changed) {
-      const style = data.context?.style || current.style;
-      await load(current.id, style, current.mods);
-      const url = new URL(location.href); url.searchParams.set('style', style); history.replaceState(null, '', url);
-      [...$('styles').children].forEach(b => b.classList.toggle('on', b.dataset.k === style));
-      if (selected && (current.spec.objects || []).some(o => (o.of || o.id) === selected)) select(selected);
-    }
-    const messages = [...(data.result?.failed || []).map(x => x.message), ...(data.result?.notices || [])];
-    result.textContent = data.response?.question || data.response?.reason || data.response?.text ||
-      (data.changed ? ['변경했어요.', ...messages].join(' ') : messages.join(' ') || '배치는 그대로예요.');
-  } catch (error) { result.textContent = error.message; }
-  finally { button.disabled = false; }
+  const input = $('chat-text'), button = $('chat-send');
+  const text = input.value.trim();
+  if (!text) return;
+  if (!current.id?.startsWith('c1:') || !STYLE_KEYS.includes(current.style) || current.style === 'spec') {
+    chatAdd('sys', 'C1 배치 장면과 세 스타일 중 하나를 먼저 골라 주세요.'); return;
+  }
+  const selected = sel?.id || lastTarget;
+  chatAdd('user', esc(text) + (selected ? ` <span class="sub">[${esc(selected)}]</span>` : ''));
+  input.value = ''; button.disabled = true;
+  $('chat-busy').hidden = false;
+  let d;
+  try { d = await postC1('/api/c1/chat', { scene: sceneId(), style: current.style, selected, text }); }
+  catch (err) { d = { error: String(err) }; }
+  $('chat-busy').hidden = true; button.disabled = false;
+  const fromStyle = current.style;
+  if (d.style && d.style !== fromStyle) {  // 스타일 이름을 말한 경우: 그 스타일 상태로 넘어감 (다른 스타일은 그대로)
+    setStyleButton(d.style);
+    await load(current.id, d.style, current.mods);
+  } else if (d.changed) {
+    await load(current.id, current.style, current.mods);
+  }
+  if (d.changed) {
+    const t = (d.result?.applied || []).map((a) => a.target).filter((x) => x && !['floor', 'wall', 'ceiling'].includes(x)).pop();
+    if (t) lastTarget = t;
+    if (selected && (current.spec.objects || []).some((o) => (o.of || o.id) === selected)) select(selected);
+  }
+  chatAdd('ax', replyHtml(d) + (d.ax_ms ? ` <span class="sub">${(d.ax_ms / 1000).toFixed(1)}초</span>` : ''));
+  renderUndo(d);
 };
+async function undoRedo(redo) {
+  const d = await postC1(redo ? '/api/c1/redo' : '/api/c1/undo', { scene: sceneId(), style: current.style });
+  if (d.changed) {
+    await load(current.id, current.style, current.mods);
+    chatAdd('sys', `${redo ? '다시 실행' : '되돌림'}: ${esc(d.label || '')} (좌석 ${d.seats})`);
+  }
+  renderUndo(d);
+}
+if ($('chat-undo')) { $('chat-undo').onclick = () => undoRedo(false); $('chat-redo').onclick = () => undoRedo(true); }
+if ($('chat-toggle')) $('chat-toggle').onclick = () => $('chat').classList.toggle('closed');

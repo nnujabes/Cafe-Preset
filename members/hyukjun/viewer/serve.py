@@ -6,6 +6,8 @@
 12.10 C1 시제품 API (127.0.0.1 만, 쓰기는 D:/cafe-preset/assets/c1view 만):
   POST /api/c1/move     {"scene": "T1_a", "target": "table_2_0", "dx": 0.3, "dy": 0}  → C1 수정 결과 (modify.apply), 되면 장면 다시 만듦
   GET  /api/c1/objects?scene=T1_a  → A.X용 공간 줄·창 줄·물체 목록 (c1/ax_context.py)
+  12.11 스타일별 상태(c1_store.py): GET /api/c1/view?scene=&style= · POST /api/c1/chat {scene,style,selected,text}
+        POST /api/c1/undo·redo {scene,style} · move 도 style 받음
   GET  /api/law?q=칸막이  → 조문 조각(data/M5/chunks.jsonl) 낱말 검색 (법령 검색 칸 시제품, 병수 M5 API 오기 전)
 """
 import http.server
@@ -35,20 +37,97 @@ def _state(scene):
     return p, json.loads(p.read_text(encoding="utf-8"))
 
 
-def api_move(body):
+def _style_of(scene, style):
+    import c1_store
+    if style in c1_store.STYLES:
+        return style
     import c1_view
-    import modify
+    return json.loads((c1_view.STATE / f"{os.path.basename(scene)}.json").read_text(encoding="utf-8"))["cand"]["style"]
+
+
+def describe(a):
+    """반영된 명령 → 쉬운 한국어 한 줄 (채팅에 '실제 변경 내용'으로 보여 줌)."""
+    import ax_bridge as B
+    k = a.get("op")
+    ko = lambda d, v: (B.IDS.get(d) or {}).get(v, v) if isinstance(B.IDS.get(d), dict) else v
+    if k == "set_material":
+        return f"{ {'floor': '바닥', 'wall': '벽', 'ceiling': '천장'}.get(a['target'], a['target']) } 재질 → {B.IDS['surface_materials'].get(a['target'], {}).get(a['value'], a['value'])}"
+    if k == "set_color":
+        return f"{ {'floor': '바닥', 'wall': '벽', 'ceiling': '천장'}.get(a['target'], a['target']) } 색 → {ko('colors', a['value'])}"
+    if k == "set_light":
+        return "조명 " + {"brighter": "밝게", "dimmer": "어둡게", "warmer": "따뜻한 색", "cooler": "하얀 색"}[a["level"]]
+    if k == "set_style":
+        parts = []
+        if a.get("value"):
+            parts.append(f"스타일 → {B.IDS['styles'].get(a['value'], a['value'])}")
+        if a.get("mods"):
+            parts.append("분위기 → " + ", ".join(B.IDS["mods"].get(m, m) for m in a["mods"]))
+        eff = a.get("mods_effects")
+        return " · ".join(parts) + (f" (가구 효과 {len(eff)}건)" if eff else "")
+    if k == "set_seats":
+        return f"좌석 {a['delta']:+d}"
+    if k == "add":
+        return f"{B.ax_context.NAMES.get(a['type'], a['type'])} {len(a.get('new_ids', []))}개 추가"
+    if k == "remove":
+        return f"{a['target']} 치움"
+    if k == "move":
+        return f"{a['target']} 옮김 (오른쪽 {a['dx']:+.1f} m, 안쪽 {a['dy']:+.1f} m)" + (f", 옆 가구 {len(a['pushed'])}묶음 같이" if a.get("pushed") else "")
+    if k == "resize":
+        return f"{a['target']} 크기 ×{a['scale']}"
+    if k == "replace":
+        return f"{a['target']} 모델 → {a['with']}"
+    if k == "set_zone_target":
+        return f"{a['zone']} 음악 {'작게' if a['level'] == 'quieter' else '크게'}"
+    return k
+
+
+def _apply_styled(scene, style, ops, ax_history, label):
+    """(장면, 스타일) 상태에 명령 반영. 되면 한 단계로 저장, 안 되면 이력에 넣지 않음."""
+    import ax_bridge
+    import c1_store
+    st = c1_store.get(scene, style)
+    seats0 = st["cand"]["metrics"]["seats"]
+    out = ax_bridge.apply(st["space"], st["cand"], {"intent": "modify", "ops": ops})
+    er = out["exec_result"]
+    if out["changed"]:
+        c1_store.commit(scene, style, out["space"], out["candidate"], ax_history, label)
+        seats1 = out["candidate"]["metrics"]["seats"]
+    else:
+        c1_store.set_history(scene, style, ax_history)
+        seats1 = seats0
+    return {"intent": "modify", "changed": out["changed"], "style": style, "result": er, "dropped": out["dropped"],
+            "applied_text": [describe(a) for a in er.get("applied", [])], "seats": [seats0, seats1],
+            **c1_store.counts(scene, style)}
+
+
+def api_move(body):
+    """3D에서 끌기·버튼 이동. 채팅과 같은 검사·이력 (스타일별)."""
+    import c1_store
     with LOCK:
-        p, st = _state(body["scene"])
+        style = _style_of(body["scene"], body.get("style"))
         op = {"op": "move", "target": body["target"], "dx": float(body.get("dx", 0)), "dy": float(body.get("dy", 0))}
-        cand = st["cand"]
-        cand.setdefault("base_version", st["space"]["meta"]["version"])
-        s2, c2, res = modify.apply(st["space"], cand, [op])
-        if res["applied"]:
-            c2["revision"] = cand.get("revision", 1) + 1
-            c1_view.save(st["sid"], st["spec"], s2, c2, st["notes"])
-        res["seats"] = c2["metrics"]["seats"]
-        return res
+        st = c1_store.get(body["scene"], style)
+        r = _apply_styled(body["scene"], style, [op], st["ax_history"], f"{body['target']} 옮기기")
+        er = r["result"]
+        return {**r, "applied": er.get("applied", []), "failed": er.get("failed", []) + [
+            {"message": d["message"]} for d in r["dropped"]], "notices": er.get("notices", []),
+            "alternatives": er.get("alternatives", [])}
+
+
+def api_view(scene, style):
+    import c1_store
+    with LOCK:
+        return c1_store.view(scene, _style_of(scene, style))
+
+
+def api_undo(body, redo=False):
+    import c1_store
+    with LOCK:
+        style = _style_of(body["scene"], body.get("style"))
+        label = (c1_store.redo if redo else c1_store.undo)(body["scene"], style)
+        st = c1_store.get(body["scene"], style)
+        return {"changed": label is not None, "label": label, "style": style,
+                "seats": st["cand"]["metrics"]["seats"], **c1_store.counts(body["scene"], style)}
 
 
 def api_apply(body):
@@ -59,12 +138,13 @@ def api_apply(body):
     with LOCK:
         _, st = _state(body["scene"])
         output = ax_bridge.normalize(body["ax_output"])
-        capabilities.check_output(output, st["cand"])
+        if output.get("intent") != "modify":
+            capabilities.check_output(output, st["cand"])  # 수정 명령은 ax_bridge.split_ops 가 명령별로 거름
         result = ax_bridge.apply(st["space"], st["cand"], output)
         if result["intent"] == "modify":
             if result["changed"]:
                 c1_view.save(st["sid"], st["spec"], result["space"], result["candidate"], st["notes"])
-            return {"intent": "modify", "result": result["exec_result"], "context": result["context"],
+            return {"intent": "modify", "result": result["exec_result"], "dropped": result["dropped"], "context": result["context"],
                     "scene": body["scene"], "changed": result["changed"]}
         if result["intent"] == "requirements":
             scenes = []
@@ -76,10 +156,17 @@ def api_apply(body):
         return {"intent": result["intent"], "response": result["response"], "changed": False}
 
 
+STYLE_WORDS = {"white_minimal": r"화이트|white_minimal", "vintage_industrial": r"빈티지|인더스트리얼|vintage",
+               "modern": r"모던|modern"}
+
+
 def api_chat(body):
-    """실제 A.X 서버에 요청. 연결이 없으면 실패를 표시하고 대체 출력을 만들지 않음."""
+    """실제 A.X 서버에 요청 → 그 스타일 상태에 반영. 연결이 없으면 실패를 표시하고 대체 출력을 만들지 않음.
+    12.11: 스타일별 상태·이력, A.X 대화 맥락도 스타일 상태에 저장 (되돌리면 맥락도 그 시점으로)."""
     import ax_bridge
+    import c1_store
     import pathlib
+    import re
     client_dir = pathlib.Path(HERE).parents[1] / "yappang/ax/client"
     sys.path.insert(0, str(client_dir))
     from ax_client import AXClient
@@ -88,50 +175,77 @@ def api_chat(body):
     user = body.get("text")
     if not isinstance(user, str) or not user.strip():
         raise ValueError("변경할 내용을 적어 주세요.")
+    user = user.strip()
+    scene = body["scene"]
     with AX_LOCK:
         with LOCK:
-            _, st = _state(body["scene"])
-            revision = (st["space"]["meta"]["version"], st["cand"].get("revision", 1))
-            import copy
-            active = body.get("style", st["cand"]["style"])
-            if active not in ("white_minimal", "vintage_industrial", "modern"):
-                active = st["cand"]["style"]
-            prompt_cand = copy.deepcopy(st["cand"])
-            prompt_cand["style"] = active
-            prompt = ax_bridge.system_prompt(client, st["space"], prompt_cand, body.get("selected"))
+            style = _style_of(scene, body.get("style"))
+            st = c1_store.get(scene, style)
+            mark = (st["space"]["meta"]["version"], st["cand"].get("revision", 1), len(st["undo"]), len(st["redo"]))
+            prompt = ax_bridge.system_prompt(client, st["space"], st["cand"], body.get("selected"))
+            hist = list(st["ax_history"])
         try:
-            answer = client.ask(prompt, AX_HISTORY.get(body["scene"], []), user.strip())
+            answer = client.ask(prompt, hist, user)
         except (OSError, TimeoutError) as e:
             raise ConnectionError("A.X 모델 서버가 응답하지 않습니다. 연결 주소와 모델 실행 상태를 확인해 주세요.") from e
         with LOCK:
-            _, fresh = _state(body["scene"])
-            if revision != (fresh["space"]["meta"]["version"], fresh["cand"].get("revision", 1)):
-                return {"changed": False, "error": "요청 중 배치가 바뀌었어요. 현재 가구를 다시 골라 말씀해 주세요."}
+            st = c1_store.get(scene, style)
+            if mark != (st["space"]["meta"]["version"], st["cand"].get("revision", 1), len(st["undo"]), len(st["redo"])):
+                return {"changed": False, "error": "요청 중 배치가 바뀌었어요. 다시 말씀해 주세요."}
             output = ax_bridge.normalize(answer["final"])
-            if output["intent"] == "modify":
-                import re
-                explicit_style = re.search(r"화이트|미니멀|빈티지|인더스트리얼|모던|white_minimal|vintage_industrial|modern", user)
-                if not explicit_style:
-                    for op in output["ops"]:
-                        if op.get("op") == "set_style":
-                            op.pop("value", None)
-                    output["ops"] = [op for op in output["ops"] if op.get("op") != "set_style" or op.get("mods")]
-                if active != fresh["cand"]["style"]:
-                    output["ops"].insert(0, {"op": "set_style", "value": active})
-                if not output["ops"]:
-                    return {"changed": False, "error": "현재 스타일을 유지했어요. 요청한 변경을 명령으로 확인하지 못했어요."}
-            result = api_apply({"scene": body["scene"], "ax_output": output})
-        history = list(answer["history"])
-        if len(history) >= 2:
-            history[-2] = {"role": "user", "content": user.strip()}
-            history[-1] = {"role": "assistant", "content": json.dumps(output, ensure_ascii=False)}
-        AX_HISTORY[body["scene"]] = history
-        return {**result, "ax_ms": answer["ms"]}
+            # 병수 안전장치가 되묻기로 바꾼 경우: A.X 원문 명령 중 C1이 ID 명세 안에서 맞출 수 있는 것은 반영, 못 하는 것은 이유와 함께 뺌
+            raw_used, raw_dropped = False, []
+            if output["intent"] == "clarify" and answer.get("changed"):
+                try:
+                    raw = json.loads(answer["raw"]) if isinstance(answer["raw"], str) else answer["raw"]
+                    if isinstance(raw, dict) and raw.get("intent") == "modify" and raw.get("ops"):
+                        kept, dropped, _ = ax_bridge.split_ops(raw["ops"], st["cand"])
+                        if kept:
+                            output, raw_used = ax_bridge.normalize(raw), True
+                        else:
+                            raw_dropped = dropped
+                except (ValueError, TypeError):
+                    pass
+            turn = [{"role": "user", "content": user}, {"role": "assistant", "content": json.dumps(output, ensure_ascii=False)}]
+            new_hist = hist + turn
+            info = {"ax_ms": answer["ms"], "ax_raw_used": raw_used}
+            if output["intent"] != "modify":
+                c1_store.set_history(scene, style, new_hist)
+                return {"intent": output["intent"], "response": output, "changed": False, "style": style,
+                        "dropped": raw_dropped, **c1_store.counts(scene, style), **info}
+            # 스타일 바꾸기: 사장님이 스타일 이름을 말했을 때만. 다른 스타일 상태로 넘어가 나머지 명령을 거기에 반영
+            target = style
+            ops = []
+            for op in output["ops"]:
+                op = dict(op)
+                if op.get("op") == "set_style" and op.get("value"):
+                    v = op.pop("value")
+                    if v in c1_store.STYLES and re.search(STYLE_WORDS[v], user):
+                        target = v
+                    if not op.get("mods"):
+                        continue
+                ops.append(op)
+            if target != style:
+                c1_store.set_history(scene, style, new_hist)
+                hist_t = c1_store.get(scene, target)["ax_history"] + turn
+            else:
+                hist_t = new_hist
+            if not ops:
+                c1_store.set_history(scene, target, hist_t)
+                st_t = c1_store.get(scene, target)
+                return {"intent": "modify", "changed": False, "style": target, "switch_style": target if target != style else None,
+                        "result": {"applied": [], "failed": [], "notices": []}, "dropped": [],
+                        "applied_text": [], "seats": [st_t["cand"]["metrics"]["seats"]] * 2,
+                        **c1_store.counts(scene, target), **info,
+                        **({} if target != style else {"error": "요청을 명령으로 확인하지 못했어요. 배치는 그대로예요."})}
+            r = _apply_styled(scene, target, ops, hist_t, user)
+            return {**r, "switch_style": target if target != style else None, **info}
 
 
-def api_objects(scene):
+def api_objects(scene, style=None):
     import ax_context as AX
-    _, st = _state(scene)
+    import c1_store
+    st = c1_store.get(scene, _style_of(scene, style))
     return {"space_line": AX.space_line(st["space"]), "window_line": AX.window_line(st["space"]),
             "objects": [{"id": i, "desc": d} for i, d in AX.objects(st["space"], st["cand"])]}
 
@@ -169,6 +283,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self._json(api_apply(body))
             if self.path == "/api/c1/chat":
                 return self._json(api_chat(body))
+            if self.path == "/api/c1/undo":
+                return self._json(api_undo(body))
+            if self.path == "/api/c1/redo":
+                return self._json(api_undo(body, redo=True))
             self._json({"error": "없는 주소"}, 404)
         except (ValueError, KeyError, TypeError) as e:
             self._json({"error": str(e)[:300]}, 400)
@@ -195,7 +313,9 @@ class H(http.server.SimpleHTTPRequestHandler):
             q = urllib.parse.parse_qs(u.query)
             try:
                 if u.path == "/api/c1/objects":
-                    return self._json(api_objects(q["scene"][0]))
+                    return self._json(api_objects(q["scene"][0], q.get("style", [None])[0]))
+                if u.path == "/api/c1/view":
+                    return self._json(api_view(q["scene"][0], q.get("style", [None])[0]))
                 if u.path == "/api/c1/capabilities":
                     import capabilities
                     return self._json(capabilities.catalog())

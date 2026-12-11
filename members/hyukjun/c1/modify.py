@@ -377,7 +377,7 @@ def _fail(res, op, reason, msg=None, **kw):
                           "message": msg or _msg(reason)})
 
 
-def apply(space, cand, ops):
+def apply(space, cand, ops, mods_furniture=True):
     space, cand = copy.deepcopy(space), copy.deepcopy(cand)
     st = State(space, cand)
     p = st.p
@@ -560,7 +560,7 @@ def apply(space, cand, ops):
                 cand["mods"] = list(dict.fromkeys(op["mods"]))
             elif val:
                 cand["mods"] = []
-            eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids)
+            eff = _apply_mods(st, op.get("mods") or [], res, changed_ids, removed_ids) if mods_furniture else None
             res["applied"].append({"op": "set_style", **({"value": val} if val else {}), **({"mods": op["mods"]} if op.get("mods") else {}),
                                    **({"mods_effects": eff} if eff else {})})
             st.rebuild()

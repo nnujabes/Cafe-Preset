@@ -35,7 +35,7 @@ class BridgeTests(unittest.TestCase):
                     self.assertEqual(value, raw)
                     space, candidate = {'meta': {}}, {'candidate_id': 'a'}
                     with patch.object(B.layout, 'make_candidates', return_value=(space, [], [])) as make, \
-                         patch.object(B.modify, 'apply', return_value=(space, candidate, {'applied': []})) as modify, \
+                         patch.object(B, 'apply_checked', return_value=(space, candidate, {'applied': [], 'notices': []})) as modify, \
                          patch.object(B, 'context', return_value={}), \
                          self.subTest(intent=value['intent']):
                         before = copy.deepcopy(raw)
@@ -45,7 +45,14 @@ class BridgeTests(unittest.TestCase):
                             make.assert_called_once_with(space, raw)
                             modify.assert_not_called()
                         elif value['intent'] == 'modify':
-                            modify.assert_called_once_with(space, candidate, raw['ops'])
+                            kept, dropped, _ = B.split_ops(raw['ops'], candidate)
+                            if kept:
+                                modify.assert_called_once_with(space, candidate, kept)
+                            else:
+                                modify.assert_not_called()
+                            if dropped:
+                                rejected.append(row['id'])
+                            self.assertEqual(result['dropped'], dropped)
                             make.assert_not_called()
                         else:
                             make.assert_not_called()
@@ -53,6 +60,7 @@ class BridgeTests(unittest.TestCase):
                             self.assertFalse(result['changed'])
         self.assertEqual(count, 41)
         # 저장된 run8a m18은 delta 대신 value:30. 병수 기록에도 명세 밖 출력으로 명시.
+        # 12.11: 출력 전체를 버리지 않고 그 명령만 뺌 (dropped)
         self.assertEqual(rejected, ['m18_t1'])
 
     def test_answer_does_not_modify_layout(self):
@@ -63,10 +71,11 @@ class BridgeTests(unittest.TestCase):
             modify.assert_not_called()
 
     def test_bad_move_cannot_reach_executor(self):
-        with patch.object(B.modify, 'apply') as modify:
-            with self.assertRaises(ValueError):
-                B.apply({}, {}, {'intent': 'modify', 'ops': [{'op': 'move', 'target': 'table_2_0', 'dx': float('nan'), 'dy': 0}]})
+        with patch.object(B.modify, 'apply') as modify, patch.object(B, 'context', return_value={}):
+            out = B.apply({}, {}, {'intent': 'modify', 'ops': [{'op': 'move', 'target': 'table_2_0', 'dx': float('nan'), 'dy': 0}]})
             modify.assert_not_called()
+            self.assertFalse(out['changed'])
+            self.assertEqual(out['dropped'][0]['reason'], 'unsupported')
 
     def test_missing_semantics_are_explicit(self):
         req = {'purpose': {'customer': 'student', 'stay': 'long_work', 'price': 'mid',
@@ -103,3 +112,46 @@ class BridgeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SplitOpsTests(unittest.TestCase):
+    """12.11 명령별 거르기: 되는 것은 반영, 안 되는 것만 이유와 함께 뺌."""
+    cand = {'style': 'white_minimal', 'furniture': [
+        {'id': 'table_2_3', 'type': 'table_2', 'model': 'table_2_marble_w', 'size': [0.6, 0.6, 0.75]},
+        {'id': 'sofa_0', 'type': 'sofa', 'model': 'sofa_fabric_w', 'size': [1.6, 0.8, 0.8]}]}
+
+    def test_every_op_kind_passes_when_valid(self):
+        ops = [{'op': 'set_light', 'level': 'brighter'}, {'op': 'set_material', 'target': 'floor', 'value': 'floor_wood'},
+               {'op': 'set_color', 'target': 'wall', 'value': 'sage_green'}, {'op': 'set_seats', 'delta': 4},
+               {'op': 'add', 'type': 'plant', 'count': 2, 'near': 'window'}, {'op': 'remove', 'target': 'table_2_3'},
+               {'op': 'move', 'target': 'table_2_3', 'dx': 0.3, 'dy': 0}, {'op': 'resize', 'target': 'table_2_3', 'scale': 1.2},
+               {'op': 'set_style', 'mods': ['cozier']}, {'op': 'set_style', 'value': 'modern'},
+               {'op': 'replace', 'target': 'table_2_3', 'with': 'table_2_oak_w'}]
+        kept, dropped, _ = B.split_ops(ops, self.cand)
+        self.assertEqual(dropped, [])
+        self.assertEqual([k['op'] for k in kept], [o['op'] for o in ops])
+
+    def test_furniture_material_becomes_model_replace(self):
+        kept, dropped, notes = B.split_ops([{'op': 'set_material', 'target': 'table_2_3', 'value': 'wood'}], self.cand)
+        self.assertEqual(kept, [{'op': 'replace', 'target': 'table_2_3', 'with': 'table_2_wood_i'}])
+        self.assertTrue(notes)
+
+    def test_missing_model_resolved_or_explained(self):
+        kept, _, _ = B.split_ops([{'op': 'replace', 'target': 'sofa_0', 'with': 'sofa_leather_w'}], self.cand)
+        self.assertEqual(kept[0]['with'], 'sofa_leather_i')
+        kept, dropped, _ = B.split_ops([{'op': 'replace', 'target': 'table_2_3', 'with': 'table_glass_w'}], self.cand)
+        self.assertEqual(kept, [])
+        self.assertIn('고를 수 있는 재질', dropped[0]['message'])
+
+    def test_light_level_in_mods_becomes_set_light(self):
+        kept, dropped, _ = B.split_ops([{'op': 'set_style', 'value': 'vintage_industrial'},
+                                        {'op': 'set_style', 'mods': ['warmer']}], self.cand)
+        self.assertEqual(kept, [{'op': 'set_style', 'value': 'vintage_industrial'}, {'op': 'set_light', 'level': 'warmer'}])
+        self.assertEqual(dropped, [])
+
+    def test_extra_field_removed_with_notice_and_bad_one_dropped_only(self):
+        kept, dropped, notes = B.split_ops([{'op': 'resize', 'target': 'table_2_3', 'scale': 1.2, 'shape': 'square'},
+                                            {'op': 'move', 'target': 'nope_9', 'dx': 0.3, 'dy': 0}], self.cand)
+        self.assertEqual(kept, [{'op': 'resize', 'target': 'table_2_3', 'scale': 1.2}])
+        self.assertIn('shape', notes[0])
+        self.assertEqual(len(dropped), 1)
