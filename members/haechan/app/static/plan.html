@@ -707,6 +707,7 @@
         <div class="move-pad">
           <div class="seg" role="group" aria-label="옮기는 방향" id="arrow-seg"></div>
           <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
+          <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
         </div>
         <p class="small" id="move-result" role="status"></p>
       </div>
@@ -959,10 +960,14 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+    let activeSpot = 0; // 기본값: 0 (전체 위에서)
+
     async function open3d(want) {
       const frame = $("view3d");
       const viewer = frame.contentWindow && frame.contentWindow.__viewer;
+      let savedCam = null;
       if (viewer) {
+        savedCam = { pos: viewer.camera.position.clone(), target: viewer.controls.target.clone() };
         frame.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // 옛 선택 상자 지움
         await viewer.load(want.scene, want.style, want.mods);
         nameScene(want.scene);
@@ -972,26 +977,31 @@
         for (let i = 0; i < 120 && !(frame.contentWindow.__ready && frame.contentWindow.__viewer); i++) await sleep(500);
         if (!frame.contentWindow.__ready) throw new Error("viewer");
         const style = frame.contentDocument.createElement("style");
-        // 왼쪽 패널은 가리되, 혁준 viewer 의 "고른 가구·옮기기" 칸만 아래에 남김 (후보를 볼 때)
+        // 3D 왼쪽 패널·플로팅 선택 상자 모두 숨김 (조작은 앱 왼쪽 바에서만)
         style.textContent =
           "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
-          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud{display:none !important}" +
-          " aside{position:absolute !important; left:8px; top:48px; z-index:5; display:block !important; width:200px;" +
-          " padding:8px !important; border:1px solid #e4ded6; border-radius:8px; background:rgba(255,255,255,.92); overflow:visible !important}" +
-          " aside .col:nth-child(2), aside .col > :not(:has(> #sel)){display:none !important}" +
-          " body.app-empty aside, aside:not(:has(#sel .row, #sel .msg)){display:none !important}";
+          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud, aside{display:none !important}";
         frame.contentDocument.head.append(style);
         nameScene(want.scene);
         watch3dMoves(frame.contentWindow);
+        sync3dSelect(frame.contentDocument);
         fix3dDrag(frame.contentWindow);
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderFinish();
       renderSpots();
-      // 처음에는 눈높이(입구에서)로. 가구 모델이 다 뜬 뒤에 눌러야 막힌 자리를 피함
-      const spots = $("spot-seg").children;
-      if (spots.length > 1) spots[1].click();
+      if (savedCam) {
+        const v = frame.contentWindow.__viewer;
+        v.camera.position.copy(savedCam.pos);
+        v.controls.target.copy(savedCam.target);
+        v.controls.update();
+        frame.contentWindow.__redraw?.();
+      } else {
+        // 기본값: 전체(위에서)
+        const spots = $("spot-seg").children;
+        if (spots.length > 0) spots[0].click();
+      }
     }
 
     // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
@@ -1025,11 +1035,56 @@
       };
     }
 
-    // viewer main.js(9739054)의 끌기가 pickRay.pickRay 를 읽어 오류가 남 → 같은 뜻(ray)으로 이어 줌. 혁준이 고치면 지움
+    // 3D에서 가구를 선택·해제하면 왼쪽 바(2D 도면 + 이동·회전 패널)에 동기화
+    function sync3dSelect(doc) {
+      const sel = doc.getElementById("sel");
+      if (!sel) return;
+      let pickedIn3d = false;
+      const sync = () => {
+        const row = sel.querySelector(".row span:last-child");
+        if (row) {
+          const target = row.textContent.split(" · ").pop().trim();
+          pickedIn3d = true;
+          if (objectOf(target) && picked !== target) {
+            pick(target);
+            drawPlan();
+          }
+        } else if (pickedIn3d) {
+          pickedIn3d = false;
+          if (picked) {
+            pick(null);
+            drawPlan();
+          }
+        }
+      };
+      new MutationObserver(sync).observe(sel, { childList: true });
+    }
+
+    // viewer main.js(9739054)의 끌기 버그 우회:
+    // 1) pickRay.pickRay 를 ray 로 이어 줌
+    // 2) pointerup 후 sendMove 성공 시 viewer 내부 drag 가 null 로 안 풀려 마우스를 계속 따라다니는 현상 방지
+    // 3) 가구가 아닌 곳을 단순 클릭하면 선택 해제(Escape)
     function fix3dDrag(win) {
+      let dragging3d = false;
+      let downPos = null;
+      const NOOP_RAY = { intersectPlane: () => false };
+      win.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        dragging3d = true;
+        downPos = e.target && e.target.tagName === "CANVAS" ? [e.clientX, e.clientY] : null;
+      }, true);
+      win.addEventListener("pointerup", (e) => {
+        dragging3d = false;
+        if (downPos && win.__viewer?.controls?.enabled && Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) < 4) {
+          win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+        }
+        downPos = null;
+      }, true);
+      win.addEventListener("pointercancel", () => { dragging3d = false; downPos = null; }, true);
+      win.addEventListener("blur", () => { dragging3d = false; downPos = null; });
       const proto = win.__viewer?.THREE.Raycaster.prototype;
       if (proto && !("pickRay" in proto)) {
-        Object.defineProperty(proto, "pickRay", { get() { return this.ray; } });
+        Object.defineProperty(proto, "pickRay", { get() { return dragging3d ? this.ray : NOOP_RAY; } });
       }
     }
 
@@ -1040,8 +1095,9 @@
         ...items.map((li, i) => {
           const b = el("button", "", li.textContent.slice(2));
           b.type = "button";
-          b.setAttribute("aria-pressed", String(li.classList.contains("on")));
+          b.setAttribute("aria-pressed", String(i === activeSpot));
           b.addEventListener("click", () => {
+            activeSpot = i;
             li.click();
             [...$("spot-seg").children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
           });
@@ -1167,7 +1223,13 @@
       if (suppressClick) return;
       if (!space || !frame || busy) return;
       const hit = hitAt(...pointOf(e));
-      if (!hit) return;
+      if (!hit) {
+        if (picked || !$("picked").hidden) {
+          pick(null);
+          drawPlan();
+        }
+        return;
+      }
       const names = { counter: "카운터", showcase: "쇼케이스", column: "기둥" };
       if (names[hit.type]) showFixed(names[hit.type]);
       else if (objectOf(hit.id)) pick(picked === hit.id ? null : hit.id);
@@ -1224,7 +1286,35 @@
       }
     }
 
-    // ---------- 옮기기 전 자리 (점선으로 잠깐) ----------
+    async function rotateBy(angle) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (!cur || !picked || busy) return;
+      busy = true;
+      $("cards").inert = true;
+      $("move-result").textContent = "돌리고 있어요.";
+      const before = positions();
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/rotate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: picked, angle, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "돌리지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        const lines = [...(result.move_texts || []), ...ex.failed.map((f) => f.message), ...ex.notices];
+        await loadCandidates();
+        showGhosts(before);
+        $("move-result").textContent = lines.join(" ");
+      } catch (err) {
+        $("move-result").textContent = err.message || "돌리지 못했어요.";
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+      }
+    }
+    $("rotate-btn").addEventListener("click", () => rotateBy(90));
     let ghosts = [];
     let ghostTimer = null;
     const positions = () => (candidate ? candidate.furniture.map((f) => ({ ...f, center: [...f.center] })) : []);
@@ -1293,7 +1383,9 @@
     }
 
     // 음향은 추천 받은 후보에만
+    let acousticTimer = null;
     async function loadAcoustic() {
+      clearTimeout(acousticTimer);
       const asked = view;
       if (view === "empty") {
         heat = null;
@@ -1324,6 +1416,9 @@
         $("spread-sub").textContent = !flat ? "좌석 기준" : over ? "울림이 커서 비슷해요" : "좌석 사이 1dB 미만";
         setWarnings(data.warning_texts);
         $("stale-note").hidden = !data.stale;
+        if (data.stale) {
+          acousticTimer = setTimeout(() => { if (asked === view) loadAcoustic(); }, 1000);
+        }
       }
       renderSegs();
       drawPlan();
@@ -1538,7 +1633,7 @@
         if (data.status === "done") return data.result;
         if (data.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
         showProgress(CafeMessages.stepText(data.step));
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 150));
       }
     }
 

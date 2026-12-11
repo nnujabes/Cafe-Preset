@@ -175,6 +175,13 @@ class MoveRequest(BaseModel):
     base_version: int
 
 
+class RotateRequest(BaseModel):
+    target: str
+    angle: int = Field(90, ge=-270, le=270)
+    revision: int
+    base_version: int
+
+
 class LawSearchRequest(BaseModel):
     query: str
 
@@ -946,7 +953,22 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
     return out
 
 
-def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Callable[[str], None]) -> dict[str, Any]:
+def _recompute_acoustic(store_id: str, now_space: dict[str, Any], targets: dict[str, Any]) -> None:
+    """변경된 후보들의 음향을 계산해 store['acoustic'] 에 저장."""
+    for other_id, target in targets.items():
+        try:
+            pipeline.make_acoustic(now_space, target, "occ_weekday")
+        except Exception as exc:  # noqa: BLE001  음향이 실패해도 배치는 남기고 음향만 낡음
+            print(f"acoustic 다시 계산 실패 ({other_id}): {exc}")
+            continue
+        with _lock:
+            store = _stores.get(store_id)
+            if store is not None:
+                store["acoustic"][other_id] = target
+
+
+def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Callable[[str], None],
+                 defer_acoustic: bool = False) -> dict[str, Any]:
     """C1 수정 실행 → 바뀐 후보 음향 다시 (API 4.2). 점검은 배치 화면이 지금 후보로 다시 부름."""
     step("layout")
     with _lock:
@@ -981,23 +1003,24 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
             changed = sorted(store["candidates"])
         targets = {c: copy.deepcopy(store["candidates"][c]) for c in changed}
         now_space = copy.deepcopy(_plan_space(store))
-    step("acoustic")
-    for other_id, target in targets.items():
-        try:
-            pipeline.make_acoustic(now_space, target, "occ_weekday")
-        except Exception as exc:  # noqa: BLE001  음향이 실패해도 배치는 남기고 음향만 낡음
-            print(f"acoustic 다시 계산 실패 ({other_id}): {exc}")
-            continue
-        with _lock:
-            store["acoustic"][other_id] = target
+    if defer_acoustic:
+        if targets:
+            _start(_recompute_acoustic, store_id, now_space, targets)
+    else:
+        step("acoustic")
+        _recompute_acoustic(store_id, now_space, targets)
     step("checkup")
     with _lock:
         texts, told = guide.change_texts(exec_result["applied"], space, candidate)
         exec_result["notices"].extend(told)
         # 문장으로 말한 것은 "바꾼 것: …" 목록에서 뺌
         said = {"set_material"} | ({"replace"} if any(op["op"] == "replace" for op in exec_result["applied"]) else set())
-        names = list(dict.fromkeys(axlink.SPEC["ops"][op["op"]]["name"] for op in exec_result["applied"]
-                                   if not (texts and op["op"] in said)))
+        op_names = {"rotate": "회전"}
+        names = list(dict.fromkeys(
+            op_names.get(op["op"]) or axlink.SPEC["ops"][op["op"]]["name"]
+            for op in exec_result["applied"]
+            if not (texts and op["op"] in said)
+        ))
         added = [m for op in exec_result["applied"] for m in op.get("mods") or []]
         if added:
             store["mods"][cid] = list(dict.fromkeys(store["mods"].get(cid, []) + added))
@@ -1007,8 +1030,15 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
 
 
 def _move_texts(exec_result: dict[str, Any]) -> list[str]:
-    return [t for op in exec_result["applied"] if op["op"] == "move"
-            for t in [moves.moved_text(op.get("dx", 0), op.get("dy", 0))] if t]
+    out = []
+    for op in exec_result["applied"]:
+        if op["op"] == "move":
+            t = moves.moved_text(op.get("dx", 0), op.get("dy", 0))
+            if t:
+                out.append(t)
+        elif op["op"] == "rotate":
+            out.append(f"{op.get('angle', 90)}° 돌렸어요.")
+    return out
 
 
 def _wall_snap(store_id: str, payload: ChatRequest, intent: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -1043,7 +1073,7 @@ def _run_move_job(job_id: str, store_id: str, cid: str, op: dict[str, Any], dela
         time.sleep(delay)
 
     try:
-        result = {"intent": "modify", **_modify_real(store_id, cid, [op], step)}
+        result = {"intent": "modify", **_modify_real(store_id, cid, [op], step, defer_acoustic=True)}
         result["move_texts"] = _move_texts(result["exec_result"])
         with _lock:
             _jobs[job_id].update(status="done", result=result)
@@ -1070,6 +1100,25 @@ def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
         job_id = _new_job("layout")
         store["chat_job_id"] = job_id
     op = {"op": "move", "target": payload.target, "dx": payload.dx, "dy": payload.dy}
+    _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
+    return {"job_id": job_id}
+
+
+@app.post("/stores/{store_id}/candidates/{cid}/rotate")
+def post_rotate(store_id: str, cid: str, payload: RotateRequest) -> dict[str, str]:
+    """90도 회전 버튼: C1 규칙(벽·기둥·다른 가구 충돌) 검사 후 회전."""
+    with _lock:
+        store = _plan_store(store_id)
+        cur = _candidate(store, cid)
+        if store["precomputed"] is None:
+            raise ApiError(409, "read_only", "예시 매장은 버튼으로 돌릴 수 없어요")
+        if store["chat_job_id"] is not None:
+            raise ApiError(409, "busy", "앞의 작업을 아직 처리하고 있어요")
+        if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
+            raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
+        job_id = _new_job("layout")
+        store["chat_job_id"] = job_id
+    op = {"op": "rotate", "target": payload.target, "angle": payload.angle}
     _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
     return {"job_id": job_id}
 

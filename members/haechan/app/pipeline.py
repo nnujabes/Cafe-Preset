@@ -10,6 +10,7 @@
 import copy
 import importlib
 import json
+import math
 import os
 import re
 import sys
@@ -117,8 +118,89 @@ def make_candidates(space: dict[str, Any], seats: int | None, style: str = "reco
     return _plain(zoned), out, [str(n) for n in notes]
 
 
+def _rotate_furniture(space: dict[str, Any], candidate: dict[str, Any], target: str, angle: int = 90) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """가구(와 같이 움직이는 묶음)를 제자리에서 angle 도 회전. 벽·기둥·다른 가구와 겹치면 거절."""
+    c1 = _module("members/hyukjun/c1", "modify")
+    new_cand = copy.deepcopy(candidate)
+    state = c1.State(copy.deepcopy(space), copy.deepcopy(new_cand))
+    item = state.find(target)
+    cid = new_cand["candidate_id"]
+    rev = int(new_cand.get("revision", 0))
+    seats = int((new_cand.get("metrics") or {}).get("seats", 0))
+    fail = lambda msg: (
+        _plain(space),
+        _plain(new_cand),
+        {"candidate_id": cid, "revision": rev, "applied": [], "failed": [{"op": "rotate", "target": target, "message": msg}],
+         "notices": [], "changed": {"seats": [seats, seats]}},
+    )
+    if item is None or state.is_fixed(target):
+        return fail("이 가구는 돌릴 수 없어요.")
+    group = state.group(item)
+    cx, cy = item["center"][0], item["center"][1]
+    rad = math.radians(angle)
+    cos_a, sin_a = math.cos(rad), math.sin(rad)
+    for g in group:
+        dx, dy = g["center"][0] - cx, g["center"][1] - cy
+        g["center"] = [round(cx + dx * cos_a - dy * sin_a, 3), round(cy + dx * sin_a + dy * cos_a, 3), *g["center"][2:]]
+        g["rot_z"] = round((float(g.get("rot_z") or 0) + angle) % 360, 1)
+    ids = {g["id"] for g in group}
+    room = state.p.g.room.buffer(1e-6)
+    others = [c1._box(o) for o in state.p.items if o["id"] not in ids and o["type"] not in ("rug", "pendant_light")]
+    columns = [c1.Z.column_poly(c) for c in space.get("columns", [])]
+    for g in group:
+        box = c1._box(g)
+        if not room.contains(box) or any(box.intersects(o) for o in others + columns):
+            return fail("돌릴 공간이 부족해요.")
+    by_id = {g["id"]: g for g in group}
+    new_cand["furniture"] = [by_id[f["id"]] if f["id"] in by_id else f for f in new_cand.get("furniture", [])]
+    new_cand["revision"] = rev + 1
+    return (
+        _plain(space),
+        _plain(new_cand),
+        {"candidate_id": cid, "revision": rev + 1, "applied": [{"op": "rotate", "target": target, "angle": angle}],
+         "failed": [], "notices": [], "changed": {"seats": [seats, seats]}},
+    )
+
+
+def _has_new_overlap(space: dict[str, Any], before_cand: dict[str, Any], after_cand: dict[str, Any]) -> bool:
+    """C1 그리드 오차로 인해 이동 후 가구가 다른 가구·기둥과 새로 겹쳤는지 Shapely 다각형으로 확인."""
+    c1 = _module("members/hyukjun/c1", "modify")
+    skip = ("rug", "pendant_light", "partition")
+    before_items = {f["id"]: f for f in before_cand.get("furniture", []) if f.get("type") not in skip}
+    after_items = [f for f in after_cand.get("furniture", []) if f.get("type") not in skip]
+    moved = [
+        f for f in after_items
+        if f["id"] in before_items and (
+            abs(f["center"][0] - before_items[f["id"]]["center"][0]) > 1e-4
+            or abs(f["center"][1] - before_items[f["id"]]["center"][1]) > 1e-4
+        )
+    ]
+    if not moved:
+        return False
+    after_boxes = {f["id"]: c1._box(f) for f in after_items}
+    before_boxes = {fid: c1._box(f) for fid, f in before_items.items()}
+    columns = [c1.Z.column_poly(c) for c in space.get("columns", [])]
+    for g in moved:
+        gb = after_boxes[g["id"]]
+        if any(gb.intersection(col).area > 1e-4 for col in columns):
+            return True
+        for o in after_items:
+            if o["id"] == g["id"]:
+                continue
+            if gb.intersection(after_boxes[o["id"]]).area > 1e-4:
+                was_overlapping = (
+                    o["id"] in before_boxes
+                    and before_boxes[g["id"]].intersection(before_boxes[o["id"]]).area > 1e-4
+                )
+                if not was_overlapping:
+                    return True
+    return False
+
+
 def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """C1 수정 명령 실행(혁준 ax_bridge → modify). 반환: (공간 JSON, 후보, 실행 결과)."""
+    if len(ops) == 1 and ops[0].get("op") == "rotate":
+        return _rotate_furniture(space, candidate, ops[0].get("target", ""), int(ops[0].get("angle", 90)))
     c1 = _module("members/hyukjun/c1", "modify")
     bridge = _module("members/hyukjun/c1", "ax_bridge")
     # A.X 가 add 의 count·near 를 빼기도 함 (C1 기본값을 채움)
@@ -128,6 +210,17 @@ def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str,
         new_space, new_candidate, result = done["space"], done["candidate"], done["exec_result"]
     except ValueError:  # 명세 밖 명령은 C1 이 실패 이유를 하나씩 알려 줌
         new_space, new_candidate, result = c1.apply(space, candidate, ops)
+    if any(op.get("op") == "move" for op in result.get("applied") or []) and _has_new_overlap(new_space, candidate, new_candidate):
+        seats = int((candidate.get("metrics") or {}).get("seats", 0))
+        target = next((op.get("target") for op in ops if op.get("target")), "")
+        return _plain(space), _plain(candidate), {
+            "candidate_id": candidate["candidate_id"],
+            "revision": int(candidate.get("revision", 0)),
+            "applied": [],
+            "failed": [{"op": "move", "target": target, "message": "다른 가구와 겹쳐서 옮길 수 없어요."}],
+            "notices": [],
+            "changed": {"seats": [seats, seats]},
+        }
     return _plain(new_space), _plain(new_candidate), _plain(result)
 
 
