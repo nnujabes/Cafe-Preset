@@ -1705,6 +1705,7 @@
       const details = el("details");
       const head = el("summary", "", item.name);
       head.append(el("span", "badge", "확인 필요"));
+      details.append(head);
       if (explainMap && explainMap[item.id]) details.append(el("p", "check-explain", explainMap[item.id]));
       details.append(el("p", "", item.reason));
       if (item.note) details.append(el("p", "", item.note));
