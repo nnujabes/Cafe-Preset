@@ -100,7 +100,9 @@ def build_space(demo_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     vl_to_space = _module("members/haechan/vl/스크립트", "vl_to_space")
     if demo_id not in list_stores():
         raise ValueError(f"없는 매장이에요: {demo_id}")
-    _vl, space, info = vl_to_space.run(keyframes_root() / demo_id, None, answers_file())
+    folder = keyframes_root() / demo_id
+    own = sorted(folder.glob(ANSWERS_GLOB))  # 올린 영상은 매장 폴더 안에 자기 VL 답이 있음
+    _vl, space, info = vl_to_space.run(folder, None, own[-1] if own else answers_file())
     return space, info
 
 

@@ -27,6 +27,7 @@ import moves
 import lawsearch_mock
 import lookup_mock
 import pipeline
+import video_pipeline
 import plan_mock
 import viewer3d
 
@@ -301,6 +302,30 @@ def _run_analyze_job(job_id: str, store_id: str, filename: str, delay: float) ->
         _jobs[job_id].update(status="done", result={"space": space, "example": EXAMPLE_SPACE_PATH.name})
 
 
+def _run_video_job(job_id: str, store_id: str, video_path: str) -> None:
+    """올린 영상을 실제 모델로 처리: 3D 복원 → SpatialLM → VL → 합치기."""
+    def on_step(step: str) -> None:
+        with _lock:
+            _jobs[job_id].update(status="running", step=step)
+
+    try:
+        new_id = video_pipeline.new_store_id()
+        video_pipeline.run(Path(video_path), new_id, on_step)
+        on_step("merge")
+        space, info = pipeline.build_space(new_id)
+    except BaseException as exc:  # noqa: BLE001  vl_to_space 는 SystemExit 도 냄
+        with _lock:
+            _jobs[job_id].update(status="failed", error=f"영상 분석: {exc}")
+            _stores[store_id]["state"] = "failed"
+        return
+    with _lock:
+        store = _stores[store_id]
+        store["space"] = space
+        store["precomputed"] = new_id  # 이후 화면은 미리 복원한 매장과 같은 길
+        store["state"] = "space_ready"
+        _jobs[job_id].update(status="done", result={"space": space, "precomputed": new_id, "info": info})
+
+
 def _clean_user_input(raw: dict[str, Any]) -> dict[str, Any]:
     clean: dict[str, Any] = {}
     for key, value in raw.items():
@@ -427,19 +452,28 @@ async def post_store_video(store_id: str, file: UploadFile = File(...)) -> dict[
     if not is_video:
         raise ApiError(422, "bad_input", "영상 파일만 올릴 수 있어요")
 
-    # 지금은 내용을 저장하지 않고 크기만 셈
+    # 실제 분석(CAFEPRESET_RECON=real)일 때만 파일로 저장, 아니면 크기만 셈
     limit = MAX_VIDEO_MB * 1024 * 1024
     size = 0
-    while chunk := await file.read(READ_CHUNK):
-        size += len(chunk)
-        if size > limit:
-            raise ApiError(422, "bad_input", f"영상이 너무 커요 ({MAX_VIDEO_MB}MB까지)")
+    saved = None
+    if video_pipeline.enabled():
+        folder = video_pipeline.work_root() / "_올린영상"
+        folder.mkdir(parents=True, exist_ok=True)
+        suffix = Path(filename).suffix.lower()
+        saved = folder / f"{store_id}{suffix if suffix in VIDEO_SUFFIXES else '.mp4'}"
+    with open(saved or os.devnull, "wb") as out:
+        while chunk := await file.read(READ_CHUNK):
+            size += len(chunk)
+            if size > limit:
+                raise ApiError(422, "bad_input", f"영상이 너무 커요 ({MAX_VIDEO_MB}MB까지)")
+            out.write(chunk)
     if size == 0:
         raise ApiError(422, "bad_input", "빈 파일이에요")
 
     with _lock:
         store = _get_store(store_id)
         store["video"] = {"filename": filename, "size": size}
+        store["video_path"] = str(saved) if saved else None
         store["state"] = "uploaded"
         store["space"] = None
         store["space_edits"] = {}
@@ -464,7 +498,11 @@ def post_store_analyze(store_id: str) -> dict[str, str]:
         store["analyze_job_id"] = job_id
         store["state"] = "analyzing"
         filename = store["video"]["filename"]
-    _start(_run_analyze_job, job_id, store_id, filename, float(app.state.analyze_delay))
+        video_path = store.get("video_path")
+    if video_pipeline.enabled() and video_path:
+        _start(_run_video_job, job_id, store_id, video_path)
+    else:
+        _start(_run_analyze_job, job_id, store_id, filename, float(app.state.analyze_delay))
     return {"job_id": job_id}
 
 
