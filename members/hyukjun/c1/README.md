@@ -1,4 +1,26 @@
-# C1 배치 후보 (1단계)
+# C1 배치 후보
+
+## 지금 (12.14)
+
+- 순서: 주방·카운터 → 좌석 → 안전 재조정 → 좌석 채우기 → 독립 점검
+- 형식: 공간 스키마 `space_json_v1.16`, 스타일 정의표 `style_table_v1.13`, 통합 ID 명세 v2.2
+- 치수는 `rules.py` 한곳: 주 통로 1.2 m, 좌석·직원 통로 0.9 m, 쇼케이스 앞 0.9 m, 추가 좌석 세트 간격 0.6 m
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `layout.py` | 배치 후보 만들기, 3스타일 동시 생성, 완성 뒤 좌석 채우기 |
+| `kitchen_space.py`, `kitchen_geometry.py` | 직원 전용 주방, 좁은 매장의 장비 통합 카운터, 쇼케이스 위치 |
+| `equipment.py`, `equipment_check.py` | 장비 놓기와 겹침·방향·개수대 위 검사 |
+| `rules.py`, `safety.py`, `audit.py` | 치수, 안전 재조정, 독립 점검 |
+| `modify.py`, `ax_bridge.py` | 수정 명령 실행, A.X 출력 검사·보완 |
+| `flex_seats.py`, `flex_resize.py` | 자리가 없을 때 세트를 조금 옮겨 좌석 추가·테이블 확대 |
+| `review_kitchen_plans.py`, `review_unseen_plans.py` | 평면 그림으로 검토 |
+
+시험: `python -m unittest` (91개, SSD의 모델 파일 필요). 결과 기록은 [`RESUMED_RESULT_1214.md`](RESUMED_RESULT_1214.md).
+
+**아래는 날짜별 옛 기록입니다.** 주방 벽·통로 등 위와 다른 내용은 위가 맞습니다.
+
+## 1단계 기록 (12.08)
 
 공간 JSON + 요구사항 JSON → 위치 구역을 채운 공간 JSON, **배치 후보 a·b·c**, 평면 그림, 검사 결과.
 형식은 공간 스키마 v1.9 (3장 배치 후보 JSON), 이름은 통합 ID 명세 v2.1, 크기·좌석은 가구 사양표 v1.1.

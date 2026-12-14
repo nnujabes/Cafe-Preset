@@ -4,6 +4,8 @@
 
 매장 영상을 찍으면 공간을 복원하고, 배치·음향·스타일 후보를 만들고, 개업 전 점검 항목을 알려 주는 서비스예요.
 
+사장님 입력은 **매장 영상과 주소**예요. 3스타일(화이트 미니멀·빈티지 인더스트리얼·모던) 배치안과 빈 상가를 3D로 보여 주고, 고른 안은 말로 고칠 수 있어요 ("좌석 4개 늘려줘", "바닥을 원목으로").
+
 ## 팀
 
 | 이름 | 담당 | 폴더 |
@@ -19,11 +21,25 @@ docs/            팀 기준 문서 7종 (목차: docs/interface.md)
   id_spec/         1 통합 ID 명세 (병수)
   schemas/space/   2 공간 스키마, 3 가구 사양표 (혁준)
   schemas/acoustic/4 음향 스키마 (해찬)
-  schemas/llm/     5 점검 결과 형식, 6 스타일 정의표 (병수)
+  schemas/llm/     5 점검 결과 형식 (병수)
+  schemas/style/   6 스타일 정의표 (혁준)
   api.md           7 앱 API (해찬)
 data/sample/     작은 예시만
-members/         각자 작업 폴더 (12.11에 src/로 합침)
+members/         각자 작업 폴더
+  hyukjun/         공간: 복원, 합성 상가, C1 배치, 3D 뷰어
+  haechan/         앱, VL, 음향
+  yappang/         A.X, 법령 검색, 점검, 건축물대장
 ```
+
+## 3D로 배치 보기 (혁준 시제품)
+
+모델·질감 파일이 든 SSD(`D:\cafe-preset`)가 있어야 해요. PowerShell에서:
+
+```powershell
+members/hyukjun/viewer/start_demo.ps1
+```
+
+열리는 주소와 할 수 있는 일은 [`members/hyukjun/README.md`](members/hyukjun/README.md)에 있어요.
 
 ## 규칙
 
