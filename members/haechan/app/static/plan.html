@@ -633,12 +633,12 @@
     .spinner { border-top-color: var(--sky); }
     #loading-text { color: var(--ink); }
 
-    /* 영상에서 찾은 재질: 바닥·벽·천장 한 줄씩, 작게 */
-    .found { flex: none; margin-top: auto; padding: 10px 16px 12px; border-top: 2px solid #e8dccb; }
+    /* 지금 재질: 왼쪽 칸 맨 아래에 고정, 위 제품 목록만 스크롤 */
+    .found { flex: none; margin-top: 10px; padding-top: 10px; border-top: 2px solid #e8dccb; }
     .found[hidden] { display: none; }
-    .found h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .found h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
     .found ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-    .found li { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+    .found li { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
     .found .small { margin: 8px 0 0; }
     .found b { display: block; color: var(--ink); }
     .swatch { display: block; height: 24px; margin-bottom: 4px; border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 6px; background: #efece4; }
@@ -748,7 +748,17 @@
     .plan-box.is-sound :is(#edit-box, #swap-note, #products) { display: none; }
     .drawing-btn { margin-left: auto; white-space: nowrap; }
     /* 추가할 제품 고르기: 고른 종류의 실제 제품을 스타일별로 */
-    #products { max-height: max(220px, calc(100vh - 480px)); margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
+    #products { max-height: 420px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
+    @media (min-width: 900px) {  /* 왼쪽 칸은 화면 높이에 맞추고 제품 목록·음향만 스크롤, 재질은 아래에 고정 */
+      .col-left { display: flex; flex-direction: column; margin-bottom: 30px; }
+      .plan-card { flex: 1; min-height: 480px; display: flex; flex-direction: column; }
+      .plan-card .tabs { flex: none; }
+      .plan-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .plan-box > * { flex: none; }
+      .plan-box > #products { flex: 1 1 0; min-height: 0; max-height: none; }
+      .plan-box > #sound-panel:not([hidden]) { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+      .plan-box > .found { margin-top: auto; }
+    }
     #swap-note { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--accent); }
     #products h3 { margin: 8px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
     #products h3:first-child { margin-top: 0; }
@@ -855,6 +865,11 @@
           <div id="sound-tips"></div>
         </details>
       </section>
+      <section class="found" id="found" aria-labelledby="found-title" hidden>
+        <h2 id="found-title">재질</h2>
+        <ul id="found-rows"></ul>
+        <p class="small" id="found-video" hidden></p>
+      </section>
       </div>
       </div>
     </aside>
@@ -918,11 +933,6 @@
         <ul class="items" id="ask-items"></ul>
         <h3 id="ref-title" hidden>참고</h3>
         <ul class="items" id="ref-items"></ul>
-      </section>
-      <section class="found" id="found" aria-labelledby="found-title" hidden>
-        <h2 id="found-title">재질</h2>
-        <ul id="found-rows"></ul>
-        <p class="small" id="found-video" hidden></p>
       </section>
       </div>
     </aside>
