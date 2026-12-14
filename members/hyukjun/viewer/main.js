@@ -1129,15 +1129,60 @@ function select(id) {
 function renderSel(msg = '', alts = []) {
   const el = $('sel');
   if (!el) return;
-  if (!sel) { el.innerHTML = '<div class="sub">3D에서 가구를 고른 뒤 방향 버튼이나 채팅으로 옮겨 주세요.</div>' + (msg ? `<div class="msg">${msg}</div>` : ''); return; }
+  const isC1 = String($('scene').value).startsWith('c1:');
+  const addRow = isC1 ? `<div class="addrow"><select id="add-type" aria-label="추가할 가구">${Object.entries(ADD_KO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button id="add-go">추가하기</button></div>` : '';
+  if (!sel) {
+    el.innerHTML = '<div class="sub">3D에서 가구를 고르면 옮기거나 없앨 수 있어요.</div>' + addRow + (msg ? `<div class="msg">${msg}</div>` : '');
+    bindAdd();
+    return;
+  }
   const kind = sel.id.replace(/_\d+$/, '');
   el.innerHTML = `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || kind}</b> · ${sel.id}</span></div>
-    <div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
+    ${FIXED_KIND.has(kind) ? '<div class="sub">카운터·쇼케이스는 주방과 이어져 있어 옮기거나 없앨 수 없어요.</div>' : `<div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
     <div class="sub">입구에서 본 방향, 한 번에 0.3 m ("조금")</div>
+    <button id="remove-go" class="del">이 가구 없애기</button>`}
+    ${addRow}
     ${msg ? `<div class="msg">${msg}</div>` : ''}
     ${alts.map((a, i) => `<button class="alt" data-alt="${i}">대안: ${a.ops[0].dx >= 0 ? '오른쪽' : '왼쪽'} ${Math.abs(a.ops[0].dx).toFixed(1)} m · ${a.ops[0].dy >= 0 ? '안쪽' : '입구 쪽'} ${Math.abs(a.ops[0].dy).toFixed(1)} m</button>`).join('')}`;
   el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { const [dx, dy] = b.dataset.d.split(',').map(Number); sendMove(sel.id, dx, dy); }));
+  if ($('remove-go')) $('remove-go').onclick = () => sendEdit({ op: 'remove', target: sel.id }, `${NAME_KO[kind] || kind} 없애기`);
+  bindAdd();
   el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => { const o = alts[+b.dataset.alt].ops[0]; sendMove(o.target, o.dx, o.dy); }));
+}
+// 12.14 고른 가구 없애기 · 가구 추가하기. 채팅과 같은 C1 검사·되돌리기 이력을 씀
+const FIXED_KIND = new Set(['counter', 'showcase']);
+const ADD_KO = { table_2: '2인 테이블 (의자 포함)', table_4: '4인 테이블 (의자 포함)', sofa: '소파', plant: '화분', shelf: '선반' };
+let editBusy = false;
+let addType = 'table_2';
+function bindAdd() {
+  if (!$('add-go')) return;
+  $('add-type').value = addType;
+  $('add-type').onchange = () => { addType = $('add-type').value; };
+  $('add-go').onclick = () => sendEdit({ op: 'add', type: addType, count: 1 }, `${ADD_KO[addType]} 추가`);
+}
+async function sendEdit(op, label) {
+  if (editBusy) return;
+  if (!STYLE_KEYS.includes(current.style) || current.style === 'spec') { renderSel('세 스타일 중 하나를 먼저 골라 주세요.'); return; }
+  editBusy = true;
+  status('C1 검사 중…');
+  const busy = [...document.querySelectorAll('#sel button')];
+  busy.forEach((b) => (b.disabled = true));
+  let d;
+  try {
+    d = await postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [op] } });
+  } catch (e) { d = { error: String(e) }; }
+  editBusy = false;
+  const why = [d.error, ...(d.dropped || []).map((x) => x.message), ...(d.result?.failed || []).map((x) => x.message)].filter(Boolean).join(' ');
+  if (!d.changed) { renderSel(esc(why || '바꿀 수 없어요. 배치는 그대로예요.')); status(''); return; }
+  const added = (d.result?.applied || []).flatMap((a) => a.new_ids || []).pop();
+  const seats = d.seats[0] === d.seats[1] ? `좌석 ${d.seats[1]}` : `좌석 ${d.seats[0]} → ${d.seats[1]}`;
+  if (op.op === 'remove') lastTarget = null;
+  await load('c1:' + sceneId(), current.style, current.mods);
+  select(added || null);
+  if (added) lastTarget = added;
+  renderSel(`${op.op === 'remove' ? '없앴어요.' : '추가했어요.'} ${seats}. 채팅창의 되돌리기로 취소할 수 있어요.`);
+  chatAdd('sys', `${esc(label)} (${seats})`);
+  renderUndo(d);
 }
 async function sendMove(id, dx, dy) {
   status('C1 검사 중…');

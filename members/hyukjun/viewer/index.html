@@ -36,6 +36,10 @@
   #sel .pad { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin:4px 0; }
   #sel button, #lawgo { font-size:11px; padding:4px; border:1px solid var(--line); background:#fff; cursor:pointer; }
   #sel button.alt { display:block; width:100%; margin-top:4px; background:#fff6ec; }
+  #sel button.del { width:100%; margin-top:2px; color:#a02020; }
+  #sel button:disabled { opacity:.5; cursor:default; }
+  #sel .addrow { display:flex; gap:3px; margin-top:6px; }
+  #sel .addrow select { flex:1; min-width:0; font-size:11px; padding:3px; border:1px solid var(--line); background:#fff; }
   #sel .msg { margin-top:6px; font-size:12px; color:#7a3d00; }
   .sub { font-size:11px; color:var(--sub); }
   .law { font-size:11px; border-bottom:1px solid var(--line); padding:4px 0; }
@@ -82,7 +86,7 @@
         <div id="mods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 4px;font-size:11px"></div>
       </div>
       <div>
-        <div class="label">고른 가구 · 옮기기 (C1 검사)</div>
+        <div class="label">가구 옮기기 · 없애기 · 추가하기 (C1 검사)</div>
         <div id="sel"></div>
       </div>
       <div id="info"></div>
