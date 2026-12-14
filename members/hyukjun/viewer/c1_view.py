@@ -209,7 +209,7 @@ def closed_walls(polygon, walls, openings, height):
     """방 윤곽의 모든 변에 벽이 하나씩 있게 → (벽, 문·창).
 
     영상 복원은 벽 일부를 못 찾거나(3D에 뚫린 곳) 같은 벽을 여러 겹 찾음(12.14 S104: 뒤 벽 왼쪽 3 m 없음, 오른쪽은 세 겹).
-    이미 벽 하나가 변을 다 덮으면 그대로 두고, 아니면 그 변을 벽 하나로 다시 만듦. 문·창은 같은 자리로 옮겨 잼. 방 안 벽은 그대로."""
+    변마다 벽 하나를 끝에서 끝까지, 높이는 천장 높이로 (벽마다 2.68–2.72 로 어긋나던 것). 문·창은 같은 자리로 옮겨 잼. 방 안 벽은 그대로."""
     poly = [list(map(float, p)) for p in polygon]
     if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) < 0:
         poly.reverse()  # 벽 p1→p2 의 왼쪽이 방 안
@@ -231,9 +231,6 @@ def closed_walls(polygon, walls, openings, height):
             if off < 0.3 and abs((q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]) / n > 0.98 and min(hi, L) - max(lo, 0) > 0.5 * n:
                 same.append((w, lo, hi))
         used |= {w["id"] for w, _, _ in same}
-        if len(same) == 1 and same[0][1] < 0.15 and same[0][2] > L - 0.15:
-            out.append(copy.deepcopy(same[0][0]))
-            continue
         has = {o["wall"] for o in openings}
         main = max(same, key=lambda r: (r[0]["id"] in has, r[2] - r[1]))[0] if same else {"id": f"view_{i}", "thickness": 0.1}
         wall = {**copy.deepcopy(main), "p1": a, "p2": b, "h": height,
