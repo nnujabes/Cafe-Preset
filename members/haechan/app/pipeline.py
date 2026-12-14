@@ -142,52 +142,6 @@ def make_candidates(space: dict[str, Any], seats: int | None, style: str = "reco
     return _plain(zoned), out, [str(n) for n in notes]
 
 
-def _rotate_furniture(space: dict[str, Any], candidate: dict[str, Any], target: str, angle: int = 90) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """가구(와 같이 움직이는 묶음)를 제자리에서 angle 도 회전. 벽·기둥·다른 가구와 겹치면 거절."""
-    c1 = _module("members/hyukjun/c1", "modify")
-    new_cand = copy.deepcopy(candidate)
-    state = c1.State(copy.deepcopy(space), copy.deepcopy(new_cand))
-    item = state.find(target)
-    cid = new_cand["candidate_id"]
-    rev = int(new_cand.get("revision", 0))
-    seats = int((new_cand.get("metrics") or {}).get("seats", 0))
-    fail = lambda msg: (
-        _plain(space),
-        _plain(new_cand),
-        {"candidate_id": cid, "revision": rev, "applied": [], "failed": [{"op": "rotate", "target": target, "message": msg}],
-         "notices": [], "changed": {"seats": [seats, seats]}},
-    )
-    if item is None or state.is_fixed(target):
-        return fail("이 가구는 돌릴 수 없어요.")
-    group = state.group(item)
-    bounds = [c1._box(g).bounds for g in group]
-    cx = (min(b[0] for b in bounds) + max(b[2] for b in bounds)) / 2
-    cy = (min(b[1] for b in bounds) + max(b[3] for b in bounds)) / 2
-    rad = math.radians(angle)
-    cos_a, sin_a = math.cos(rad), math.sin(rad)
-    for g in group:
-        dx, dy = g["center"][0] - cx, g["center"][1] - cy
-        g["center"] = [round(cx + dx * cos_a - dy * sin_a, 3), round(cy + dx * sin_a + dy * cos_a, 3), *g["center"][2:]]
-        g["rot_z"] = round((float(g.get("rot_z") or 0) + angle) % 360, 1)
-    ids = {g["id"] for g in group}
-    room = state.p.g.room.buffer(1e-6)
-    others = [c1._box(o) for o in state.p.items if o["id"] not in ids and o["type"] not in ("rug", "pendant_light")]
-    columns = [c1.Z.column_poly(c) for c in space.get("columns", [])]
-    for g in group:
-        box = c1._box(g)
-        if not room.contains(box) or any(box.intersects(o) for o in others + columns):
-            return fail("돌릴 공간이 부족해요.")
-    by_id = {g["id"]: g for g in group}
-    new_cand["furniture"] = [by_id[f["id"]] if f["id"] in by_id else f for f in new_cand.get("furniture", [])]
-    new_cand["revision"] = rev + 1
-    return (
-        _plain(space),
-        _plain(new_cand),
-        {"candidate_id": cid, "revision": rev + 1, "applied": [{"op": "rotate", "target": target, "angle": angle}],
-         "failed": [], "notices": [], "changed": {"seats": [seats, seats]}},
-    )
-
-
 def _has_new_overlap(space: dict[str, Any], before_cand: dict[str, Any], after_cand: dict[str, Any]) -> bool:
     """C1 그리드 오차로 인해 이동 후 가구가 다른 가구·기둥과 새로 겹쳤는지 Shapely 다각형으로 확인."""
     c1 = _module("members/hyukjun/c1", "modify")
@@ -317,10 +271,43 @@ def _free_move(space: dict[str, Any], candidate: dict[str, Any], op: dict[str, A
     return _plain(space), _plain(new), _plain(result)
 
 
+def _relayout(space: dict[str, Any], candidate: dict[str, Any], seen: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """전체 배치를 다른 안으로 (혁준 c1/relayout). 통로·문 앞 규칙을 지키는 안만. seen = 앞에 보여 준 배치."""
+    before = int((candidate.get("metrics") or {}).get("seats", 0))
+    result: dict[str, Any] = {"status": "failed", "candidate_id": candidate["candidate_id"], "applied": [], "failed": [], "notices": [],
+                              "changed": {"seats": [before, before]}}
+    try:
+        new, notes = _module("members/hyukjun/c1", "relayout").propose(space, candidate, seen)
+    except ValueError as exc:
+        result["failed"] = [{"op": "relayout", "message": str(exc)}]
+        return _plain(space), _plain(candidate), _plain(result)
+    new["revision"] = int(candidate.get("revision", 1)) + 1
+    result.update(status="ok", new_revision=new["revision"], applied=[{"op": "relayout"}], notices=list(notes),
+                  changed={"seats": [before, new["metrics"]["seats"]]})
+    return _plain(space), _plain(new), _plain(result)
+
+
+def furniture_words(space: dict[str, Any], candidate: dict[str, Any], message: str, selected: str | None) -> dict[str, Any] | None:
+    """가구 옮기기·돌리기·추가·없애기·전체 배치처럼 뜻이 분명한 말 (혁준 c1/say). A.X 로 보낼 말이면 None."""
+    say = _module("members/hyukjun/c1", "say")
+    window = _module("members/hyukjun/c1", "ax_context").window_line(space)
+    said = say.parse(message, selected, candidate, window)
+    if said is None or (said["kind"] == "ops" and said["left"] and not said["sure"]):
+        return None
+    if said["kind"] == "ops":
+        said["ops"] = say.settle(space, candidate, said["ops"])
+    return said
+
+
+def drawings_zip(space: dict[str, Any], candidate: dict[str, Any], name: str) -> bytes:
+    """지금 배치의 A3 평면도 묶음 (PDF·PNG·SVG·DXF, 혁준 viewer/drawings)."""
+    return _module("members/hyukjun/viewer", "drawings").make(space, candidate, name, ("zip",))["zip"]
+
+
 def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """C1 수정 명령 실행(혁준 ax_bridge → modify). 반환: (공간 JSON, 후보, 실행 결과)."""
-    if len(ops) == 1 and ops[0].get("op") == "rotate":
-        return _rotate_furniture(space, candidate, ops[0].get("target", ""), int(ops[0].get("angle", 90)))
+    if len(ops) == 1 and ops[0].get("op") == "relayout":
+        return _relayout(space, candidate, ops[0].get("seen") or [])
     if len(ops) == 1 and ops[0].get("free"):
         return _free_move(space, candidate, ops[0])
     c1 = _module("members/hyukjun/c1", "modify")
@@ -369,7 +356,7 @@ def snap_to_wall(space: dict[str, Any], candidate: dict[str, Any], target: str,
                  direction: str | None, units: dict[str, tuple[int, int]]) -> dict[str, Any] | None:
     """target(과 같이 움직이는 묶음)을 direction 의 벽까지 얼마나 옮길 수 있는지. direction 이 없으면 가장 가까운 벽.
 
-    벽·가구·기둥까지 거리를 잰 뒤, C1 의 규칙 검사(통로·입구 앞 …)를 통과하는 가장 먼 거리로 정함.
+    벽·가구·기둥까지 거리를 잰 뒤, 실제로 겹치지 않는 가장 먼 거리로 정함.
     반환: {"direction", "dx", "dy", "distance", "stop": wall|column|object|rule|already, "reason"} (가구가 없으면 None)
     """
     from shapely.affinity import translate
@@ -410,13 +397,10 @@ def snap_to_wall(space: dict[str, Any], candidate: dict[str, Any], target: str,
         out["stop"] = "already" if stop == "wall" else stop
         return out
     def blocked(d: float) -> str | None:
-        """C1 규칙에 걸리거나, 실제로 옮겼을 때 통로가 좁아져 거절되면 그 이유."""
-        reason = state._try([(g, unit[0] * d, unit[1] * d) for g in group])
-        if reason:
-            return reason
+        """실제로 옮겨 봐서 겹치면 그 이유. 통로·문 앞은 막지 않음 (직접 고치는 것, 12.14 혁준) → 옮긴 뒤 알림으로."""
         op = {"op": "move", "target": target, "dx": round(unit[0] * d, 3), "dy": round(unit[1] * d, 3)}
         result = modify(space, candidate, [op])[2]
-        return None if result["applied"] else (result["failed"] or [{}])[0].get("reason") or "aisle_too_narrow"
+        return None if result["applied"] else (result["failed"] or [{}])[0].get("reason") or "overlap_object"
 
     reason = blocked(want)
     distance = want

@@ -1031,6 +1031,57 @@ class MoveTest(PrecomputedData):
             revisions.append(cur["revision"])
         self.assertEqual(len(set(revisions)), 4)  # 번호는 다시 쓰지 않음
 
+    def test_furniture_buttons_and_words_without_ax(self) -> None:
+        """돌리기·하나 더·없애기·전체 배치·취소: 단추와 말 모두 A.X 없이 (가짜 A.X 로 확인)."""
+        store_id = self._ready()
+        _, items = self._first(store_id)
+        table = next(i for i, f in items.items() if f["type"] in ("table_2", "table_4"))
+        kind = items[table]["type"]
+
+        def post(path: str, body: dict) -> dict:
+            cur = self._first(store_id)[0]
+            res = self.client.post(f"/stores/{store_id}/{path}", json={**body, "revision": cur["revision"], "base_version": cur["base_version"]})
+            self.assertEqual(res.status_code, 200, res.text)
+            done = self._wait_long(res.json()["job_id"])
+            self.assertEqual(done["status"], "done", done["error"])
+            return done["result"]
+
+        def say(message: str, selected: str | None = None) -> dict:
+            return post("chat", {"message": message, "selected_object": selected, "candidate_id": "a"})
+
+        result = post("candidates/a/rotate", {"target": table, "angle": -90})
+        if result["exec_result"]["applied"]:
+            self.assertEqual(result["move_texts"], ["90° 돌렸어요."])
+            before, after = items[table], self._first(store_id)[1][table]
+            self.assertEqual((before.get("rot_z", 0) - after["rot_z"]) % 360, 90)
+        else:
+            self.assertTrue(result["exec_result"]["failed"][0]["message"])
+        count = len(self._first(store_id)[1])
+        result = post("candidates/a/edit", {"op": "add", "type": kind, "near": table})
+        new = result["exec_result"]["applied"][0]["new_ids"]
+        self.assertEqual(len(self._first(store_id)[1]), count + len(new))
+
+        result = say("이거 없애 줘", new[0])
+        self.assertEqual((result["ax"], result["exec_result"]["applied"][0]["target"]), ("direct", new[0]))
+        self.assertNotIn(new[0], self._first(store_id)[1])
+        self.assertTrue(say("되돌려 줘")["undone"])
+        self.assertIn(new[0], self._first(store_id)[1])
+        self.assertTrue(say("가구 추가해 줘")["options"])
+        self.assertIn("어느 쪽", say("이거 옮겨 줘", new[0])["question"])
+        self.assertEqual(say("왼쪽", new[0])["intent"], "modify")
+
+        result = post("candidates/a/edit", {"op": "relayout"})
+        self.assertTrue(result["exec_result"]["applied"] or result["exec_result"]["failed"][0]["message"])
+
+    def test_drawings_zip(self) -> None:
+        import io
+        import zipfile
+        store_id = self._ready()
+        res = self.client.get(f"/stores/{store_id}/candidates/a/drawings")
+        self.assertEqual((res.status_code, res.headers["content-type"]), (200, "application/zip"))
+        kinds = {n.rsplit(".", 1)[-1] for n in zipfile.ZipFile(io.BytesIO(res.content)).namelist()}
+        self.assertLessEqual({"pdf", "png", "svg", "dxf"}, kinds)
+
     def test_wall_snap_goes_to_the_wall(self) -> None:
         store_id = self._ready()
         cur, items = self._first(store_id)
@@ -1054,7 +1105,7 @@ class MoveTest(PrecomputedData):
                 "revision": cur["revision"], "base_version": cur["base_version"]}
         done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
         self.assertEqual(done["status"], "done", done["error"])
-        self.assertNotIn("위 벽", fake.calls[0][2])  # 도면 기준 방향말로 바꿔 넘김
+        self.assertEqual(fake.calls, [])  # 고른 가구를 벽에 붙이는 말은 A.X 없이
         applied = done["result"]["exec_result"]["applied"][0]
         self.assertAlmostEqual(abs(applied["dx"]) + abs(applied["dy"]), want["distance"], places=2)
         self.assertIn(app_module.moves.NAME[key], done["result"]["move_texts"][0])
@@ -1141,9 +1192,9 @@ class AxFlowTest(PrecomputedData):
         self.assertTrue(any("분위기" in n for n in result["exec_result"]["notices"]))
         self.assertEqual(result["candidate"]["mods"], ["cozier"])
 
-        say("옮겨 줘", "table_2_0")  # 새로 고름 → 앞 이야기를 지움
+        say("더 좋은 걸로 바꿔 줘", "table_2_0")  # 새로 고름 → 앞 이야기를 지움
         self.assertEqual(fake.calls[6][1], [])
-        say("왼쪽", "table_2_1")  # 되묻는 중의 답은 이어 감
+        say("원목", "table_2_1")  # 되묻는 중의 답은 이어 감
         self.assertEqual(len(fake.calls[7][1]), 2)
         say("더", "table_2_0")  # 되묻기가 아닌 뒤에 다른 가구 → 다시 새로
         self.assertEqual(fake.calls[8][1], [])
