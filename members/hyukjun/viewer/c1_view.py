@@ -11,6 +11,7 @@ import copy
 import json
 import math
 import pathlib
+import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -257,6 +258,8 @@ def view_of(spec, sid, space2, c, notes):
     v["store_id"] = f"{sid}_{c['candidate_id']}"
     if (space2.get("meta") or {}).get("source") == "video":
         v["walls"], v["openings"] = closed_walls(v["room"]["polygon"], v["walls"], v["openings"], v["room"]["h"])
+        number = re.search(r"\d+", str(space2["meta"].get("store_id") or ""))
+        v["seed"] = int(number.group()) if number else 0  # 질감을 고르는 번호. 앱과 이 보기가 같은 매장에 같은 질감을 쓰게
     v["objects"] = to_objects(c, room)
     v["partitions"] = c.get("partitions", [])
     # 3D는 원본 spec만 복사하지 않고 C1이 실제 바꾼 마감도 전달받음.
