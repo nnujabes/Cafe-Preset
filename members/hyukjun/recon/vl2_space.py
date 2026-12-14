@@ -18,6 +18,7 @@ SNAP = 0.12    # 벽 끝점 잇기 허용 거리 (m)
 MIN_RING = 4.0 # 이보다 좁은 고리는 방이 아님 (㎡). 겹친 벽끼리 만든 넓이 0 고리 (12.14, 해찬 #107)
 TILT = 6.0     # 축에서 이 각도(°) 안으로 기운 벽은 축에 맞춤 (파인튜닝 모델이 1–2° 기울여 냄, 12.14)
 CORNER = 0.4   # 짝 없는 벽 끝끼리 이 거리 안이면 모서리로 이음 (m)
+GHOST = 0.2    # 카메라가 지나간 방 안 벽에서, 1.5 m 위에 점이 있는 길이가 이 비율 아래면 가짜 벽 (12.14)
 EDGE = 0.25    # 고리가 없을 때, 바깥 사각형 변에서 이 거리 안에 두 끝이 있으면 바깥 벽 (m)
 CONF0 = 0.5    # SpatialLM은 물체별 신뢰도를 주지 않음 → 인식 결과는 0.5로 둠 (확인 질문 기준 0.5 미만엔 안 걸림)
 T0 = 0.1       # SpatialLM 1.1이 벽 두께 0을 내면 0.1 m (3D·도면 표시용)
@@ -175,6 +176,21 @@ short = {w["id"] for w in walls if math.dist(w["p1"], w["p2"]) < 0.05 and w["id"
 walls = [w for w in walls if w["id"] not in short]; Wd = {w["id"]: w for w in walls}
 wall_id = {k: v for k, v in wall_id.items() if v not in short}
 
+# 12.14: 방을 가로지르는 가짜 벽 빼기 (S103·S104). 카메라가 뚫고 지나갔고 + 1.5 m 위에 점이 거의 없을 때만. 문을 지나간 진짜 벽은 위쪽에 점이 있어 남음
+cam = T((traj[:, 1:4] @ M[:3, :3].T + M[:3, 3])[:, :2])
+kfp = [np.load(f).reshape(-1, 3) for f in sorted((W / "kf").glob(f"{ID}_*_al.npy"))]
+kfp = np.concatenate([x[np.isfinite(x[:, 0]) & (x[:, 2] > 1.5) & (x[:, 2] < 2.3)] for x in kfp]) if kfp else np.zeros((0, 3))
+kfp = kfp[:, :2] @ R.T + t; ghost = set()
+for w in walls:
+    if w["neighbor"] != "inner" or w["id"] == wall_id[ent["wall"]] or not len(kfp) or len(cam) < 2: continue
+    p1, p2 = np.array(w["p1"]), np.array(w["p2"]); L = float(np.linalg.norm(p2 - p1)); u = (p2 - p1) / L
+    if not LineString(cam).crosses(LineString([p1, p2])): continue
+    s_ = (kfp - p1) @ u; e_ = np.abs((kfp - p1) @ np.array([-u[1], u[0]])); nb = max(1, int(L / 0.1))
+    hit = np.bincount(np.minimum((s_[(e_ < 0.12) & (s_ > 0) & (s_ < L)] / L * nb).astype(int), nb - 1), minlength=nb)
+    if (hit >= 5).mean() < GHOST: ghost.add(w["id"])
+walls = [w for w in walls if w["id"] not in ghost]; Wd = {w["id"]: w for w in walls}
+wall_id = {k: v for k, v in wall_id.items() if v not in ghost}
+
 # ---------- 열림 (문·창)
 openings = []; n = {"door": 0, "window": 0}
 for kind, src in (("door", doors0), ("window", wins0)):
@@ -287,6 +303,6 @@ fig.savefig(OUT / f"{ID}_plan.png", dpi=110, bbox_inches="tight")
 import subprocess
 r = subprocess.run([sys.executable, str(REPO_VAL / "validate_space.py"), str(OUT / f"{ID}_space.json")], capture_output=True, text=True, encoding="utf-8", env={**__import__("os").environ, "PYTHONUTF8": "1"})
 print(ID, "면적", A, "천장", ceil_h, "벽", len(walls), "(고리", len(ring), ") 열림", len(openings), "물체", len(objects), "기둥", len(columns),
-      "뺀 것", dropped, "경고", space["quality"]["warnings"])
+      "뺀 것", dropped, "가짜 벽", sorted(ghost), "경고", space["quality"]["warnings"])
 print("키프레임", len(kfs), "보이는 벽 없는 것", sum(1 for k in kfs if not k["walls"]))
 print("검사:", r.returncode, (r.stdout + r.stderr).strip()[-1500:])
