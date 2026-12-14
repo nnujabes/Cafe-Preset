@@ -143,6 +143,7 @@ docs/schemas/space/
 - `scale_method`가 `furniture`면 (v1.9, 기본) 크기는 인식한 가구(테이블 높이·의자 등) 크기로 맞추고, 전용면적은 확인만: `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 전용면적이 없으면 `area_check_ratio` `null`
 - `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2` × `meta.scale_k` (v1.7. 전용면적은 벽 중심선 기준이라 실제 바닥보다 큼 → `scale_k`는 실사 라이다 면적 ÷ 전용면적으로 정함, 처음 0.9)
 - 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`, `quality.warnings`에 `area_unknown` (v1.7): 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
+- `none`이어도 전용면적을 찾았으면 **확인은 함** (12.14): 크기는 그대로 두고 `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 넣는 코드는 `members/hyukjun/recon/area_check.py`
 
 **인식 결과 → 종류 ID 변환** (값은 샘플로 확인 예정)
 | 인식 | 종류 | 규칙 |
@@ -268,7 +269,7 @@ docs/schemas/space/
 | 물체 | ID가 종류로 시작, 중복 없음, z = 상자 중심, 방 안 |
 | 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` (`source: user`로 위치를 모르면 건너뜀, `conf`는 `null`) |
 | 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
-| 품질 | `scale_method` furniture면 `area_check_ratio` = `area_m2` ÷ (전용면적 × `scale_k`), area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
+| 품질 | `scale_method` furniture면 `area_check_ratio` = `area_m2` ÷ (전용면적 × `scale_k`), area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적이 있을 때만 `area_check_ratio`(furniture와 같은 식), `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
 | 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙, 새 벽(`partitions`)이 방 안·천장 이하·문이 벽 안·가구와 안 겹침 |
 
 ## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)

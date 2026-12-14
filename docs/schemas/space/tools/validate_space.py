@@ -128,14 +128,14 @@ def check_space(s, name):
     k = s["meta"].get("scale_k", 1.0)  # v1.7: area_m2 = 전용면적 × scale_k
     if sm == "area" and reg and abs(reg * k - r["area_m2"]) > 0.01 * reg * k:
         err(f"[{name}] scale_method=area인데 area_m2 ≠ area_registered_m2 × scale_k")
-    if sm == "furniture" and reg and q["area_check_ratio"] is not None             and abs(q["area_check_ratio"] - r["area_m2"] / (reg * k)) > 0.01:  # v1.9: 크기는 가구로, 전용면적은 확인만
-        err(f"[{name}] scale_method=furniture면 area_check_ratio = area_m2 ÷ (area_registered_m2 × scale_k) = {r['area_m2'] / (reg * k):.2f}")
-    if sm == "furniture" and reg and q["area_check_ratio"] is None:
-        err(f"[{name}] 전용면적이 있으면 area_check_ratio를 채움")
-    if sm == "none":
-        if reg is not None: err(f"[{name}] 전용면적이 있으면 scale_method는 area 또는 furniture")
-        if q["area_check_ratio"] is not None or "area_mismatch" in q["warnings"]:
-            err(f"[{name}] scale_method=none이면 area_check_ratio는 null, area_mismatch 없음")
+    if sm in ("furniture", "none") and reg:  # v1.9: 크기는 가구로, 전용면적은 확인만 · 12.14: 크기를 안 바꾼 영상(none)도 확인은 함
+        want = r["area_m2"] / (reg * k)
+        if q["area_check_ratio"] is None: err(f"[{name}] 전용면적이 있으면 area_check_ratio를 채움")
+        elif abs(q["area_check_ratio"] - want) > 0.01:
+            err(f"[{name}] scale_method={sm}면 area_check_ratio = area_m2 ÷ (area_registered_m2 × scale_k) = {want:.2f}")
+        if "area_unknown" in q["warnings"]: err(f"[{name}] 전용면적이 있는데 area_unknown 경고가 있음")
+    if sm == "none" and not reg and (q["area_check_ratio"] is not None or "area_mismatch" in q["warnings"]):
+        err(f"[{name}] 전용면적이 없으면 area_check_ratio는 null, area_mismatch 없음")
     if q["area_check_ratio"] is not None:
         bad = not (0.7 <= q["area_check_ratio"] <= 1.3)
         if bad != ("area_mismatch" in q["warnings"]): err(f"[{name}] area_check_ratio와 area_mismatch 경고가 맞지 않음")
