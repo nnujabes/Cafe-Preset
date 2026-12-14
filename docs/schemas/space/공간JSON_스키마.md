@@ -8,6 +8,9 @@
 `openings[].offset`은 그 `p1`에서 잰다. 방 안 벽(`inner`)은 방향 규칙이 없다.
 방향이 섞인 예전 영상 결과도 읽을 수 있게 C1이 복사본에서 방향·`offset`을 맞추고 `zones`를 다시 계산한다. 원본 JSON은 바꾸지 않는다.
 
+영상 매장(`meta.source` = `video`)은 빈 공실로 보고 추천한다. C1이 현장 카운터·쇼케이스·가구를 빼고 새로 놓으며,
+벽·문·창·기둥·`fixtures`와 사용자가 남긴 물체(`source` 또는 `placement_source` = `user`)는 그대로 둔다.
+
 ### v1.16 자동 제안 물체 구분
 
 `objects[].placement_source`는 선택 필드다. `generated`는 배치 엔진이 새로 제안한 물체,

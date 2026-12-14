@@ -65,6 +65,18 @@ class RealInputTests(unittest.TestCase):
         with self.assertRaisesRegex(layout.LayoutInfeasible, '전용면적이 20.0'):
             layout.make_candidates(s, REQ)
 
+    def test_video_store_starts_empty(self):
+        s = rect(8., 10.)
+        s['objects'] = [box('counter', 0, 2., 8., 2., .7, .5), box('showcase', 0, 4., 8., 1.2, .6, .5),
+                        {**box('counter', 1, 5., 8., 2., .7, .5), 'source': 'user'},
+                        {**box('counter', 2, 5., 5., 2., .7, 1.), 'placement_source': 'generated'}]
+        same, note = layout.empty_video_store(copy.deepcopy(s))
+        self.assertEqual((same, note), (s, None))  # 합성 공간은 그대로
+        s['meta']['source'] = 'video'
+        s, note = layout.empty_video_store(s)
+        self.assertEqual([o['id'] for o in s['objects']], ['counter_1', 'counter_2'])
+        self.assertIn('showcase_0', note)
+
     def test_only_the_surest_counter_is_used(self):
         s = rect(8., 10.)
         s['objects'] = [box('counter', 0, 2., 8., 2., .7, .5), box('counter', 1, 5., 8., 2.4, .7, .9)]

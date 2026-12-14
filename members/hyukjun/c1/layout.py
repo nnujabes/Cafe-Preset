@@ -1302,6 +1302,18 @@ def _optimise_style_job(payload):
     return cid,style,target,cand,info
 
 
+def empty_video_store(space):
+    """영상으로 찍은 매장은 빈 공실로 보고 추천: 현장 카운터·쇼케이스를 빼고 C1이 새로 정함 (12.14 혁준).
+
+    사용자가 남긴 물체와 C1이 이미 제안한 물체는 그대로. 다른 가구는 후보의 removed_objects 로 빠짐."""
+    if space["meta"].get("source") != "video":
+        return space, None
+    out = [o["id"] for o in space["objects"] if o["type"] in FIXED and o.get("source") != "user"
+           and o.get("placement_source") not in ("user", "generated")]
+    space["objects"] = [o for o in space["objects"] if o["id"] not in out]
+    return space, f"영상 매장은 빈 공실로 보고 새로 제안: 기존 {', '.join(out)} 제외 (원본 보존)" if out else None
+
+
 def single_counter(space):
     """영상에서 카운터가 여러 개로 잡히면 가장 확실한 하나(확신도, 길이 순)만 새 제안에 씀."""
     counters = [o for o in space["objects"] if o["type"] == "counter"]
@@ -1326,6 +1338,7 @@ def make_candidates(space, req, obstacles=()):
     if store_area < R.MIN_STORE_AREA:
         raise LayoutInfeasible(f"{'건축물대장 전용면적이' if registered else '방 넓이가'} {store_area:.1f} ㎡라 배치를 추천하지 않아요. "
                                f"주방과 손님 통로를 지키며 앉을 자리를 놓으려면 {R.MIN_STORE_AREA:.0f} ㎡ 이상이어야 해요.")
+    space, vnote = empty_video_store(space)
     space, dnote = single_counter(space)
     # 옮길 수 있는 기존 가구는 새 배치에서 빠지므로(removed_objects) 주방·통로를 정하는 동안 빼 둠
     movable = [o for o in space["objects"] if o["type"] not in FIXED]
@@ -1356,7 +1369,7 @@ def make_candidates(space, req, obstacles=()):
     if area_l >= R.ACCESS_AREA:
         notes.append(f"영업장 {area_l:.0f} ㎡: 50 ㎡ 이상 카페는 주출입구 접근로·턱 없애기·출입문 폭 의무 (장애인등편의법 시행령 별표2 3호나목)")
     notes = ["매장 판정: " + ST.classify(space)["note"]] + list(notes)  # 12.10 세부 규칙표
-    notes = [n for n in (cnote, dnote) if n] + list(notes)
+    notes = [n for n in (cnote, vnote, dnote) if n] + list(notes)
     import equipment as EQ
     equipment, _ = EQ.place(space, {'partitions': parts})
     import equipment_check
