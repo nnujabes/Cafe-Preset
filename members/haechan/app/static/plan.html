@@ -736,6 +736,12 @@
       background-size: 6px 6px, 36px 36px, 36px 36px;
     }
 
+    /* 도면 내려받기: 오른쪽 위, 단계 표시 바로 왼쪽 */
+    #drawing-btn { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 14px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+    #drawing-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+    #drawing-btn:disabled { opacity: 0.6; cursor: default; }
+    #drawing-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    #drawing-btn + .steps-nav { margin-left: 8px; }
     .spark { display: block; width: 24px; height: 24px; fill: currentColor; }
     /* 말로 수정: 대화는 위에서 늘어나고 입력칸은 아래에 */
     #chat-panel:not([hidden]) { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
@@ -812,6 +818,7 @@
       <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
       <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
     </span>
+    <button type="button" id="drawing-btn" title="지금 배치의 A3 평면도 (PDF·PNG·SVG·CAD)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16" /></svg>도면 내려받기</button>
     <ol class="steps-nav">
       <li><span class="step-num">1</span>매장 정보</li>
       <li aria-current="step"><span class="step-num">2</span>추천</li>
@@ -860,7 +867,6 @@
         </select>
         <button type="button" class="option-btn" id="add-btn">추가하기</button>
         <button type="button" class="option-btn" id="relayout-btn">다른 배치 보기</button>
-        <button type="button" class="option-btn" id="drawing-btn">도면 내려받기 (PDF·CAD)</button>
       </div>
       <p class="small" id="edit-result" role="status"></p>
       <div class="legend" id="legend" hidden><span id="legend-min"></span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max"></span></div>
@@ -1745,15 +1751,20 @@
     $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
     $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
     $("relayout-btn").addEventListener("click", () => editBy({ op: "relayout" }));
+    // 단추가 위로 가서, 알림은 3D 화면 위에 잠깐 띄움
+    function tellDrawing(text) {
+      showMove(text);
+      $("move-result").textContent = "";
+    }
     $("drawing-btn").addEventListener("click", async () => {
       if (busy) return;
       if (view === "empty") {
-        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
+        tellDrawing("A·B·C 중 하나를 먼저 골라 주세요.");
         return;
       }
       const id = view;
       $("drawing-btn").disabled = true;
-      $("edit-result").textContent = "도면을 만들고 있어요.";
+      tellDrawing("도면을 만들고 있어요.");
       try {
         const res = await fetch(`${base}/candidates/${id}/drawings`);
         if (!res.ok) throw new Error(CafeMessages.errorText(await res.json().catch(() => null), "도면을 만들지 못했어요."));
@@ -1762,9 +1773,9 @@
         a.download = `카페프리셋_평면도_${id.toUpperCase()}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        $("edit-result").textContent = "도면을 내려받았어요 (PDF·PNG·SVG·DXF).";
+        tellDrawing("도면을 내려받았어요 (PDF·PNG·SVG·DXF).");
       } catch (err) {
-        $("edit-result").textContent = err.message || "도면을 만들지 못했어요.";
+        tellDrawing(err.message || "도면을 만들지 못했어요.");
       } finally {
         $("drawing-btn").disabled = false;
       }
