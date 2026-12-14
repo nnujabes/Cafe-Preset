@@ -1,0 +1,2534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>배치 후보</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    /* 한 화면에 다 보이게: 페이지는 스크롤하지 않고 칸 안에서만 */
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      background: #f6f4ef;
+      color: #1c1917;
+      line-height: 1.5;
+      letter-spacing: 0;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid #1e3a5f;
+      outline-offset: 2px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h2 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #57534e;
+    }
+
+    /* 위 막대 */
+    .topbar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 48px;
+      padding: 4px 16px;
+      background: #fcfbf8;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.1);
+    }
+    .brand {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e3a5f;
+      white-space: nowrap;
+    }
+    .topbar h1 {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .store-code {
+      margin-left: -10px;
+      font-size: 14px;
+      color: #57534e;
+      white-space: nowrap;
+    }
+    .info {
+      position: relative;
+    }
+    .info-btn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e3a5f;
+      background: #fff;
+      border: 1px solid rgba(30, 58, 95, 0.45);
+      border-radius: 50%;
+      cursor: help;
+    }
+    .info-pop {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 10;
+      width: 300px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #57534e;
+      background: #fff;
+      border: 1px solid rgba(28, 25, 23, 0.15);
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(28, 25, 23, 0.12);
+    }
+    .info:hover .info-pop,
+    .info:focus-within .info-pop {
+      display: block;
+    }
+    /* messages.js 가 넣는 매장 안내 */
+    #precomputed-note {
+      margin: 0 0 6px !important;
+      padding: 0 !important;
+      background: none !important;
+      font-size: 12px !important;
+    }
+    #ax-badge {
+      padding: 1px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #92400e;
+      background: #fbf0e1;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .steps-nav {
+      display: flex;
+      gap: 12px;
+      margin: 0 0 0 auto;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+      color: #78716c;
+      white-space: nowrap;
+    }
+    .steps-nav li[aria-current="step"] {
+      color: #1e3a5f;
+      font-weight: 700;
+    }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    .back {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e3a5f;
+      white-space: nowrap;
+    }
+    .side-toggle {
+      display: none;
+      padding: 4px 8px;
+      font-size: 13px;
+      color: #1e3a5f;
+      background: #fff;
+      border: 1px solid rgba(30, 58, 95, 0.35);
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    /* 세 칸 */
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 340px;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .col-left,
+    .col-right {
+      min-height: 0;
+      background: #fcfbf8;
+    }
+    .col-left {
+      overflow-y: auto;
+      padding: 12px;
+      border-right: 1px solid rgba(28, 25, 23, 0.1);
+    }
+    .col-right {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid rgba(28, 25, 23, 0.1);
+    }
+    .col-center {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+    }
+    @media (max-width: 1279px) {
+      .side-toggle {
+        display: inline-block;
+      }
+      .layout {
+        grid-template-columns: 280px minmax(0, 1fr) 340px;
+      }
+      .layout.side-closed {
+        grid-template-columns: 280px minmax(0, 1fr);
+      }
+      .layout.side-closed .col-right {
+        display: none;
+      }
+      .steps-nav li:not([aria-current="step"]) {
+        display: none;
+      }
+    }
+    @media (max-width: 899px) {
+      body {
+        height: auto;
+        overflow: auto;
+      }
+      .topbar {
+        flex-wrap: wrap;
+      }
+      .layout,
+      .layout.side-closed {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .col-center {
+        height: 70vh;
+      }
+      .col-right {
+        height: 80vh;
+      }
+    }
+
+    /* 후보 카드 */
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .card {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      padding: 5px 10px;
+      background: #fff;
+      color: #1c1917;
+      border: 1px solid rgba(28, 25, 23, 0.12);
+      border-radius: 8px;
+    }
+    .card[aria-pressed="true"] {
+      border: 2px solid #1e3a5f;
+      padding: 4px 9px;
+    }
+    .card:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .card-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .card-line {
+      font-size: 12px;
+      color: #57534e;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* 2D 도면 */
+    .seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .seg {
+      display: inline-flex;
+      border: 1px solid rgba(30, 58, 95, 0.35);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .seg button {
+      padding: 3px 9px;
+      font-size: 12px;
+      background: #fff;
+      color: #1e3a5f;
+      border: none;
+      border-left: 1px solid rgba(30, 58, 95, 0.2);
+    }
+    .seg button:first-child {
+      border-left: none;
+    }
+    .seg button[aria-pressed="true"] {
+      background: #1e3a5f;
+      color: #fff;
+      font-weight: 600;
+    }
+    /* 도면 방향 (A.X·C1 과 같은 기준: 입구에서 안을 본 방향) */
+    .compass {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      justify-items: center;
+      gap: 2px;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #1e3a5f;
+    }
+    .compass .side {
+      text-align: center;
+      line-height: 1.3;
+    }
+    .compass .wide {
+      grid-column: 1 / -1;
+    }
+    .plan-canvas-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      border-radius: 4px;
+      touch-action: none;
+    }
+    .caption {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #78716c;
+    }
+    .picked {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #1e3a5f;
+      font-weight: 600;
+    }
+    .picked.is-fixed {
+      color: #92400e;
+    }
+    .picked button {
+      padding: 1px 8px;
+      font-size: 12px;
+      color: #57534e;
+      background: #fff;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 6px;
+    }
+    .move-pad {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    /* 가운데: 3D 가 남은 자리를 모두 씀 */
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #dfe6ea;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .view3d {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #57534e;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px;
+    }
+    #view3d-box {
+      position: absolute;
+      inset: 0;
+    }
+    .view3d-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    .over {
+      position: absolute;
+      z-index: 3;
+      background: rgba(252, 251, 248, 0.93);
+      border: 1px solid rgba(28, 25, 23, 0.1);
+      border-radius: 8px;
+    }
+    #detail-title {
+      top: 8px;
+      left: 8px;
+      padding: 4px 10px;
+    }
+    #acoustic-panel {
+      top: 8px;
+      right: 8px;
+      max-width: 270px;
+      max-height: calc(100% - 64px);
+      overflow-y: auto;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 14px;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: #78716c;
+    }
+    .stat-value {
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-sub {
+      font-size: 11px;
+      color: #57534e;
+    }
+    .stat-sub.is-over {
+      color: #92400e;
+      font-weight: 600;
+    }
+    .stale-note {
+      margin: 4px 0 0;
+      color: #92400e;
+      font-weight: 600;
+    }
+    #acoustic-panel summary {
+      cursor: pointer;
+      color: #92400e;
+    }
+    .warn-list {
+      margin: 4px 0 0;
+      padding-left: 16px;
+      color: #92400e;
+    }
+    #spot-seg {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      z-index: 3;
+      flex-wrap: wrap;
+      max-width: calc(100% - 16px);
+      background: #fff;
+    }
+    #finish-now {
+      right: 8px;
+      bottom: 44px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: #57534e;
+    }
+    #view3d-note {
+      flex: none;
+      margin: 4px 2px 0;
+    }
+
+    /* 오른쪽 칸 */
+    .tabs {
+      flex: none;
+      display: flex;
+      border-bottom: 1px solid rgba(28, 25, 23, 0.1);
+    }
+    .tabs button {
+      flex: 1;
+      padding: 8px 4px;
+      font-size: 13px;
+      color: #78716c;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+    }
+    .tabs button[aria-selected="true"] {
+      color: #1e3a5f;
+      font-weight: 700;
+      border-bottom-color: #1e3a5f;
+    }
+    #chat-panel,
+    #law-panel,
+    #bld-panel,
+    #check-panel,
+    #sound-panel {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .option-btn {
+      padding: 4px 10px;
+      font-size: 13px;
+      color: #1e3a5f;
+      background: #fff;
+      border: 1px solid rgba(30, 58, 95, 0.35);
+      border-radius: 999px;
+    }
+    .option-btn:hover {
+      background: #eef2f7;
+    }
+    .bld-choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .bld-list {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+    }
+    .bld-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-top: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .bld-list .bld-label {
+      color: #78716c;
+    }
+    .bld-list .bld-val {
+      font-weight: 600;
+      color: #1c1917;
+      text-align: right;
+    }
+    .check-explain {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f5f3ed;
+      color: #1c1917 !important;
+      line-height: 1.45;
+    }
+    .primary-btn {
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e3a5f;
+      border: none;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .primary-btn:hover {
+      background: #162c48;
+    }
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .progress {
+      flex: none;
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #57534e;
+    }
+    /* 법령 찾기·점검 */
+    .law-form {
+      display: flex;
+      gap: 8px;
+    }
+    .law-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      border: 1px solid rgba(28, 25, 23, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      color: #1c1917;
+    }
+    .small {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #78716c;
+    }
+    .small.is-error {
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .items {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+    }
+    .items li {
+      padding: 6px 0;
+      border-top: 1px solid rgba(28, 25, 23, 0.08);
+    }
+    .items summary {
+      cursor: pointer;
+    }
+    .items p {
+      margin: 4px 0 0;
+      color: #57534e;
+    }
+    .badge {
+      margin-left: 8px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #fbf0e1;
+      color: #92400e;
+    }
+    .law-text {
+      white-space: pre-wrap;
+    }
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(247, 245, 240, 0.72);
+      backdrop-filter: blur(4px);
+    }
+    #loading-overlay[hidden] {
+      display: none;
+    }
+    .loading-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 24px 32px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(28, 25, 23, 0.12);
+      box-shadow: 0 8px 24px rgba(28, 25, 23, 0.08);
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(30, 58, 95, 0.18);
+      border-top-color: #1e3a5f;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    #loading-text {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e3a5f;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* ---------- 테마: 밝은 회색 바탕에 흰 판 ---------- */
+    .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
+    .brand { font-size: 18px; color: var(--ink); }
+    .back, .info-btn, .side-toggle, .compass, .picked { color: var(--blue); }
+    .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
+    .col-left, .col-right { background: none; border: none; }
+    .col-left { padding: 4px; margin-bottom: 12px; }
+    .col-center { padding: 4px 0 8px; }
+    .stage, .col-right { border: none; border-radius: var(--round); box-shadow: var(--lift); }
+    .col-right { background: #fff; overflow: hidden; margin: 4px 0 34px; }
+    .stage { border-radius: var(--round); }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card, .card[aria-pressed="true"] {
+      position: relative; display: block; height: 106px; padding: 0; overflow: hidden;
+      background: #fff; border: 3px solid transparent; border-radius: var(--round); box-shadow: var(--lift);
+    }
+    .card:hover:not(:disabled) { box-shadow: var(--lift-on); }
+    .card[aria-pressed="true"] { background: var(--glow); box-shadow: var(--lift-on); }
+    .card[aria-pressed="true"] .card-name { color: var(--blue); }
+    .card:disabled { opacity: 1; box-shadow: none; background: #f7f8f9; }
+    .card-pic { position: absolute; inset: 5px 5px 44px; width: calc(100% - 10px); height: calc(100% - 49px); object-fit: cover; border-radius: 11px; background: #e9ebec; }
+    .card-text { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; padding: 3px 9px 0; background: none; line-height: 1.3; }
+    .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-line { color: var(--muted); }
+    .plan-box { padding: 10px; background: #fff; border-radius: var(--round); box-shadow: var(--lift); }
+    .seg { border: 2px solid var(--line); border-radius: var(--round); }
+    .seg button { color: var(--ink); border-left: none; padding: 4px 11px; }
+    .seg button[aria-pressed="true"] { background: var(--blue); }
+    .over { background: #fff; border: none; box-shadow: var(--lift); border-radius: var(--round); }
+    #detail-title { padding: 5px 14px; font-size: 15px; }
+    #acoustic-panel { padding: 8px 14px 10px; max-width: 290px; }
+    #finish-now { padding: 4px 12px; bottom: 50px; color: var(--ink); }
+    .stat-row { justify-content: space-between; }
+    .stat-label, .stat-sub, .small, .caption { color: var(--muted); }
+    .stat-sub.is-over, #acoustic-panel summary, .warn-list, .stale-note { color: var(--warn); }
+    #how-btn { width: 100%; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: #fff;
+      background: var(--blue); border: none; border-radius: var(--round); }
+    .tabs { gap: 2px; margin: 10px 10px 0; padding: 4px; border: none; border-radius: var(--round); background: #f1f3f5; }
+    .tabs button { flex: 1 1 auto; padding: 7px 5px; font-size: 13px; color: var(--muted); border: 2px solid transparent; border-radius: 14px; }
+    .tabs button[aria-selected="true"] { color: var(--blue); background: var(--glow); border-color: transparent; }
+    .law-form input { border: 2px solid var(--line); border-radius: var(--round); padding-left: 14px; }
+    #edit-box { margin-top: 10px; padding-top: 10px; border-top: 2px solid #e1e5e8; }
+    #edit-box select { padding: 4px 8px; font: inherit; font-size: 13px; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: var(--round); }
+    .option-btn { color: var(--ink); border: 2px solid var(--line); border-radius: var(--round); }
+    .check-explain { background: #f1f4f6; }
+    .badge { background: #fbeadd; color: #8a3c0d; }
+    #loading-overlay { background: rgba(240, 243, 245, 0.75); }
+    .loading-box { border: none; box-shadow: var(--lift-on); border-radius: var(--round); }
+    .spinner { border-top-color: var(--sky); }
+    #loading-text { color: var(--ink); }
+
+    /* 영상에서 찾은 재질: 바닥·벽·천장 한 줄씩, 작게 */
+    .found { flex: none; margin-top: auto; padding: 10px 16px 12px; border-top: 2px solid #e1e5e8; }
+    .found[hidden] { display: none; }
+    .found h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .found ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .found li { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+    .found b { display: block; color: var(--ink); }
+    .swatch { display: block; height: 24px; margin-bottom: 4px; border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 6px; background: #efece4; }
+    .sw-tile {
+      background-color: #e7e4dc;
+      background-image:
+        linear-gradient(to right, rgba(87, 83, 78, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .sw-decotile {
+      background-color: #c9b79c;
+      background-image:
+        linear-gradient(to right, rgba(87, 63, 38, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 63, 38, 0.22) 1px, transparent 1px);
+      background-size: 48px 16px;
+    }
+    .sw-wood {
+      background-color: #b68b5e;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(76, 46, 20, 0.2) 0 1px, transparent 1px 16px),
+        linear-gradient(180deg, rgba(255, 245, 230, 0.12), rgba(60, 34, 12, 0.1));
+    }
+    .sw-concrete {
+      background-color: #b4b1aa;
+      background-image:
+        radial-gradient(circle at 22% 34%, rgba(45, 45, 42, 0.16) 1px, transparent 1.5px),
+        radial-gradient(circle at 74% 68%, rgba(255, 255, 255, 0.24) 1px, transparent 1.5px);
+      background-size: 20px 20px, 28px 28px;
+    }
+    .sw-paint {
+      background-color: #efebe2;
+    }
+    .sw-gypsum {
+      background-color: #e9e6df;
+      background-image: linear-gradient(to right, transparent 49.5%, rgba(87, 83, 78, 0.16) 49.5% 50.5%, transparent 50.5%);
+    }
+    .sw-brick {
+      background-color: #a65d44;
+      background-image:
+        linear-gradient(to bottom, rgba(240, 234, 222, 0.7) 2px, transparent 2px),
+        linear-gradient(to right, rgba(240, 234, 222, 0.7) 2px, transparent 2px);
+      background-size: 36px 14px, 36px 28px;
+    }
+    .sw-glass {
+      background-color: #cfd9db;
+      background-image: linear-gradient(120deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.04) 68%);
+    }
+    .sw-exposed {
+      background-color: #8f8d88;
+      background-image:
+        linear-gradient(to bottom, transparent 30%, rgba(40, 40, 38, 0.5) 30% 38%, transparent 38%),
+        radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.14) 1px, transparent 1.5px);
+      background-size: 100% 100%, 18px 18px;
+    }
+    .sw-tex {
+      background-color: #f1efe9;
+      background-image:
+        radial-gradient(circle, rgba(87, 83, 78, 0.28) 0.8px, transparent 1.2px),
+        linear-gradient(to right, rgba(87, 83, 78, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.22) 1px, transparent 1px);
+      background-size: 6px 6px, 36px 36px, 36px 36px;
+    }
+
+    /* 말로 수정: 대화는 위에서 늘어나고 입력칸은 아래에 */
+    #chat-panel:not([hidden]) { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    #chat-note { margin: 0; }
+    .chat-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .msg { flex: none; max-width: 88%; padding: 8px 12px; font-size: 14px; border-radius: 14px; overflow-wrap: anywhere; }
+    .msg-user { align-self: flex-end; color: #fff; background: var(--blue); }
+    .msg-app { align-self: flex-start; background: #f1f3f5; }
+    .msg-app.is-error { color: #8a3c0d; background: #fbeadd; }
+    .msg ul { margin: 4px 0 0; padding-left: 18px; }
+    .chat-options { flex: none; display: flex; flex-wrap: wrap; gap: 6px; max-height: 40%; overflow-y: auto; }
+    #chat-form { flex: none; }
+    /* 옮긴 결과: 3D 를 보고 있어도 보이게 */
+    #stage-note { top: auto; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; font-size: 14px; }
+    /* 소리 안내: 무엇이 문제이고 무엇을 하면 되는지 */
+    .sound-tip { font-size: 14px; }
+    .sound-tip + .sound-tip { margin-top: 16px; padding-top: 16px; border-top: 2px solid #e1e5e8; }
+    .sound-tip h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .sound-tip p { margin: 0 0 6px; }
+    .rt-line { display: grid; grid-template-columns: 80px minmax(0, 1fr) 50px; align-items: center; gap: 6px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+    .rt-track { position: relative; height: 10px; border-radius: 5px; background: #e6eaed; }
+    .rt-fill { height: 100%; border-radius: 5px; background: #c96a33; }
+    .rt-fill.is-ok { background: #2b8f63; }
+    .rt-goal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+    @media (max-width: 1279px) {
+      .layout { grid-template-columns: 290px minmax(0, 1fr) 310px; gap: 10px; padding: 0 12px; }
+      .layout.side-closed { grid-template-columns: 290px minmax(0, 1fr); }
+    }
+    @media (max-width: 899px) {
+      .layout, .layout.side-closed { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+  <link rel="stylesheet" href="/static/theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">카페프리셋</span>
+    <h1>배치 후보</h1>
+    <span class="store-code" data-store-code></span>
+    <span class="info">
+      <button type="button" class="info-btn" aria-label="안내" aria-describedby="info-pop">i</button>
+      <span class="info-pop" id="info-pop" role="tooltip" data-note-slot>
+        허가 판단이 아닌 사전 점검이에요.
+      </span>
+    </span>
+    <ol class="steps-nav">
+      <li><span class="step-num">1</span>주소</li>
+      <li><span class="step-num">2</span>영상</li>
+      <li aria-current="step"><span class="step-num">3</span>추천</li>
+    </ol>
+    <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true">사이드 접기</button>
+  </header>
+
+  <main class="layout" id="layout">
+    <aside class="col-left" aria-label="후보와 도면">
+      <div class="cards" id="cards"></div>
+      <p class="progress" id="progress" hidden></p>
+      <div class="plan-box">
+      <div class="seg-row">
+        <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
+      </div>
+      <div class="compass">
+        <span class="wide">↑ 안쪽</span>
+        <span class="side">←<br />왼쪽</span>
+        <div class="plan-canvas-wrap">
+          <canvas id="plan" width="260" height="260" role="img" aria-label="위에서 본 도면"></canvas>
+        </div>
+        <span class="side">→<br />오른쪽</span>
+        <span class="wide">↓ 입구 쪽</span>
+      </div>
+      <p class="picked" id="picked" role="status" hidden></p>
+      <div id="move-box" hidden>
+        <div class="move-pad">
+          <div class="seg" role="group" aria-label="옮기는 방향" id="arrow-seg"></div>
+          <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
+          <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
+          <button type="button" class="option-btn" id="flip-btn">180° 뒤집기</button>
+          <button type="button" class="option-btn" id="remove-btn">이 가구 없애기</button>
+        </div>
+        <p class="small" id="move-result" role="status"></p>
+      </div>
+      <div id="edit-box" class="move-pad">
+        <button type="button" class="option-btn" id="seats-down">좌석 줄이기</button>
+        <button type="button" class="option-btn" id="seats-up">좌석 늘리기</button>
+        <select id="add-type" aria-label="추가할 가구">
+          <option value="table_2">2인 테이블</option>
+          <option value="table_4">4인 테이블</option>
+          <option value="sofa">소파</option>
+          <option value="plant">화분</option>
+          <option value="shelf">선반</option>
+        </select>
+        <button type="button" class="option-btn" id="add-btn">추가하기</button>
+      </div>
+      <p class="small" id="edit-result" role="status"></p>
+      <p class="caption" id="plan-caption"></p>
+      <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
+      <p class="small">원래 수도·배수 위치는 알 수 없어요. 현장에서 확인해 주세요.</p>
+      </div>
+    </aside>
+
+    <section class="col-center" aria-label="3D 보기">
+      <div class="stage">
+        <div class="view3d" id="view3d-empty">3D 보기를 불러오고 있어요.</div>
+        <div id="view3d-box" hidden>
+          <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
+          <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
+        </div>
+        <h2 class="over" id="detail-title">빈 공실</h2>
+        <p class="over" id="stage-note" aria-hidden="true" hidden></p>
+        <div class="over" id="acoustic-panel" hidden>
+          <div class="stat-row">
+            <div>
+              <div class="stat-label">울림 시간 (평일)</div>
+              <div class="stat-value" id="rt60-value">-</div>
+              <div class="stat-sub" id="rt60-sub"></div>
+            </div>
+            <div>
+              <div class="stat-label">자리마다 차이</div>
+              <div class="stat-value" id="spread-value">-</div>
+              <div class="stat-sub" id="spread-sub">좌석 기준</div>
+            </div>
+          </div>
+          <p class="stale-note" id="stale-note" hidden>예전 배치 기준이에요. 다시 계산되면 바뀌어요.</p>
+          <details id="warn-box" hidden>
+            <summary id="warn-count"></summary>
+            <ul class="warn-list" id="warn-list"></ul>
+          </details>
+          <button type="button" id="how-btn" hidden>울림 줄이는 방법 보기</button>
+        </div>
+        <div class="over" id="finish-now" hidden></div>
+      </div>
+      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구는 눌러서 고른 뒤 끌면 옮겨져요.</p>
+    </section>
+
+    <aside class="col-right" aria-label="말로 수정, 법령, 건축물대장, 점검, 소리">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-chat" aria-controls="chat-panel" aria-selected="true">말로 수정</button>
+        <button type="button" role="tab" id="tab-law" aria-controls="law-panel" aria-selected="false">법령</button>
+        <button type="button" role="tab" id="tab-bld" aria-controls="bld-panel" aria-selected="false">건축물대장</button>
+        <button type="button" role="tab" id="tab-check" aria-controls="check-panel" aria-selected="false">점검</button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="sound-panel" aria-selected="false">소리</button>
+      </div>
+      <section id="chat-panel" role="tabpanel" aria-labelledby="tab-chat">
+        <p class="small" id="chat-note" role="status"></p>
+        <ul class="chat-log" id="chat-log" aria-live="polite"></ul>
+        <div class="chat-options" id="chat-options" role="group" aria-label="눌러서 보낼 말"></div>
+        <form class="law-form" id="chat-form">
+          <label class="visually-hidden" for="chat-input">바꾸고 싶은 것</label>
+          <input id="chat-input" maxlength="500" autocomplete="off" />
+          <button class="primary-btn" type="submit" id="chat-btn">보내기</button>
+        </form>
+      </section>
+      <section id="law-panel" role="tabpanel" aria-labelledby="tab-law" hidden>
+        <form class="law-form" id="law-form">
+          <label class="visually-hidden" for="law-query">궁금한 것</label>
+          <input id="law-query" type="search" maxlength="200" placeholder="예: 주차장이 꼭 있어야 하나요?" autocomplete="off" />
+          <button class="primary-btn" type="submit" id="law-btn">찾기</button>
+        </form>
+        <p class="small">일부 법령만 검색합니다 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설, 다중이용업소 안전). 이 결과는 허가 판단이 아닌 사전 점검이에요.</p>
+        <p class="small" id="law-status" hidden></p>
+        <ul class="items" id="law-items"></ul>
+      </section>
+      <section id="bld-panel" role="tabpanel" aria-labelledby="tab-bld" hidden>
+        <form class="law-form" id="bld-form">
+          <label class="visually-hidden" for="bld-address">매장 주소</label>
+          <input id="bld-address" type="search" maxlength="200" placeholder="예: 서울 강남구 테헤란로 1 101호" autocomplete="off" />
+          <button class="primary-btn" type="submit" id="bld-btn">찾기</button>
+        </form>
+        <p class="small" id="bld-status" hidden></p>
+        <div class="bld-choices" id="bld-choices" hidden></div>
+        <div id="bld-result"></div>
+      </section>
+      <section id="check-panel" role="tabpanel" aria-labelledby="tab-check" hidden>
+        <h3 id="check-title">점검 설명</h3>
+        <p class="small" id="check-count"></p>
+        <ul class="items" id="check-items"></ul>
+        <h3 id="ask-title" hidden>직접 확인할 것</h3>
+        <ul class="items" id="ask-items"></ul>
+        <h3 id="ref-title" hidden>참고</h3>
+        <ul class="items" id="ref-items"></ul>
+      </section>
+      <section id="sound-panel" role="tabpanel" aria-labelledby="tab-sound" hidden>
+        <p class="small" id="sound-empty">A, B, C 중 하나를 고르면 울림을 줄이는 방법과 스피커 자리를 보여 드려요.</p>
+        <div id="sound-tips" hidden></div>
+      </section>
+      <section class="found" id="found" aria-labelledby="found-title" hidden>
+        <h2 id="found-title">영상에서 찾은 재질</h2>
+        <ul id="found-rows"></ul>
+      </section>
+    </aside>
+  </main>
+  <div id="loading-overlay" hidden role="status" aria-live="polite">
+    <div class="loading-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">A·B·C 배치 후보를 만들고 있어요.</p>
+    </div>
+  </div>
+
+  <script src="/static/messages.js"></script>
+  <script>
+    const storeId = new URLSearchParams(location.search).get("store");
+    CafeMessages.showPrecomputedNotice(storeId, "배치·음향·점검은 지금 계산해요.");
+    const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
+    const MODES = [["plan", "도면"], ["sound", "스피커"]];
+    // 후보 a·b·c = 세 스타일 (C1 추천 순서)
+    const STYLE_VIEWS = [["a", "화이트 미니멀"], ["b", "빈티지 인더스트리얼"], ["c", "모던"]];
+    const FIXED_TYPES = ["counter", "showcase"];
+    const $ = (id) => document.getElementById(id);
+    let candidates = [];
+    let view = "empty"; // "empty"(빈 공실) 또는 후보 id
+    let mode = "plan";
+    let space = null;
+    let candidate = null; // 고른 후보 JSON (빈 공실이면 null)
+    let sound = null; // 음향 응답 전체 (스피커 자리, 흡음 안내)
+    let busy = false;
+    let source = "mock";
+
+    const base = `/stores/${encodeURIComponent(storeId)}`;
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    async function api(path, options) {
+      const res = await fetch(path, options);
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, data };
+    }
+
+    // ---------- 지금 재질 (3D 가 있으면 viewer 가 그린 값, 없으면 공간 값) ----------
+    const FINISH_NAMES = {
+      floor: { tile: "타일", decotile: "데코타일", wood: "나무", concrete: "콘크리트" },
+      wall: { paint: "페인트", gypsum: "석고", brick: "벽돌", tile: "타일", glass: "유리", wood: "목재" },
+      ceiling: { exposed: "노출", tex: "텍스", gypsum: "석고", wood: "목재" },
+    };
+
+    function renderFinish() {
+      const row = [...($("view3d").contentDocument?.querySelectorAll("#info .row") || [])]
+        .find((r) => r.firstElementChild.textContent.startsWith("바닥"));
+      let values = row ? row.lastElementChild.textContent.split(" · ") : null;
+      if (!values && space) {
+        const s = space.surfaces || {};
+        const count = {};
+        (space.walls || []).forEach((w) => w.material && (count[w.material] = (count[w.material] || 0) + 1));
+        const wall = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+        values = [s.floor, wall, s.ceiling].map((v) => (v || "").replace(/^[a-z]+_/, ""));
+      }
+      const parts = (values || []).map((v, i) => {
+        const key = ["floor", "wall", "ceiling"][i];
+        const name = FINISH_NAMES[key][v];
+        return name ? `${["바닥", "벽", "천장"][i]} ${name}` : null;
+      }).filter(Boolean);
+      $("finish-now").textContent = parts.join(" · ");
+      $("finish-now").hidden = !parts.length || view === "empty"; // 빈 공실은 왼쪽 "영상에서 찾은 재질"이 보여 줌
+    }
+
+    // ---------- 영상에서 찾은 재질: 확실한 것만. 못 찾은 칸은 빼고, 하나도 없으면 상자째 숨김 ----------
+    const SWATCH = {
+      tile: "sw-tile", decotile: "sw-decotile", wood: "sw-wood", concrete: "sw-concrete", paint: "sw-paint",
+      brick: "sw-brick", glass: "sw-glass", exposed: "sw-exposed", tex: "sw-tex", gypsum: "sw-gypsum",
+    };
+
+    // 벽은 길이로 따져 절반 넘게 찾았을 때만, 가장 긴 재질 하나
+    function mainWall(values) {
+      const byId = Object.fromEntries((space.walls || []).map((w) => [w.id, Math.hypot(w.p2[0] - w.p1[0], w.p2[1] - w.p1[1])]));
+      const sums = {};
+      let total = 0;
+      let found = 0;
+      values.forEach((w) => {
+        const length = byId[w.id] || 0;
+        total += length;
+        if (!FINISH_NAMES.wall[(w.value || "").replace(/^wall_/, "")]) return;
+        found += length;
+        sums[w.value] = (sums[w.value] || 0) + length;
+      });
+      if (found <= total / 2) return null;
+      return Object.keys(sums).sort((a, b) => sums[b] - sums[a])[0];
+    }
+
+    async function renderFound() {
+      const { ok, data } = await api(`${base}/space/surfaces`);
+      if (!ok || !data || !space) return;
+      const sure = (part) => (part && part.value && (part.conf === null || part.conf >= 0.5) ? part.value : null);
+      const rows = [["floor", "바닥", sure(data.floor)], ["wall", "벽", mainWall(data.walls)], ["ceiling", "천장", sure(data.ceiling)]]
+        .map(([key, label, value]) => {
+          const short = (value || "").replace(/^[a-z]+_/, "");
+          const name = FINISH_NAMES[key][short];
+          if (!name) return null;
+          const li = el("li");
+          const sw = el("span", `swatch ${SWATCH[short] || ""}`);
+          sw.setAttribute("aria-hidden", "true");
+          li.append(sw, label, el("b", null, name));
+          return li;
+        }).filter(Boolean);
+      $("found-rows").replaceChildren(...rows);
+      $("found").hidden = !rows.length;
+      const byUser = [data.floor, data.ceiling, ...(data.walls || [])].some((part) => part && part.source === "user");
+      $("found-title").textContent = byUser ? "지금 재질 (직접 바꾼 것 포함)" : "영상에서 찾은 재질";
+    }
+
+    // ---------- 오른쪽 칸: 탭과 접기 ----------
+    function showTab(name) {
+      ["chat", "law", "bld", "check", "sound"].forEach((key) => {
+        $(`tab-${key}`).setAttribute("aria-selected", String(key === name));
+        $(`${key}-panel`).hidden = key !== name;
+      });
+    }
+    $("tab-chat").addEventListener("click", () => {
+      showTab("chat");
+      checkAx();
+    });
+    $("tab-law").addEventListener("click", () => showTab("law"));
+    $("tab-bld").addEventListener("click", () => showTab("bld"));
+    $("tab-check").addEventListener("click", () => showTab("check"));
+    $("tab-sound").addEventListener("click", () => openSound());
+    // 소리 탭과 왼쪽 음향 도면을 함께 엶 (스피커 번호가 도면에 있어서)
+    function openSound() {
+      showTab("sound");
+      if (view !== "empty") mode = "sound";
+      renderSegs();
+      drawPlan();
+    }
+    $("side-toggle").addEventListener("click", () => {
+      const closed = $("layout").classList.toggle("side-closed");
+      $("side-toggle").textContent = closed ? "사이드 열기" : "사이드 접기";
+      $("side-toggle").setAttribute("aria-expanded", String(!closed));
+    });
+    addEventListener("resize", () => drawPlan());
+
+    // ---------- 카드 그림: 3D 로 본 적이 있으면 그 장면, 아직이면 위에서 본 도면 ----------
+    const shots = {}; // 보기 id → {key, url}
+    const layouts = {}; // 후보 id → {key, furniture}
+    const CARD_FLOOR = { empty: "#f4f4f2", a: "#f3ece1", b: "#cfc8bd", c: "#a9745a" };
+
+    function cardKey(id) {
+      const c = candidates.find((x) => x.candidate_id === id);
+      return c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : `${candidates[0]?.base_version || 0}`;
+    }
+
+    function cardPicture(id) {
+      const shot = shots[id];
+      if (shot && shot.key === cardKey(id)) {
+        const img = el("img", "card-pic");
+        img.alt = "";
+        img.src = shot.url;
+        return img;
+      }
+      const cv = el("canvas", "card-pic");
+      cv.width = 280;
+      cv.height = 112;
+      if (space) drawCardPlan(cv, id);
+      return cv;
+    }
+
+    function drawCardPlan(cv, id) {
+      const ctx = cv.getContext("2d");
+      const poly = space.room.polygon;
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      // 카드가 가로로 길어서 도면을 옆으로 눕힘
+      const k = Math.min((cv.width - 20) / (y1 - y0), (cv.height - 12) / (x1 - x0));
+      ctx.translate(cv.width / 2, cv.height / 2);
+      ctx.rotate(Math.PI / 2);
+      const P = (x, y) => [(x - (x0 + x1) / 2) * k, -(y - (y0 + y1) / 2) * k];
+      const shape = (points) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](...P(x, y)));
+        ctx.closePath();
+      };
+      shape(poly);
+      ctx.fillStyle = CARD_FLOOR[id];
+      ctx.fill();
+      ctx.strokeStyle = "#4b5157";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const c = candidates.find((x) => x.candidate_id === id);
+      const kept = layouts[id];
+      if (!c) return;
+      if (!kept || kept.key !== cardKey(id)) {
+        const key = cardKey(id);
+        if (kept && kept.asked === key) return;
+        layouts[id] = { asked: key };
+        api(`${base}/candidates/${id}`).then(({ ok, data }) => {
+          if (!ok) return;
+          layouts[id] = { key, furniture: data.furniture || [] };
+          renderCards();
+        }).catch(() => {});
+        return;
+      }
+      kept.furniture.forEach((f) => {
+        if (["rug", "pendant_light"].includes(f.type)) return;
+        const [w, d] = f.size;
+        const a = ((f.rot_z || 0) * Math.PI) / 180;
+        shape([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [
+          f.center[0] + u * Math.cos(a) - v * Math.sin(a),
+          f.center[1] + u * Math.sin(a) + v * Math.cos(a),
+        ]));
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+
+    // 3D 장면을 작은 그림으로 남김. 그린 직후에 읽어야 해서 한 번 그리고 바로 복사
+    function keepShot(id, key) {
+      try {
+        const v = $("view3d").contentWindow.__viewer;
+        if (id !== view || key !== cardKey(id)) return;
+        v.composer.render();
+        const from = v.renderer.domElement;
+        const cv = document.createElement("canvas");
+        cv.width = 280;
+        cv.height = 112;
+        const w = from.width * 0.8;
+        const h = (w * cv.height) / cv.width;
+        cv.getContext("2d").drawImage(from, from.width * 0.1, Math.max(0, from.height * 0.45 - h / 2), w, h, 0, 0, cv.width, cv.height);
+        shots[id] = { key, url: cv.toDataURL("image/jpeg", 0.85) };
+        renderCards();
+      } catch (_err) {}
+    }
+
+    // ---------- 보기 선택 ----------
+    function renderCards() {
+      const card = (id, name, line, disabled) => {
+        const b = el("button", "card");
+        b.type = "button";
+        b.dataset.view = id;
+        b.disabled = disabled;
+        b.setAttribute("aria-pressed", String(id === view));
+        if (!disabled) b.append(cardPicture(id));
+        const text = el("div", "card-text");
+        text.append(el("div", "card-name", name), el("div", "card-line", line));
+        b.append(text);
+        b.addEventListener("click", () => select(id));
+        return b;
+      };
+      $("cards").replaceChildren(
+        card("empty", "빈 공실", space ? `${space.room.area_m2}㎡` : "", false),
+        ...STYLE_VIEWS.map(([id, fallback]) => {
+          const c = candidates.find((x) => x.candidate_id === id);
+          const letter = id.toUpperCase();
+          if (!c) return card(id, `${letter} ${fallback}`, "만들면 열려요", true);
+          const rt = c.rt60_mid === null ? "" : ` · 울림 ${c.rt60_mid}초${c.acoustic_stale ? " (예전 것)" : ""}`;
+          const b = card(id, `${letter} ${c.style_name}`, `${c.seats}석${rt}`, false);
+          b.title = `통로 ${c.min_aisle_m}m${c.warnings.length ? ` · 확인할 것 ${c.warnings.length}개` : ""}`;
+          return b;
+        })
+      );
+    }
+
+    async function select(id) {
+      if (id !== view) {
+        picked = null;
+        ghosts = [];
+        view = id;
+        $("edit-result").textContent = ""; // 다른 안에서 바꾼 결과가 남지 않게
+        chatAsk = null;
+      }
+      renderCards();
+      const c = candidates.find((x) => x.candidate_id === id);
+      $("detail-title").textContent = c ? `${id.toUpperCase()} ${c.style_name} · ${c.seats}석` : "빈 공실";
+      candidate = null;
+      objects = [];
+      if (c) {
+        const [one, named] = await Promise.all([api(`${base}/candidates/${id}`), api(`${base}/candidates/${id}/objects`)]);
+        if (one.ok) candidate = one.data;
+        if (named.ok) objects = named.data.objects;
+      }
+      renderObjects();
+      renderChat();
+      drawPlan();
+      renderFinish();
+      show3d();
+      loadCheckup();
+      await loadAcoustic();
+    }
+
+    // ---------- 3D 보기 (혁준 viewer 를 틀 안에 띄우고, 왼쪽 패널은 가림) ----------
+    const STYLE_IDS = { a: "white_minimal", b: "vintage_industrial", c: "modern" };
+    let view3dReady = null; // null: 아직 모름, true/false
+    let shown3d = ""; // 지금 틀에 띄운 장면
+    let loading3d = Promise.resolve();
+    let movedIn3d = false; // 3D 안에서 옮긴 것: viewer 가 스스로 다시 그리므로 앱은 다시 부르지 않음
+
+    function wanted3d() {
+      const c = candidates.find((x) => x.candidate_id === view);
+      // 빈 공실도 재질·색이 바뀌면 다시 읽어야 해서 공간 버전을 넣음
+      const version = c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : `${candidates[0]?.base_version || 0}`;
+      return {
+        scene: `c1:app_${storeId}_${view}_${version}`,
+        // 빈 공실은 영상에서 찾은 재질 그대로 ("spec")
+        style: c ? c.style || STYLE_IDS[view] : "spec",
+        mods: (c && c.mods) || [],
+      };
+    }
+
+    async function show3d() {
+      if (view3dReady === null) {
+        const { ok, data } = await api("/view3d/status");
+        view3dReady = ok && data.available && source === "real";
+        if (!view3dReady) {
+          $("view3d-empty").textContent = source === "real" ? "3D 모델 파일이 없어서 3D 보기를 열 수 없어요." : "예시 매장은 3D 보기가 없어요.";
+        }
+      }
+      if (!view3dReady) return;
+      const want = wanted3d();
+      const key = JSON.stringify(want);
+      if (key === shown3d) return;
+      shown3d = key;
+      if (movedIn3d) return;
+      $("view3d-empty").hidden = true;
+      $("view3d-box").hidden = false;
+      loading3d = loading3d.then(() => open3d(want)).catch(() => {
+        shown3d = "";
+        $("view3d-note").textContent = "3D 보기를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      });
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    let reloading3d = false; // 다시 그리는 동안 viewer 가 선택을 푸는 것은 무시
+    let activeSpot = 0; // 기본값: 0 (전체 위에서)
+
+    async function open3d(want) {
+      const frame = $("view3d");
+      const viewer = frame.contentWindow && frame.contentWindow.__viewer;
+      let savedCam = null;
+      if (viewer) {
+        savedCam = { pos: viewer.camera.position.clone(), target: viewer.controls.target.clone() };
+        reloading3d = true;
+        try {
+          frame.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // 옛 선택 상자 지움
+          await viewer.load(want.scene, want.style, want.mods);
+        } finally {
+          reloading3d = false;
+        }
+        nameScene(want.scene);
+        mark3d();
+      } else {
+        const query = new URLSearchParams({ scene: want.scene, style: want.style, mods: want.mods.join(","), ao: "0" });
+        frame.src = `/viewer/index.html?${query}`;
+        for (let i = 0; i < 120 && !(frame.contentWindow.__ready && frame.contentWindow.__viewer); i++) await sleep(500);
+        if (!frame.contentWindow.__ready) throw new Error("viewer");
+        const style = frame.contentDocument.createElement("style");
+        // 3D 왼쪽 패널·플로팅 선택 상자 모두 숨김 (조작은 앱 왼쪽 바에서만)
+        style.textContent =
+          "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
+          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud, #chat, aside{display:none !important}";
+        frame.contentDocument.head.append(style);
+        nameScene(want.scene);
+        hideDucts(frame.contentWindow.__viewer);
+        watch3dMoves(frame.contentWindow);
+        sync3dSelect(frame.contentDocument);
+        drag3d(frame.contentWindow);
+        frame.contentWindow.dispatchEvent(new Event("resize"));
+      }
+      frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
+      renderFinish();
+      renderSpots();
+      const [shotView, shotKey] = [view, cardKey(view)];
+      setTimeout(() => activeSpot === 0 && keepShot(shotView, shotKey), 2500); // 질감이 다 들어온 뒤
+      if (savedCam) {
+        const v = frame.contentWindow.__viewer;
+        v.camera.position.copy(savedCam.pos);
+        v.controls.target.copy(savedCam.target);
+        v.controls.update();
+        frame.contentWindow.__redraw?.();
+      } else {
+        // 기본값: 전체(위에서)
+        const spots = $("spot-seg").children;
+        if (spots.length > 0) spots[0].click();
+      }
+    }
+
+    // 천장 배관(봉 2줄)은 위에서 볼 때 가구를 가려서 앱에서는 안 그림. 장면이 바뀌어도 그리기 직전에 숨김
+    function hideDucts(v) {
+      const isDuct = (o) => o.isMesh && o.geometry.type === "CylinderGeometry" && o.geometry.parameters.radiusTop === 0.16 &&
+        o.geometry.parameters.radialSegments === 20 && o.geometry.parameters.height >= 1;
+      const draw = v.composer.render.bind(v.composer);
+      v.composer.render = (...args) => {
+        v.scene.traverse((o) => { if (isDuct(o)) o.visible = false; });
+        return draw(...args);
+      };
+    }
+
+    // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
+    function nameScene(scene) {
+      const select = $("view3d").contentDocument.getElementById("scene");
+      if (!select) return;
+      if (![...select.options].some((o) => o.value === scene)) select.add(new Option(scene, scene));
+      select.value = scene;
+    }
+
+    // 3D 에서 옮기면 도면·카드도 바꾸고, viewer 가 다시 읽을 장면 이름을 새 것으로 (같은 이름은 캐시된 옛 장면)
+    function watch3dMoves(win) {
+      const original = win.fetch.bind(win);
+      win.fetch = async (url, options) => {
+        const res = await original(url, options);
+        if (url !== "/api/c1/move") return res;
+        const data = await res.clone().json().catch(() => null);
+        if (data && data.applied && data.applied.length) {
+          const before = positions();
+          movedIn3d = true;
+          try {
+            await loadCandidates();
+            nameScene(wanted3d().scene);
+            showGhosts(before);
+            $("move-result").textContent = (data.move_texts || []).join(" ");
+          } finally {
+            movedIn3d = false;
+          }
+        }
+        return res;
+      };
+    }
+
+    // 3D에서 가구를 선택·해제하면 왼쪽 바(2D 도면 + 이동·회전 패널)에 동기화
+    function sync3dSelect(doc) {
+      const sel = doc.getElementById("sel");
+      if (!sel) return;
+      let pickedIn3d = false;
+      const sync = () => {
+        if (reloading3d) return;
+        mark3d();
+        const row = sel.querySelector(".row span:last-child");
+        if (row) {
+          const target = row.textContent.split(" · ").pop().trim();
+          pickedIn3d = true;
+          if (objectOf(target) && picked !== target) {
+            pick(target);
+            drawPlan();
+          }
+        } else if (pickedIn3d) {
+          pickedIn3d = false;
+          if (picked) {
+            pick(null);
+            drawPlan();
+          }
+        }
+      };
+      new MutationObserver(sync).observe(sel, { childList: true });
+    }
+
+    // 고른 가구는 어디서 골랐든 3D 에 주황 상자 하나로 (viewer 가 그린 상자는 감춤)
+    let mark = null;
+    function mark3d() {
+      const win = $("view3d").contentWindow;
+      const v = win && win.__viewer;
+      if (!v) return;
+      if (mark) v.scene.remove(mark);
+      mark = null;
+      v.scene.children.forEach((o) => { if (o.type === "Box3Helper") o.visible = false; });
+      if (picked) {
+        const box = new v.THREE.Box3();
+        v.scene.traverse((o) => { if (o.userData.c1 === picked) box.expandByObject(o); });
+        if (!box.isEmpty()) v.scene.add((mark = new v.THREE.Box3Helper(box, 0xff7a00)));
+      }
+      win.__redraw?.();
+    }
+
+    // 3D 에서 끌어 옮기기. 먼저 눌러 고른 가구만 끌림 (나머지를 끌면 전처럼 화면이 돌아감)
+    function drag3d(win) {
+      const v = win.__viewer;
+      const canvas = v.renderer.domElement;
+      const ray = new v.THREE.Raycaster();
+      const floor = new v.THREE.Plane(new v.THREE.Vector3(0, 1, 0), 0);
+      let held = null; // { id, start, parts: [[물체, 처음 자리]], boxes, dx, dz, moved }
+
+      const aim = (e) => {
+        const box = canvas.getBoundingClientRect();
+        ray.setFromCamera(new v.THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), v.camera);
+      };
+      const idOf = (o) => {
+        while (o && !o.userData.c1) o = o.parent;
+        return o ? o.userData.c1 : null;
+      };
+      const shift = (dx, dz) => {
+        held.parts.forEach(([o, at]) => o.position.set(at.x + dx, at.y, at.z + dz));
+        held.boxes.forEach(([o, box]) => o.box.copy(box).translate(new v.THREE.Vector3(dx, 0, dz)));
+        win.__redraw?.();
+      };
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const obj = picked && objectOf(picked);
+        if (e.button !== 0 || busy || !obj || obj.fixed) return;
+        aim(e);
+        const hit = ray.intersectObjects(v.scene.children, true).find((h) => idOf(h.object));
+        const start = ray.ray.intersectPlane(floor, new v.THREE.Vector3());
+        if (!start || !hit || !obj.group.concat(picked).includes(idOf(hit.object))) return;
+        const ids = new Set([picked, ...obj.group]);
+        const parts = [];
+        const boxes = [];
+        v.scene.traverse((o) => {
+          if (ids.has(o.userData.c1) && !idOf(o.parent)) parts.push([o, o.position.clone()]);
+          if (o.type === "Box3Helper") boxes.push([o, o.box.clone()]);
+        });
+        held = { id: picked, start, parts, boxes, dx: 0, dz: 0, moved: false, at: [e.clientX, e.clientY] };
+        v.controls.enabled = false;
+        canvas.setPointerCapture(e.pointerId);
+      }, true);
+      canvas.addEventListener("pointermove", (e) => {
+        if (!held) return;
+        if (!held.moved && Math.hypot(e.clientX - held.at[0], e.clientY - held.at[1]) <= 5) return;
+        aim(e);
+        const p = ray.ray.intersectPlane(floor, new v.THREE.Vector3());
+        if (!p) return;
+        held.moved = true;
+        held.dx = p.x - held.start.x;
+        held.dz = p.z - held.start.z;
+        shift(held.dx, held.dz);
+      });
+      const drop = async (commit) => {
+        if (!held) return;
+        v.controls.enabled = true;
+        const { id, dx, dz, moved } = held;
+        // 화면 x = 도면 x, 화면 -z = 도면 안쪽
+        const ok = commit && moved && id === picked && (await moveBy(Math.round(dx * 100) / 100, Math.round(-dz * 100) / 100));
+        if (!ok && moved) shift(0, 0); // 못 놓으면 제자리로
+        held = null;
+      };
+      canvas.addEventListener("pointerup", () => drop(true));
+      canvas.addEventListener("pointercancel", () => drop(false));
+    }
+
+    // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
+    function renderSpots() {
+      const items = [...$("view3d").contentDocument.querySelectorAll("#views li")];
+      $("spot-seg").replaceChildren(
+        ...items.map((li, i) => {
+          const b = el("button", "", li.textContent.slice(2));
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(i === activeSpot));
+          b.addEventListener("click", () => {
+            activeSpot = i;
+            li.click();
+            [...$("spot-seg").children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+          });
+          return b;
+        })
+      );
+    }
+
+    // ---------- 고른 가구 (도면에서 누르거나 목록에서 고름 → selected_object) ----------
+    let objects = []; // 서버가 준 이름·고정 여부·같이 움직이는 묶음
+    let picked = null; // 고른 가구 id
+    const objectOf = (id) => objects.find((o) => o.id === id);
+
+    function renderObjects() {
+      pick(objectOf(picked) ? picked : null);
+    }
+
+    function pick(id) {
+      if (id !== picked) $("move-result").textContent = "";
+      picked = id;
+      renderChat();
+      mark3d();
+      $("move-box").hidden = !id || source !== "real";
+      const box = $("picked");
+      box.className = "picked";
+      box.hidden = !id;
+      if (id) {
+        const o = objectOf(id);
+        const together = o.group.filter((g) => g !== id).map((g) => (objectOf(g) || {}).label).filter(Boolean);
+        const clear = el("button", "", "해제");
+        clear.type = "button";
+        clear.addEventListener("click", () => {
+          pick(null);
+          drawPlan();
+        });
+        box.replaceChildren(el("span", "", `고른 가구: ${o.label}${together.length ? ` · 같이 움직여요: ${together.join(", ")}` : ""}`), clear);
+      }
+    }
+
+    function showFixed(name) {
+      pick(null);
+      const box = $("picked");
+      box.className = "picked is-fixed";
+      box.hidden = false;
+      box.replaceChildren(el("span", "", `${name}: 옮길 수 없어요.`));
+    }
+
+    // 도면에서 (x, y) m 에 있는 것. 겹치면 작은 것
+    function hitAt(x, y) {
+      const inBox = (center, size, rot) => {
+        const a = ((rot || 0) * Math.PI) / 180;
+        const [dx, dy] = [x - center[0], y - center[1]];
+        const u = dx * Math.cos(a) + dy * Math.sin(a);
+        const v = -dx * Math.sin(a) + dy * Math.cos(a);
+        return Math.abs(u) <= size[0] / 2 && Math.abs(v) <= size[1] / 2;
+      };
+      const hits = planItems()
+        .filter((f) => !["rug", "pendant_light"].includes(f.type) && inBox(f.center, f.size, f.rot_z))
+        .sort((p, q) => p.size[0] * p.size[1] - q.size[0] * q.size[1]);
+      if (hits.length) return hits[0];
+      return (space.columns || []).some((c) => inBox(c.center, c.size, 0)) ? { type: "column" } : null;
+    }
+
+    function planItems() {
+      return candidate ? candidate.furniture : (space.objects || []).filter((o) => FIXED_TYPES.includes(o.type));
+    }
+
+    function pointOf(e) {
+      const cv = $("plan");
+      const rect = cv.getBoundingClientRect();
+      const k = cv.width / rect.width;
+      return [
+        frame.x0 + ((e.clientX - rect.left) * k - frame.pad) / frame.scale,
+        frame.y0 + (frame.h - frame.pad - (e.clientY - rect.top) * k) / frame.scale,
+      ];
+    }
+
+    let drag = null; // 2D 도면 끌기 { id, startPx, startM, dx, dy, moved }
+    let suppressClick = false;
+
+    $("plan").addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !space || !frame || busy || !candidate || source !== "real") return;
+      const pt = pointOf(e);
+      const hit = hitAt(...pt);
+      const obj = hit && objectOf(hit.id);
+      if (!obj || obj.fixed) return;
+      drag = { id: hit.id, startPx: [e.clientX, e.clientY], startM: pt, dx: 0, dy: 0, moved: false };
+      try {
+        $("plan").setPointerCapture(e.pointerId);
+      } catch (_) {}
+    });
+
+    $("plan").addEventListener("pointermove", (e) => {
+      if (!drag || !frame) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.startPx[0], e.clientY - drag.startPx[1]) >= 4) {
+        drag.moved = true;
+        if (picked !== drag.id) pick(drag.id);
+      }
+      if (drag.moved) {
+        const pt = pointOf(e);
+        drag.dx = Math.round((pt[0] - drag.startM[0]) * 100) / 100;
+        drag.dy = Math.round((pt[1] - drag.startM[1]) * 100) / 100;
+        drawPlan();
+      }
+    });
+
+    function endDrag(e, commit) {
+      if (!drag) return;
+      const cur = drag;
+      drag = null;
+      try {
+        $("plan").releasePointerCapture(e.pointerId);
+      } catch (_) {}
+      if (cur.moved) {
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 0);
+        drawPlan();
+        if (commit && Math.hypot(cur.dx, cur.dy) >= 0.02) moveBy(cur.dx, cur.dy);
+      }
+    }
+    $("plan").addEventListener("pointerup", (e) => endDrag(e, true));
+    $("plan").addEventListener("pointercancel", (e) => endDrag(e, false));
+
+    $("plan").addEventListener("click", (e) => {
+      if (suppressClick) return;
+      if (!space || !frame || busy) return;
+      const hit = hitAt(...pointOf(e));
+      if (!hit) {
+        if (picked || !$("picked").hidden) {
+          pick(null);
+          drawPlan();
+        }
+        return;
+      }
+      const names = { counter: "카운터", showcase: "쇼케이스", column: "기둥" };
+      if (names[hit.type]) showFixed(names[hit.type]);
+      else if (objectOf(hit.id)) pick(picked === hit.id ? null : hit.id);
+      drawPlan();
+    });
+
+    // ---------- 화살표 버튼 (A.X 없이 바로 C1 move) ----------
+    const ARROWS = [["←", "왼쪽", -1, 0], ["→", "오른쪽", 1, 0], ["↑", "안쪽", 0, 1], ["↓", "입구 쪽", 0, -1]];
+    const STEPS = [[0.1, "10cm"], [0.3, "30cm"], [1, "1m"]];
+    let stepSize = 0.3;
+
+    function renderPad() {
+      $("arrow-seg").replaceChildren(
+        ...ARROWS.map(([mark, name, ux, uy]) => {
+          const b = el("button", "", mark);
+          b.type = "button";
+          b.setAttribute("aria-label", `${name}으로 옮기기`);
+          b.addEventListener("click", () => moveBy(ux * stepSize, uy * stepSize));
+          return b;
+        })
+      );
+      renderSeg("step-seg", STEPS, stepSize, (key) => {
+        stepSize = key;
+        renderPad();
+      });
+    }
+
+    // 옮긴 결과는 도면 아래와 3D 위에 같이 보임 (3D 위는 잠깐만)
+    let moveTimer = null;
+    function showMove(text) {
+      $("move-result").textContent = $("stage-note").textContent = text;
+      $("stage-note").hidden = !text;
+      clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => { $("stage-note").hidden = true; }, 6000);
+    }
+
+    async function moveBy(dx, dy) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (!cur || !picked || busy) return false;
+      busy = true;
+      $("cards").inert = true;
+      showMove("옮기고 있어요.");
+      const before = positions();
+      let done = false;
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/move`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: picked, dx, dy, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "옮기지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        done = ex.applied.length > 0;
+        const lines = [...(result.move_texts || []), ...ex.failed.map((f) => f.message), ...ex.notices];
+        await loadCandidates();
+        showGhosts(before);
+        showMove(lines.join(" "));
+      } catch (err) {
+        showMove(err.message || "옮기지 못했어요.");
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+      }
+      return done;
+    }
+
+    // ---------- 좌석·추가·없애기 버튼 (A.X 없이 바로 C1) ----------
+    async function editBy(op) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (busy) return;
+      if (!cur) {
+        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
+        return;
+      }
+      busy = true;
+      $("cards").inert = true;
+      $("edit-result").textContent = "바꾸고 있어요.";
+      const seats = cur.seats;
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/edit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...op, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "바꾸지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        if (op.op === "remove" && ex.applied.length) pick(null);
+        await loadCandidates();
+        const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
+        if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
+        $("edit-result").textContent = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
+      } catch (err) {
+        $("edit-result").textContent = err.message || "바꾸지 못했어요.";
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+      }
+    }
+
+    async function rotateBy(angle) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (!cur || !picked || busy) return;
+      busy = true;
+      $("cards").inert = true;
+      $("move-result").textContent = "돌리고 있어요.";
+      const before = positions();
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/rotate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: picked, angle, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "돌리지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        const lines = [...(result.move_texts || []), ...ex.failed.map((f) => f.message), ...ex.notices];
+        await loadCandidates();
+        showGhosts(before);
+        $("move-result").textContent = lines.join(" ");
+      } catch (err) {
+        $("move-result").textContent = err.message || "돌리지 못했어요.";
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+      }
+    }
+    $("rotate-btn").addEventListener("click", () => rotateBy(90));
+    $("seats-up").addEventListener("click", () => editBy({ op: "set_seats", delta: 2 }));
+    $("seats-down").addEventListener("click", () => editBy({ op: "set_seats", delta: -2 }));
+    $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
+    $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
+    $("flip-btn").addEventListener("click", () => rotateBy(180));
+    let ghosts = [];
+    let ghostTimer = null;
+    const positions = () => (candidate ? candidate.furniture.map((f) => ({ ...f, center: [...f.center] })) : []);
+
+    function showGhosts(before) {
+      const now = Object.fromEntries(positions().map((f) => [f.id, f.center]));
+      ghosts = before.filter((f) => now[f.id] && (Math.abs(now[f.id][0] - f.center[0]) > 0.005 || Math.abs(now[f.id][1] - f.center[1]) > 0.005));
+      clearTimeout(ghostTimer);
+      ghostTimer = setTimeout(() => {
+        ghosts = [];
+        drawPlan();
+      }, 8000);
+      drawPlan();
+    }
+
+    async function loadCandidates(next) {
+      if (!storeId) {
+        showProgress("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.");
+        return;
+      }
+      const { ok, data } = await api(`${base}/candidates`);
+      if (!ok) {
+        showProgress(CafeMessages.errorText(data, "후보를 불러오지 못했어요."));
+        return;
+      }
+      candidates = data.candidates;
+      source = data.source;
+      const res = await api(`${base}/space`); // 대화로 재질이 바뀔 수 있어 다시 읽음
+      if (res.ok) space = res.data;
+      renderFound();
+      await select(next || view);
+    }
+
+    // ---------- 음향 ----------
+    function renderSeg(id, items, current, pick) {
+      $(id).replaceChildren(
+        ...items.map(([key, name]) => {
+          const b = el("button", "", name);
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(key === current));
+          b.addEventListener("click", () => pick(key));
+          return b;
+        })
+      );
+    }
+
+    function renderSegs() {
+      renderSeg("mode-seg", MODES, mode, (key) => {
+        mode = key;
+        if (key === "sound") showTab("sound");
+        renderSegs();
+        drawPlan();
+      });
+      $("mode-seg").hidden = view === "empty";
+      $("acoustic-panel").hidden = view === "empty";
+      renderSoundTips();
+    }
+
+    function setWarnings(texts) {
+      $("warn-list").replaceChildren(...texts.map((x) => el("li", "", x)));
+      $("warn-count").textContent = `확인할 것 ${texts.length}개`;
+      $("warn-box").hidden = !texts.length;
+    }
+
+    // 음향은 추천 받은 후보에만
+    let acousticTimer = null;
+    async function loadAcoustic() {
+      clearTimeout(acousticTimer);
+      const asked = view;
+      if (view === "empty") {
+        sound = null;
+        renderSoundTips();
+        renderSegs();
+        drawPlan();
+        return;
+      }
+      const { ok, data } = await api(`${base}/candidates/${view}/acoustic?occupancy=occ_weekday`);
+      if (asked !== view) return; // 그사이 다른 보기를 고름
+      sound = ok ? data : null;
+      renderSoundTips();
+      if (!ok) {
+        $("rt60-value").textContent = "-";
+        $("rt60-sub").textContent = "";
+        $("spread-value").textContent = "-";
+        $("spread-sub").textContent = "좌석 기준";
+        setWarnings([CafeMessages.errorText(data, "음향 결과를 불러오지 못했어요.")]);
+        $("stale-note").hidden = true;
+      } else {
+        const sum = data.summary;
+        const rt = sum.rt60.occ_weekday.mid;
+        $("rt60-value").textContent = `${rt}초`;
+        const over = rt > sum.rt60_limit;
+        $("rt60-sub").textContent = over ? `목표 ${sum.rt60_limit}초보다 길어요` : `목표 ${sum.rt60_limit}초 안이에요`;
+        $("rt60-sub").className = over ? "stat-sub is-over" : "stat-sub";
+        // 1dB 미만은 귀로 구별하기 어려워 숫자 대신 말로
+        const flat = sum.seats && sum.seats.spread < 1;
+        $("spread-value").textContent = !sum.seats ? "-" : flat ? "거의 없음" : `${sum.seats.spread}dB`;
+        $("spread-sub").textContent = !flat ? "좌석 기준" : over ? "울림이 커서 비슷해요" : "좌석 사이 1dB 미만";
+        setWarnings(data.warning_texts);
+        $("stale-note").hidden = !data.stale;
+        if (data.stale) {
+          acousticTimer = setTimeout(() => { if (asked === view) loadAcoustic(); }, 1000);
+        }
+      }
+      renderSegs();
+      drawPlan();
+    }
+
+    // ---------- 소리 안내: 왜 불편한지, 무엇을 하면 되는지 ----------
+    function rtLines(rows, limit) {
+      const longest = Math.max(...rows.map(([, value]) => value), limit * 1.2);
+      return rows.map(([name, value]) => {
+        const row = el("div", "rt-line");
+        const track = el("div", "rt-track");
+        const fill = el("div", value <= limit ? "rt-fill is-ok" : "rt-fill");
+        fill.style.width = `${(value / longest) * 100}%`;
+        const goal = el("span", "rt-goal");
+        goal.style.left = `${(limit / longest) * 100}%`;
+        track.append(fill, goal);
+        row.append(el("span", "", name), track, el("b", "", `${value.toFixed(2)}초`));
+        return row;
+      });
+    }
+
+    function renderSoundTips() {
+      const box = $("sound-tips");
+      const plan = sound && sound.absorb_plan;
+      const speakers = (sound && sound.speakers) || [];
+      $("how-btn").hidden = !plan;
+      box.hidden = view === "empty" || !sound;
+      $("sound-empty").hidden = !box.hidden;
+      $("sound-empty").textContent = view === "empty"
+        ? "A, B, C 중 하나를 고르면 울림을 줄이는 방법과 스피커 자리를 보여 드려요."
+        : "이 보기는 소리 안내가 없어요.";
+      if (box.hidden) return;
+      const out = [];
+      const { rt60, rt60_limit: limit } = sound.summary;
+      const crowd = el("div", "sound-tip");
+      crowd.append(el("h3", "", "손님이 많을수록 울림이 짧아져요"));
+      crowd.append(...rtLines(OCC.map(([id, name]) => [name, rt60[id].mid]), limit));
+      crowd.append(el("p", "small", `세로선이 목표 ${limit}초예요. 사람의 몸과 옷이 소리를 흡수해요.`));
+      out.push(crowd);
+      if (plan) {
+        const tip = el("div", "sound-tip");
+        tip.append(el("h3", "", "울림 줄이기"));
+        tip.append(el("p", "", "지금은 소리가 오래 남아서, 손님이 많으면 말소리가 섞여 시끄럽게 느껴질 수 있어요."));
+        tip.append(...rtLines([["지금 (평일)", plan.rt60_before], ["타일 붙이면", plan.rt60_after]], plan.limit));
+        tip.append(el("p", "", plan.reached
+          ? `천장 ${plan.ceiling_m2}㎡ 중 약 ${plan.area_m2}㎡에 흡음 타일을 붙이면 목표 ${plan.limit}초(세로선) 안으로 들어와요.`
+          : `천장에 흡음 타일을 ${plan.area_m2}㎡ 붙여도 목표 ${plan.limit}초보다 길어요. 벽 흡음재도 업자와 상의해 보세요.`));
+        tip.append(el("p", "small", "일반 흡음 천장 타일 값으로 어림한 넓이예요. 제품마다 달라요."));
+        out.push(tip);
+      }
+      if (speakers.length) {
+        const tip = el("div", "sound-tip");
+        tip.append(el("h3", "", `스피커 자리 (천장형 ${speakers.length}대)`));
+        const seats = sound.summary.seats;
+        const gap = seats ? seats.direct_spread : null;
+        tip.append(el("p", "", gap === null || gap <= 3
+          ? "왼쪽 도면의 번호가 추천 자리예요. 한 대를 크게 트는 대신 나눠 놓아서 음악이 고르게 들려요."
+          : `왼쪽 도면의 번호가 처음 추천한 자리예요. 가구를 옮겨서 스피커와 먼 좌석이 생겼어요. (자리 차이 ${gap}dB)`));
+        tip.append(el("p", "small", "에어컨, 배관, 소방 설비와 겹치는지는 설치 전에 확인해 주세요."));
+        out.push(tip);
+      }
+      box.replaceChildren(...out);
+    }
+    $("how-btn").addEventListener("click", openSound);
+
+    // ---------- 2D 도면 ----------
+    // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
+    const LIGHT = [232, 238, 252];
+    const DARK = [44, 95, 208];
+    function color(t) {
+      const c = LIGHT.map((v, i) => Math.round(v + (DARK[i] - v) * t));
+      return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+
+    let frame = null; // 화면 좌표 변환 {scale, x0, y0, h}
+
+    function drawPlan() {
+      const cv = $("plan");
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (!space) return;
+      const poly = space.room.polygon;
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const width = Math.max(180, Math.min(340, cv.parentElement.clientWidth));
+      const height = Math.max(180, Math.min(420, window.innerHeight - 490)); // 카드·버튼을 뺀 높이
+      const pad = 8;
+      const scale = Math.min((width - pad * 2) / (x1 - x0), height / (y1 - y0));
+      cv.width = Math.round((x1 - x0) * scale + pad * 2);
+      cv.height = Math.round((y1 - y0) * scale + pad * 2);
+      // y(안쪽)는 위로: 입구 쪽 벽이 아래
+      frame = { scale, x0, y0, pad, h: cv.height };
+      const X = (x) => pad + (x - x0) * scale;
+      const Y = (y) => cv.height - pad - (y - y0) * scale;
+      const path = (points) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+        ctx.closePath();
+      };
+      $("entrance-note").hidden = !((space.quality || {}).warnings || []).includes("entrance_uncertain");
+      const showSound = mode === "sound" && view !== "empty" && sound;
+
+      path(poly);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      // 가구: 빈 공실은 고정 물체만
+      const items = planItems();
+      const group = picked && objectOf(picked) ? objectOf(picked).group : [];
+      items.forEach((f) => {
+        if (["rug", "pendant_light"].includes(f.type)) return;
+        const [w, d] = f.size;
+        const a = ((f.rot_z || 0) * Math.PI) / 180;
+        const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [
+          f.center[0] + u * Math.cos(a) - v * Math.sin(a),
+          f.center[1] + u * Math.sin(a) + v * Math.cos(a),
+        ]);
+        path(corners);
+        ctx.fillStyle = FIXED_TYPES.includes(f.type) ? "#d6d3cb" : "#ede6d8";
+        ctx.fill();
+        ctx.strokeStyle = "#57534e";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // 고른 가구는 주황, 같이 움직이는 것은 주황 점선
+        if (f.id === picked) {
+          ctx.fillStyle = "#f59e0b";
+          ctx.fill();
+          ctx.strokeStyle = "#92400e";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else if (group.includes(f.id)) {
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+      ghosts.forEach((f) => {
+        const [w, d] = f.size;
+        ctx.save();
+        ctx.translate(X(f.center[0]), Y(f.center[1]));
+        ctx.rotate((-(f.rot_z || 0) * Math.PI) / 180);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(87, 83, 78, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect((-w / 2) * scale, (-d / 2) * scale, w * scale, d * scale);
+        ctx.restore();
+      });
+      if (drag && drag.moved && candidate) {
+        const dragGroup = objectOf(drag.id) ? objectOf(drag.id).group : [drag.id];
+        items.filter((f) => dragGroup.includes(f.id)).forEach((f) => {
+          const [w, d] = f.size;
+          ctx.save();
+          ctx.translate(X(f.center[0] + drag.dx), Y(f.center[1] + drag.dy));
+          ctx.rotate((-(f.rot_z || 0) * Math.PI) / 180);
+          ctx.setLineDash([5, 3]);
+          ctx.fillStyle = "rgba(245, 158, 11, 0.25)";
+          ctx.fillRect((-w / 2) * scale, (-d / 2) * scale, w * scale, d * scale);
+          ctx.strokeStyle = "#1e3a5f";
+          ctx.lineWidth = 2;
+          ctx.strokeRect((-w / 2) * scale, (-d / 2) * scale, w * scale, d * scale);
+          ctx.restore();
+        });
+      }
+      (space.columns || []).forEach((c) => {
+        const [x, y] = c.center;
+        const [w, d] = c.size;
+        ctx.fillStyle = "#57534e";
+        ctx.fillRect(X(x - w / 2), Y(y + d / 2), w * scale, d * scale);
+      });
+
+      const line = (p1, p2, style, wide) => {
+        ctx.beginPath();
+        ctx.moveTo(X(p1[0]), Y(p1[1]));
+        ctx.lineTo(X(p2[0]), Y(p2[1]));
+        ctx.strokeStyle = style;
+        ctx.lineWidth = wide;
+        ctx.stroke();
+      };
+      path(poly);
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ((candidate && candidate.partitions) || []).forEach((w) => w.p1 && line(w.p1, w.p2, "#1c1917", 3));
+      const walls = Object.fromEntries((space.walls || []).map((w) => [w.id, w]));
+      (space.openings || []).forEach((o) => {
+        const w = walls[o.wall];
+        if (!w) return;
+        const len = Math.hypot(w.p2[0] - w.p1[0], w.p2[1] - w.p1[1]) || 1;
+        const at = (d) => [w.p1[0] + ((w.p2[0] - w.p1[0]) * d) / len, w.p1[1] + ((w.p2[1] - w.p1[1]) * d) / len];
+        line(at(o.offset - o.w / 2), at(o.offset + o.w / 2), o.type === "door" ? "#b91c1c" : "#2563eb", o.is_entrance ? 5 : 3);
+        if (o.is_entrance) {
+          const [ex, ey] = at(o.offset);
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#b91c1c";
+          // 글자는 벽 안쪽에
+          const cx = Math.min(Math.max(X(ex), 20), cv.width - 20);
+          const cy = Math.min(Math.max(Y(ey), 14), cv.height - 14);
+          ctx.fillText("입구", cx, cy + (cy > cv.height / 2 ? -9 : 11));
+        }
+      });
+
+      if (showSound) {
+        (sound.speakers || []).forEach((s, i) => {
+          ctx.beginPath();
+          ctx.arc(X(s.pos[0]), Y(s.pos[1]), 10, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+          ctx.strokeStyle = "#c2561a";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#8a3c0d";
+          ctx.fillText(String(i + 1), X(s.pos[0]), Y(s.pos[1]) + 0.5);
+        });
+        $("plan-caption").textContent = "번호는 천장 스피커 추천 자리예요.";
+      } else {
+        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 스피커 자리가 없어요." : `빨간 선은 문, 파란 선은 유리예요.${candidate ? " 가구를 눌러 고르세요." : ""}`;
+      }
+    }
+
+    $("plan").addEventListener("mousemove", (e) => {
+      if (space && frame) $("plan").style.cursor = hitAt(...pointOf(e)) ? "pointer" : "default";
+    });
+    // ---------- 작업 대기 ----------
+    function showProgress(text) {
+      $("progress").textContent = text;
+      $("progress").hidden = !text;
+      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
+    }
+
+    async function waitJob(jobId) {
+      for (;;) {
+        const { ok, data } = await api(`/jobs/${encodeURIComponent(jobId)}`);
+        if (!ok) throw new Error(CafeMessages.errorText(data, "진행 상태를 확인하지 못했어요."));
+        if (data.status === "done") return data.result;
+        if (data.status === "failed") throw new Error(data.user_message || CafeMessages.JOB_FAILED_TEXT);
+        showProgress(CafeMessages.stepText(data.step));
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+
+    // ---------- 말로 수정 (A.X 가 알아듣고 C1 이 배치를 바꿈) ----------
+    const STYLE_CHIPS = {
+      white_minimal: ["벽을 벽돌로 바꿔 줘"],
+      vintage_industrial: ["벽을 페인트로 바꿔 줘", "바닥을 타일로 바꿔 줘"],
+      modern: ["바닥을 타일로 바꿔 줘", "벽을 페인트로 바꿔 줘"],
+    };
+    let axReady = null; // null: 아직 모름
+    let sending = false; // 보낸 말의 답을 기다리는 중
+    let chatAsk = null; // 되묻는 중이면 그 질문 {question, options}
+
+    async function checkAx() {
+      const { ok, data } = await api("/ax");
+      axReady = ok && data.source === "real";
+      renderChat();
+    }
+
+    function addMsg(who, text, lines = [], isError = false) {
+      const li = el("li", `msg msg-${who}${isError ? " is-error" : ""}`, text);
+      if (lines.length) {
+        const ul = el("ul");
+        ul.append(...lines.map((line) => el("li", "", line)));
+        li.append(ul);
+      }
+      $("chat-log").append(li);
+      $("chat-log").scrollTop = $("chat-log").scrollHeight;
+    }
+
+    function renderChat() {
+      const c = candidates.find((x) => x.candidate_id === view);
+      const can = Boolean(c) && axReady === true && !sending;
+      $("chat-note").textContent = axReady === false
+        ? "말을 알아듣는 A.X 가 꺼져 있어요. 왼쪽 도면과 버튼으로는 바꿀 수 있어요."
+        : !c ? "A, B, C 중 하나를 고르면 말로 고칠 수 있어요."
+        : `${c.candidate_id.toUpperCase()} ${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
+      $("chat-input").placeholder = picked ? "예: 오른쪽으로 조금 옮겨 줘" : "예: 좌석 두 개 줄여 줘";
+      $("chat-input").disabled = $("chat-btn").disabled = !can;
+      const texts = chatAsk ? chatAsk.options || []
+        : picked ? ["오른쪽으로 조금 옮겨 줘", "치워 줘"]
+        : c ? [...(STYLE_CHIPS[c.style || STYLE_IDS[view]] || []), "더 밝게 해 줘", "좌석 두 개 줄여 줘"] : [];
+      $("chat-options").replaceChildren(...(axReady && c ? texts : []).map((text) => {
+        const b = el("button", "option-btn", text);
+        b.type = "button";
+        b.disabled = !can;
+        b.addEventListener("click", () => sendChat(text));
+        return b;
+      }));
+    }
+
+    function showAnswer(result) {
+      const asking = chatAsk;
+      chatAsk = null;
+      if (result.intent === "clarify") {
+        chatAsk = result;
+        addMsg("app", result.question);
+      } else if (result.intent === "answer") {
+        addMsg("app", result.text);
+        chatAsk = asking; // 낱말 설명 뒤에는 하던 질문을 이어 감 (API 4.1)
+        if (asking) addMsg("app", asking.question);
+      } else if (result.intent === "reject") {
+        addMsg("app", result.reason);
+      } else if (result.intent === "requirements") {
+        addMsg("app", "배치 후보 3개를 다시 만들었어요.");
+      } else if (result.intent === "modify") {
+        const ex = result.exec_result;
+        const moved = result.move_texts || [];
+        const names = (result.applied_names || []).filter((n) => !moved.length || n !== "이동");
+        const lines = [...moved, ...(result.change_texts || [])];
+        if (names.length) lines.push(`바꾼 것: ${names.join(", ")}`);
+        const seats = ex.changed && ex.changed.seats;
+        if (seats && seats[0] !== seats[1]) lines.push(`좌석 ${seats[0]} → ${seats[1]}석`);
+        lines.push(...ex.failed.map((f) => f.message), ...ex.notices);
+        addMsg("app", ex.applied.length ? `${ex.candidate_id.toUpperCase()} 안을 고쳤어요.` : "고치지 못했어요.", lines);
+      }
+    }
+
+    async function sendChat(text) {
+      const message = text.trim();
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (!message || !cur || busy) return;
+      busy = sending = true;
+      $("cards").inert = true;
+      renderChat();
+      addMsg("user", message);
+      $("chat-input").value = "";
+      const before = positions();
+      try {
+        const { ok, data } = await api(`${base}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, candidate_id: view, revision: cur.revision, base_version: cur.base_version, selected_object: picked }),
+        });
+        if (!ok) {
+          if (data && data.error && data.error.code === "stale") await loadCandidates();
+          throw new Error(CafeMessages.errorText(data, "보내지 못했어요. 다시 해 볼까요?"));
+        }
+        const result = await waitJob(data.job_id);
+        showAnswer(result);
+        if (["modify", "requirements"].includes(result.intent)) {
+          await loadCandidates();
+          if (picked && !objectOf(picked)) pick(null); // 없앤 가구
+          showGhosts(before);
+        }
+      } catch (err) {
+        addMsg("app", err.message || "보내지 못했어요. 다시 해 볼까요?", [], true);
+      } finally {
+        showProgress("");
+        busy = sending = false;
+        $("cards").inert = false;
+        renderChat();
+      }
+    }
+    $("chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendChat($("chat-input").value);
+    });
+
+    // ---------- 사전 점검 (고른 후보 기준, 병수 checkup 문장 그대로) ----------
+    // 사장님 답을 묻지 않으므로 답이 필요한 항목은 판정 대신 확인할 질문(점검 형식 v0.4 2.3)을 보임
+    const ASK = {
+      toilet: "화장실은 어디에 있나요?",
+      kitchen_partition: "조리하는 공간이 따로 나뉘어 있나요?",
+      water_supply: "물은 상수도로 쓰시나요?",
+      accessibility: "출입구에 문턱이나 계단이 있나요?",
+    };
+
+    function checkItem(item, explainMap) {
+      const li = el("li");
+      const details = el("details");
+      const head = el("summary", "", item.name);
+      head.append(el("span", "badge", "확인 필요"));
+      details.append(head);
+      if (explainMap && explainMap[item.id]) details.append(el("p", "check-explain", explainMap[item.id]));
+      details.append(el("p", "", item.reason));
+      if (item.note) details.append(el("p", "", item.note));
+      if (item.statute) details.append(el("p", "", item.statute));
+      li.append(details);
+      return li;
+    }
+
+    function askItem(item) {
+      const li = el("li", "", item.name);
+      li.append(el("p", "", ASK[item.id]));
+      if (item.statute) li.append(el("p", "", item.statute));
+      return li;
+    }
+
+    let checkAsked = 0;
+    async function loadCheckup() {
+      const turn = ++checkAsked;
+      const c = candidates.find((x) => x.candidate_id === view);
+      const { ok, data } = await api(`${base}/checkup${c ? `?candidate_id=${view}` : ""}`);
+      if (turn !== checkAsked) return;
+      $("check-title").textContent = c ? `점검 설명 · ${c.style_name}` : "점검 설명";
+      const items = ok ? data.items : [];
+      const explainMap = ok ? (data.explain || {}) : {};
+      const asks = items.filter((i) => ASK[i.id]);
+      const checks = items.filter((i) => !i.display_only && !ASK[i.id]);
+      const refs = items.filter((i) => i.display_only);
+      $("check-count").textContent = ok
+        ? `확인 필요 ${checks.length}개 · 직접 확인할 것 ${asks.length}개. 누르면 설명과 이유가 보여요.`
+        : CafeMessages.errorText(data, "점검 목록을 불러오지 못했어요.");
+      $("check-items").replaceChildren(...checks.map((it) => checkItem(it, explainMap)));
+      $("ask-items").replaceChildren(...asks.map(askItem));
+      $("ref-items").replaceChildren(...refs.map((it) => checkItem(it, explainMap)));
+      $("ask-title").hidden = !asks.length;
+      $("ref-title").hidden = !refs.length;
+    }
+
+    // ---------- 법령 찾기 (이슈 #64): 찾은 조문만 보여 주고 답을 만들지 않음 ----------
+    function setLawStatus(text, isError = false) {
+      $("law-status").textContent = text;
+      $("law-status").className = isError ? "small is-error" : "small";
+      $("law-status").hidden = !text;
+    }
+
+    function lawItem(r) {
+      const li = el("li");
+      li.append(el("strong", "", r.law));
+      if (r.where) li.append(el("p", "", r.where));
+      // 요지 문장 틀은 병수 #64 답대로. best(유사도)는 확인용이라 안 보임
+      if (r.summary) li.append(el("p", "", `"${r.summary}"는 취지의 내용이에요.`));
+      if (r.text) {
+        const details = el("details");
+        details.append(el("summary", "", "원문 보기"), el("p", "law-text", r.text));
+        li.append(details);
+      }
+      return li;
+    }
+
+    $("law-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = $("law-query").value.trim();
+      if (!query) {
+        setLawStatus("궁금한 것을 적어 주세요.", true);
+        return;
+      }
+      $("law-btn").disabled = true;
+      $("law-items").replaceChildren();
+      setLawStatus("찾고 있어요");
+      try {
+        const { ok, data } = await api(`${base}/law/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+        if (!ok || !data) {
+          setLawStatus(CafeMessages.errorText(data, "검색하지 못했어요. 다시 해 볼까요?"), true);
+          return;
+        }
+        const results = (data.results || []).slice(0, 5);
+        if (!data.found || results.length === 0) {
+          setLawStatus("찾지 못했어요.");
+          return;
+        }
+        setLawStatus(data.source === "mock" ? "시험용 가짜 검색 결과예요." : "관련 있을 수 있는 조문");
+        $("law-items").replaceChildren(...results.map(lawItem));
+      } catch (_err) {
+        setLawStatus("검색하지 못했어요. 다시 해 볼까요?", true);
+      } finally {
+        $("law-btn").disabled = false;
+      }
+    });
+
+    // ---------- 건축물대장 ----------
+    function setBldStatus(text, isError = false) {
+      $("bld-status").textContent = text;
+      $("bld-status").className = isError ? "small is-error" : "small";
+      $("bld-status").hidden = !text;
+    }
+
+    function formatFloor(floor) {
+      if (floor === null || floor === undefined) return "모름";
+      return floor < 0 ? `지하 ${Math.abs(floor)}층` : `${floor}층`;
+    }
+
+    function renderBuilding(building, notes) {
+      if (!building || building.area_registered_m2 == null) {
+        $("bld-result").replaceChildren();
+        return;
+      }
+      const ul = el("ul", "bld-list");
+      [
+        ["주용도", building.use || "모름"],
+        ["층", formatFloor(building.floor)],
+        ["전용면적(대장)", `${building.area_registered_m2}㎡`],
+      ].forEach(([label, val]) => {
+        const li = el("li");
+        li.append(el("span", "bld-label", label), el("span", "bld-val", val));
+        ul.append(li);
+      });
+      $("bld-result").replaceChildren(ul);
+      (notes || []).forEach((n) => $("bld-result").append(el("p", "small", n)));
+    }
+
+    function renderBldChoices(address, cand) {
+      const box = $("bld-choices");
+      const units = (cand && cand.units) || [];
+      const dongs = (cand && cand.dongs) || [];
+      if (!units.length && dongs.length <= 1) {
+        box.hidden = true;
+        box.replaceChildren();
+        return false;
+      }
+      const list = units.length
+        ? units.map((u) => ({
+            label: `${u.dong ? u.dong + " " : ""}${u.ho || ""} (${u.area_m2 || ""}㎡)`,
+            lookup: { dong: u.dong || undefined, ho: u.ho || undefined },
+          }))
+        : dongs.map((d) => ({ label: d, lookup: { dong: d } }));
+      box.replaceChildren(
+        ...list.map((c) => {
+          const b = el("button", "option-btn", c.label);
+          b.type = "button";
+          b.addEventListener("click", () => lookupBuilding(address, c.lookup));
+          return b;
+        })
+      );
+      box.hidden = false;
+      return true;
+    }
+
+    async function lookupBuilding(address, lookup) {
+      if (!storeId || !address) return;
+      $("bld-btn").disabled = true;
+      $("bld-choices").hidden = true;
+      setBldStatus("건축물대장을 찾고 있어요.");
+      try {
+        const body = lookup ? { address, lookup } : { address };
+        const { ok, data } = await api(`${base}/input`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!ok || !data || !data.job_id) {
+          setBldStatus(CafeMessages.errorText(data, "찾지 못했어요. 주소를 다시 확인해 주세요."), true);
+          return;
+        }
+        const result = await waitJob(data.job_id);
+        showProgress("");
+        if (result && result.building && result.building.area_registered_m2 !== null) {
+          setBldStatus("건축물대장을 불러왔어요.");
+          renderBuilding(result.building, result.notes);
+          loadCheckup();
+        } else if (renderBldChoices(address, result && result.candidates)) {
+          setBldStatus("해당하는 동·호를 골라 주세요.");
+          $("bld-result").replaceChildren();
+        } else {
+          setBldStatus((result && result.notes && result.notes[0]) || "해당 주소의 건축물대장을 찾지 못했어요.", true);
+          $("bld-result").replaceChildren();
+        }
+      } catch (err) {
+        showProgress("");
+        setBldStatus(err.message || "찾지 못했어요. 다시 해 볼까요?", true);
+      } finally {
+        $("bld-btn").disabled = false;
+      }
+    }
+
+    async function loadBuilding() {
+      if (!storeId) return;
+      const { ok, data } = await api(base);
+      if (!ok || !data) return;
+      if (data.address) $("bld-address").value = data.address;
+      if (data.building && data.building.area_registered_m2 != null) {
+        setBldStatus(data.lookup_source === "mock" ? "가짜 건축물대장 결과예요." : "불러온 건축물대장 정보예요.");
+        renderBuilding(data.building);
+      }
+    }
+
+    $("bld-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const addr = $("bld-address").value.trim();
+      if (!addr) {
+        setBldStatus("주소를 입력해 주세요.", true);
+        return;
+      }
+      lookupBuilding(addr);
+    });
+
+    // ---------- 바로 추천 ----------
+    // 후보가 없으면 묻지 않고 스타일 3안을 만듦
+    async function recommend() {
+      busy = true;
+      $("cards").inert = true;
+      $("loading-overlay").hidden = false;
+      $("loading-text").textContent = "A·B·C 배치 후보를 만들고 있어요.";
+      showProgress("배치 후보를 만들고 있어요.");
+      let errMsg = "";
+      try {
+        const { ok, data } = await api(`${base}/recommend`, { method: "POST" });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "추천을 만들지 못했어요."));
+        await waitJob(data.job_id);
+        await loadCandidates("a");
+      } catch (err) {
+        errMsg = err.message || "추천을 만들지 못했어요.";
+      } finally {
+        $("loading-overlay").hidden = true;
+        showProgress(errMsg);
+        busy = false;
+        $("cards").inert = false;
+      }
+    }
+
+    renderSegs();
+    renderPad();
+    renderCards();
+    loadBuilding();
+    checkAx();
+    loadCandidates().then(() => {
+      if (storeId && space && !candidates.length) recommend();
+    });
+  </script>
+</body>
+</html>

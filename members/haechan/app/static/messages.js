@@ -45,5 +45,36 @@
     return STEP_TEXT[step] || "";
   }
 
-  window.CafeMessages = { ERROR_TEXT, STEP_TEXT, JOB_FAILED_TEXT, errorText, stepText };
+  const PRECOMPUTED_TEXT = "3D 복원과 재질 인식은 미리 계산한 결과예요.";
+
+  // 미리 복원해 둔 매장이면 제목 아래에 표시
+  async function showPrecomputedNotice(storeId, extra) {
+    if (!storeId) return;
+    try {
+      const res = await fetch(`/stores/${encodeURIComponent(storeId)}`);
+      if (!res.ok) return;
+      const store = await res.json();
+      const title = document.querySelector("h1");
+      if (!store.precomputed || !title || document.getElementById("precomputed-note")) return;
+      const note = document.createElement("p");
+      note.id = "precomputed-note";
+      note.style.cssText = "margin:0 0 16px;padding:8px 12px;background:#efece4;border-radius:8px;font-size:14px;color:#57534e";
+      const test = store.precomputed.startsWith("T"); // 합성 시험 공간
+      if (test) {
+        document.body.classList.add("is-test");
+        const lead = document.querySelector("[data-test-lead]");
+        if (lead) lead.textContent = lead.dataset.testLead;
+      }
+      note.textContent = test
+        ? [`시험 공간 ${store.precomputed}`, "실제 매장이 아닌 합성 공간이에요.", extra].filter(Boolean).join(" · ")
+        : [`매장 ${store.precomputed}`, PRECOMPUTED_TEXT, extra].filter(Boolean).join(" · ");
+      const code = document.querySelector("[data-store-code]");
+      if (code) code.textContent = `· ${store.precomputed}`;
+      const slot = document.querySelector("[data-note-slot]");
+      if (slot) slot.prepend(note);
+      else title.after(note);
+    } catch (_err) {}
+  }
+
+  window.CafeMessages = { ERROR_TEXT, STEP_TEXT, JOB_FAILED_TEXT, errorText, stepText, showPrecomputedNotice };
 })();

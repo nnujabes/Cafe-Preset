@@ -836,6 +836,37 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
     return placed, report
 
 
+# 울림을 줄이는 안내: 천장에 흡음 타일을 붙인다고 보고 목표에 드는 가장 작은 넓이를 찾음
+ABSORB_TILE = "ceiling_fissured_tile"  # pyroomacoustics 표의 흡음 천장 타일
+ABSORB_MAX_SHARE = 0.8  # 조명·환기구·설비 자리를 빼고 붙일 수 있다고 보는 천장 비율 (가정)
+
+
+def absorb_plan(space, candidate, tables, purpose=None, occupancy="occ_weekday"):
+    """울림 시간이 목표보다 길면, 목표에 들게 하는 천장 흡음 타일 넓이(1㎡ 단위). 목표 안이면 None.
+
+    타일을 붙인 만큼 지금 천장 재질이 가려진다고 보고 흡음량을 바꿔 넣는다. 방 크기와 손님 수는 그대로.
+    reached 가 False 면 붙일 수 있는 만큼 다 붙여도 목표에 못 드는 것.
+    """
+    room = Room(space, candidate, tables)
+    absorption = room.absorption(OCCUPANCY[occupancy])
+    limit = RT_LIMIT[purpose]
+
+    def mid(total):
+        return round(float(room.rt60(total)[list(MID)].mean()), 2)
+
+    before = mid(absorption)
+    if before <= limit:
+        return None
+    gain = tables.db[ABSORB_TILE] - room.material("ceiling", room.surfaces.get("ceiling"), "천장")
+    if gain[list(MID)].min() <= 0:
+        return None  # 지금 천장이 이미 더 잘 흡음함
+    most = max(1, math.floor(room.floor_area * ABSORB_MAX_SHARE))
+    area = next((m2 for m2 in range(1, most + 1) if mid(absorption + m2 * gain) <= limit), most)
+    after = mid(absorption + area * gain)
+    return {"material": ABSORB_TILE, "area_m2": area, "ceiling_m2": round(float(room.floor_area), 1),
+            "rt60_before": before, "rt60_after": after, "limit": limit, "reached": after <= limit}
+
+
 def describe(warning):
     """경고를 터미널에 보일 문장으로. 사장님께 보이는 문구는 통합 ID 명세가 정한다."""
     if warning["code"] == "rt60_over":

@@ -50,6 +50,8 @@ from vl_eval import FIXTURES, MATERIALS, loosen, norm, parse_answer, prompt_for 
 MERGE_M = {"sprinkler": 0.5, "detector": 0.5, "speaker": 0.6, "extinguisher": 0.8, "exit_sign": 0.8,
            "aircon": 1.0, "vent": 0.8}  # 같은 물체로 묶는 거리
 MIN_VIEWS = 2       # 서로 다른 사진 몇 장에서 나와야 남기나
+OUT_M = 0.5        # 방 밖으로 이만큼 넘게 나간 부착물은 뺌 (임시 값)
+IN_WALL_M = 0.05   # 방 밖으로 조금 나간 부착물을 벽에서 이만큼 안쪽에 둠 (임시 값)
 NO_SINGLE = ("vent",)  # 1장에서만 본 것은 남기지 않는 종류. 12.10 매장 7곳: 1장 환기구 31개 중 28개가 헛잡음 (레일·천장 경계·점검구)
 NO_POINTS_CONF = 0.5  # 면이 점 지도에 안 보여 VL 답 전체로 투표할 때 conf 에 곱함
 SEE_M = 0.3         # 이 거리 안에 점이 있으면 그 키프레임에서 "보였다"
@@ -301,6 +303,26 @@ def run(folder, space_path, answers_path, min_views=MIN_VIEWS, keep_single=True)
     return vl, merge(space, vl), info
 
 
+def into_room(fixtures_, polygon):
+    """벽에 붙은 부착물은 점 지도 오차로 방 밖에 몇 cm 나가기도 함 → 벽 안쪽으로 당김 (방 밖 스피커는 C1 이 추천을 멈춤).
+    OUT_M 넘게 나간 것은 문·유리 너머 다른 공간 것으로 보고 뺌."""
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import nearest_points
+
+    room = Polygon(polygon)
+    inner = room.buffer(-IN_WALL_M)
+    out = []
+    for f in fixtures_:
+        point = Point(f["pos"][:2])
+        if room.distance(point) > OUT_M:
+            continue
+        if not room.contains(point):
+            near = nearest_points(inner, point)[0]
+            f = dict(f, pos=[round(near.x, 2), round(near.y, 2), f["pos"][2]])
+        out.append(f)
+    return out
+
+
 def merge(space, vl):
     """VL 결과를 공간 JSON 에 넣음. 공간 담당이 같은 일을 하면 그쪽 코드를 따름."""
     out = copy.deepcopy(space)
@@ -313,7 +335,8 @@ def merge(space, vl):
     for w in out["walls"]:
         w["material"] = by_id.get(w["id"])
         w["material_source"] = "vl" if w["material"] is not None else None
-    out["fixtures"] = [f for f in out["fixtures"] if f.get("source") == "user"] + [dict(f, source="vl") for f in vl["fixtures"]]
+    out["fixtures"] = [f for f in out["fixtures"] if f.get("source") == "user"] + [
+        dict(f, source="vl") for f in into_room(vl["fixtures"], space["room"]["polygon"])]
     return out
 
 

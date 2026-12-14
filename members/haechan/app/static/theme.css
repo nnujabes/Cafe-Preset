@@ -1,0 +1,146 @@
+/* 모든 화면이 함께 쓰는 테마. 각 화면의 <style> 뒤에 불러와 색·테두리·둥근 모양만 덮어씀 */
+:root {
+  --line: #c3c8ce;
+  --sky: #4fa3f2;
+  --blue: #2c5fd0;
+  --ink: #2d2d2d;
+  --muted: #5f666d;
+  --warn: #a3460f;
+  --round: 18px; /* 바깥 상자와 버튼이 같이 쓰는 둥근 정도 */
+  /* 고른 칸: 흰 바탕에 파란 테두리 (border 는 transparent 로) */
+  --glow: linear-gradient(#fff, #fff) padding-box, linear-gradient(var(--blue), var(--blue)) border-box;
+  --lift: 0 1px 5px rgba(0, 0, 0, 0.12);
+  --lift-on: 0 3px 16px rgba(79, 143, 245, 0.28);
+}
+body {
+  font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color: var(--ink);
+  background: #ebecee;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--blue) !important;
+  outline-offset: 2px;
+}
+
+/* 주소·영상·분석 화면의 흰 판 */
+.container,
+.panel {
+  background: #fff;
+  border: none;
+  border-radius: var(--round);
+  box-shadow: var(--lift);
+}
+.notice-top,
+#precomputed-note {
+  background: #e9edf0 !important;
+  color: var(--muted) !important;
+}
+.lead,
+.tips,
+.row-title,
+.row-meta,
+.drop-sub,
+.stage-desc,
+.info-label,
+.source-note {
+  color: var(--muted);
+}
+.steps-nav,
+.store-code {
+  color: var(--muted);
+}
+.steps-nav li[aria-current="step"] {
+  color: var(--blue);
+}
+.container input[type="text"],
+.panel select {
+  border: 2px solid var(--line);
+  border-radius: var(--round);
+}
+.panel select {
+  padding: 6px 12px;
+  font: inherit;
+}
+.container input[type="text"] {
+  padding-left: 18px;
+}
+.drop {
+  border: 2px dashed var(--line);
+}
+.drop:hover,
+.drop.is-over {
+  border-color: var(--sky);
+  background: #eef4ff;
+}
+.result-box,
+.result {
+  background: #f1f4f6;
+}
+.bar {
+  background: #dde2e6;
+}
+.bar-fill,
+.stage.is-done .stage-mark {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.stage.is-active .stage-mark,
+.stage.is-active .stage-state {
+  color: var(--blue);
+  border-color: var(--sky);
+}
+.tag {
+  background: #e6eefc;
+  color: #2450b0;
+}
+.tag-check {
+  background: #fbeadd;
+  color: #8a3c0d;
+}
+.row-meta.is-low,
+.note-highlight {
+  color: var(--warn);
+}
+
+/* 버튼: 파랑으로 채움. 덜 중요한 버튼은 흰색 */
+.container button,
+.panel button,
+.actions button,
+.next-link,
+.link-btn,
+.primary-btn {
+  color: #fff;
+  font-weight: 700;
+  background: var(--blue);
+  border: 3px solid transparent;
+  border-radius: var(--round);
+}
+.container button:hover:not(:disabled),
+.panel button:hover:not(:disabled),
+.actions button:hover:not(:disabled),
+.next-link:hover,
+.link-btn:hover,
+.primary-btn:hover:not(:disabled) {
+  color: #fff;
+  background: #2450b0;
+  box-shadow: var(--lift-on);
+}
+.container .secondary-btn,
+.container .secondary-btn:hover:not(:disabled) {
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--line);
+}
+.container button:disabled,
+.panel button:disabled,
+.actions button:disabled,
+.primary-btn:disabled {
+  color: #6c7379;
+  background: #e6e9eb;
+  border-color: var(--line);
+  opacity: 1;
+}
