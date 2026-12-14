@@ -176,6 +176,16 @@ class MoveRequest(BaseModel):
     base_version: int
 
 
+class EditRequest(BaseModel):
+    """버튼 하나 = 명령 하나. A.X 를 거치지 않음."""
+    op: Literal["set_seats", "add", "remove"]
+    target: str | None = None  # remove
+    type: Literal["table_2", "table_4", "sofa", "plant", "shelf"] | None = None  # add
+    delta: int | None = Field(None, ge=-10, le=10)  # set_seats
+    revision: int
+    base_version: int
+
+
 class RotateRequest(BaseModel):
     target: str
     angle: int = Field(90, ge=-270, le=270)
@@ -244,7 +254,7 @@ def _get_store(store_id: str) -> dict[str, Any]:
 def _new_job(step: str) -> str:
     _seq["job"] += 1
     job_id = f"j{_seq['job']}"
-    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None}
+    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None, "user_message": None}
     return job_id
 
 
@@ -983,6 +993,8 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
         store = _stores[store_id]
         real = store["precomputed"] is not None
         demo_id = store["precomputed"]
+        if real:  # 전용면적 → C1 의 27㎡ 판단, 면적 차이 경고
+            store["space"] = pipeline.with_building(store["space"], store["building"])
         space = copy.deepcopy(store["space"])
     ready = pipeline.demo_candidates(demo_id) if real and not intent else None
     if ready:
@@ -1159,6 +1171,33 @@ def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
     return {"job_id": job_id}
 
 
+@app.post("/stores/{store_id}/candidates/{cid}/edit")
+def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
+    """좌석 늘리기·줄이기, 가구 추가·없애기 버튼. 실행과 응답은 /move 와 같음."""
+    op: dict[str, Any] = {"op": payload.op}
+    if payload.op == "set_seats" and payload.delta:
+        op["delta"] = payload.delta
+    elif payload.op == "remove" and payload.target:
+        op["target"] = payload.target
+    elif payload.op == "add" and payload.type:
+        op.update(type=payload.type, count=1)
+    else:
+        raise ApiError(422, "bad_input", "바꿀 내용이 비어 있어요")
+    with _lock:
+        store = _plan_store(store_id)
+        cur = _candidate(store, cid)
+        if store["precomputed"] is None:
+            raise ApiError(409, "read_only", "예시 매장은 버튼으로 바꿀 수 없어요")
+        if store["chat_job_id"] is not None:
+            raise ApiError(409, "busy", "앞의 작업을 아직 처리하고 있어요")
+        if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
+            raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
+        job_id = _new_job("layout")
+        store["chat_job_id"] = job_id
+    _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
+    return {"job_id": job_id}
+
+
 @app.post("/stores/{store_id}/candidates/{cid}/rotate")
 def post_rotate(store_id: str, cid: str, payload: RotateRequest) -> dict[str, str]:
     """90도 회전 버튼: C1 규칙(벽·기둥·다른 가구 충돌) 검사 후 회전."""
@@ -1288,7 +1327,7 @@ def _run_recommend_job(job_id: str, store_id: str, delay: float) -> None:
             _jobs[job_id].update(status="done", result=result)
     except Exception as exc:  # noqa: BLE001
         with _lock:
-            _jobs[job_id].update(status="failed", error=f"recommend: {exc}")
+            _jobs[job_id].update(status="failed", error=f"recommend: {exc}", user_message=pipeline.infeasible_text(exc))
     finally:
         with _lock:
             _stores[store_id]["chat_job_id"] = None
@@ -1376,6 +1415,12 @@ def get_view3d_scene(name: str) -> dict[str, Any]:
         raise ApiError(500, "module_failed", f"view3d: {exc}") from exc
 
 
+@app.get("/api/c1/view", include_in_schema=False)
+def get_view3d_styled(scene: str, style: str = "") -> dict[str, Any]:
+    """12.14 viewer 가 스타일이 있는 장면을 읽는 주소. 앱은 후보마다 스타일이 하나라 같은 장면을 줌."""
+    return get_view3d_scene(f"{scene}.json")
+
+
 @app.post("/api/c1/move", include_in_schema=False)
 def post_view3d_move(body: dict[str, Any]) -> dict[str, Any]:
     """혁준 viewer 의 3D 옮기기가 부르는 주소 (serve.py 와 같은 모양). 앱 매장의 후보를 C1 으로 고침."""
@@ -1431,4 +1476,4 @@ def get_job(job_id: str) -> dict[str, Any]:
         job = _jobs.get(job_id)
         if job is None:
             raise ApiError(404, "not_found", "작업을 찾을 수 없어요")
-        return {k: job[k] for k in ("status", "step", "result", "error")}
+        return {k: job[k] for k in ("status", "step", "result", "error", "user_message")}

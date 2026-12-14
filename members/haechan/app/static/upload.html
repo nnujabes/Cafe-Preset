@@ -727,7 +727,7 @@
         const data = await res.json();
         if (!data.stores.length) return;
         data.stores.forEach((id) => precomputedSelectEl.append(new Option(id, id)));
-        if (data.stores.includes("S107")) precomputedSelectEl.value = "S107";
+        if (data.stores.includes("S108")) precomputedSelectEl.value = "S108";
         precomputedPanelEl.hidden = pickPanelEl.hidden;
       } catch (_err) {}
     }

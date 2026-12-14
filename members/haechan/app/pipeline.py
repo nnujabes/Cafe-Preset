@@ -31,7 +31,18 @@ def _module(sub: str, name: str) -> Any:
     path = str(REPO_ROOT / sub)
     if path not in sys.path:
         sys.path.append(path)
+    if sub == "members/hyukjun/c1":
+        _point_assets()
     return importlib.import_module(name)
+
+
+def _point_assets() -> None:
+    """C1 이 재질·모델 목록을 만들 때 보는 폴더(D: 고정)를 앱의 3D 자산 폴더로."""
+    data = os.environ.get("CAFEPRESET_VIEWER_DATA")
+    capabilities = importlib.import_module("capabilities")
+    if data and capabilities.DATA != Path(data) / "assets":
+        capabilities.DATA = Path(data) / "assets"
+        capabilities.catalog.cache_clear()
 
 
 def keyframes_root() -> Path | None:
@@ -104,6 +115,17 @@ def build_space(demo_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     own = sorted(folder.glob(ANSWERS_GLOB))  # 올린 영상은 매장 폴더 안에 자기 VL 답이 있음
     _vl, space, info = vl_to_space.run(folder, None, own[-1] if own else answers_file())
     return space, info
+
+
+def with_building(space: dict[str, Any], building: dict[str, Any] | None) -> dict[str, Any]:
+    """건축물대장 값을 공간 JSON 에 넣고 영상 넓이와 비교 (혁준 recon/area_check). 크기는 안 바뀜."""
+    return _plain(_module("members/hyukjun/recon", "area_check").apply(space, building))
+
+
+def infeasible_text(exc: Exception) -> str | None:
+    """C1 이 배치를 추천하지 않는 이유 (27㎡ 미만 등). 다른 오류면 None."""
+    layout = _module("members/hyukjun/c1", "layout")
+    return str(exc) if isinstance(exc, layout.LayoutInfeasible) else None
 
 
 def make_candidates(space: dict[str, Any], seats: int | None, style: str = "recommend",
@@ -212,6 +234,7 @@ def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str,
     try:
         done = bridge.apply(space, candidate, {"intent": "modify", "ops": ops})
         new_space, new_candidate, result = done["space"], done["candidate"], done["exec_result"]
+        result["failed"] = [*result["failed"], *done.get("dropped", [])]  # 시작 전에 거절한 명령의 이유도 보여 줌
     except ValueError:  # 명세 밖 명령은 C1 이 실패 이유를 하나씩 알려 줌
         new_space, new_candidate, result = c1.apply(space, candidate, ops)
     if any(op.get("op") == "move" for op in result.get("applied") or []) and _has_new_overlap(new_space, candidate, new_candidate):
@@ -290,7 +313,13 @@ def snap_to_wall(space: dict[str, Any], candidate: dict[str, Any], target: str,
         out["stop"] = "already" if stop == "wall" else stop
         return out
     def blocked(d: float) -> str | None:
-        return state._try([(g, unit[0] * d, unit[1] * d) for g in group])
+        """C1 규칙에 걸리거나, 실제로 옮겼을 때 통로가 좁아져 거절되면 그 이유."""
+        reason = state._try([(g, unit[0] * d, unit[1] * d) for g in group])
+        if reason:
+            return reason
+        op = {"op": "move", "target": target, "dx": round(unit[0] * d, 3), "dy": round(unit[1] * d, 3)}
+        result = modify(space, candidate, [op])[2]
+        return None if result["applied"] else (result["failed"] or [{}])[0].get("reason") or "aisle_too_narrow"
 
     reason = blocked(want)
     distance = want

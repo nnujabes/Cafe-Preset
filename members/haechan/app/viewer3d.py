@@ -84,7 +84,8 @@ def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str
         return default if value in (None, "other") else value
 
     if candidate is None:  # 빈 공실: 고정 물체만
-        furniture = [{**o, "seats": 0} for o in space.get("objects", []) if o["type"] in FIXED_TYPES]
+        video = (space.get("meta") or {}).get("source") == "video"  # 영상 매장은 있던 가구를 모두 비움
+        furniture = [] if video else [{**o, "seats": 0} for o in space.get("objects", []) if o["type"] in FIXED_TYPES]
         shown = {"candidate_id": "empty", "style": "white_minimal", "furniture": furniture,
                  "metrics": {"seats": 0, "min_aisle_m": 0}}
     else:

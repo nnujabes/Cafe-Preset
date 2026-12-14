@@ -740,12 +740,14 @@
     .stat-label, .stat-sub, .small, .caption, .legend { color: var(--muted); }
     .stat-sub.is-over, #acoustic-panel summary, .warn-list, .stale-note { color: var(--warn); }
     .legend-bar { background: linear-gradient(to right, #e8eefc, #2c5fd0); }
-    #how-btn { width: 100%; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: var(--blue);
-      background: var(--glow); border: 3px solid transparent; border-radius: var(--round); }
+    #how-btn { width: 100%; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: #fff;
+      background: var(--blue); border: none; border-radius: var(--round); }
     .tabs { gap: 2px; margin: 10px 10px 0; padding: 4px; border: none; border-radius: var(--round); background: #f1f3f5; }
     .tabs button { padding: 7px 0; font-size: 13px; color: var(--muted); border: 2px solid transparent; border-radius: 14px; }
     .tabs button[aria-selected="true"] { color: var(--blue); background: var(--glow); border-color: transparent; }
     .law-form input { border: 2px solid var(--line); border-radius: var(--round); padding-left: 14px; }
+    #edit-box { margin-top: 10px; padding-top: 10px; border-top: 2px solid #e1e5e8; }
+    #edit-box select { padding: 4px 8px; font: inherit; font-size: 13px; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: var(--round); }
     .option-btn { color: var(--ink); border: 2px solid var(--line); border-radius: var(--round); }
     .check-explain { background: #f1f4f6; }
     .badge { background: #fbeadd; color: #8a3c0d; }
@@ -888,12 +890,27 @@
           <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
           <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
           <button type="button" class="option-btn" id="flip-btn">180° 뒤집기</button>
+          <button type="button" class="option-btn" id="remove-btn">이 가구 없애기</button>
         </div>
         <p class="small" id="move-result" role="status"></p>
       </div>
+      <div id="edit-box" class="move-pad">
+        <button type="button" class="option-btn" id="seats-down">좌석 줄이기</button>
+        <button type="button" class="option-btn" id="seats-up">좌석 늘리기</button>
+        <select id="add-type" aria-label="추가할 가구">
+          <option value="table_2">2인 테이블</option>
+          <option value="table_4">4인 테이블</option>
+          <option value="sofa">소파</option>
+          <option value="plant">화분</option>
+          <option value="shelf">선반</option>
+        </select>
+        <button type="button" class="option-btn" id="add-btn">추가하기</button>
+      </div>
+      <p class="small" id="edit-result" role="status"></p>
       <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
       <p class="caption" id="plan-caption"></p>
       <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
+      <p class="small">원래 수도·배수 위치는 알 수 없어요. 현장에서 확인해 주세요.</p>
       </div>
     </aside>
 
@@ -927,7 +944,7 @@
         </div>
         <div class="over" id="finish-now" hidden></div>
       </div>
-      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 3D 안에서도 옮길 수 있어요.</p>
+      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 왼쪽에서 옮길 수 있어요.</p>
     </section>
 
     <aside class="col-right" aria-label="법령과 건축물대장, 점검, 소리">
@@ -1323,12 +1340,11 @@
         // 3D 왼쪽 패널·플로팅 선택 상자 모두 숨김 (조작은 앱 왼쪽 바에서만)
         style.textContent =
           "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
-          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud, aside{display:none !important}";
+          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud, #chat, aside{display:none !important}";
         frame.contentDocument.head.append(style);
         nameScene(want.scene);
         watch3dMoves(frame.contentWindow);
         sync3dSelect(frame.contentDocument);
-        fix3dDrag(frame.contentWindow);
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
@@ -1403,34 +1419,6 @@
         }
       };
       new MutationObserver(sync).observe(sel, { childList: true });
-    }
-
-    // viewer main.js(9739054)의 끌기 버그 우회:
-    // 1) pickRay.pickRay 를 ray 로 이어 줌
-    // 2) pointerup 후 sendMove 성공 시 viewer 내부 drag 가 null 로 안 풀려 마우스를 계속 따라다니는 현상 방지
-    // 3) 가구가 아닌 곳을 단순 클릭하면 선택 해제(Escape)
-    function fix3dDrag(win) {
-      let dragging3d = false;
-      let downPos = null;
-      const NOOP_RAY = { intersectPlane: () => false };
-      win.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        dragging3d = true;
-        downPos = e.target && e.target.tagName === "CANVAS" ? [e.clientX, e.clientY] : null;
-      }, true);
-      win.addEventListener("pointerup", (e) => {
-        dragging3d = false;
-        if (downPos && win.__viewer?.controls?.enabled && Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) < 4) {
-          win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
-        }
-        downPos = null;
-      }, true);
-      win.addEventListener("pointercancel", () => { dragging3d = false; downPos = null; }, true);
-      win.addEventListener("blur", () => { dragging3d = false; downPos = null; });
-      const proto = win.__viewer?.THREE.Raycaster.prototype;
-      if (proto && !("pickRay" in proto)) {
-        Object.defineProperty(proto, "pickRay", { get() { return dragging3d ? this.ray : NOOP_RAY; } });
-      }
     }
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
@@ -1631,6 +1619,41 @@
       }
     }
 
+    // ---------- 좌석·추가·없애기 버튼 (A.X 없이 바로 C1) ----------
+    async function editBy(op) {
+      const cur = candidates.find((c) => c.candidate_id === view);
+      if (busy) return;
+      if (!cur) {
+        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
+        return;
+      }
+      busy = true;
+      $("cards").inert = true;
+      $("edit-result").textContent = "바꾸고 있어요.";
+      const seats = cur.seats;
+      try {
+        const { ok, data } = await api(`${base}/candidates/${view}/edit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...op, revision: cur.revision, base_version: cur.base_version }),
+        });
+        if (!ok) throw new Error(CafeMessages.errorText(data, "바꾸지 못했어요."));
+        const result = await waitJob(data.job_id);
+        const ex = result.exec_result;
+        if (op.op === "remove" && ex.applied.length) pick(null);
+        await loadCandidates();
+        const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
+        if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
+        $("edit-result").textContent = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
+      } catch (err) {
+        $("edit-result").textContent = err.message || "바꾸지 못했어요.";
+      } finally {
+        showProgress("");
+        busy = false;
+        $("cards").inert = false;
+      }
+    }
+
     async function rotateBy(angle) {
       const cur = candidates.find((c) => c.candidate_id === view);
       if (!cur || !picked || busy) return;
@@ -1660,6 +1683,10 @@
       }
     }
     $("rotate-btn").addEventListener("click", () => rotateBy(90));
+    $("seats-up").addEventListener("click", () => editBy({ op: "set_seats", delta: 2 }));
+    $("seats-down").addEventListener("click", () => editBy({ op: "set_seats", delta: -2 }));
+    $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
+    $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
     $("flip-btn").addEventListener("click", () => rotateBy(180));
     let ghosts = [];
     let ghostTimer = null;
@@ -2053,7 +2080,7 @@
         const { ok, data } = await api(`/jobs/${encodeURIComponent(jobId)}`);
         if (!ok) throw new Error(CafeMessages.errorText(data, "진행 상태를 확인하지 못했어요."));
         if (data.status === "done") return data.result;
-        if (data.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
+        if (data.status === "failed") throw new Error(data.user_message || CafeMessages.JOB_FAILED_TEXT);
         showProgress(CafeMessages.stepText(data.step));
         await new Promise((r) => setTimeout(r, 150));
       }

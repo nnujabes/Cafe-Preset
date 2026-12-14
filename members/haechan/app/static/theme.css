@@ -7,8 +7,8 @@
   --muted: #5f666d;
   --warn: #a3460f;
   --round: 18px; /* 바깥 상자와 버튼이 같이 쓰는 둥근 정도 */
-  /* 고른 것과 누를 것: 흰 바탕에 파랑 → 분홍 테두리 (border 는 transparent 로) */
-  --glow: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #2f6df0, #4fb4f5 45%, #f3a9dc) border-box;
+  /* 고른 칸: 흰 바탕에 파란 테두리 (border 는 transparent 로) */
+  --glow: linear-gradient(#fff, #fff) padding-box, linear-gradient(var(--blue), var(--blue)) border-box;
   --lift: 0 1px 5px rgba(0, 0, 0, 0.12);
   --lift-on: 0 3px 16px rgba(79, 143, 245, 0.28);
 }
@@ -106,16 +106,16 @@ summary:focus-visible {
   color: var(--warn);
 }
 
-/* 버튼: 흰 바탕에 파랑 → 분홍 테두리 */
+/* 버튼: 파랑으로 채움. 덜 중요한 버튼은 흰색 */
 .container button,
 .panel button,
 .actions button,
 .next-link,
 .link-btn,
 .primary-btn {
-  color: var(--blue);
+  color: #fff;
   font-weight: 700;
-  background: var(--glow);
+  background: var(--blue);
   border: 3px solid transparent;
   border-radius: var(--round);
 }
@@ -125,11 +125,12 @@ summary:focus-visible {
 .next-link:hover,
 .link-btn:hover,
 .primary-btn:hover:not(:disabled) {
-  color: var(--blue);
-  background: var(--glow);
+  color: #fff;
+  background: #2450b0;
   box-shadow: var(--lift-on);
 }
-.container .secondary-btn {
+.container .secondary-btn,
+.container .secondary-btn:hover:not(:disabled) {
   color: var(--ink);
   background: #fff;
   border: 2px solid var(--line);

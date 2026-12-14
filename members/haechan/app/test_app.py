@@ -30,6 +30,7 @@ class AppTestBase(unittest.TestCase):
         app_module.app.state.lookup_mode = "mock"
         app_module.app.state.lawsearch_mode = "mock"
         app_module.app.state.ax_mode = "mock"
+        app_module.pipeline._module("members/hyukjun/c1", "modify")  # 재질·모델 목록 위치는 3D 를 끄기 전에 정함
         viewer_off = unittest.mock.patch.dict("os.environ", {"CAFEPRESET_VIEWER_DATA": ""})
         viewer_off.start()
         self.addCleanup(viewer_off.stop)
@@ -732,6 +733,9 @@ class PrecomputedTest(PrecomputedData):
         empty_scene = self.client.get(f"/assets/c1view/app_{store_id}_empty_0.json").json()
         self.assertTrue(all(o["type"] in ("counter", "showcase") for o in empty_scene["objects"]))
         scene = self.client.get(f"/assets/c1view/app_{store_id}_a_1_1.json").json()
+        styled = self.client.get("/api/c1/view", params={"scene": f"app_{store_id}_a_1_1_", "style": "white_minimal"})
+        self.assertEqual(styled.status_code, 200)  # 새 viewer 가 부르는 주소 (이름 끝에 _ 가 붙기도 함)
+        self.assertEqual(styled.json()["objects"], scene["objects"])
         self.assertEqual((scene["store_id"], scene["c1"]["style"]), (f"app_{store_id}_a_1_1", "white_minimal"))
         self.assertGreater(len(scene["objects"]), len(empty_scene["objects"]))
         self.assertEqual({w["id"] for w in scene["walls"]}, {w["id"] for w in self.client.get(f"/stores/{store_id}/space").json()["walls"]})

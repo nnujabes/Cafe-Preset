@@ -20,7 +20,9 @@
       font: inherit; font-size: 18px; font-weight: 700; color: var(--ink); text-decoration: none; cursor: pointer;
       background: #fff; border: 4px solid transparent; border-radius: 29px; box-shadow: var(--lift);
     }
-    .btn:hover:not(:disabled), .btn.is-main { color: var(--blue); background: var(--glow); box-shadow: var(--lift-on); }
+    .btn:hover:not(:disabled) { color: var(--blue); background: var(--glow); }
+    .btn.is-main, .btn.is-main:hover { color: #fff; background: var(--blue); box-shadow: var(--lift-on); }
+    .btn.is-main:hover { background: #2450b0; }
     .btn:disabled { cursor: default; color: var(--muted); }
     .btn[hidden] { display: none; }
     .status { min-height: 24px; margin: 10px 0 0 !important; font-size: 15px !important; color: var(--blue) !important; }
@@ -106,9 +108,9 @@
       </article>
       <article class="tile">
         <div class="pic sound">
-          <div>지금 울림 시간 <b>1.91초</b></div>
+          <div>지금 울림 시간 <b>1.69초</b></div>
           <p class="track"><i style="width: 95%"></i></p>
-          <div>천장에 흡음 타일을 붙이면 <b>0.98초</b></div>
+          <div>천장에 흡음 타일을 붙이면 <b>1.00초</b></div>
           <p class="track"><i class="ok" style="width: 49%"></i></p>
           <p>예시 매장 B안 계산값</p>
         </div>
@@ -145,7 +147,7 @@
 
     // 미리 복원해 둔 매장이 있을 때만 예시 버튼을 보임
     call("/precomputed").then(({ stores }) => {
-      demoId = stores.includes("S107") ? "S107" : stores[0];
+      demoId = stores.includes("S108") ? "S108" : stores[0];
       demoBtn.hidden = !demoId;
     }).catch(() => {});
 
