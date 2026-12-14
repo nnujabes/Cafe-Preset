@@ -2,7 +2,8 @@
 
 - 같은 장면(공간 + 후보)이라도 화이트·빈티지·모던 상태를 따로 저장: state/{scene}__{style}.json
   재질·색·조명(공간)과 가구·좌석·배치·분위기(후보)를 모두 그 스타일 파일에만 씀
-- 처음 여는 스타일은 원본 상태(state/{scene}.json)에서 만듦: 원본 스타일이면 그대로, 아니면 set_style(value) 한 번
+- 처음 여는 스타일은 원본 상태(state/{scene}.json)에서 만듦: 원본 스타일이면 그대로, 아니면 같이 추천한 3안(_a·_b·_c) 중
+  그 스타일 안을 씀 (12.14 혁준: 스타일마다 자리도 다름). 3안이 없는 장면만 set_style(value) 한 번으로 모양을 바꿈
   (스타일만 고르는 것은 다른 스타일 파일을 건드리지 않음)
 - 이력: 요청 1번 = 1단계 (주변 가구를 같이 옮겨도 한 단계). 바뀐 것이 없거나 실패한 요청은 이력에 넣지 않음
   되돌린 상태에서 새 요청이 반영되면 다시 실행 목록을 비움. 파일에 저장해 새로고침 뒤에도 유지
@@ -22,6 +23,22 @@ KEEP = 30  # 되돌리기 최대 단계
 def _base(scene):
     p = c1_view.STATE / f"{os.path.basename(scene)}.json"
     return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _recommended(scene, style, base):
+    """같이 추천한 3안 중 그 스타일 안. 같은 매장·같은 주방이 아니면 쓰지 않음."""
+    name = os.path.basename(scene)
+    if name[-2:] not in ("_a", "_b", "_c"):
+        return None
+    for cid in "abc":
+        p = c1_view.STATE / f"{name[:-1]}{cid}.json"
+        if not p.exists():
+            continue
+        other = json.loads(p.read_text(encoding="utf-8"))
+        same = all(other["space"].get(k) == base["space"].get(k) for k in ("room", "walls", "openings", "columns", "kitchen"))
+        if other["sid"] == base["sid"] and same and other["cand"]["style"] == style:
+            return other
+    return None
 
 
 def _path(scene, style):
@@ -55,6 +72,8 @@ def get(scene, style):
     if p.exists():
         return json.loads(p.read_text(encoding="utf-8"))
     base = _base(scene)
+    if base["cand"]["style"] != style:
+        base = _recommended(scene, style, base) or base
     space, cand = copy.deepcopy(base["space"]), copy.deepcopy(base["cand"])
     cand.setdefault("base_version", space["meta"]["version"])
     if cand["style"] != style:

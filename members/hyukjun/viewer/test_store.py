@@ -38,6 +38,25 @@ class StoreTests(unittest.TestCase):
     def floor(self, style):
         return c1_store.get(SCENE, style)["space"]["surfaces"].get("floor")
 
+    def test_style_button_opens_its_own_recommended_plan(self):
+        shapes = {}
+        for cid in "bc":
+            shutil.copy(SRC.with_name(SCENE[:-1] + f"{cid}.json"), self.tmp / "state")
+            other = json.loads((self.tmp / "state" / (SCENE[:-1] + f"{cid}.json")).read_text(encoding="utf-8"))["cand"]
+            shapes[other["style"]] = [(f["id"], f["center"]) for f in other["furniture"]]
+        for style in (V, M):
+            got = c1_store.get(SCENE, style)["cand"]
+            self.assertEqual(got["style"], style)
+            self.assertEqual([(f["id"], f["center"]) for f in got["furniture"]], shapes[style])
+        # 주방이 다른 매장의 안은 가져오지 않음 → 예전처럼 모양만 바꿈
+        p = self.tmp / "state" / (SCENE[:-1] + "c.json")
+        other = json.loads(p.read_text(encoding="utf-8"))
+        other["space"]["room"]["polygon"][0][0] += 1
+        p.write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
+        (self.tmp / "state" / f"{SCENE}__{M}.json").unlink()
+        got = [(f["id"], f["center"]) for f in c1_store.get(SCENE, M)["cand"]["furniture"]]
+        self.assertEqual(got, [(f["id"], f["center"]) for f in c1_store._base(SCENE)["cand"]["furniture"]])
+
     def test_styles_are_separate(self):
         base_floor = self.floor(V)
         r = self.do(W, [{"op": "set_material", "target": "floor", "value": "floor_tile"}], "바닥 타일")
