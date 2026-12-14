@@ -9,27 +9,31 @@
 - 케이크 쇼케이스: 카운터의 열린 끝에 붙임 (앞 0.9 m 비움), 그 너머에 바리스타 출입 0.9 m가 남을 때만
 - 문 앞 0.9 m (어느 벽이든)·같은 벽의 창은 막지 않음, 기둥과 안 겹침
 - 한쪽 끝은 모서리에 붙여 손님 자리를 한 덩어리로, 다른 끝은 0.9 m 이상 열어 바리스타 출입
-- 폭: 35 ㎡ 아래 1.8 m, 70 ㎡ 아래 2.4 m, 그 위 3.0 m (기준 공간 T1–T5·E 공간과 같음)
+- 폭: 10평 이하 1.8 m, 20평 이하 2.4 m, 그 위 3.0 m (세부 규칙표 평수 구간, strategy.py)
 """
 import math
 
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
-from spec import BACKBAR_D, BARISTA_AISLE
+import strategy as ST
+from spec import BACKBAR_D, BARISTA_AISLE, CELL
 
 DEPTH, HEIGHT = 0.7, 1.0
-BACK = BARISTA_AISLE + BACKBAR_D  # 바리스타 통로 + 열린 백바 (장비는 여기, 창고 없음)
+BACK = BARISTA_AISLE + BACKBAR_D + 2 * CELL  # 격자 경계 오차까지 포함해 실제 통로 0.9 m 확보
 SHOW_W, SHOW_D, SHOW_H = 1.2, 0.6, 1.2  # 케이크 쇼케이스
 SHOW_FRONT = 0.9
-QUEUE = 1.5     # 주문 줄
-END_OPEN = 0.9  # 바리스타 출입
+from rules import QUEUE_DEPTH as QUEUE  # 주문 줄 (rules.py)
+from rules import AISLE, STAFF_ENTRY
+END_OPEN = STAFF_ENTRY + 2 * CELL  # 실제 출입 폭을 남기는 배치 여유
 STEP = 0.1
-DOOR_FRONT = 0.9  # 문 앞 비움 (피난·배송, audit "다른 문 앞"과 같음)
+from rules import DOOR_FRONT, DOOR_SIDE, ENTRANCE_DEPTH, ENTRANCE_SIDE  # 문 앞 비움 (rules.py)
 
 
 def width_for(area):
-    return 1.8 if area < 35 else 2.4 if area < 70 else 3.0
+    # 12.10 세부 규칙표 평수 구간 (S ≤ 10평 1.8 / M ≤ 20평 2.4 / L 2.4–3.0 → 3.0). 예전 35·70 ㎡ 와 거의 같음
+    py = area / 3.3058
+    return 1.8 if py <= 10 else 2.4 if py <= 20 else 3.0
 
 
 def _rect(cx, cy, ux, uy, nx, ny, w, d):
@@ -41,8 +45,9 @@ def _rect(cx, cy, ux, uy, nx, ny, w, d):
 def propose(space):
     """카운터 물체 하나 (dict) 또는 None (놓을 곳 없음)."""
     room = Z.room_poly(space)
-    area = space["room"].get("area_m2") or room.area
-    W = width_for(area)
+    area = (space.get("building") or {}).get("area_registered_m2") or space["room"].get("area_m2") or room.area  # 평수 판정과 같은 값
+    policy = ST.policy(space)
+    W = policy['counter_m']
     ent = Z.entrance_door(space)
     walls = {w["id"]: w for w in space["walls"]}
     if ent:
@@ -62,7 +67,9 @@ def propose(space):
         dw = walls[o["wall"]]
         (dux, duy), (dnx, dny), _ = Z.wall_axes(dw)
         ox, oy = dw["p1"][0] + dux * o["offset"], dw["p1"][1] + duy * o["offset"]
-        door_fronts.append(_rect(ox + dnx * DOOR_FRONT / 2, oy + dny * DOOR_FRONT / 2, dux, duy, dnx, dny, o["w"] + 0.6, DOOR_FRONT))
+        depth = ENTRANCE_DEPTH if o.get('is_entrance') else DOOR_FRONT
+        side = ENTRANCE_SIDE if o.get('is_entrance') else DOOR_SIDE
+        door_fronts.append(_rect(ox + dnx * depth / 2, oy + dny * depth / 2, dux, duy, dnx, dny, o["w"] + 2 * side, depth))
     # 유리창 앞 1.8 m = 창가 자리 (손님 몫, 카운터가 차지하면 점수 깎음)
     glaze = []
     for o in space["openings"]:
@@ -123,6 +130,16 @@ def propose(space):
                             "center": [round(sx + nx * soff, 3), round(sy + ny * soff, 3), SHOW_H / 2],
                             "size": [SHOW_W, SHOW_D, SHOW_H], "rot_z": round(rot, 1)}
             score = dist + corner - 3.0 * win + (0.3 if show else 0.0)
+            if policy['wall_only']:
+                # 좁고 긴 매장: 긴 벽 + 입구에서 앞쪽 1/3을 우선. 기존 물체는 옮기지 않음.
+                bx0, by0, bx1, by1 = room.bounds
+                long_ = max(bx1 - bx0, by1 - by0)
+                short = min(bx1 - bx0, by1 - by0)
+                bypass = short >= BACK + DEPTH + QUEUE + AISLE
+                # 폭이 부족하면 앞쪽 바가 손님 공간을 둘로 끊음. 긴 벽 안쪽에 둬 홀을 앞에 모음.
+                score = (-abs(dist - long_ / 3) if bypass else dist) + corner - 3.0 * win
+                if L < long_ * 0.8:
+                    score -= long_
             if best is None or score > best[0]:
                 best = (score, {"id": "counter_0", "type": "counter", "model": None, "center": [round(cx, 3), round(cy, 3), HEIGHT / 2],
                                 "size": [W, DEPTH, HEIGHT], "rot_z": round(rot, 1)}, show)
@@ -137,6 +154,12 @@ def ensure(space):
     c, show = propose(space)
     if c is None:
         return space, "카운터 자리 없음 (벽이 짧거나 문·창이 많음)"
+    for proposed in (c, show):
+        if proposed is not None:
+            proposed.setdefault('color', None)
+            # A proposed object is not a low-confidence VL observation.
+            proposed.setdefault('conf', 1.0)
+            proposed['placement_source'] = 'generated'
     space.setdefault("objects", []).append(c)
     if show and not any(o["type"] == "showcase" for o in space["objects"]):
         space["objects"].append(show)

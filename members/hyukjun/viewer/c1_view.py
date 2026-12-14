@@ -26,6 +26,7 @@ from shapely.geometry import LineString, Point  # noqa: E402
 SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
 CHAIR = (0.45, 0.5, 0.8)
+KITCHEN_MODELS = json.loads((HERE.parent / 'assets/kitchen_models.json').read_text(encoding='utf-8'))['equipment']
 STOOL = (0.4, 0.4, 0.75)
 
 
@@ -92,6 +93,8 @@ def to_objects(cand, room):
     pair = {}
     for i, a in enumerate(t4):
         for b in t4[i + 1:]:
+            if a.get("model_source") == "user" or b.get("model_source") == "user":
+                continue  # 직접 바꾼 상판 하나를 공용 테이블 합치기로 덮지 않음
             if a["id"] in pair or b["id"] in pair or a["rot_z"] != b["rot_z"]:
                 continue
             if abs(math.dist(a["center"][:2], b["center"][:2]) - a["size"][0]) < 0.02:
@@ -158,6 +161,20 @@ def to_objects(cand, room):
             out.append({"id": f["id"], "type": "partition", "model": "partition", "center": f["center"], "size": f["size"], "rot_z": f["rot_z"]})
         elif t == "shelf":
             add("storage", "storage_shelf_1", cx, cy, (w, d, h), inward(room, f, walls), t)
+        elif t in ("plant", "rug", "curtain"):
+            out.append({"id": f["id"], "type": t, "model": t, "center": f["center"],
+                        "size": [w, d, h], "rot_z": f["rot_z"]})
+    by_id = {f["id"]: f for f in cand["furniture"]}
+    for obj in out:
+        source = by_id.get(obj.get("of") or obj["id"])
+        if source is None:
+            continue
+        if source.get("color"):
+            obj["color"] = source["color"]
+        role = {"table_2": "table", "table_4": "table", "bar_table": "table",
+                "seat_single": "chair", "bar_stool": "chair", "shelf": "storage"}.get(source["type"], source["type"])
+        if source.get("model_source") == "user" and source.get("model") and obj["type"] == role:
+            obj["asset_model"] = f"v3/{source['model']}"
     return out
 
 
@@ -182,24 +199,69 @@ def load_spec(sid):
 TEST = ("T1", "T2", "T3", "T4", "T5")
 
 
+STATE = OUT / "state"  # 12.10: 장면별 C1 상태(공간 + 후보) — 3D에서 옮기기(serve.py /api/c1/move)가 읽고 고침
+
+
+def view_of(spec, sid, space2, c, notes):
+    """C1 후보 → 3D 보기 장면 JSON."""
+    room = Z.room_poly(space2)
+    v = copy.deepcopy(spec)
+    v["store_id"] = f"{sid}_{c['candidate_id']}"
+    v["objects"] = to_objects(c, room)
+    v["partitions"] = c.get("partitions", [])
+    # 3D는 원본 spec만 복사하지 않고 C1이 실제 바꾼 마감도 전달받음.
+    surfaces = space2["surfaces"]
+    overrides = {}
+    for key in ("floor", "wall", "ceiling"):
+        change = {}
+        if key != "wall" and surfaces.get(f"{key}_source") == "user":
+            change["material"] = surfaces[key]
+        if surfaces.get(f"{key}_color_source") == "user":
+            change["color"] = surfaces[f"{key}_color"]
+        if change:
+            overrides[key] = change
+    wall_changes = {w["id"]: {"material": w["material"]} for w in space2["walls"]
+                    if w.get("material_source") == "user"}
+    if wall_changes:
+        overrides["walls"] = wall_changes
+        nonglass = [w for w in space2["walls"] if w.get("material") != "wall_glass"]
+        if nonglass and all(w["id"] in wall_changes for w in nonglass) and len({w["material"] for w in nonglass}) == 1:
+            overrides.setdefault("wall", {})["material"] = nonglass[0]["material"]
+    v["c1_mods"] = copy.deepcopy(c.get("mods", []))
+    v["finish_overrides"] = overrides
+    v["c1_lighting"] = copy.deepcopy(space2.get("lighting") or {})
+    if space2.get('kitchen'):
+        v['kitchen'] = copy.deepcopy(space2['kitchen'])
+    v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
+    for item in v['equipment']:
+        model = KITCHEN_MODELS.get(item['kind'])
+        if model:
+            item['asset_model'] = model['file']
+            item['asset_body_size'] = model.get('body_size')
+    v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
+               "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes, "revision": c.get("revision", 1)}
+    return v, eq_notes
+
+
+def save(sid, spec, space2, c, notes):
+    v, eq_notes = view_of(spec, sid, space2, c, notes)
+    (OUT / f"{v['store_id']}.json").write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / f"{v['store_id']}.json").write_text(json.dumps({"sid": sid, "spec": spec, "space": space2, "cand": c, "notes": notes},
+                                                            ensure_ascii=False), encoding="utf-8")
+    return v, eq_notes
+
+
 def main(ids):
     OUT.mkdir(parents=True, exist_ok=True)
     for sid in ids:
         spec = load_spec(sid)
         space = synth_to_space.convert(spec)
         space2, cands, notes = layout.make_candidates(space, {"style": "recommend", "purpose": {}, "seats": None})
-        room = Z.room_poly(space2)
+        eq_notes = []
         for c in cands:
-            v = copy.deepcopy(spec)
-            v["store_id"] = f"{sid}_{c['candidate_id']}"
-            v["objects"] = to_objects(c, room)
-            v["partitions"] = c.get("partitions", [])
-            v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
-            v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
-                       "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes}
-            p = OUT / f"{v['store_id']}.json"
-            p.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(p.name, c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
+            v, eq_notes = save(sid, spec, space2, c, notes)
+            print(f"{v['store_id']}.json", c["style"], "좌석", c["metrics"]["seats"], "가벽", len(v["partitions"]), "물체", len(v["objects"]))
         for n in notes + eq_notes:
             print("  메모:", n)
 

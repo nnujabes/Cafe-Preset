@@ -14,6 +14,7 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 
 import zones as Z
+from rules import STAFF_ENTRY
 from spec import (BACKBAR_D, BARISTA_AISLE, FIXED, SIDE_KITCHEN_W_FREE, KITCHEN_MIN, PART_DOOR, PART_MATERIAL, PART_T, PART_TO_WALL, KITCHEN_WALLS, SIDE_KITCHEN_D,
                   SIDE_KITCHEN_W)
 
@@ -41,8 +42,11 @@ def counter_frame(o, room):
     return (x, y), u, (ny[0] * s, ny[1] * s), L, D
 
 
-def plan(space):
+def plan(space, pet=False):
     """→ (partitions, blocked 도형 목록, 메모 목록)."""
+    if space.get('kitchen'):
+        kitchen = space['kitchen']
+        return kitchen['screens'], [Polygon(kitchen['polygon'])], ['별도 직원 전용 주방·직원 출입 앞: 손님 좌석 배치 제외']
     room = Z.room_poly(space)
     H = space["room"]["ceiling_h"]
     kp = (space.get("user_input") or {}).get("kitchen_partition")
@@ -69,7 +73,26 @@ def plan(space):
                 notes.append(f"{o['id']}: 주방 구획이 있다고 했지만 영상에서 안쪽 벽을 못 찾음 → 확인 필요")
             continue
         if not KITCHEN_WALLS:  # 12.09: 창고 없음 → 카운터 뒤 바리스타 통로 + 백바만 비움
-            blocked.append(quad(-L / 2 - 0.3, L / 2 + 0.3, back - min(gap, BARISTA_AISLE + BACKBAR_D) - EPS, back))
+            # 12.10 혁준: 작업 공간(주방)에 테이블·의자 금지 — 같은 줄 쇼케이스 뒤까지, 양끝 바리스타 출입 0.9 m 도
+            lo, hi = -L / 2, L / 2
+            for sc in space["objects"]:
+                if sc["type"] != "showcase":
+                    continue
+                v = (sc["center"][0] - c[0], sc["center"][1] - c[1])
+                if abs(v[0] * f[0] + v[1] * f[1]) > D:  # 카운터 줄이 아님
+                    continue
+                m, h = v[0] * u[0] + v[1] * u[1], sc["size"][0] / 2
+                lo, hi = min(lo, m - h), max(hi, m + h)
+            depth = min(gap, BARISTA_AISLE + BACKBAR_D)
+            blocked.append(quad(lo - STAFF_ENTRY, hi + STAFF_ENTRY, back - depth - EPS, back))
+            if pet:  # 12.10 반려동물 동반: 작업 구역 양끝에 낮은 문 1.0 m (식품위생법 시행규칙 별표14 8.나.1)아), #97)
+                for e, sg in ((lo, -1), (hi, 1)):
+                    if not room.contains(Point(at(e + sg * 0.1, back - depth / 2))):
+                        continue  # 그 끝은 벽에 붙음
+                    g = e + sg * 0.05  # 카운터 끝에서 5 cm 띄움 (겹침 방지)
+                    parts.append({"kind": "pet_gate", "p1": at(g, back), "p2": at(g, back - depth), "h": 1.0, "thickness": 0.04,
+                                  "material": "wall_wood", "door": None})
+                notes.append(f"{o['id']}: 반려동물 동반 → 작업 구역 입구에 낮은 문(1.0 m)")
             notes.append(f"{o['id']}: 창고·주방 벽 없음, 카운터 뒤 {min(gap, BARISTA_AISLE + BACKBAR_D):.2f} m = 바리스타 통로·백바")
             continue
         if gap < need:  # 뒤가 좁음 → 카운터 옆(포스 쪽 끝)에 주방

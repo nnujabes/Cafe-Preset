@@ -56,7 +56,7 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       seg(d.offset + d.w / 2, L, 0, w.h, mats.wall);
       seg(d.offset - d.w / 2, d.offset + d.w / 2, d.h, w.h, mats.wall);
       seg(d.offset - d.w / 2 + 0.02, d.offset + d.w / 2 - 0.02, 0, d.h - 0.02, mats.door);
-    } else seg(0, L, 0, w.h, mats.wall);
+    } else seg(0, L, 0, w.h, w.kind === 'pet_gate' ? mats.door : mats.wall);  // 12.10 반려동물 낮은 문 = 문 재질
     const nx = -uy * 0.6, ny = ux * 0.6;
     blocked.push([[x1 - nx, y1 - ny], [x2 - nx, y2 - ny], [x2 + nx, y2 + ny], [x1 + nx, y1 + ny]]);
     extras.push({ pts: [[x1 - nx / 6, y1 - ny / 6], [x2 - nx / 6, y2 - ny / 6], [x2 + nx / 6, y2 + ny / 6], [x1 + nx / 6, y1 + ny / 6]], color: '#2a2622', kind: 'partition' });
@@ -111,12 +111,22 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
       await place(path, x, y, top, rotDeg, decor);
       if (color) extras.push({ pts: quad(lx - w / 2, lx + w / 2, ly - d / 2, ly + d / 2), color, kind });
     };
+    // 12.14: 카운터에 개수대가 들어간 좁은 매장은 개수대 위를 비움.
+    // 마른 쪽 끝부터 정수기(C1) · 포스 · 그라인더 · 머신, 머신 바로 옆이 세척 싱크.
+    const wet = (spec.equipment || []).filter((e) => e.region === 'under_counter' && ['bar_sink', 'hand_sink'].includes(e.kind))
+      .map((e) => ({ lx: (e.center[0] - cx) * s[0] + (e.center[1] - cy) * s[1], w: e.size[0] }));
+    let spots = { machine: side0 * (-L / 2 + 0.55), grinder: side0 * (-L / 2 + 1.1), pos: side0 * (L / 2 - 0.35), cake: side0 * (L / 2 - 0.9) };
+    if (wet.length) {
+      const wetEnd = wet[0].lx < 0 ? -1 : 1;
+      const edge = Math.min(...wet.map((q) => wetEnd * q.lx - q.w / 2));  // 개수대가 시작하는 곳 (젖은 쪽 +)
+      spots = { machine: wetEnd * (edge - 0.45), grinder: wetEnd * (edge - 1.0), pos: wetEnd * (edge - 1.4), cake: null };
+    }
     const jobs = [
-      onTop(eq.espresso, side0 * (-L / 2 + 0.55), -0.05, behind, 'machine', '#7d8790', 0.75, 0.55),
-      onTop(eq.grinder, side0 * (-L / 2 + 1.1), -0.1, behind, 'grinder', '#444', 0.25, 0.3),
-      onTop(eq.pos, side0 * (L / 2 - 0.35), 0.05, behind, 'pos', '#444', 0.4, 0.3),
-      onTop('v2/a_cake', side0 * (L / 2 - 0.9), 0.1, rot, null, null),
+      onTop(eq.espresso, spots.machine, -0.05, behind, 'machine', '#7d8790', 0.75, 0.55),
+      onTop(eq.grinder, spots.grinder, -0.1, behind, 'grinder', '#444', 0.25, 0.3),
+      onTop(eq.pos, spots.pos, 0.05, behind, 'pos', '#444', 0.4, 0.3),
     ];
+    if (spots.cake !== null) jobs.push(onTop('v2/a_cake', spots.cake, 0.1, rot, null, null));
     // 카운터 옆 (손님 쪽을 봄): 케이크 쇼케이스 · 음료 냉장고
     const side = async (path, lx, w, d, kind, color) => {
       const pts = quad(lx - w / 2, lx + w / 2, -d / 2, d / 2);

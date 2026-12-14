@@ -14,7 +14,8 @@ from scipy import ndimage
 from shapely.geometry import box
 
 import zones as Z
-from spec import AISLE, CELL, DIVIDER_MIN_AREA, STYLE_DIVIDER
+import rules as R
+from spec import AISLE, CELL, REACH, DIVIDER_MIN_AREA, STYLE_DIVIDER
 
 T = 0.1  # 칸막이 두께
 MIN_LEN = 1.5  # 칸막이 최소 길이
@@ -30,6 +31,20 @@ def _piece(p, x0, x1, y, h, vertical=False):
     return p.make("partition", (x0 + x1) / 2, y, 0, size=(round(L, 3), T, h))
 
 
+def _floor_access(p):
+    """주문 줄·주방 예약·가구를 뺀 빈 홀 중 입구에서 접근 가능한 비율."""
+    g = p.g
+    occupied = p.furn | p.queue
+    free = g.inside & ~g.hard & ~occupied
+    if not free.any():
+        return 1.0
+    labels, _ = ndimage.label(~p._blocked(occupied, AISLE / 2))
+    roots = np.unique(labels[g.entrance])
+    connected = np.isin(labels, roots[roots > 0])
+    distance = ndimage.distance_transform_edt(~connected) * CELL if connected.any() else np.full(free.shape, np.inf)
+    return float(np.count_nonzero(free & (distance <= REACH)) / np.count_nonzero(free))
+
+
 def _try(p, f, check_pt):
     """칸막이를 막힌 곳에 넣어 보고, 입구 → 카운터 앞이 이어지면 둠."""
     poly = Z.obj_poly(f)
@@ -40,12 +55,15 @@ def _try(p, f, check_pt):
     if (m & (p.g.solid | p.furn)).any():
         p.counter["partition"] -= 1
         return False
+    before = _floor_access(p)
     old = (p.g.solid.copy(), p.g.hard.copy(), p.g.wall_dist.copy(), p.g.struct.copy())
     p.g.solid |= m
     p.g.struct |= m
     p.g.hard = ~p.g.inside | p.g.solid | p.g.keep
     p.g.wall_dist = ndimage.distance_transform_edt(p.g.inside & ~p.g.struct) * CELL
-    if check_pt is not None and not p.reachable([check_pt], p.furn, AISLE / 2):
+    access = _floor_access(p)
+    if (access < R.HALL_REACH_MIN or before - access > R.DIVIDER_ACCESS_LOSS
+            or (check_pt is not None and not p.reachable([check_pt], p.furn, AISLE / 2))):
         p.g.solid, p.g.hard, p.g.wall_dist, p.g.struct = old
         p.counter["partition"] -= 1
         return False

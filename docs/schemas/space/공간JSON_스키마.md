@@ -1,6 +1,49 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.9** (`space_json_v1.9 (12.08)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.17** (`space_json_v1.17 (12.14)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+
+### v1.17 벽 방향 (문장만, 형식 그대로)
+
+바깥 벽 `walls[]`은 `p1` → `p2`로 갈 때 **왼쪽이 방 안쪽**이다 (`room.polygon`과 같은 시계 반대 방향).
+`openings[].offset`은 그 `p1`에서 잰다. 방 안 벽(`inner`)은 방향 규칙이 없다.
+방향이 섞인 예전 영상 결과도 읽을 수 있게 C1이 복사본에서 방향·`offset`을 맞추고 `zones`를 다시 계산한다. 원본 JSON은 바꾸지 않는다.
+
+영상 매장(`meta.source` = `video`)은 빈 공실로 보고 추천한다. C1이 현장 카운터·쇼케이스·가구를 빼고 새로 놓으며,
+벽·문·창·기둥·`fixtures`와 사용자가 남긴 물체(`source` 또는 `placement_source` = `user`)는 그대로 둔다.
+
+### v1.16 자동 제안 물체 구분
+
+`objects[].placement_source`는 선택 필드다. `generated`는 배치 엔진이 새로 제안한 물체,
+`observed`는 현장 물체, `user`는 사용자 지정 물체다. 필드가 없는 기존 물체도 현장 물체처럼 보존한다.
+소형 매장에서 자동 쇼케이스가 모든 착석 공간을 막으면 양끝 위치를 비교한 뒤 새 제안에서 제외하고 이유를 남긴다.
+현장·사용자 쇼케이스를 같은 이유로 지우지 않는다. 원본과 기존 스타일별 저장 상태는 자동 변경하지 않는다.
+
+### v1.15 좌석 복원 후보 이력
+
+배치 후보의 선택 필드 `seat_reserve`는 좌석 감소로 뺀 가구를 최대 30개 보관한다.
+각 항목은 기존 `furniture` 항목과 같은 형식이다. 좌석 증가 때 복원을 먼저 시도하되,
+현재 장애물·통로·주방 작업 접근을 다시 검사한다. 예전 좌표에 강제로 놓지 않는다.
+복원 시 새 ID를 부여하고, 사용자가 직접 고른 모델은 보존한다.
+이 필드가 없는 기존 후보도 그대로 통과한다. A.X 명령과 공용 ID는 바꾸지 않는다.
+
+### v1.14 좁은 매장용 세로 카운터
+
+`kitchen.equipment_side`는 선택 필드다. `rear`(기본)는 후면 장비 줄,
+`counter`는 긴 카운터에 냉장·제빙·싱크·작업 수납을 통합하는 안이다.
+`entry_approach`(선택 다각형)는 직원 출입구 바깥 접근 공간으로 손님 가구를 놓지 않는다.
+필수 장비와 실제 직원 통로를 유지하며 카운터 방향·길이·위치를 새 제안에서 재계획한다.
+저장된 사용자 상태와 원본 공간을 자동으로 덮어쓰지 않는다. A.X op와 공용 ID는 바꾸지 않는다.
+
+### v1.13 별도 주방 (선택 필드)
+
+공간의 `kitchen`은 카운터 뒤 직원 전용 구역이다. `counter_id`는 기준 고정 카운터,
+`polygon`은 손님 가구를 놓지 않는 주방 경계, `entry`는 실제로 열린 출입구 양 끝점이다.
+`screens`는 후보 `partitions`와 같은 형태의 낮은 가벽 목록이다. 출입구에 닫힌 문을 그리지 않는다.
+`profile=coffee_basic`, `staff_count=1`은 현재 커피 중심 1인 운영 기본형이다.
+`service_span`은 카운터 길이 축의 작업대 구간이다. 기본 장비는 하부 냉장·제빙·세척 싱크·
+별도 손 씻기·작업대/수납·정수/온수·뚜껑 폐기물 용기. 대형 조리 장비는 기본 제외한다.
+새 생성에서 예약하고, 기존 저장 장면에는 이 필드를 강제로 추가하지 않는다.
+통로·가벽 수치는 프로젝트 설계 목표이며 시설기준 충족을 보증하지 않는다.
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
 - **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_spec.md`, 프로그램은 같은 폴더 json. v1.9부터 xlsx는 v1.7 참고본, 이슈 #55. 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
@@ -18,6 +61,8 @@
 | 버전 | 바뀐 점 |
 | --- | --- |
 | v1.0 (11.30) | 확정 |
+| v1.11 (12.10) | 배치 후보 `metrics` 선택 필드 3개, 마감 색 출처 `surfaces.*_color_source`, 가구 `model_source` 선택 필드. C1 사용자 변경을 3D에서 스타일보다 우선 적용. 기존 JSON 그대로 통과 |
+| v1.10 (12.10) | 추가만 (기존 JSON 통과): 배치 후보 `partitions[].kind`에 `pet_gate`(반려동물 동반 작업 구역 낮은 문). "C1이 주방 벽을 제안" 문장을 12.09 결정(주방 벽 없음)에 맞춤 |
 | v1.9 (12.08) | ① 스타일·모델 ID를 ID 명세 v2.0/v2.1로: 스타일 `white_minimal`·`vintage_industrial`·`modern`, 모델 스타일 글자 `w`·`i`·`m`, 색 `cognac`. 옛 값은 받는 쪽이 `legacy_ids`로 읽음 ② 배치 후보 `partitions[]`(선택): C1이 제안하는 새 벽(주방 벽) — 공간 JSON은 "있는 것", 새 벽은 "제안"이라 후보 쪽, a·b·c에 같은 값 ③ `walls[].neighbor`에 `inner`(방 안 기존 벽, 양면 넓이) ④ 크기 보정 `scale_method` `furniture`: 크기는 인식 가구 크기로 맞추고 전용면적은 확인(`area_check_ratio`)만 ⑤ 고친 표시(선택): `surfaces.floor_source`·`ceiling_source`, `walls[].material_source`, `fixtures[].source` = `vl`·`user`. `source: user` 부착물은 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨 (#62) ⑥ 머리말 기준을 xlsx → ID 명세 md (#55) |
 | v1.8 (12.07) | 바닥 재질 `floor_epoxy`를 `floor_concrete`로 합침 (ID 명세 v1.10, 음향 v4.2, 이슈 #43): `surfaces.floor` 값 4종 + `other`. 옛 값 `floor_epoxy`는 받는 쪽(3D·음향·점검)이 `floor_concrete`로 읽음. 검사 도구: 같은 id 구역이 여러 개(기둥 2개 이상의 `column_side`)일 때 마지막 것만 보던 버그 고침. 참조 문장 ID 명세 v1.10·음향 v4.2 |
 | v1.7 (12.04) | 문장만: 4장 이동 거리 0.5·1.5m → 0.3·1.0m (ID 명세 v1.7, 이슈 #29). 형식 그대로 |
@@ -75,7 +120,7 @@ docs/schemas/space/
 | `openings[]` | 공간 | `id`, `type`(door·window·glass_front), `wall`, `offset`(벽 `p1`에서 중심까지), `w`, `h`, `sill`, `conf`. 문만 `is_entrance`, `glazed` |
 | `columns[]` | 공간 | `id`, `center` `[x,y]`, `size` `[w,d]`, `h`, `conf` (회전 없음) |
 | `objects[]` | 공간 | 영상에서 인식한 가구·고정 물체: `id`, `type`, `model`, `center`, `size`, `rot_z`, `color`(인식 단계는 `null`), `conf`. 테이블은 `top_size`, `top_h` |
-| `surfaces` | VL → 공간 (색은 명령 결과) | `floor`, `ceiling`, `floor_conf`, `ceiling_conf`(VL: 그 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수), `floor_color`, `wall_color`, `ceiling_color`(인식 단계는 `null`, `set_color` 결과), `floor_source`·`ceiling_source`(v1.9 선택: `vl` = VL 값 그대로, `user` = 사장님이 앱에서 고침) |
+| `surfaces` | VL → 공간 (색은 명령 결과) | `floor`, `ceiling`, `floor_conf`, `ceiling_conf`(VL: 그 재질로 답한 사진 수 ÷ 그 면이 보인 사진 수), `floor_color`, `wall_color`, `ceiling_color`(인식 단계는 `null`, `set_color` 결과), `floor_source`·`ceiling_source`(v1.9 선택: `vl` = VL 값 그대로, `user` = 사장님이 앱에서 고침). v1.11 선택: `floor_color_source`·`wall_color_source`·`ceiling_color_source`(같은 값 목록). 재질 변경은 재질 출처, 색 변경은 색 출처를 `user`로 남기고 스타일 변경 뒤에도 보존 |
 | `lighting` | 공간 (명령 결과) | `brightness`, `warmth` (−2 ~ +2, 기본 0). 후보 a·b·c 공통 |
 | `fixtures[]` | VL → 공간 | `id`, `type`(부착물 7종, 스피커 포함), `pos`, `views`(인식된 사진 수), `visible`(보인 사진 수), `conf`(= views ÷ visible, visible 0이면 `null`), `source`(v1.9 선택: `vl`·`user`. `user` = 사장님이 앱에서 더함 → 위치를 몰라 `pos`·`views`·`visible`·`conf`가 `null`이어도 됨) |
 | `zones[]` | C1 | 위치 구역 `id`, `polygon`. 겹치면 `entrance` > `counter` > `column_side` > `window` > `inner`. 같은 `id`가 여러 번 나올 수 있음 (기둥마다 `column_side`) |
@@ -118,12 +163,12 @@ docs/schemas/space/
 | `store_id`, `base_version` | 어느 공간 JSON 버전에서 만든 후보인지 |
 | `revision` (v1.6) | 이 후보의 수정 번호. C1이 만들 때 1, 이 후보를 바꿀 때마다 +1 (가구 이동·추가·삭제·교체·크기·색·스타일·좌석 수·구역 음악, `base_version`이 오를 때 포함). 히트맵·음향 요약·점검 결과는 이 값을 `candidate_revision`으로 적어, 가구만 옮겨서 `base_version`이 그대로일 때도 낡은 결과를 구분함 |
 | `style` | 스타일 ID |
-| `furniture[]` | 그 후보의 **전체 가구** (고정 물체·그대로 둔 기존 가구 포함, 기둥·스피커 제외): `id`, `type`, `model`, `center`, `size`, `rot_z`, `seats`, `color`. 테이블은 `top_size`, `top_h` |
+| `furniture[]` | 그 후보의 **전체 가구** (고정 물체·그대로 둔 기존 가구 포함, 기둥·스피커 제외): `id`, `type`, `model`, `center`, `size`, `rot_z`, `seats`, `color`. 테이블은 `top_size`, `top_h`. v1.11 선택 `model_source`(`vl`·`user`): `replace`는 `user`로 표시해 3D가 해당 모델을 쓰고, `set_style`은 기본 모델로 바꾸며 이 표시를 해제 |
 | `seats[]` | 손님 한 자리: `id`(`s_01`…), `pos` `[x,y]`, `zone`, `area_type`, `furniture`, `seat_type` |
 | `speakers[]` | `id`(`speaker_{n}`), `model`, `mount`(ceiling·wall), `pos`, `power_w`(기본값은 **음향 스키마** 기준), `gain_db`(기본 0, 구역 음악 크기 누적, 한 단계 크기는 음향 스키마 기준(지금 3dB), C1 허용 범위 −12 ~ +6) |
 | `changed_objects`, `removed_objects` | 바뀐 물체, 지운 물체 ID (지운 기존 스피커 `speaker_{n}` 포함) |
-| `metrics` | `seats`, `min_aisle_m` |
-| `partitions[]` (v1.9, 선택) | C1이 새로 세우자고 **제안하는 벽** (공간 JSON `walls`는 영상에서 잰 기존 벽). `id`(`new_wall_{n}`), `kind`(`kitchen` = 카운터 뒤 주방 벽), `p1`, `p2`, `h`(천장까지), `thickness`(0.12), `material`(벽 재질 ID, 기본 `wall_gypsum`), `door`(`offset`·`w`·`h` 또는 `null`). 후보 a·b·c에 같은 값. 음향은 반사면, 스피커 자동 배치는 장애물로 봄 |
+| `metrics` | 필수 `seats`, `min_aisle_m`. v1.11 선택: `main_aisle_m`(입구→주문 접근점 실제 통과 폭, m, 카운터 없으면 `null`), `entrance_clear_m`(문 폭+양옆 0.3 m 구간의 입구 앞 비운 깊이, m, 입구 없으면 `null`), `wheelchair_turn`(손님 통로로 닿는 테이블 옆 지름 1.5 m 회전 공간 여부, boolean). 두 길이는 최대 3 m까지 0.05 m 단위로 측정. 배치·수정 뒤 다시 계산 |
+| `partitions[]` (v1.9, 선택) | C1이 새로 세우자고 **제안하는 벽** (공간 JSON `walls`는 영상에서 잰 기존 벽). `id`(`new_wall_{n}`), `kind`(`kitchen` = 카운터 뒤 주방 벽, `pet_gate` = v1.10 반려동물 동반일 때 작업 구역 입구의 낮은 문 1.0 m, 두께 0.04, `wall_wood`, 여닫는 문이라 `door`는 `null`), `p1`, `p2`, `h`(천장까지), `thickness`(0.12), `material`(벽 재질 ID, 기본 `wall_gypsum`), `door`(`offset`·`w`·`h` 또는 `null`). 후보 a·b·c에 같은 값. 음향은 반사면, 스피커 자동 배치는 장애물로 봄 |
 
 **색 저장 위치**: 바닥·벽·천장 색과 조명은 공간 JSON(후보 공통), **가구 색은 배치 후보 `furniture[].color`**(후보마다 다름). `set_color`의 `target`이 `floor`·`wall`·`ceiling`이면 공간 JSON, 물체 ID면 그 후보의 가구
 
@@ -133,7 +178,7 @@ docs/schemas/space/
 
 **크기·좌석·모양**: 종류별 기본 크기, 좌석 수, 3D 모양은 가구 사양표(7종 3번)가 기준
 
-**새 벽 (`partitions`, v1.9)**: C1이 배치 전에 정함. 세우는 조건 = 사장님 입력 `kitchen_partition`이 `yes`가 아니고(`no`·`planned`·`unknown`·안 받음), 카운터 뒷면에서 벽까지 ≥ 통로 0.9 + 백바 0.65 + 벽 0.12 + 주방 1.5m (가벽은 카운터 뒤 0.9 + 백바 0.65 에). `yes`(이미 있음)면 공간 JSON `walls`의 `inner` 벽을 그대로 쓰고 새로 세우지 않음 (안 잡혀도 세우지 않음. 점검은 사장님 답 기준). 문은 0.9×2.1m, 한쪽 끝. **카운터 뒤가 좁으면** 카운터 한쪽 끝 옆(포스 쪽), 뒤 벽에 붙여 주방(폭 1.5–3.2m, 옆 벽이 멀면 3.0m, 깊이 2.2m 이상 — 4도어 냉장고·2조 싱크·작업대·창고 선반이 들어가게): 옆 벽이 가까우면 모서리를 써서 가벽 2개, 멀면 가벽 3개, 문은 바리스타 자리 쪽(뒤 1.0m 이상) 또는 앞 가벽. 옆에도 자리가 없으면 세우지 않음 (C1 메모만, 점검은 사장님 답 기준). 가벽 뒤(주방)에는 가구·좌석을 두지 않음. 바·주방 장비(제빙기·테이블 냉장고·싱크·정수기·4도어 냉장고 등)는 C1이 3D 보기용으로만 놓고 배치 후보 형식에는 아직 없음
+**새 벽 (`partitions`, v1.9)**: **12.09부터 C1은 주방 벽을 세우지 않음** (창고·주방 벽 없음, 카운터 뒤 열린 백바. 아래 주방 벽 규칙은 `kitchen_partition`을 다시 쓸 때를 위해 남김). v1.10: 사장님 요구사항 `extras`에 `pet`이 있으면 작업 구역(카운터·같은 줄 쇼케이스 뒤) 양끝 중 벽에 붙지 않은 끝에 `pet_gate` (식품위생법 시행규칙 별표14 8.나.1)아)). 예전 규칙: C1이 배치 전에 정함. 세우는 조건 = 사장님 입력 `kitchen_partition`이 `yes`가 아니고(`no`·`planned`·`unknown`·안 받음), 카운터 뒷면에서 벽까지 ≥ 통로 0.9 + 백바 0.65 + 벽 0.12 + 주방 1.5m (가벽은 카운터 뒤 0.9 + 백바 0.65 에). `yes`(이미 있음)면 공간 JSON `walls`의 `inner` 벽을 그대로 쓰고 새로 세우지 않음 (안 잡혀도 세우지 않음. 점검은 사장님 답 기준). 문은 0.9×2.1m, 한쪽 끝. **카운터 뒤가 좁으면** 카운터 한쪽 끝 옆(포스 쪽), 뒤 벽에 붙여 주방(폭 1.5–3.2m, 옆 벽이 멀면 3.0m, 깊이 2.2m 이상 — 4도어 냉장고·2조 싱크·작업대·창고 선반이 들어가게): 옆 벽이 가까우면 모서리를 써서 가벽 2개, 멀면 가벽 3개, 문은 바리스타 자리 쪽(뒤 1.0m 이상) 또는 앞 가벽. 옆에도 자리가 없으면 세우지 않음 (C1 메모만, 점검은 사장님 답 기준). 가벽 뒤(주방)에는 가구·좌석을 두지 않음. 바·주방 장비(제빙기·테이블 냉장고·싱크·정수기·4도어 냉장고 등)는 C1이 3D 보기용으로만 놓고 배치 후보 형식에는 아직 없음
 
 **겹침**: `rug`(바닥에 깔림)와 `pendant_light`(천장에 매달림)는 다른 가구와 겹쳐도 됨. 나머지 가구끼리·기둥과는 겹치지 않음
 
@@ -234,3 +279,7 @@ docs/schemas/space/
 | 스타일 정의표 형식 | 혁준 v1.0 (12.08) | `set_style` 실행 규칙만 (JSON 구조 그대로) |
 | ~~가구 사양표~~ | **v1.2에서 반영** | 펜던트 높이, 겹침, 테이블 크기 조절 |
 | 규칙 숫자 (의자 변환 0.65·0.8·0.6m, 통로 0.9m, 입구 1.2m, 구역 범위) | 샘플·C1 개발 때 | 숫자만 |
+
+## v1.12 분위기 저장 (12.11)
+
+후보 선택 필드 `mods`: ID 명세 7개 분위기의 중복 없는 배열. 생략하면 빈 목록. set_style.mods는 목록을 대체하고 입력 순서를 유지한다. 일반 수정은 유지하며 스타일만 바꾸면 초기화한다. 기존 JSON은 그대로 통과한다.

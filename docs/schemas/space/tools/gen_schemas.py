@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.9 (ID 명세 v2.1)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.15 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -78,13 +78,16 @@ space = {
   "objects": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
       "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "color": nul({"enum": COLORS}),
-      "top_size": nul(WD), "top_h": nul(POS), "conf": CONF},
+      "top_size": nul(WD), "top_h": nul(POS), "conf": CONF,
+      "placement_source": {"enum": ["generated", "observed", "user"]}},
       required=["id", "type", "model", "center", "size", "rot_z", "color", "conf"])},
   "surfaces": obj({"floor": nul({"enum": FLOOR + ["other"]}), "ceiling": nul({"enum": CEIL + ["other"]}),
                    "floor_conf": nul(CONF), "ceiling_conf": nul(CONF),
                    "floor_color": nul({"enum": COLORS}), "wall_color": nul({"enum": COLORS}),
                    "ceiling_color": nul({"enum": COLORS}),
-                   "floor_source": nul(SOURCE), "ceiling_source": nul(SOURCE)},  # v1.9 선택
+                   "floor_source": nul(SOURCE), "ceiling_source": nul(SOURCE),
+                   "floor_color_source": nul(SOURCE), "wall_color_source": nul(SOURCE),
+                   "ceiling_color_source": nul(SOURCE)},  # 색 출처: v1.11 선택
                   required=["floor", "ceiling", "floor_conf", "ceiling_conf", "floor_color", "wall_color", "ceiling_color"]),
   "lighting": obj({"brightness": STEP, "warmth": STEP}),
   # v1.9: source(선택). source = "user"(사장님이 더함)면 위치를 몰라 pos·views·visible·conf가 null이어도 됨
@@ -113,16 +116,32 @@ space = {
 FURN_ITEM = obj({
     "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
     "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "seats": {"type": "integer", "minimum": 0},
-    "color": nul({"enum": COLORS}), "top_size": nul(WD), "top_h": nul(POS)},
+    "color": nul({"enum": COLORS}), "top_size": nul(WD), "top_h": nul(POS),
+    "model_source": nul(SOURCE)},
     required=["id", "type", "model", "center", "size", "rot_z", "seats", "color"])
 space["required"].remove("user_input")  # v1.1 선택 필드
+space['properties']['kitchen'] = obj({
+    'counter_id': {'type': 'string'}, 'polygon': POLY,
+    'entry': {'type': 'array', 'items': XY, 'minItems': 2, 'maxItems': 2},
+    'profile': {'enum': ['coffee_basic']}, 'staff_count': {'const': 1},
+    'service_span': XY,
+    'screens': {'type': 'array', 'items': obj({
+        'id': {'type': 'string', 'pattern': '^new_wall_[0-9]+$'},
+        'kind': {'const': 'kitchen'}, 'p1': XY, 'p2': XY,
+        'h': POS, 'thickness': POS, 'material': {'enum': WALL}, 'door': {'type': 'null'}})}
+})  # v1.13 선택: 기존 장면·스타일별 사용자 상태는 그대로 유효
+space['properties']['kitchen']['properties'].update({
+    'equipment_side': {'enum': ['rear', 'counter']},
+    'entry_approach': POLY,
+})  # v1.14 선택: 후면 장비 줄 / 하부 장비 통합, 직원 출입 앞 예약
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.9 (ID 명세 v2.1)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.15 (ID 명세 v2.2)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
   "revision": {"type": "integer", "minimum": 1},  # v1.6 선택 필드: C1이 이 후보를 바꿀 때마다 +1
+  "mods": {"type": "array", "items": {"enum": ["brighter", "cozier", "premium", "minimal", "natural", "quieter", "livelier"]}, "uniqueItems": True},
   "furniture": {"type": "array", "items": FURN_ITEM},
   "seats": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^s_[0-9]{2,}$"}, "pos": XY, "zone": {"enum": ZONES},
@@ -133,16 +152,20 @@ candidate = {
       "gain_db": {"type": "number", "minimum": -12, "maximum": 6}})},
   "changed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
   "removed_objects": {"type": "array", "items": {"type": "string"}, "uniqueItems": True},
-  "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG)}),
+  "metrics": obj({"seats": {"type": "integer", "minimum": 0}, "min_aisle_m": nul(NONNEG),
+                  "main_aisle_m": nul(NONNEG), "entrance_clear_m": nul(NONNEG),
+                  "wheelchair_turn": {"type": "boolean"}}, required=["seats", "min_aisle_m"]),
   # v1.9 선택: C1이 새로 세우자고 제안하는 벽 (주방 가벽). 천장까지, 문 하나. 후보 a·b·c에 같은 값
   "partitions": {"type": "array", "items": obj({
-      "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen"]},
+      "id": {"type": "string", "pattern": "^new_wall_[0-9]+$"}, "kind": {"enum": ["kitchen", "pet_gate"]},  # pet_gate: v1.10
       "p1": XY, "p2": XY, "h": POS, "thickness": POS, "material": {"enum": WALL},
       "door": nul(obj({"offset": NONNEG, "w": POS, "h": POS}))})},
  })
 }
+candidate["required"].remove("mods")
 candidate["required"].remove("revision")  # v1.6 선택 필드 (기존 JSON 그대로 통과)
 candidate["required"].remove("partitions")  # v1.9 선택 필드
+candidate['properties']['seat_reserve']={'type':'array','items':FURN_ITEM,'maxItems':30}
 
 OPREF = obj({"op": {"enum": OPS}}, required=["op"], extra=True)
 result = {

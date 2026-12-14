@@ -1,0 +1,28 @@
+{
+ "turn_count": 150,
+ "changed": 144,
+ "unchanged": 6,
+ "check_failures": 0,
+ "functional_rejections": 0,
+ "coverage_gaps": 6,
+ "restored_roundtrips": 15,
+ "negative_cases": 45,
+ "negative_failures": 0,
+ "source_unchanged": true,
+ "source_hashes": {
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\viewer\\replay_kitchen_edits.py": "b3088b2ba47d0ba3a070faf3cf3bb91220a36790c0869fd25e8485e3ea3c097c",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\modify.py": "395ba32ef5f9b6fb0d4e9e3c05021d6ec9fe6067fd2722e8660084b14200689f",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\ax_bridge.py": "b351e867e80ca9aa56fa000d795638744001f0279ac1b1b56e4bf9de5d0ba4f5",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\equipment_check.py": "b766d04b32a4f529f9da8ebc4544e4f91a29dbb008bd02601ebe462aa2056ba9",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\docs\\schemas\\space\\schemas\\candidate.schema.json": "684c86cedb4b1b93daa92a07d45ed3cdebcce9cd7db4b55b76f325148eca000b",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\audit.py": "920879082a2e083388a73891b889f3eadd681005cc802f520fa6ed7fad35b7e6",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\layout.py": "6c0acb6f853dc485ee03ac5bc3608364271c614d839ab27a1366bba1eba39de8",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\rules.py": "b736e7aa9f8af2f77391037ab09941ef7b9f558cdc8aa714ec096eeaae4b8c56",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\dividers.py": "1f3e93aeb920688e12f1a904d204e6b18df78e4f4c5756b8490bf3a8b75fe106",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\metrics.py": "12991156a5e1d31174422be0d3b5b43d93f721fca59f17c4712594b9bf1a7af1",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\kitchen_space.py": "590d17f33129bb589ea8b83fe43933574ae200ef7b92303423b77472bd5dc04b",
+  "C:\\Users\\user\\Documents\\Cafe-Preset\\members\\hyukjun\\c1\\equipment.py": "51215627363f6b3dac9ee758cff29285ec0859e3a1679de52870a16fbf6d39b6"
+ },
+ "undo_redo_scenarios": 15,
+ "real_ax_inference": false
+}

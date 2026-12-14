@@ -6,6 +6,7 @@
 // - 음료 냉장고: 빨간 콜라 냉장고 대신 스타일 색 유리문 냉장고
 // 좌표는 spec (z 위). 카운터 rot 0 = 정면(손님 쪽) +y.
 import * as THREE from 'three';
+import { sinkCutouts, customerSide } from './integrated-kitchen.mjs';
 
 const P = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
 
@@ -37,9 +38,27 @@ function slab(w, d, z0, z1, mat, lx = 0, ly = 0) {  // 로컬 상자
 const LED = (warm, k = 3) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: warm, emissiveIntensity: k });
 
 // mats: furn(name, tint) → 재질, wall: 벽 마감 재질, warm: 조명 색
-export async function buildCounter(o, styleKey, { furn, wall, warm }) {
+export async function buildCounter(o, styleKey, { furn, wall, warm, integrated = [] }) {
   const g = new THREE.Group();
   const L = o.size[0], D = o.size[1], H = o.size[2];
+  if(integrated.length) {
+    const body=styleKey==='white_minimal' ? wall : await furn(styleKey==='modern'?'steel':'wood');
+    const surface=await furn(styleKey==='vintage_industrial'?'walnut':'marble');
+    g.add(slab(L,.024,0,H-.04,body,0,customerSide(o,integrated)*(D/2-.012)));
+    const shape=new THREE.Shape();
+    shape.moveTo(-L/2,-D/2);shape.lineTo(L/2,-D/2);shape.lineTo(L/2,D/2);
+    shape.lineTo(-L/2,D/2);shape.closePath();
+    for(const cut of sinkCutouts(o,integrated)) {
+      const [x,y]=cut.center,w=cut.width/2,d=cut.depth/2;
+      const hole=new THREE.Path();hole.moveTo(x-w,y-d);hole.lineTo(x-w,y+d);
+      hole.lineTo(x+w,y+d);hole.lineTo(x+w,y-d);hole.closePath();shape.holes.push(hole);
+    }
+    g.add(prism(shape,H-.04,H,surface));
+    g.position.copy(P(o.center[0],o.center[1],0));g.rotation.y=THREE.MathUtils.degToRad(o.rot_z);
+    g.userData.integratedCounter=true;
+    g.traverse(m=>{if(m.isMesh)m.userData.counter=true;});
+    return g;
+  }
   if (styleKey === 'white_minimal') {
     const top = await furn('marble', 0xf3efe8);
     g.add(prism(stadium(L - 0.1, D - 0.1), 0, 0.1, new THREE.MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.9 })));

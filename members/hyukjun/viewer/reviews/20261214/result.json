@@ -1,0 +1,73 @@
+[
+ {
+  "number": "01",
+  "title": "좁고 긴 매장",
+  "style": "white_minimal",
+  "status": "C1 필수 검사 통과",
+  "reason": "좁은 매장: 긴 벽을 따라 세로 카운터·하부 필수 장비·뒤 직원 작업 통로를 확보",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [
+   "안전 재조정: 후보 a 8석 → 8석, 가구 세트 1묶음 제외. 손님 동선·의자 여유 검사 통과, 직원 출입 별도"
+  ],
+  "seats": 8,
+  "tables": 4,
+  "kitchen_m2": 9.4
+ },
+ {
+  "number": "02",
+  "title": "넓고 얕은 매장",
+  "style": "white_minimal",
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 0.9 m·좌우 0.0 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [],
+  "seats": 16,
+  "tables": 7,
+  "kitchen_m2": 12.8
+ },
+ {
+  "number": "03",
+  "title": "ㄱ자 매장",
+  "style": "vintage_industrial",
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 -0.8 m·좌우 -0.4 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [],
+  "seats": 24,
+  "tables": 10,
+  "kitchen_m2": 13.3
+ },
+ {
+  "number": "04",
+  "title": "기둥이 많은 매장",
+  "style": "modern",
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 0.9 m·좌우 0.0 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [
+   "안전 재조정: 후보 a 18석 → 18석, 가구 세트 3묶음 제외. 손님 동선·의자 여유 검사 통과, 직원 출입 별도"
+  ],
+  "seats": 18,
+  "tables": 9,
+  "kitchen_m2": 12.8
+ },
+ {
+  "number": "05",
+  "title": "사다리꼴 매장",
+  "style": "vintage_industrial",
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 0.9 m·좌우 0.0 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [
+   "안전 재조정: 후보 a 24석 → 24석, 가구 세트 2묶음 제외. 손님 동선·의자 여유 검사 통과, 직원 출입 별도"
+  ],
+  "seats": 24,
+  "tables": 9,
+  "kitchen_m2": 12.8
+ }
+]

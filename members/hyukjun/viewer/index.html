@@ -8,28 +8,58 @@
   :root { --ink:#2a2622; --sub:#8a8178; --line:#e4ded6; --bg:#faf8f5; --acc:#9c7a54; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-  #app { display:grid; grid-template-columns: 340px 1fr; height:100%; }
-  aside { border-right:1px solid var(--line); padding:18px 18px 12px; overflow:auto; display:flex; flex-direction:column; gap:16px; }
+  #app { display:grid; grid-template-columns: 600px 1fr; grid-template-rows: 100vh; height:100vh; overflow:hidden; }
+  aside { border-right:1px solid var(--line); padding:12px 14px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  /* 12.10: 한 화면에 다 보이게 두 줄(왼쪽 = 장면·스타일·옮기기, 오른쪽 = 평면도·뷰·법령) */
+  .col { display:flex; flex-direction:column; gap:10px; min-width:0; }
   h1 { font-size:13px; letter-spacing:.08em; margin:0; font-weight:700; }
-  .label { font-size:10px; letter-spacing:.12em; color:var(--sub); text-transform:uppercase; margin-bottom:6px; }
-  .row { display:flex; justify-content:space-between; font-size:12px; padding:2px 0; }
+  .label { font-size:10px; letter-spacing:.12em; color:var(--sub); text-transform:uppercase; margin-bottom:4px; }
+  .row { display:flex; justify-content:space-between; font-size:11px; padding:1px 0; gap:6px; }
   .row span:first-child { color:var(--sub); }
   select, button { font:inherit; font-size:12px; }
   select { width:100%; padding:6px; border:1px solid var(--line); background:#fff; }
   .seg { display:flex; gap:4px; flex-wrap:wrap; }
-  .seg button { flex:1; padding:7px 4px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .seg button { flex:1; padding:5px 2px; font-size:11px; border:1px solid var(--line); background:#fff; cursor:pointer; }
   .seg button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
   #plan { width:100%; aspect-ratio: 1 / 1; border:1px solid var(--line); background:#fff; cursor:crosshair; display:block; }
-  #views { list-style:none; margin:0; padding:0; font-size:12px; }
-  #views li { padding:6px 4px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; gap:8px; }
+  #views { list-style:none; margin:0; padding:0; font-size:11px; display:flex; flex-wrap:wrap; gap:3px; }
+  #views li { padding:3px 6px; border:1px solid var(--line); background:#fff; cursor:pointer; display:flex; gap:4px; }
   #views li:hover, #views li.on { color:var(--acc); }
-  #views li b { width:22px; color:var(--sub); font-weight:500; }
-  main { position:relative; }
+  #views li b { color:var(--sub); font-weight:500; }
+  main { position:relative; height:100vh; overflow:hidden; min-width:0; }
+  aside { max-height:100vh; }
   #c3 { width:100%; height:100%; display:block; }
   #hud { position:absolute; left:12px; top:12px; font-size:11px; background:rgba(255,255,255,.85); padding:4px 8px; }
   #status { position:absolute; right:12px; bottom:12px; font-size:11px; color:var(--sub); background:rgba(255,255,255,.85); padding:4px 8px; }
   .hint { font-size:11px; color:var(--sub); line-height:1.5; }
   label.chk { font-size:12px; display:flex; gap:6px; align-items:center; }
+  #sel .pad { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin:4px 0; }
+  #sel button, #lawgo { font-size:11px; padding:4px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  #sel button.alt { display:block; width:100%; margin-top:4px; background:#fff6ec; }
+  #sel button.del { width:100%; margin-top:2px; color:#a02020; }
+  #sel button:disabled { opacity:.5; cursor:default; }
+  #sel .addrow { display:flex; gap:3px; margin-top:6px; }
+  #sel .addrow select { flex:1; min-width:0; font-size:11px; padding:3px; border:1px solid var(--line); background:#fff; }
+  #sel .msg { margin-top:6px; font-size:12px; color:#7a3d00; }
+  .sub { font-size:11px; color:var(--sub); }
+  .law { font-size:11px; border-bottom:1px solid var(--line); padding:4px 0; }
+  /* 12.11 채팅창: 3D 오른쪽 아래, 너비 360 px · 높이 최대 42%, 접으면 제목 줄만 */
+  #chat { position:absolute; right:12px; bottom:44px; width:360px; max-height:42%; display:flex; flex-direction:column;
+          background:rgba(255,255,255,.95); border:1px solid var(--line); box-shadow:0 4px 16px rgba(0,0,0,.08); font-size:12px; }
+  #chat header { display:flex; gap:4px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line); }
+  #chat header button { font-size:11px; padding:2px 6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  #chat header button:disabled { opacity:.4; cursor:default; }
+  #chat .busy { color:var(--acc); margin-left:6px; }
+  #chat-log { overflow:auto; padding:6px 8px; display:flex; flex-direction:column; gap:6px; min-height:60px; }
+  #chat-log > div { padding:5px 8px; line-height:1.45; max-width:92%; }
+  .msg-user { align-self:flex-end; background:#2a2622; color:#fff; }
+  .msg-ax { align-self:flex-start; background:#f3efe9; }
+  .msg-sys { align-self:center; color:var(--sub); font-size:11px; }
+  #chat-log .bad { color:#a33a1a; } #chat-log .note { color:#7a5a20; }
+  #chat-log .opt { font-size:11px; margin:2px 2px 0 0; padding:2px 6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  #chat-form { display:flex; gap:4px; padding:6px 8px; border-top:1px solid var(--line); }
+  #chat-form input { flex:1; min-width:0; font-size:12px; padding:5px; }
+  #chat.closed #chat-log, #chat.closed #chat-form { display:none; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -41,40 +71,60 @@
 <body>
 <div id="app">
   <aside>
-    <h1>CAFE-PRESET · 3D 보기</h1>
-    <div>
-      <div class="label">장면</div>
-      <select id="scene"></select>
+    <div class="col">
+      <h1>CAFE-PRESET · 3D 보기</h1>
+      <div>
+        <div class="label">장면</div>
+        <select id="scene"></select>
+      </div>
+      <div>
+        <div class="label">스타일</div>
+        <div class="seg" id="styles"></div>
+      </div>
+      <div>
+        <div class="label">분위기 조정 (mods)</div>
+        <div id="mods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 4px;font-size:11px"></div>
+      </div>
+      <div>
+        <div class="label">가구 옮기기 · 없애기 · 추가하기 (C1 검사)</div>
+        <div id="sel"></div>
+      </div>
+      <div id="info"></div>
+      <a href="./kitchen-gallery.html" target="_blank" rel="noopener" style="font-size:12px">주방·유리 테이블 4면 보기</a>
+      <div style="display:flex;gap:10px">
+        <label class="chk"><input type="checkbox" id="ao" checked> AO</label>
+        <label class="chk"><input type="checkbox" id="shadow" checked> 그림자</label>
+      </div>
     </div>
-    <div id="info"></div>
-    <div>
-      <div class="label">스타일</div>
-      <div class="seg" id="styles"></div>
+    <div class="col">
+      <div>
+        <div class="label">평면도 · 눌러서 그 자리로</div>
+        <canvas id="plan" width="600" height="600"></canvas>
+      </div>
+      <div>
+        <div class="label">뷰</div>
+        <ul id="views"></ul>
+      </div>
+      <div>
+        <div class="label">법령 검색</div>
+        <div style="display:flex;gap:4px"><input id="lawq" placeholder="예: 칸막이, 손 씻는" style="flex:1;min-width:0;font-size:11px;padding:4px"><button id="lawgo">찾기</button></div>
+        <div id="lawres" style="max-height:140px;overflow:auto;margin-top:4px"></div>
+      </div>
+      <p class="hint" style="margin:0">끌기: 둘러보기 · 휠: 확대 · 가구 누르기: 고르기 · Esc: 풀기</p>
     </div>
-    <div>
-      <div class="label">분위기 조정 (mods)</div>
-      <div id="mods" style="display:grid;grid-template-columns:1fr 1fr;gap:2px"></div>
-    </div>
-    <div>
-      <div class="label">평면도 · 눌러서 그 자리로</div>
-      <canvas id="plan" width="600" height="600"></canvas>
-    </div>
-    <div>
-      <div class="label">뷰</div>
-      <ul id="views"></ul>
-    </div>
-    <div>
-      <div class="label">화면</div>
-      <label class="chk"><input type="checkbox" id="ao" checked> AO (느리면 끄기)</label>
-      <label class="chk"><input type="checkbox" id="shadow" checked> 그림자</label>
-    </div>
-    <p class="hint">끌기: 둘러보기 · 휠: 가까이/멀리 · 평면도 누르기: 그 자리 눈높이(1.5m)로 이동<br>
-      배치는 합성 정답(final/render/v2). 학습 뒤 SpatialLM 출력으로 바꿈.</p>
   </aside>
   <main>
     <canvas id="c3"></canvas>
     <div id="hud"></div>
     <div id="status">불러오는 중…</div>
+    <section id="chat" aria-label="말로 바꾸기">
+      <header><b>말로 바꾸기</b><span id="chat-busy" class="busy" hidden>처리 중…</span>
+        <span style="flex:1"></span>
+        <button id="chat-undo" type="button" disabled>↶ 되돌리기</button><button id="chat-redo" type="button" disabled>↷ 다시</button>
+        <button id="chat-toggle" type="button" title="접기·펴기">▾</button></header>
+      <div id="chat-log" aria-live="polite"></div>
+      <form id="chat-form"><input id="chat-text" placeholder="예: 바닥을 원목으로 바꿔 줘" autocomplete="off"><button id="chat-send" type="submit">보내기</button></form>
+    </section>
   </main>
 </div>
 <script type="module" src="./main.js"></script>

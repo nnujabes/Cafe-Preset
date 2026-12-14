@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주방 장비와 유리 테이블 · 4면 확인</title>
+<style>
+body{font:15px/1.6 system-ui,sans-serif;margin:24px;background:#f5f3ef;color:#292723}h1{font-size:24px}
+article{background:white;margin:20px 0;padding:18px;border:1px solid #ddd7cd;border-radius:8px}h2{font-size:18px;margin:0}
+.views{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}figure{margin:8px 0}img{width:100%;display:block}figcaption{text-align:center;color:#625e56}
+small{color:#736c61}@media(max-width:700px){.views{grid-template-columns:repeat(2,1fr)}}
+</style>
+<h1>주방 장비와 유리 테이블</h1>
+<p>Blender에서 제작한 모델을 GLB로 내보낸 뒤, 다시 불러와 앞·뒤·왼쪽·오른쪽을 촬영했습니다.</p>
+<p>유리 테이블은 제작 완료 상태이며, 말로 교체하는 목록 등록은 별도입니다.</p>
+<div id="catalog">불러오는 중…</div>
+<script type="module">
+const base='/assets/models/kitchen_1211/';
+const names={table_fridge:'테이블 냉장고',ice_maker:'제빙기',bar_sink:'바 싱크와 피처 린서',hand_sink:'손 씻는 개수대',water_station:'정수기·온수기',blender_station:'블렌더 작업대',fridge_4door:'4도어 냉장고',sink_2:'2조 싱크',storage_shelf:'수납 선반',work_oven:'작업대·오븐',dishwasher:'식기세척기',freezer:'냉동고',waste_bin:'뚜껑 쓰레기통',wall_shelf:'벽 선반',table_2_glass_w:'유리 테이블 · 밝은 원목',table_2_glass_i:'유리 테이블 · 검정 철제',table_2_glass_m:'유리 테이블 · 스테인리스'};
+const manifest=await fetch(base+'manifest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('모델 목록을 찾지 못했어요.');return r.json()});
+const catalog=document.getElementById('catalog');catalog.textContent='';
+for(const [id,item] of Object.entries(manifest)){
+ const article=document.createElement('article'), title=document.createElement('h2'),size=document.createElement('small'),views=document.createElement('div');
+ title.textContent=names[id]||id;size.textContent='기준 몸통 크기 '+item.body_size.join(' × ')+' m';views.className='views';
+ item.views.forEach((path,i)=>{const fig=document.createElement('figure'),im=document.createElement('img'),cap=document.createElement('figcaption');im.src=base+path;im.loading='lazy';im.alt=title.textContent+' '+['앞','뒤','왼쪽','오른쪽'][i];cap.textContent=['앞','뒤','왼쪽','오른쪽'][i];fig.append(im,cap);views.append(fig)});
+ article.append(title,size,views);catalog.append(article);
+}
+</script>
+</html>

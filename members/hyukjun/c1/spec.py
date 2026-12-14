@@ -21,18 +21,16 @@ FIXED = ("counter", "showcase")  # 고정 물체 (명령 대상 아님, 후보�
 ZONE_ORDER = ["entrance", "counter", "column_side", "window", "inner"]
 WINDOW_DEPTH_GLASS = 1.8
 WINDOW_DEPTH_WINDOW = 1.2
-ENTRANCE_SIDE = 0.3
-ENTRANCE_DEPTH = 1.5
+from rules import ENTRANCE_DEPTH, ENTRANCE_SIDE  # noqa: E402,F401 (12.10 공통 규칙 치수는 rules.py)
 COUNTER_FRONT = 1.0
 COLUMN_RING = 0.6
 
 # 배치 규칙 (조정 가능, ID 명세 2장 "규칙 숫자는 C1 개발 때")
-AISLE = 0.9          # 가구 사이 통로
-DOOR_FRONT = 0.9     # 주 출입구가 아닌 문 앞 비우기
+from rules import AISLE, DOOR_FRONT, DOOR_SIDE  # noqa: E402,F401
 REACH = 0.9          # 좌석 위치에서 이 거리 안에 통로가 있으면 갈 수 있음
 CELL = 0.05          # 격자 (m)
 AREA_PER_SEAT = 2.0  # (12.09까지) 좌석 수를 모를 때 2㎡당 1석 → seat_target 으로 바꿈
-QUEUE_DEPTH = 1.5    # 카운터 앞 주문·픽업 대기 (혁준 조사 12.09: 1.5–2 m). 가구를 두지 않음
+from rules import QUEUE_DEPTH  # noqa: E402,F401
 
 
 def seat_target(area):
@@ -128,19 +126,18 @@ BENCH_SET_D = 0.95    # 벤치 앞 상판 0.6 + 의자 줄
 BENCH_PITCH = 1.2     # 상판 간격 (상판 하나 = 벤치 2자리 + 맞은편 의자 1)
 
 # 손님 자리 구역 나누기 칸막이 (dividers.py, 가구 종류 partition). h 높이, opening 통로 폭, spine 가운데 등받이
-STYLE_DIVIDER = {
-    "white_minimal": {"h": 1.1, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
-    "vintage_industrial": {"h": 2.0, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
-    "modern": {"h": 2.2, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
+STYLE_DIVIDER = {  # 12.10 #97: 모두 1.4 m (객석 칸막이 1.5 m 미만, 식품위생법 시행규칙 별표14 8.나.1)나))
+    "white_minimal": {"h": 1.4, "opening": 1.4, "spine": False},       # 흰 미장 반벽 + 오크 캡
+    "vintage_industrial": {"h": 1.4, "opening": 1.4, "spine": False},  # 월넛 아래판 + 검은 철 격자 유리 (공장 창)
+    "modern": {"h": 1.4, "opening": 1.4, "spine": True},               # 바닥–2.2 m 월넛 세로 루버, 가운데 부스 등받이
 }
 
 # 주방 벽 (공간 스키마 v1.9 배치 후보 partitions). 카운터 뒤가 넓으면 C1이 세우자고 제안
 PART_T = 0.12          # 가벽 두께
 KITCHEN_MIN = 1.5      # 가벽 뒤 주방 최소 깊이
 KITCHEN_WALLS = False  # 12.09 혁준: 창고·주방을 벽으로 막지 않음 (창고 자체가 필요 없음). 장비는 카운터 뒤 열린 백바에
-BARISTA_AISLE = 0.9    # 카운터 뒤 ↔ 가벽 (바리스타 통로)
+from rules import BARISTA_AISLE, BACKBAR_D, STAFF_ENTRY, WORK_DEPTH  # noqa: E402,F401
 PART_DOOR = (0.9, 2.1) # 문 폭·높이
-BACKBAR_D = 0.65       # 백바 (카운터 뒤 벽쪽 작업대: 제빙기·테이블 냉장고·싱크·정수기) 깊이. 12.08 혁준: 주방 장비 고려
 PART_TO_WALL = 1.5     # 가벽 끝에서 옆 벽까지 이 거리 안이면 벽까지 잇고, 멀면 꺾어서 뒤 벽까지
 PART_MATERIAL = "wall_gypsum"
 SIDE_KITCHEN_W = (1.5, 3.2)  # 12.08: 옆 벽이 멀 때 폭 2.0 → 3.0 (SIDE_KITCHEN_W_FREE)
@@ -163,6 +160,7 @@ EQUIP = [
     ("table_fridge", "테이블 냉장고 (우유·재료)", 1.20, 0.65, 0.85, "bar", 1),
     ("ice_maker", "제빙기 (언더형 50kg)", 0.60, 0.65, 0.85, "bar", 1),
     ("bar_sink", "바 싱크 + 피처 린서", 0.60, 0.65, 0.85, "bar", 1),
+    ("hand_sink", "손 씻는 개수대", 0.45, 0.65, 0.85, "bar", 1),  # 12.10 병수 #96: 별표14 8.가.2)다) 조리·세척·손 씻는 시설 각각
     ("water_station", "정수기 + 온수기", 0.60, 0.65, 0.85, "bar", 1),
     ("blender_station", "블렌더 2대 작업대", 0.60, 0.65, 0.85, "bar", 2),
     ("fridge_4door", "4도어 냉장고", 1.26, 0.80, 1.90, "kitchen", 1),
@@ -173,4 +171,4 @@ EQUIP = [
     ("freezer", "냉동고 (수직형)", 0.70, 0.75, 1.90, "kitchen", 3),
     ("storage_shelf", "창고 선반 2", 1.20, 0.45, 1.80, "kitchen", 4),
 ]
-EQUIP_FRONT = 0.8   # 장비 앞에 비울 폭 (문 열기·서서 일하기)
+from rules import EQUIP_FRONT  # noqa: E402,F401

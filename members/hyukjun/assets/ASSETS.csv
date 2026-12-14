@@ -159,74 +159,74 @@ materials/cognac/,material,https://polyhaven.com/a/fabric_leather_02,Rob Tuytel,
 materials/cane/,material,https://ambientcg.com/view?id=Wicker008A,ambientCG,CC0,"2K JPG만, 맵 이름 통일",2026-12-09
 materials/chrome/,material,-,Cafe-Preset,own,three.js 값만,2026-12-09
 models/v3/coffee_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 oak·white_lacquer (CC0, materials 줄 참고)",2026-12-09
-models/v3/coffee_table_iron_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 reclaimed·iron (CC0)",2026-12-09
-models/v3/coffee_table_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 marble_black·brass (CC0)",2026-12-09
-models/v3/table_2_walnut_sq_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,"질감 walnut·black_steel (CC0)",2026-12-09
-models/v3/armchair_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/armchair_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_stool_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_steel_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bar_table_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/bench_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/cake_showcase.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/communal_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/drink_fridge.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/espresso_machine.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/grinder.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_brass_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_glass_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_glass_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pendant_light_rattan_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/pos.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_bentwood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/seat_single_wood_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_metal_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_metal_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/shelf_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_fabric_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_fabric_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_leather_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_leather_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_linen_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/sofa_velvet_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_marble_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_2_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_birch_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_concrete_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_oak_w.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_steel_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_walnut_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
-models/v3/table_4_wood_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py · 모양 참고 GPT 생성 이미지 cafe_products_65),own,"질감은 materials 줄 (CC0)",2026-12-09
+models/v3/coffee_table_iron_i.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 reclaimed·iron (CC0),2026-12-09
+models/v3/coffee_table_marble_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 marble_black·brass (CC0),2026-12-09
+models/v3/table_2_walnut_sq_m.glb,model,-,Cafe-Preset (Blender 절차 생성 gen/models.py),own,질감 walnut·black_steel (CC0),2026-12-09
+models/v3/armchair_fabric_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/armchair_fabric_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/armchair_leather_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/armchair_leather_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/armchair_linen_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/armchair_velvet_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_fabric_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_leather_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_metal_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_metal_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_wood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_stool_wood_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_marble_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_oak_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_steel_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_steel_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_walnut_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bar_table_wood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bench_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bench_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/bench_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/cake_showcase.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/communal_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/communal_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/communal_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/drink_fridge.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/espresso_machine.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/grinder.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_brass_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_glass_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_glass_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_metal_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_metal_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pendant_light_rattan_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/pos.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_bentwood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_fabric_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_leather_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_metal_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_walnut_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/seat_single_wood_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_birch_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_metal_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_metal_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_oak_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_walnut_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/shelf_wood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_fabric_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_fabric_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_leather_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_leather_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_linen_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/sofa_velvet_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_marble_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_marble_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_oak_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_steel_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_walnut_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_2_wood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_birch_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_concrete_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_oak_w.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_steel_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_walnut_m.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
+models/v3/table_4_wood_i.glb,model,-,Cafe-Preset (PC2에서 Blender 코드로 직접 만듦),own,"AI 생성 사진(OpenAI, 파일의 C2PA 표시)을 보고 만듦·glb.zip 교체·floor mesh 숨김, 이전 모델: D:/cafe-preset/old/models_v3_before_glb_20261210_174232_874810",2026-12-10
 textures/CP_MicroCementLight/,texture,https://ambientcg.com/view?id=Concrete031,ambientCG,CC0,"Concrete031 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09
 textures/CP_PlasterWarmWhite/,texture,https://ambientcg.com/view?id=PaintedPlaster017,ambientCG,CC0,"PaintedPlaster017 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_paint 안의 스타일 질감",2026-12-09
 textures/CP_ConcreteWorn/,texture,https://ambientcg.com/view?id=Concrete034,ambientCG,CC0,"Concrete034 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_concrete 안의 스타일 질감",2026-12-09
@@ -234,3 +234,20 @@ textures/CP_BrickAged/,texture,https://ambientcg.com/view?id=Bricks085,ambientCG
 textures/CP_ConcreteCharcoal/,texture,https://ambientcg.com/view?id=Concrete030,ambientCG,CC0,"Concrete030 색만 바꿈 (gen/fin_tex.py), VL 라벨 ceiling_exposed 안의 스타일 질감",2026-12-09
 textures/CP_WoodWalnutFloor/,texture,https://ambientcg.com/view?id=WoodFloor064,ambientCG,CC0,"WoodFloor064 색만 바꿈 (gen/fin_tex.py), VL 라벨 floor_wood 안의 스타일 질감",2026-12-09
 textures/CP_PanelWalnut/,texture,https://ambientcg.com/view?id=Planks023A,ambientCG,CC0,"Planks023A 색만 바꿈 (gen/fin_tex.py), VL 라벨 wall_wood 안의 스타일 질감",2026-12-09
+models/kitchen_1211/table_fridge.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/ice_maker.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/bar_sink.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/hand_sink.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/water_station.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/blender_station.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/fridge_4door.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/sink_2.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/storage_shelf.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/work_oven.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/dishwasher.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/freezer.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/waste_bin.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/wall_shelf.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/table_2_glass_w.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/table_2_glass_i.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
+models/kitchen_1211/table_2_glass_m.glb,model,-,혁준·Codex Blender 절차 제작,프로젝트 자체 제작,4면 확인·원본 Blender 파일 gen/kitchen_1211,2026-12-11
