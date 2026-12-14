@@ -736,6 +736,7 @@
       background-size: 6px 6px, 36px 36px, 36px 36px;
     }
 
+    .spark { display: block; width: 24px; height: 24px; fill: currentColor; }
     /* 말로 수정: 대화는 위에서 늘어나고 입력칸은 아래에 */
     #chat-panel:not([hidden]) { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
     #chat-note { margin: 0; }
@@ -909,7 +910,7 @@
 
     <aside class="col-right" aria-label="말로 수정, 법령, 건축물대장, 점검">
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tab-chat" aria-controls="chat-panel" aria-selected="true">말로 수정</button>
+        <button type="button" role="tab" id="tab-chat" aria-controls="chat-panel" aria-selected="true" aria-label="말로 수정" title="말로 수정"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4C10.8 10 12.5 12 18.5 13C12.5 14 10.8 16 10 22C9.2 16 7.5 14 1.500 13C7.5 12 9.2 10 10 4Z" /><path d="M19 1C19.400 4 20.200 4.700 23 5.200C20.200 5.700 19.400 6.400 19 9.400C18.600 6.400 17.800 5.700 15 5.200C17.800 4.700 18.600 4 19 1Z" /></svg></button>
         <button type="button" role="tab" id="tab-law" aria-controls="law-panel" aria-selected="false">법령</button>
         <button type="button" role="tab" id="tab-bld" aria-controls="bld-panel" aria-selected="false">건축물대장</button>
         <button type="button" role="tab" id="tab-check" aria-controls="check-panel" aria-selected="false">점검</button>
@@ -970,6 +971,7 @@
   </div>
 
   <script src="/static/messages.js"></script>
+  <script src="/static/view3d.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
     CafeMessages.showPrecomputedNotice(storeId, "배치·음향·점검은 지금 계산해요.");
@@ -1214,19 +1216,8 @@
         nameScene(want.scene);
         mark3d();
       } else {
-        const query = new URLSearchParams({ scene: want.scene, style: want.style, mods: want.mods.join(","), ao: "0" });
-        frame.src = `/viewer/index.html?${query}`;
-        for (let i = 0; i < 120 && !(frame.contentWindow.__ready && frame.contentWindow.__viewer); i++) await sleep(500);
-        if (!frame.contentWindow.__ready) throw new Error("viewer");
-        const style = frame.contentDocument.createElement("style");
-        // 3D 왼쪽 패널·플로팅 선택 상자 모두 숨김 (조작은 앱 왼쪽 바에서만)
-        style.textContent =
-          "html,body{overflow:hidden} #app{grid-template-columns:1fr !important; height:100vh !important}" +
-          " main{height:100vh; min-height:0; overflow:hidden} #status, #hud, #chat, aside{display:none !important}";
-        frame.contentDocument.head.append(style);
+        await CafeView3d.open(frame, want);
         nameScene(want.scene);
-        hideDucts(frame.contentWindow.__viewer);
-        turnOnShadows(frame.contentWindow);
         watch3dMoves(frame.contentWindow);
         frame.contentWindow.addEventListener("keydown", historyKeys);
         sync3dSelect(frame.contentDocument);
@@ -1249,46 +1240,6 @@
         const spots = $("spot-seg").children;
         if (spots.length > 0) spots[0].click();
       }
-    }
-
-    // viewer 는 가벼운 보기에서 그림자를 꺼 둠 → viewer 의 그림자 단추를 앱이 대신 켬.
-    // 햇빛이 낮아서 벽이 가구를 다 가리고, 천장 조명(그림자 없음)이 밝아 그림자가 묻힘
-    // → 햇빛을 높은 데로 옮겨 밝게, 나머지 빛은 약하게. 장면이 새로 만들어져도 그리기 직전에 한 번만 맞춤
-    function turnOnShadows(win) {
-      const v = win.__viewer;
-      const draw = v.composer.render.bind(v.composer);
-      v.composer.render = (...args) => {
-        const lights = [];
-        v.scene.traverse((o) => { if (o.isLight && !o.userData.appLight) lights.push(o); });
-        lights.forEach((o) => {
-          o.userData.appLight = true;
-          if (o.isPointLight) o.intensity *= 0.45;
-          else if (o.isHemisphereLight) o.intensity *= 0.55;
-          else if (o.isDirectionalLight) {
-            const from = o.position.clone().sub(o.target.position);
-            const onFloor = (o.intensity * from.y) / from.length();
-            o.position.copy(o.target.position).add(from.set(from.x * 0.75, 14, from.z * 0.75));
-            o.intensity = 3.7 * Math.sqrt(onFloor); // 어두운 스타일도 그림자가 보이게
-            v.scene.environmentIntensity *= 0.55; // viewer 가 장면을 만들 때마다 새로 정함
-          }
-        });
-        return draw(...args);
-      };
-      const box = win.document.getElementById("shadow");
-      if (!box || box.checked) return;
-      box.checked = true;
-      box.dispatchEvent(new Event("change"));
-    }
-
-    // 천장 배관(봉 2줄)은 위에서 볼 때 가구를 가려서 앱에서는 안 그림. 장면이 바뀌어도 그리기 직전에 숨김
-    function hideDucts(v) {
-      const isDuct = (o) => o.isMesh && o.geometry.type === "CylinderGeometry" && o.geometry.parameters.radiusTop === 0.16 &&
-        o.geometry.parameters.radialSegments === 20 && o.geometry.parameters.height >= 1;
-      const draw = v.composer.render.bind(v.composer);
-      v.composer.render = (...args) => {
-        v.scene.traverse((o) => { if (isDuct(o)) o.visible = false; });
-        return draw(...args);
-      };
     }
 
     // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
@@ -1851,7 +1802,7 @@
       const res = await api(`${base}/space`); // 대화로 재질이 바뀔 수 있어 다시 읽음
       if (res.ok) space = res.data;
       renderFound();
-      await select(next || view);
+      await select(next === "first" ? (candidates.length ? "a" : view) : next || view);
     }
 
     // ---------- 음향 ----------
@@ -2578,7 +2529,7 @@
     renderCards();
     loadBuilding();
     checkAx();
-    loadCandidates().then(() => {
+    loadCandidates("first").then(() => {
       if (storeId && space && !candidates.length) recommend();
     });
   </script>

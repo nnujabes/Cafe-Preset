@@ -255,8 +255,15 @@ def _get_store(store_id: str) -> dict[str, Any]:
 def _new_job(step: str) -> str:
     _seq["job"] += 1
     job_id = f"j{_seq['job']}"
-    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None, "user_message": None}
+    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None, "user_message": None,
+                     "step_at": time.monotonic(), "progress": None, "preview": False}
     return job_id
+
+
+def _set_step(job_id: str, step: str) -> None:
+    """작업이 다음 단계로 넘어감. 화면이 단계별 %를 내도록 시작 시각을 적음."""
+    with _lock:
+        _jobs[job_id].update(status="running", step=step, step_at=time.monotonic(), progress=None)
 
 
 def _start(target: Callable[..., None], *args: Any) -> None:
@@ -296,8 +303,7 @@ def _run_lookup_job(job_id: str, store_id: str, address: str, opts: LookupOption
 
 def _run_analyze_job(job_id: str, store_id: str, filename: str, delay: float) -> None:
     for step in ANALYZE_STEPS:
-        with _lock:
-            _jobs[job_id].update(status="running", step=step)
+        _set_step(job_id, step)
         time.sleep(delay)
         # 시험용: 파일 이름에 "오류"가 있으면 3D 복원(recon)에서 멈춤
         if step == "recon" and "오류" in filename:
@@ -315,14 +321,19 @@ def _run_analyze_job(job_id: str, store_id: str, filename: str, delay: float) ->
 
 def _run_video_job(job_id: str, store_id: str, video_path: str) -> None:
     """올린 영상을 실제 모델로 처리: 3D 복원 → SpatialLM → VL → 합치기."""
-    def on_step(step: str) -> None:
+    def on_progress(pct: int) -> None:
         with _lock:
-            _jobs[job_id].update(status="running", step=step)
+            _jobs[job_id]["progress"] = pct
+
+    def on_space(space: dict[str, Any]) -> None:
+        with _lock:
+            _stores[store_id]["preview_space"] = space
+            _jobs[job_id]["preview"] = True
 
     try:
         new_id = video_pipeline.new_store_id()
-        video_pipeline.run(Path(video_path), new_id, on_step)
-        on_step("merge")
+        video_pipeline.run(Path(video_path), new_id, lambda step: _set_step(job_id, step), on_progress, on_space)
+        _set_step(job_id, "merge")
         space, info = pipeline.build_space(new_id)
     except BaseException as exc:  # noqa: BLE001  vl_to_space 는 SystemExit 도 냄
         with _lock:
@@ -377,6 +388,18 @@ def _store_view(store: dict[str, Any]) -> dict[str, Any]:
 def messages_js() -> FileResponse:
     """화면 공통 사장님용 오류·진행 문장 (이슈 #79, ID 명세 v2.2 예정)."""
     return FileResponse(STATIC_DIR / "messages.js", media_type="text/javascript")
+
+
+@app.get("/static/view3d.js", include_in_schema=False)
+def view3d_js() -> FileResponse:
+    """혁준 viewer 를 틀 안에 띄우는 공통 코드 (진행 화면·추천 화면)."""
+    return FileResponse(STATIC_DIR / "view3d.js", media_type="text/javascript")
+
+
+@app.get("/static/build3d.js", include_in_schema=False)
+def build3d_js() -> FileResponse:
+    """진행 화면의 매장이 만들어지는 그림."""
+    return FileResponse(STATIC_DIR / "build3d.js", media_type="text/javascript")
 
 
 @app.get("/static/theme.css", include_in_schema=False)
@@ -517,6 +540,7 @@ def post_store_analyze(store_id: str) -> dict[str, str]:
         job_id = _new_job(ANALYZE_STEPS[0])
         store["analyze_job_id"] = job_id
         store["state"] = "analyzing"
+        store["preview_space"] = None
         filename = store["video"]["filename"]
         video_path = store.get("video_path")
     if video_pipeline.enabled() and video_path:
@@ -1446,8 +1470,7 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
 
 def _run_recommend_job(job_id: str, store_id: str, delay: float) -> None:
     def step(name: str) -> None:
-        with _lock:
-            _jobs[job_id].update(status="running", step=name)
+        _set_step(job_id, name)
         time.sleep(delay)
 
     try:
@@ -1533,11 +1556,15 @@ def get_view3d_scene(name: str) -> dict[str, Any]:
         raise ApiError(404, "not_found", "없는 장면이에요")
     store_id, which = match.groups()
     with _lock:
-        store = _space_ready_store(store_id)
-        if not store["precomputed"]:
-            raise ApiError(404, "not_found", "예시 매장은 3D 장면이 없어요")
-        candidate = None if which == "empty" else copy.deepcopy(_candidate(store, which))
-        space = copy.deepcopy(_plan_space(store))
+        early = _stores.get(store_id, {}).get("preview_space")
+        if which == "empty" and early and not _stores[store_id]["precomputed"]:  # 분석 중: 재질을 찾기 전 빈 매장
+            candidate, space = None, copy.deepcopy(early)
+        else:
+            store = _space_ready_store(store_id)
+            if not store["precomputed"]:
+                raise ApiError(404, "not_found", "예시 매장은 3D 장면이 없어요")
+            candidate = None if which == "empty" else copy.deepcopy(_candidate(store, which))
+            space = copy.deepcopy(_plan_space(store))
     try:
         return viewer3d.scene(space, candidate, name[:-5])
     except Exception as exc:  # noqa: BLE001
@@ -1605,4 +1632,5 @@ def get_job(job_id: str) -> dict[str, Any]:
         job = _jobs.get(job_id)
         if job is None:
             raise ApiError(404, "not_found", "작업을 찾을 수 없어요")
-        return {k: job[k] for k in ("status", "step", "result", "error", "user_message")}
+        return {**{k: job[k] for k in ("status", "step", "result", "error", "user_message", "progress", "preview")},
+                "step_sec": round(time.monotonic() - job["step_at"], 1)}
