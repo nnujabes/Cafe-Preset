@@ -79,15 +79,6 @@ def _box(f, center=None, size=None):
     return box(x - w / 2, y - d / 2, x + w / 2, y + d / 2)
 
 
-def plan_items(st, f, pushed):
-    """옮길 가구: 대상 세트(_main 표시) + 밀린 세트."""
-    out = []
-    for g in st.group(f):
-        g["_main"] = True
-        out.append(g)
-    return out + [x for og in pushed for x in og]
-
-
 def _bench(f):
     """벽 벤치 = 깊이 0.6 m 이하 sofa (스타일 정의표 4장)."""
     return f["type"] == "sofa" and f["size"][1] <= 0.6 + 1e-6
@@ -257,36 +248,18 @@ class State:
         return why
 
     def move_plan(self, f, dx, dy):
-        """12.09 이동 순서: ① 그대로 ② 막은 옆 세트(2묶음까지)를 같은 방향으로 같이 밀기 ③ 갈 수 있는 만큼만 (0.1 m 이상).
-        → ((실제 dx, dy), 밀린 세트 목록), 사유"""
-        grp = self.group(f)
-        ids = {g["id"] for g in grp}
-        why = self._try([(g, dx, dy) for g in grp])
-        if not why:
-            return ((dx, dy), []), None
-        if why in ("overlap_object", "aisle_too_narrow"):  # 겹치거나 통로를 좁히는 옆 세트 (가는 쪽, 0.9 m 안)
-            L = math.hypot(dx, dy)
-            moved = [_box(g, center=(g["center"][0] + dx, g["center"][1] + dy)) for g in grp]
-            cx = sum(g["center"][0] for g in grp) / len(grp)
-            cy = sum(g["center"][1] for g in grp) / len(grp)
-            hit, seen = [], set(ids)
-            for o in self.p.items:
-                if o["id"] in seen or o["type"] in LAYER or o["type"] == "partition" or self.is_fixed(o["id"]):
-                    continue
-                ahead = ((o["center"][0] - cx) * dx + (o["center"][1] - cy) * dy) / L > 0.1
-                if ahead and min(_box(o).distance(m) for m in moved) < AISLE - 1e-6:
-                    og = self.group(o)
-                    seen |= {x["id"] for x in og}
-                    hit.append(og)
-            if 0 < len(hit) <= 2 and not self._try([(g, dx, dy) for g in grp] + [(x, dx, dy) for og in hit for x in og]):
-                return ((dx, dy), hit), None
+        """12.14 혁준: 고른 세트만 움직임. 막히면 옮기지 않고 사유를 알림 (옆 가구를 밀지 않음).
+        → 막은 사유 또는 None"""
+        return self._try([(g, dx, dy) for g in self.group(f)])
+
+    def shorter_move(self, f, dx, dy):
+        """같은 방향으로 갈 수 있는 가장 먼 거리 (0.05 m 씩, 0.1 m 이상) → (dx, dy) 또는 None. 대안으로만 보여 줌."""
         L = math.hypot(dx, dy)
-        k = int(round(L / 0.05))
-        for i in range(k - 1, 1, -1):  # 0.05 m 씩 줄여 봄, 0.1 m 까지
+        for i in range(int(round(L / 0.05)) - 1, 1, -1):
             t = i * 0.05 / L
-            if not self._try([(g, dx * t, dy * t) for g in grp]):
-                return ((round(dx * t, 3), round(dy * t, 3)), []), None
-        return None, why
+            if not self.move_plan(f, dx * t, dy * t):
+                return round(dx * t, 3), round(dy * t, 3)
+        return None
 
     def is_fixed(self, target):
         if target.startswith(("counter", "showcase", "column")):
@@ -519,27 +492,19 @@ def apply(space, cand, ops, mods_furniture=True):
                 _fail(res, op, "no_space")
                 continue
             dx, dy = float(op.get("dx", 0)), float(op.get("dy", 0))
-            plan, why = st.move_plan(f, dx, dy)
-            if plan is None:
+            why = st.move_plan(f, dx, dy)
+            if why:
                 _fail(res, op, why)
-                for vx, vy in ((-dx, -dy), (-dy, dx), (dy, -dx)):  # 12.09: 반대쪽·옆으로는 되는지 대안 (2개까지)
-                    alt, _ = st.move_plan(f, vx, vy)
-                    if alt and len(res["alternatives"]) < 2:
-                        (bx, by), _ = alt
-                        res["alternatives"].append({"ops": [{"op": "move", "target": tg, "dx": bx + 0.0, "dy": by + 0.0}], "effect": {"seats": 0}})
+                options = [st.shorter_move(f, dx, dy)]
+                options += [v for v in ((-dx, -dy), (-dy, dx), (dy, -dx)) if not st.move_plan(f, *v)]  # 12.09: 반대쪽·옆
+                for bx, by in [v for v in options if v][:2]:
+                    res["alternatives"].append({"ops": [{"op": "move", "target": tg, "dx": bx + 0.0, "dy": by + 0.0}], "effect": {"seats": 0}})
                 continue
-            (ax, ay), pushed = plan
-            for g in plan_items(st, f, pushed):
-                vx, vy = (ax, ay) if g.get("_main") else (dx, dy)
-                g.pop("_main", None)
-                g["center"][0], g["center"][1] = round(g["center"][0] + vx, 3), round(g["center"][1] + vy, 3)
+            for g in st.group(f):
+                g["center"][0], g["center"][1] = round(g["center"][0] + dx, 3), round(g["center"][1] + dy, 3)
                 changed_ids.add(g["id"])
             st.rebuild()
-            if (ax, ay) != (dx, dy):
-                res["notices"].append(f"막혀서 {math.hypot(ax, ay):.1f} m만 옮겼어요.")
-            if pushed:
-                res["notices"].append(f"옆 가구 {len(pushed)}묶음도 같이 {math.hypot(dx, dy):.1f} m 밀었어요.")
-            res["applied"].append({"op": "move", "target": tg, "dx": ax, "dy": ay, **({"pushed": [p_[0]["id"] for p_ in pushed]} if pushed else {})})
+            res["applied"].append({"op": "move", "target": tg, "dx": dx, "dy": dy})
             cand_changed = True
 
         elif k == "remove":
@@ -578,13 +543,9 @@ def apply(space, cand, ops, mods_furniture=True):
                 if plan:
                     p.items = plan['items']
                     changed_ids.update(plan['moved'])
-                    removed_ids.update(plan['removed'])
                     f = st.find(tg)
                     why = None
-                    if plan['moved']:
-                        res['notices'].append(f"탁자를 키우려고 {'고른 탁자 세트' if tg in plan['moved'] else '주변 가구 '+str(len(plan['moved']))+'개를 세트로'} 옮겼어요.")
-                    if plan['removed']:
-                        res['notices'].append(f"탁자를 키우려고 주변 가구 {len(plan['removed'])}개를 세트로 줄였어요. 좌석 수를 확인해 주세요.")
+                    res['notices'].append('탁자를 키우려고 고른 탁자 세트를 조금 옮겼어요.')
             if why:
                 _fail(res, op, why)
                 continue

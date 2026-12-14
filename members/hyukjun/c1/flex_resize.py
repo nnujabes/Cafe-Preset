@@ -1,9 +1,8 @@
-"""Bounded table enlargement: move neighboring sets, then remove minimal sets.
+"""탁자 확대: 그 자리에서 안 되면 고른 탁자 세트만 조금 옮겨 봄 (12.14 혁준: 주변 가구는 옮기거나 빼지 않음).
 
-Never mutates the caller while searching. The selected table is preserved.
+찾는 동안 원본 상태는 바꾸지 않음.
 """
 import copy
-import itertools
 import time
 
 import layout
@@ -19,25 +18,9 @@ def propose(st, cand, target, size):
     source = copy.deepcopy(st.p.items)
     fixed = [f for f in cand['furniture'] if f['type'] in layout.FIXED]
     old_top = copy.deepcopy(target.get('top_size'))
-    enlarged = Z.obj_poly({**target, 'size': size})
-    groups, used = [], {target['id']}
-    for f in sorted(st.p.items, key=lambda f: enlarged.distance(Z.obj_poly(f))):
-        if f['id'] in used or f['type'] not in ('table_2', 'table_4', 'sofa', 'armchair', 'bar_table'):
-            continue
-        if enlarged.distance(Z.obj_poly(f)) > 1.5:
-            continue
-        group = st.group(f)
-        ids = {g['id'] for g in group}
-        if target['id'] in ids:
-            continue
-        used |= ids
-        groups.append(ids)
-        if len(groups) == 5:
-            break
-
-    def attempt(moves, removed):
+    def attempt(moves):
         if time.monotonic()>=deadline or time.process_time()-started>=8:return None
-        items = [copy.deepcopy(f) for f in source if f['id'] not in removed]
+        items = copy.deepcopy(source)
         for f in items:
             if f['id'] in moves:
                 dx, dy = moves[f['id']]
@@ -71,32 +54,11 @@ def propose(st, cand, target, size):
         selected['size'] = list(target['size'])
         if old_top:
             selected['top_size'] = old_top
-        return {'items': items, 'moved': sorted(moves), 'removed': sorted(removed)}
+        return {'items': items, 'moved': sorted(moves)}
 
-    offsets = [(dx, dy) for step in (.3, .6, .9) for dx, dy in
-               ((step, 0), (-step, 0), (0, step), (0, -step))]
-    # Moves preserve seat count and are preferred over deleting another set.
-    for group in groups:
-        if time.process_time()-started>3:break
-        for offset in offsets:
-            if time.process_time()-started>3:break
-            result = attempt({key: offset for key in group}, set())
-            if result:
-                return result
-    # 통로 예약선·벽 가까운 탁자도, 선택한 세트 자체를 조금 옮겨 확대할 수 있다.
-    # 다른 가구를 줄이기 전에 좌석 수를 유지하는 안을 먼저 비교한다.
     selected_group={f['id'] for f in st.group(target)}
     for step in (.15,.3,.6):
         for offset in ((step,0),(-step,0),(0,step),(0,-step)):
-            result=attempt({key:offset for key in selected_group},set())
+            result=attempt({key:offset for key in selected_group})
             if result:return result
-    # Only seating sets may be removed; fixed equipment and other furniture stay.
-    for n in (1, 2):
-        combinations = list(itertools.combinations(groups, n))
-        combinations.sort(key=lambda gs: sum(f.get('seats', 0) for f in source
-                                             if f['id'] in set().union(*gs)))
-        for gs in combinations:
-            result = attempt({}, set().union(*gs))
-            if result:
-                return result
     return None

@@ -20,7 +20,7 @@ class FlexResizeTests(unittest.TestCase):
                         'pos': list(pt), 'furniture': f['id'], 'zone': 'inner',
                         'area_type': 'work', 'seat_type': f['type']})
 
-    def test_move_neighbor_to_enlarge_selected_table_safely(self):
+    def test_enlarging_never_touches_the_neighbor(self):
         original = copy.deepcopy(self.cand)
         self.assertEqual(safety.Inspector(self.space, self.cand).measure(self.cand)['penalty'], 0)
         space, cand, result = modify.apply(self.space, self.cand,
@@ -28,9 +28,9 @@ class FlexResizeTests(unittest.TestCase):
         self.assertFalse(result['failed'])
         target = next(f for f in cand['furniture'] if f['id'] == 'table_2_0')
         neighbor = next(f for f in cand['furniture'] if f['id'] == 'table_2_1')
-        self.assertEqual(target['center'], original['furniture'][1]['center'])
         self.assertEqual(target['top_size'], [.84, .84])
-        self.assertNotEqual(neighbor['center'][:2], [3.95, 3])
+        self.assertNotEqual(target['center'], original['furniture'][1]['center'])  # 고른 탁자만 조금 이동
+        self.assertEqual(neighbor, next(f for f in original['furniture'] if f['id'] == 'table_2_1'))
         self.assertEqual(cand['metrics']['seats'], self.cand['metrics']['seats'])
         self.assertEqual(safety.Inspector(space, cand).measure(cand)['penalty'], 0)
         self.assertEqual(validate(space, cand, 'flex'), [])
@@ -58,6 +58,18 @@ class FlexResizeTests(unittest.TestCase):
         _,cand,result=modify.apply(self.space,self.cand,[{'op':'resize','target':'table_2_0','scale':1.5}])
         self.assertFalse(result['applied'])
         self.assertEqual(cand,original)
+
+    def test_blocked_move_is_refused_with_alternatives_only(self):
+        original = copy.deepcopy(self.cand)
+        space, cand, result = modify.apply(self.space, self.cand, [{'op': 'move', 'target': 'table_2_0', 'dx': .9, 'dy': 0.}])
+        self.assertFalse(result['applied'])
+        self.assertTrue(result['failed'][0]['message'])
+        self.assertEqual([f['center'] for f in cand['furniture']], [f['center'] for f in original['furniture']])
+        for alt in result['alternatives']:
+            _, moved, r = modify.apply(self.space, self.cand, alt['ops'])
+            self.assertTrue(r['applied'])
+            same = [f['id'] for f, o in zip(moved['furniture'], original['furniture']) if f['center'] == o['center']]
+            self.assertIn('table_2_1', same)
 
 
 if __name__ == '__main__':
