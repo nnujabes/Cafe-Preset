@@ -287,10 +287,6 @@ def _relayout(space: dict[str, Any], candidate: dict[str, Any], seen: list[dict[
     return _plain(space), _plain(new), _plain(result)
 
 
-# "없애지 마", "옮기지 말고", "안 돌려도 돼". 부탁인 "옮기면 안 돼?" 는 아님
-DONT = re.compile(r"지(?:는|도)? ?(?:마|말|않)|(?:^| )안 (?:없|빼|치|옮|돌|추|넣|늘|줄|바꾸|바꿔)")
-
-
 def furniture_words(space: dict[str, Any], candidate: dict[str, Any], message: str, selected: str | None) -> dict[str, Any] | None:
     """가구 옮기기·돌리기·추가·없애기·전체 배치처럼 뜻이 분명한 말 (혁준 c1/say). A.X 로 보낼 말이면 None."""
     say = _module("members/hyukjun/c1", "say")
@@ -298,8 +294,6 @@ def furniture_words(space: dict[str, Any], candidate: dict[str, Any], message: s
     said = say.parse(message, selected, candidate, window)
     if said is None or (said["kind"] == "ops" and said["left"] and not said["sure"]):
         return None
-    if DONT.search(message):  # say 는 하지 말라는 말도 명령으로 읽음
-        return {"kind": "ask", "question": "하지 말라는 말씀이 있어서 그대로 뒀어요. 바꿀 것이 있으면 그것만 말씀해 주세요.", "options": []}
     if said["kind"] == "ops":
         said["ops"] = say.settle(space, candidate, said["ops"])
     return said

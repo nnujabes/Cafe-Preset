@@ -78,7 +78,7 @@ def follow_words(message: str, selected: str | None, intent: dict[str, Any]) -> 
 
 def is_wall_snap(message: str) -> bool:
     """"벽에 붙여" 류. "벽에 붙은 의자 빼 줘"처럼 이미 붙은 것을 가리키는 말은 뺌."""
-    return "벽" in message and bool(re.search(r"붙(?!은|어 ?있)", message))
+    return "벽" in message and bool(re.search(r"붙(?!은|어 ?있|이지)", message))
 
 
 def length(meters: float) -> str:
