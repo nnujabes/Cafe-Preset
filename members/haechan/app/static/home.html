@@ -16,14 +16,11 @@
       font: inherit; color: var(--ink); text-decoration: none; cursor: pointer;
       background: #fffdf9; border: 4px solid transparent; border-radius: 22px; box-shadow: var(--lift);
     }
-    .choice:hover:not(:disabled) { background: var(--glow); box-shadow: var(--lift-on); }
-    .choice:disabled { cursor: default; opacity: 0.6; }
+    .choice:hover { background: var(--glow); box-shadow: var(--lift-on); }
     .choice svg { width: 60px; height: 60px; margin-bottom: 20px; color: var(--accent); }
     .choice b { font-size: 28px; line-height: 1.35; letter-spacing: -0.03em; }
     .choice span { margin-top: 6px; font-size: 17px; color: var(--muted); }
-    .status { min-height: 24px; margin: 14px 0 0; font-size: 15px; color: var(--accent); }
-    .status.is-error { color: #991b1b; }
-    .flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 34px; margin: 22px 0 0; padding: 0; list-style: none; font-size: 16px; color: var(--muted); }
+    .flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 34px; margin: 44px 0 0; padding: 0; list-style: none; font-size: 16px; color: var(--muted); }
     .flow i { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 9px; border-radius: 50%; font-style: normal; font-weight: 700; color: #5f7052; background: #fffdf9; box-shadow: var(--lift); }
     footer { padding: 0 16px 22px; text-align: center; font-size: 14px; color: var(--muted); }
     @media (max-width: 620px) {
@@ -49,45 +46,18 @@
         <b>주소가 있어요</b>
         <span>주소가 있으면 더 정확해져요</span>
       </a>
-      <button type="button" class="choice" id="skip-btn">
+      <a class="choice" href="/upload">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="M15.5 10.8l6-3.3v9l-6-3.3z" /></svg>
         <b>주소가 없어요</b>
         <span>주소가 없어도 만들 수 있어요</span>
-      </button>
+      </a>
     </div>
-    <p class="status" id="status" role="status"></p>
     <ol class="flow">
-      <li><i>1</i>주소 넣기</li>
-      <li><i>2</i>영상 올리기 (분석 약 6분)</li>
-      <li><i>3</i>배치 비교하고 고치기</li>
+      <li><i>1</i>매장 정보 넣기 (분석 약 6분)</li>
+      <li><i>2</i>배치 비교하고 고치기</li>
     </ol>
   </main>
   <footer>허가 판단이 아닌 사전 점검이에요</footer>
 
-  <script src="/static/messages.js"></script>
-  <script>
-    const skipBtn = document.getElementById("skip-btn");
-    const statusEl = document.getElementById("status");
-    const FAIL = "매장을 만들지 못했어요. 다시 해 볼까요?";
-
-    // 주소 없이: 매장만 만들고 바로 영상 올리기로 (주소 화면의 "건너뛰기"와 같음)
-    skipBtn.addEventListener("click", async () => {
-      skipBtn.disabled = true;
-      statusEl.className = "status";
-      statusEl.textContent = "영상 올리기로 가고 있어요.";
-      try {
-        const res = await fetch("/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "내 매장" }) });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(CafeMessages.errorText(data, FAIL));
-        location.href = `/upload?store=${encodeURIComponent(data.store_id)}`;
-      } catch (err) {
-        statusEl.className = "status is-error";
-        statusEl.textContent = err instanceof TypeError ? FAIL : err.message || FAIL;
-        skipBtn.disabled = false;
-      }
-    });
-    // 뒤로 가기로 돌아왔을 때 버튼을 다시 쓸 수 있게
-    addEventListener("pageshow", () => { skipBtn.disabled = false; statusEl.textContent = ""; });
-  </script>
 </body>
 </html>

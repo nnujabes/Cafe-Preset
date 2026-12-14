@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>매장 영상 올리기</title>
+  <title>매장 정보 넣기 · CafePreset</title>
   <style>
     * {
       box-sizing: border-box;
@@ -395,26 +395,85 @@
     }
   </style>
   <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    /* 왼쪽 찍는 법, 오른쪽 주소·영상. 두 쪽 길이를 맞추고 남는 높이는 영상 칸이 채움 */
+    body { padding: 0 24px 32px; }
+    .page { max-width: 1200px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; }
+    .brand { font-size: 20px; font-weight: 700; color: #713d27; text-decoration: none; }
+    .steps-nav { margin: 0; font-size: 15px; }
+    h1 { margin: 8px 0 2px; font-size: 30px; letter-spacing: -0.03em; }
+    .lead { margin: 0 0 20px; font-size: 16px; }
+    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: stretch; }
+    .cols[hidden], #address-panel[hidden] { display: none; }
+    .cols .panel { margin: 0; padding: 22px 24px; }
+    .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .cols h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 19px; }
+    .cols h2 small { font-size: 14px; font-weight: 400; color: var(--muted); }
+    .cols h2 i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; font-style: normal; color: #5f7052; background: #e9ecdf; }
+    .side:not(.has-address) h2 i { display: none; }
+    .how { margin: 0; }
+    .how-text { min-height: 0; margin: 12px 2px; font-size: 16px; }
+    .how-all { margin-top: 8px; }
+    .limits { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 12px; margin: 12px 0 0; padding-top: 14px; border-top: 2px solid #e8dccb; font-size: 14px; }
+    .limits dd { font-size: 16px; color: var(--ink); }
+    #pick-panel { flex: 1; display: flex; flex-direction: column; }
+    .drop { flex: 1; display: grid; place-content: center; min-height: 130px; border-radius: 16px; }
+    .drop-main { font-size: 20px; font-weight: 700; }
+    .drop-sub { font-size: 15px; color: var(--muted); }
+    .panel #start-btn { width: 100%; margin-top: 14px; padding: 14px; font-size: 18px; }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input { flex: 1; min-width: 0; padding: 11px 18px; font: inherit; font-size: 16px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); }
+    .input-row input::placeholder { color: #8a7362; }
+    .input-row button { flex: none; padding: 11px 22px; }
+    #address-result { margin-top: 12px; padding: 10px 16px; font-size: 15px; color: var(--muted); background: #f1e7d8; border-radius: 12px; }
+    #address-result[hidden] { display: none; }
+    #address-result.is-error { color: #991b1b; }
+    #address-result b { color: var(--ink); }
+    #address-result p { margin: 0; }
+    #address-result p + p { margin-top: 4px; font-size: 14px; }
+    .facts { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+    .units { display: flex; flex-wrap: wrap; gap: 8px; max-height: 150px; margin-top: 8px; overflow-y: auto; }
+    .panel .units button { padding: 6px 14px; font-size: 14px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); }
+    .panel .units button:hover:not(:disabled) { color: var(--accent); background: #fffdf9; border-color: var(--accent); box-shadow: none; }
+    .more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 14px; font-size: 15px; color: var(--muted); }
+    .more[hidden], .demo-row[hidden] { display: none; }
+    .panel .link { width: auto; padding: 2px; font-size: 15px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; background: none; border: none; }
+    .panel .link:hover:not(:disabled) { color: #9c4a2a; background: none; box-shadow: none; }
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 14px; font-size: 15px; background: #f1e7d8; border-radius: 14px; }
+    .demo-row select { flex: 1; min-width: 90px; background: #fffdf9; }
+    .demo-row button { padding: 8px 16px; }
+    .demo-row p { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--muted); }
+    #progress-panel { max-width: 640px; margin: 0 auto; }
+    .foot { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+    @media (max-width: 900px) {
+      body { padding: 0 16px 24px; }
+      .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .side { order: -1; }
+      h1 { font-size: 25px; }
+    }
+    @media (max-width: 420px) {
+      .cols .panel { padding: 16px; }
+      .input-row button, .panel .how-nav button, .demo-row button { width: auto; }
+      .limits dd { font-size: 14px; }
+    }
+  </style>
 </head>
 <body>
   <main class="page">
-    <ol class="steps-nav">
-      <li><span class="step-num">1</span>주소</li>
-      <li aria-current="step"><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>추천</li>
-    </ol>
-    <h1>매장 영상 올리기</h1>
-    <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 재질과 부착물을 찾아요.</p>
+    <div class="top">
+      <a class="brand" href="/">CafePreset</a>
+      <ol class="steps-nav">
+        <li aria-current="step"><span class="step-num">1</span>매장 정보</li>
+        <li><span class="step-num">2</span>추천</li>
+      </ol>
+    </div>
+    <h1 id="title">매장 영상을 올려 주세요</h1>
+    <p class="lead" id="lead">영상만으로도 매장을 3D로 만들고 배치를 추천해요.</p>
 
-    <section class="panel" id="pick-panel">
-      <h2>올리기 전에</h2>
-      <dl class="limits">
-        <dt>매장 크기</dt><dd>9평 이상, 35평 이하, 한 층</dd>
-        <dt>영상 길이</dt><dd>30초~1분 권장, 최대 2분 <small>(20초 미만은 안 돼요)</small></dd>
-        <dt>파일</dt><dd>mp4, mov · 500MB 이하</dd>
-      </dl>
-
-      <h2>찍는 법</h2>
+    <div class="cols" id="cols">
+      <section class="panel">
+        <h2>찍는 법</h2>
       <div class="how">
         <div class="how-stage" id="how-stage">
           <svg viewBox="0 0 560 260" aria-hidden="true">
@@ -475,31 +534,53 @@
           </ol>
         </details>
       </div>
+        <dl class="limits">
+          <div><dt>매장 크기</dt><dd>9~35평, 한 층</dd></div>
+          <div><dt>영상 길이</dt><dd>30초~1분</dd></div>
+          <div><dt>파일</dt><dd>mp4, mov · 500MB 이하</dd></div>
+        </dl>
+      </section>
 
-      <input class="file-input" type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov" />
-      <label class="drop" for="file-input" id="drop-zone">
-        <span class="drop-main">영상 파일 고르기</span>
-        <span class="drop-sub">여기로 끌어 놓아도 돼요</span>
-      </label>
-      <p class="file-info" id="file-info" hidden>
-        <span class="file-name" id="file-name"></span>
-        <span class="file-size" id="file-size"></span>
-      </p>
-      <p class="message" id="pick-message" role="alert"></p>
-      <div class="actions">
-        <button type="button" id="start-btn" disabled>올리고 분석 시작</button>
-      </div>
-    </section>
+      <div class="side" id="side">
+        <section class="panel" id="address-panel" hidden>
+          <h2><i>1</i>매장 주소 <small>몰라도 영상을 올릴 수 있어요</small></h2>
+          <form class="input-row" id="address-form">
+            <input type="text" id="address-input" aria-label="매장 주소 (도로명과 동·호수)" placeholder="예: 서울 강남구 테헤란로 1 상가동 101호" autocomplete="street-address" />
+            <button type="submit" id="lookup-btn">조회</button>
+          </form>
+          <div id="address-result" role="status" hidden></div>
+        </section>
 
-    <section class="panel" id="precomputed-panel" hidden>
-      <h2>미리 복원해 둔 매장으로 보기</h2>
-      <p class="lead">영상 없이 해 볼 수 있어요. 3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
-      <label for="precomputed-select">매장</label>
-      <select id="precomputed-select"></select>
-      <div class="actions">
-        <button type="button" id="precomputed-btn">이 매장으로 시작</button>
+        <section class="panel" id="pick-panel">
+          <h2><i>2</i>매장 영상</h2>
+          <input class="file-input" type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov" />
+          <label class="drop" for="file-input" id="drop-zone">
+            <span class="drop-main">영상 파일 고르기</span>
+            <span class="drop-sub">여기로 끌어 놓아도 돼요</span>
+          </label>
+          <p class="file-info" id="file-info" hidden>
+            <span class="file-name" id="file-name"></span>
+            <span class="file-size" id="file-size"></span>
+          </p>
+          <p class="message" id="pick-message" role="alert"></p>
+          <button type="button" id="start-btn" disabled>올리고 분석 시작</button>
+          <div class="more" id="demo-more" hidden>
+            <span>영상이 없나요?</span>
+            <button type="button" class="link" id="demo-open" aria-expanded="false" aria-controls="demo-row">예시 매장으로 해 보기</button>
+          </div>
+          <div class="demo-row" id="demo-row" hidden>
+            <label for="precomputed-select">매장</label>
+            <select id="precomputed-select"></select>
+            <button type="button" id="precomputed-btn">이 매장으로 시작</button>
+            <p>3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
+          </div>
+          <div class="more" id="address-more">
+            <span>주소를 알게 되면 면적이 더 정확해져요.</span>
+            <button type="button" class="link" id="address-open">주소 넣기</button>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
 
     <section class="panel" id="progress-panel" hidden>
       <h2>진행 상태</h2>
@@ -509,6 +590,7 @@
         <a class="next-link" id="plan-link" href="#">추천 받기</a>
       </div>
     </section>
+    <p class="foot">허가 판단이 아닌 사전 점검이에요</p>
   </main>
 
   <script src="/static/messages.js"></script>
@@ -520,7 +602,7 @@
       { id: "vl", name: "재질·부착물 찾기", desc: "바닥·벽·천장 재질과 소방 설비를 찾아요", steps: ["vl"] },
       { id: "merge", name: "공간 정리", desc: "찾은 것을 하나로 모아요", steps: ["merge"] },
     ];
-    const storeId = new URLSearchParams(location.search).get("store");
+    let storeId = new URLSearchParams(location.search).get("store"); // 처음 필요할 때 만듦 (ensureStore)
 
     const fileInputEl = document.getElementById("file-input");
     const dropZoneEl = document.getElementById("drop-zone");
@@ -529,7 +611,7 @@
     const fileSizeEl = document.getElementById("file-size");
     const pickMessageEl = document.getElementById("pick-message");
     const startBtnEl = document.getElementById("start-btn");
-    const pickPanelEl = document.getElementById("pick-panel");
+    const colsEl = document.getElementById("cols");
     const progressPanelEl = document.getElementById("progress-panel");
     const stagesEl = document.getElementById("stages");
     const resultEl = document.getElementById("result");
@@ -540,9 +622,149 @@
     let pollTimerId = null;
     const stageEls = {};
 
-    if (storeId) {
-      planLinkEl.href = `/plan?store=${encodeURIComponent(storeId)}`;
+    async function ensureStore() {
+      if (storeId) return storeId;
+      const res = await fetch("/stores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "내 매장" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(CafeMessages.errorText(data, "매장을 만들지 못했어요. 다시 해 볼까요?"));
+      storeId = data.store_id;
+      history.replaceState(null, "", `${location.pathname}?store=${encodeURIComponent(storeId)}`); // 새로 고쳐도 이어지게
+      return storeId;
     }
+
+    // ---------- 주소 ----------
+    // /address = 주소 + 영상, /upload = 영상만. "주소 넣기"를 누르면 고른 영상은 둔 채 주소 칸만 더 보임
+    const addressPanelEl = document.getElementById("address-panel");
+    const addressInputEl = document.getElementById("address-input");
+    const addressResultEl = document.getElementById("address-result");
+    const lookupBtnEl = document.getElementById("lookup-btn");
+    let lookedAddress = ""; // 조회한 주소
+
+    function showAddress() {
+      addressPanelEl.hidden = false;
+      document.getElementById("side").classList.add("has-address");
+      document.getElementById("address-more").hidden = true;
+      document.getElementById("title").textContent = "주소와 영상을 넣어 주세요";
+      document.getElementById("lead").textContent = "주소로 면적과 용도를 확인하고, 영상으로 매장을 3D로 만들어요.";
+    }
+
+    function addressResult(isError, ...nodes) {
+      addressResultEl.className = isError ? "is-error" : "";
+      addressResultEl.replaceChildren(...nodes);
+      addressResultEl.hidden = !nodes.length;
+    }
+
+    function unitButtons(title, choices) {
+      const wrap = el("div", "units");
+      choices.forEach(({ text, lookup }) => {
+        const btn = el("button", "", text);
+        btn.type = "button";
+        btn.addEventListener("click", () => lookupAddress(lookup));
+        wrap.append(btn);
+      });
+      return [el("p", "", title), wrap];
+    }
+
+    // 조회 결과의 notes 는 개발용 문장이라 화면에 안 보이고 로그에만 남김 (병수 #62 리뷰)
+    function showBuilding(result) {
+      const b = result.building;
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      if (notes.length) console.log("건축물대장 조회 notes:", notes);
+      const mock = result.detail && result.detail.mock ? [el("p", "", "시험용 가짜 조회 결과예요.")] : [];
+      if (b && b.area_registered_m2 !== null && b.area_registered_m2 !== undefined) {
+        const floor = b.floor === null || b.floor === undefined ? null : b.floor < 0 ? `지하 ${-b.floor}층` : `${b.floor}층`;
+        const facts = el("div", "facts");
+        [["용도", b.use], ["층", floor], ["전용면적", `${b.area_registered_m2}㎡`]].forEach(([name, value]) => {
+          const item = el("span", "", `${name} `);
+          item.append(el("b", "", value || "모름"));
+          facts.append(item);
+        });
+        const extra = [];
+        if (!b.use) extra.push(el("p", "", "건축물 정보 일부를 확인하지 못했어요. 동·호수·층을 확인해 주세요."));
+        if (notes.some((n) => n.includes("층별개요 면적을 씀"))) extra.push(el("p", "", "면적은 층 전체 기준이라 실제 매장보다 클 수 있어요."));
+        return addressResult(false, facts, ...extra, ...mock);
+      }
+      const { units = [], dongs = [], addresses = [] } = result.candidates || {};
+      // 호별 대장이 없는 일반 건물은 층을 알아야 면적이 나옴. 동만 물으면 같은 질문이 되풀이됨
+      if (!units.length && notes.some((n) => n.includes("층을 몰라"))) {
+        const what = dongs.length > 1 ? "동과 층" : "층";
+        return addressResult(false, el("p", "", `${what}을 알아야 면적을 찾을 수 있어요. 주소 끝에 "${dongs.length > 1 ? "○○동 1층" : "1층"}"처럼 붙여서 다시 조회해 주세요.`), ...mock);
+      }
+      if (units.length) {
+        return addressResult(false, ...unitButtons("호실을 골라 주세요", units.map((u) => ({
+          text: [u.dongNm, u.hoNm && (/\d$/.test(u.hoNm) ? `${u.hoNm}호` : u.hoNm)].filter(Boolean).join(" "),
+          lookup: { dong: u.dongNm, ho: u.hoNm, floor: u.floor },
+        }))), ...mock);
+      }
+      if (dongs.length > 1) {
+        return addressResult(false, ...unitButtons("동을 골라 주세요", dongs.filter((d) => d.dongNm).map((d) => ({ text: d.dongNm, lookup: { dong: d.dongNm } }))), ...mock);
+      }
+      if (addresses.length > 1) {
+        return addressResult(false, ...unitButtons("주소를 골라 주세요", addresses.map((a, i) => ({ text: a.bdNm ? `${a.roadAddr} (${a.bdNm})` : a.roadAddr, lookup: { pick: i } }))), ...mock);
+      }
+      addressResult(false, el("p", "", "자동으로 찾지 못했어요. 영상 그대로 크기를 보여 드릴게요."), ...mock);
+    }
+
+    async function lookupAddress(lookup = null) {
+      const address = addressInputEl.value.trim();
+      if (!address) return addressResult(true, el("p", "", "주소를 입력해 주세요."));
+      lookedAddress = address;
+      pickMessageEl.textContent = "";
+      lookupBtnEl.disabled = addressInputEl.disabled = true;
+      addressResult(false, el("p", "", `${CafeMessages.stepText("building")} (최대 20초)`));
+      const FAIL = "조회에 실패했어요. 다시 해 볼까요?";
+      try {
+        const id = await ensureStore();
+        const res = await fetch(`/stores/${encodeURIComponent(id)}/input`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(lookup ? { address, lookup } : { address }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) throw new Error(CafeMessages.errorText(data, FAIL));
+        for (;;) {
+          const jobRes = await fetch(`/jobs/${encodeURIComponent(data.job_id)}`);
+          if (!jobRes.ok) throw new Error(FAIL);
+          const job = await jobRes.json();
+          if (job.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
+          if (job.status === "done") {
+            showBuilding(job.result || {});
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      } catch (err) {
+        lookedAddress = "";
+        addressResult(true, el("p", "", err instanceof TypeError ? FAIL : err.message));
+      } finally {
+        lookupBtnEl.disabled = addressInputEl.disabled = false;
+      }
+    }
+
+    // 적어 놓고 조회를 안 누른 주소가 빠진 채 분석되지 않게
+    function addressLeft() {
+      if (addressPanelEl.hidden || addressInputEl.value.trim() === lookedAddress) return false;
+      if (!addressInputEl.value.trim()) return false;
+      pickMessageEl.textContent = "주소를 적으셨어요. 조회를 먼저 눌러 주세요. 주소 없이 하려면 칸을 비워 주세요.";
+      return true;
+    }
+
+    document.getElementById("address-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      lookupAddress();
+    });
+    document.getElementById("address-open").addEventListener("click", () => {
+      showAddress();
+      history.replaceState(null, "", `/address${location.search}`);
+      addressInputEl.focus();
+    });
+    if (location.pathname === "/address") showAddress();
+
+    // ---------- 영상 ----------
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -717,24 +939,31 @@
       resultEl.hidden = false;
     }
 
-    const precomputedPanelEl = document.getElementById("precomputed-panel");
+    const demoRowEl = document.getElementById("demo-row");
+    const demoOpenEl = document.getElementById("demo-open");
     const precomputedSelectEl = document.getElementById("precomputed-select");
 
     async function loadPrecomputed() {
-      if (!storeId) return;
       try {
         const res = await fetch("/precomputed");
         const data = await res.json();
         if (!data.stores.length) return;
         data.stores.forEach((id) => precomputedSelectEl.append(new Option(id, id)));
         if (data.stores.includes("S108")) precomputedSelectEl.value = "S108";
-        precomputedPanelEl.hidden = pickPanelEl.hidden;
+        document.getElementById("demo-more").hidden = false;
       } catch (_err) {}
     }
 
+    demoOpenEl.addEventListener("click", () => {
+      demoRowEl.hidden = !demoRowEl.hidden;
+      demoOpenEl.setAttribute("aria-expanded", String(!demoRowEl.hidden));
+    });
+
     document.getElementById("precomputed-btn").addEventListener("click", async () => {
+      if (addressLeft()) return;
       showProgressPanel();
       try {
+        await ensureStore();
         const res = await fetch(`/stores/${encodeURIComponent(storeId)}/precomputed`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -750,8 +979,7 @@
     });
 
     function showProgressPanel() {
-      precomputedPanelEl.hidden = true;
-      pickPanelEl.hidden = true;
+      colsEl.hidden = true;
       progressPanelEl.hidden = false;
       resultEl.hidden = true;
       buildStages();
@@ -762,8 +990,7 @@
       progressPanelEl.hidden = true;
       nextRowEl.hidden = true;
       resultEl.hidden = true;
-      pickPanelEl.hidden = false;
-      precomputedPanelEl.hidden = !precomputedSelectEl.options.length;
+      colsEl.hidden = false;
       startBtnEl.disabled = !chosenFile;
     }
 
@@ -781,6 +1008,7 @@
         if (job.status === "done") {
           stopPolling();
           showResult("분석이 끝났어요.", false);
+          planLinkEl.href = `/plan?store=${encodeURIComponent(storeId)}`;
           nextRowEl.hidden = false;
         } else if (job.status === "failed") {
           stopPolling();
@@ -808,13 +1036,16 @@
       watchJob(data.job_id);
     }
 
-    function upload() {
-      if (!chosenFile) return;
-      if (!storeId) {
-        pickMessageEl.textContent = "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.";
+    async function upload() {
+      if (!chosenFile || addressLeft()) return;
+      startBtnEl.disabled = true;
+      try {
+        await ensureStore();
+      } catch (err) {
+        pickMessageEl.textContent = err instanceof TypeError ? "매장을 만들지 못했어요. 다시 해 볼까요?" : err.message;
+        startBtnEl.disabled = false;
         return;
       }
-      startBtnEl.disabled = true;
       showProgressPanel();
       setStage("upload", "active", "0%");
       const fillEl = stageEls.upload.li.querySelector(".bar-fill");

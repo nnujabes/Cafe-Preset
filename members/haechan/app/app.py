@@ -62,8 +62,8 @@ if os.environ.get("CAFEPRESET_LAWSEARCH") == "real" and lawsearch is None:
 
 PAGES = {
     "/": "home.html",
-    "/address": "input.html",
-    "/upload": "upload.html",
+    "/address": "upload.html",  # 주소 + 영상
+    "/upload": "upload.html",  # 영상만 (같은 파일, 주소 칸을 감춤)
     "/plan": "plan.html",  # 스타일 3안, 3D·음향·대화, 법령·점검 박스
 }
 
