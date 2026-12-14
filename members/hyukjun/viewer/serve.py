@@ -72,14 +72,18 @@ def describe(a):
         return f"좌석 {a['delta']:+d}"
     if k == "add":
         return f"{B.ax_context.NAMES.get(a['type'], a['type'])} {len(a.get('new_ids', []))}개 추가"
+    import re
+    who = B.ax_context.NAMES.get(re.sub(r"_\d+$", "", str(a.get("target"))), a.get("target"))
     if k == "remove":
-        return f"{a['target']} 치움"
+        return f"{who} 없앰"
     if k == "move":
-        return f"{a['target']} 옮김 (오른쪽 {a['dx']:+.1f} m, 안쪽 {a['dy']:+.1f} m)" + (f", 옆 가구 {len(a['pushed'])}묶음 같이" if a.get("pushed") else "")
+        return f"{who} " + _move_words(a).replace("옮기기", "옮김")
+    if k == "rotate":
+        return f"{who} {abs(a['deg']):.0f}도 돌림 ({'반시계' if a['deg'] > 0 else '시계'} 방향)"
     if k == "resize":
-        return f"{a['target']} 크기 ×{a['scale']}"
+        return f"{who} 크기 ×{a['scale']}"
     if k == "replace":
-        return f"{a['target']} 모델 → {a['with']}"
+        return f"{who} 모델 → {a['with']}"
     if k == "set_zone_target":
         return f"{a['zone']} 음악 {'작게' if a['level'] == 'quieter' else '크게'}"
     return k
@@ -99,7 +103,7 @@ def _apply_styled(scene, style, ops, ax_history, label):
     else:
         c1_store.set_history(scene, style, ax_history)
         seats1 = seats0
-    return {"intent": "modify", "changed": out["changed"], "style": style, "result": er, "dropped": out["dropped"],
+    return {"intent": "modify", "changed": out["changed"], "style": style, "result": er, "boxes": [], "dropped": out["dropped"],
             "applied_text": [describe(a) for a in er.get("applied", [])], "seats": [seats0, seats1],
             **c1_store.counts(scene, style)}
 
@@ -166,6 +170,52 @@ STYLE_WORDS = {"white_minimal": r"화이트|white_minimal", "vintage_industrial"
                "modern": r"모던|modern"}
 
 
+def _move_words(op):
+    """대안 이동 → 박스에 쓸 말."""
+    parts = [f"{w} {abs(v):g} m" for v, w in ((op["dx"], "오른쪽으로" if op["dx"] > 0 else "왼쪽으로"),
+                                              (op["dy"], "안쪽으로" if op["dy"] > 0 else "입구 쪽으로")) if abs(v) > 1e-6]
+    return " ".join(parts) + " 옮기기"
+
+
+def _alternatives(r):
+    """막혔을 때의 대안을 대화창 박스로: [{label, ops}]."""
+    alts = (r.get("result") or {}).get("alternatives") or []
+    r["boxes"] = [{"label": _move_words(a["ops"][0]), "ops": a["ops"]} for a in alts if a["ops"][0]["op"] == "move"]
+    return r
+
+
+def _direct(scene, style, said, label):
+    """c1/say.py 가 알아들은 말 → 바로 반영 (A.X를 거치지 않음). 되묻기는 고를 박스(options)와 함께."""
+    import c1_store
+    import say
+    if said["kind"] == "undo":
+        back = api_undo({"scene": scene, "style": style})
+        return {"intent": "undo", "undone": back["changed"], **back,
+                "response": {"text": f"되돌렸어요: {back['label']}" if back["changed"] else "되돌릴 것이 없어요."}}
+    st = c1_store.get(scene, style)
+    if said["kind"] == "ask":
+        return {"intent": "clarify", "changed": False, "style": style,
+                "response": {"question": said["question"], "options": said["options"]}, **c1_store.counts(scene, style)}
+    if said["kind"] == "relayout":
+        import relayout
+        n0 = st["cand"]["metrics"]["seats"]
+        seen = [s["cand"] for s in st["undo"] if len(s["cand"]["furniture"]) and s["label"].startswith("전체 배치")][-3:]
+        try:
+            cand, notes = relayout.propose(st["space"], st["cand"], seen)
+        except ValueError as e:
+            return {"intent": "modify", "changed": False, "style": style, "error": str(e), **c1_store.counts(scene, style)}
+        c1_store.commit(scene, style, st["space"], cand, st["ax_history"], f"전체 배치: {label}")
+        return {"intent": "relayout", "changed": True, "style": style, "applied_text": ["전체 배치를 다른 안으로 바꿈"],
+                "seats": [n0, cand["metrics"]["seats"]], "dropped": [],
+                "result": {"applied": [], "failed": [], "notices": notes, "alternatives": []}, **c1_store.counts(scene, style)}
+    ops = say.settle(st["space"], st["cand"], said["ops"])
+    if all(o["op"] == "move" and not o["dx"] and not o["dy"] for o in ops):
+        return {"intent": "modify", "changed": False, "style": style, "response": {"text": "이미 그쪽 벽에 붙어 있어요."}, **c1_store.counts(scene, style)}
+    r = _apply_styled(scene, style, ops, st["ax_history"], label)
+    r["dropped"] = r["dropped"] + [{"message": f"'{x}'은(는) 따로 한 번 더 말씀해 주세요."} for x in said["left"]]
+    return r
+
+
 def api_chat(body):
     """실제 A.X 서버에 요청 → 그 스타일 상태에 반영. 연결이 없으면 실패를 표시하고 대체 출력을 만들지 않음.
     12.11: 스타일별 상태·이력, A.X 대화 맥락도 스타일 상태에 저장 (되돌리면 맥락도 그 시점으로)."""
@@ -189,17 +239,31 @@ def api_chat(body):
             style = _style_of(scene, body.get("style"))
             st = c1_store.get(scene, style)
             mark = (st["space"]["meta"]["version"], st["cand"].get("revision", 1), len(st["undo"]), len(st["redo"]))
+            import say
+            # 12.14: 가구 말은 뜻이 분명하면 코드가 바로 처리. 실제 시험에서 A.X(run8a)가 돌리기·옆에 추가·전체 배치를 못 하고,
+            # "20m"를 2 m로, 고른 의자 대신 앞에서 말한 테이블을 없앴음. 나머지(색·재질·조명·분위기·좌석·모델)는 A.X
+            said = say.parse(user, body.get("selected"), st["cand"], ax_context.window_line(st["space"]))
+            if said and (said["kind"] != "ops" or said["sure"] or not said["left"]):
+                return _alternatives(_direct(scene, style, said, user))
             prompt = ax_bridge.system_prompt(client, st["space"], st["cand"], body.get("selected"))
             hist = list(st["ax_history"])
         try:
             answer = client.ask(prompt, hist, user, window=ax_context.window_line(st["space"]))
         except (OSError, TimeoutError) as e:
+            if said:  # A.X가 꺼져 있어도 가구 옮기기·없애기·추가는 되게
+                with LOCK:
+                    return _alternatives({**_direct(scene, style, said, user), "ax_down": True})
             raise ConnectionError("A.X 모델 서버가 응답하지 않습니다. 연결 주소와 모델 실행 상태를 확인해 주세요.") from e
         with LOCK:
             st = c1_store.get(scene, style)
             if mark != (st["space"]["meta"]["version"], st["cand"].get("revision", 1), len(st["undo"]), len(st["redo"])):
                 return {"changed": False, "error": "요청 중 배치가 바뀌었어요. 다시 말씀해 주세요."}
             output = ax_bridge.normalize(answer["final"])
+            picked = body.get("selected")
+            if output["intent"] == "modify" and picked in {f["id"] for f in st["cand"]["furniture"]} and re.search(say.THIS, user):
+                for op in output["ops"]:  # "이거"는 지금 고른 가구. A.X가 앞 대화의 가구를 내면 바로잡음
+                    if op.get("target") not in (None, "floor", "wall", "ceiling", picked) and len(output["ops"]) == 1:
+                        op["target"] = picked
             # 병수 안전장치가 되묻기로 바꾼 경우: A.X 원문 명령 중 C1이 ID 명세 안에서 맞출 수 있는 것은 반영, 못 하는 것은 이유와 함께 뺌
             raw_used, raw_dropped = False, []
             if output["intent"] == "clarify" and answer.get("changed"):
@@ -213,6 +277,8 @@ def api_chat(body):
                             raw_dropped = dropped
                 except (ValueError, TypeError):
                     pass
+            if output["intent"] != "modify" and said and not said["left"]:  # A.X가 되묻거나 거절했지만 뜻이 분명한 가구 명령
+                return _alternatives({**_direct(scene, style, said, user), "ax_ms": answer["ms"]})
             turn = [{"role": "user", "content": user}, {"role": "assistant", "content": json.dumps(output, ensure_ascii=False)}]
             new_hist = hist + turn
             info = {"ax_ms": answer["ms"], "ax_raw_used": raw_used}
@@ -246,7 +312,7 @@ def api_chat(body):
                         **c1_store.counts(scene, target), **info,
                         **({} if target != style else {"error": "요청을 명령으로 확인하지 못했어요. 배치는 그대로예요."})}
             r = _apply_styled(scene, target, ops, hist_t, user)
-            return {**r, "switch_style": target if target != style else None, **info}
+            return _alternatives({**r, "switch_style": target if target != style else None, **info})
 
 
 def api_objects(scene, style=None):
