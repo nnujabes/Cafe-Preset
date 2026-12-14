@@ -75,8 +75,8 @@ class PagesTest(AppTestBase):
     def test_pages_serve_html_without_cdn(self) -> None:
         expect = {
             "/": "주소가 있어요",
-            "/address": "매장 주소 입력",
-            "/upload": "매장 영상 올리기",
+            "/address": "매장 주소",
+            "/upload": "매장 영상을 올려 주세요",
             "/plan": "배치 후보",
         }
         for path, text in expect.items():
@@ -89,7 +89,7 @@ class PagesTest(AppTestBase):
         html = self.client.get("/").text
         self.assertIn('href="/address"', html)
         self.assertIn("주소가 없어요", html)
-        self.assertIn("/upload?store=", html)
+        self.assertIn('href="/upload"', html)
 
     def test_removed_pages(self) -> None:
         for path in ("/details", "/checkup", "/material"):
@@ -110,7 +110,7 @@ class MessagesTest(AppTestBase):
         for key in ("not_found", "bad_input", "stale", "busy", "not_ready:order", "not_ready:warming",
                     "read_only", "module_failed", "building", "merge", "mood_image"):
             self.assertIn(key, res.text)
-        for page in ("/", "/address", "/upload", "/plan"):
+        for page in ("/address", "/upload", "/plan"):  # 첫 화면은 링크만 있어 안 씀
             self.assertIn('<script src="/static/messages.js"></script>', self.client.get(page).text, page)
 
     def test_error_has_reason(self) -> None:

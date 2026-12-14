@@ -9,7 +9,7 @@ pip install fastapi uvicorn httpx python-multipart
 ```bash
 python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 ```
-`http://localhost:8000/`(첫 화면) → 주소(`/address`) → 영상(`/upload`) → 추천(`/plan`).
+`http://localhost:8000/`(첫 화면) → 매장 정보(`/address` 주소+영상, `/upload` 영상만) → 추천(`/plan`).
 
 - 건축물대장: 환경변수 `JUSO_API_KEY`·`BLD_API_KEY`가 둘 다 있으면 실제 조회, 없으면 가짜 조회. `CAFEPRESET_LOOKUP=real|mock`으로 강제 (`real`인데 환경변수가 없으면 `building.py`가 저장소 루트 `.env`를 읽음)
 - 영상 분석은 아직 가짜: `quality → recon → detect → vl → merge` 단계를 지나고 결과는 `docs/schemas/space/examples/space_S03.json` 복사본. 파일 이름에 "오류"가 있으면 `recon`에서 멈춤
