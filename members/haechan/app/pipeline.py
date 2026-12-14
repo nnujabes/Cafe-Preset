@@ -137,7 +137,7 @@ def make_candidates(space: dict[str, Any], seats: int | None, style: str = "reco
     tables = acoustics.Tables()
     out = {}
     for cand in cands:
-        speakers, _report = acoustics.place_speakers(zoned, cand, tables)
+        speakers, _report = acoustics.place_speakers(zoned, cand, tables, most=MAX_SPEAKERS)
         out[cand["candidate_id"]] = _plain({**cand, "speakers": speakers})
     return _plain(zoned), out, [str(n) for n in notes]
 
@@ -223,10 +223,106 @@ def _has_new_overlap(space: dict[str, Any], before_cand: dict[str, Any], after_c
     return False
 
 
+FREE_STEP = 0.05  # 겹치면 이 간격으로 가까운 빈자리를 찾음
+FREE_REACH = 1.0
+FREE_TOUCH = 0.03  # 이만큼 겹치는 것은 붙여 놓은 것으로 봄
+FREE_NOTES = {  # C1 규칙에는 걸리지만 막지 않고 알려만 주는 것
+    "aisle_too_narrow": "지나다닐 길이 좁아졌어요.",
+    "entrance_blocked": "문이나 주문하는 자리 앞을 막을 수 있어요.",
+    "overlap_object": "의자를 뺄 자리가 좁아요.",
+    "overlap_wall": "의자를 뺄 자리가 좁아요.",
+    "blocked_by_column": "의자를 뺄 자리가 좁아요.",
+}
+
+
+def _free_move(space: dict[str, Any], candidate: dict[str, Any], op: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """사장님이 손으로 옮길 때: 방 밖이거나 실제로 겹칠 때만 막음. 겹치면 가장 가까운 빈자리에 놓음.
+
+    통로 폭·의자 뺄 자리 같은 C1 추천 규칙은 막지 않고 알림으로만 (12.14 해찬). 점검은 새 통로 폭으로 다시 봄.
+    """
+    c1 = _module("members/hyukjun/c1", "modify")
+    measure = _module("members/hyukjun/c1", "metrics").measure
+    from shapely.affinity import translate
+
+    new = copy.deepcopy(candidate)
+    state = c1.State(copy.deepcopy(space), new)
+    target, want = op["target"], (float(op["dx"]), float(op["dy"]))
+    seats, aisle = new["metrics"]["seats"], new["metrics"].get("min_aisle_m")
+    result = {"status": "failed", "candidate_id": new["candidate_id"], "applied": [], "failed": [], "notices": [],
+              "changed": {"seats": [seats, seats], "min_aisle_m": [aisle, aisle]}}
+
+    def fail(message: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+        result["failed"] = [{"op": "move", "target": target, "message": message}]
+        return _plain(space), _plain(candidate), _plain(result)
+
+    item = state.find(target)
+    if item is None or state.is_fixed(target):
+        return fail("이 가구는 옮길 수 없어요.")
+    group = state.group(item)
+    ids = {g["id"] for g in group}
+    boxes = [c1._box(g) for g in group]
+    others = [c1._box(o) for o in new["furniture"] if o["id"] not in ids and o["type"] not in c1.LAYER]
+    others += [c1.Z.column_poly(c) for c in space.get("columns", [])]
+    grid, room = state.p.g, state.p.g.room.buffer(1e-6)
+
+    # 방 밖으로 끌면 벽 앞까지만
+    inner = state.p.g.room.bounds
+    edge = [pick(b.bounds[k] for b in boxes) for k, pick in enumerate((min, min, max, max))]
+    want = tuple(min(max(want[k], inner[k] - edge[k]), inner[k + 2] - edge[k + 2]) for k in (0, 1))
+
+    def fits(dx: float, dy: float) -> bool:
+        for box in boxes:
+            moved = translate(box, dx, dy)
+            core = moved.buffer(-FREE_TOUCH)
+            if not room.contains(moved) or any(core.intersects(o) for o in others) or (grid.raster([core]) & state.base[0]).any():
+                return False
+        return True
+
+    reach = int(round(FREE_REACH / FREE_STEP))
+    near = sorted((i * i + j * j, i, j) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1))
+    start = math.hypot(*want)
+    spot = None
+    for square, i, j in near:
+        if math.sqrt(square) * FREE_STEP >= start:  # 처음 자리보다 더 먼 곳으로는 보내지 않음
+            break
+        dx, dy = round(want[0] + i * FREE_STEP, 3), round(want[1] + j * FREE_STEP, 3)
+        if fits(dx, dy):
+            spot = (dx, dy)
+            break
+    if spot is None:
+        return fail("벽이나 다른 가구에 닿아서 더 옮길 수 없어요.")
+    why = state._try([(g, *spot) for g in group])
+    if why:
+        result["notices"].append(FREE_NOTES.get(why, "추천 기준보다 좁게 놓였어요."))
+    for g in group:
+        g["center"][0], g["center"][1] = round(g["center"][0] + spot[0], 3), round(g["center"][1] + spot[1], 3)
+    state.rebuild()
+    by_id = {f["id"]: f for f in new["furniture"]}
+    counts: dict[str, int] = {}
+    points = {g["id"]: c1.layout.seat_points(g) for g in group}
+    for seat in new["seats"]:  # 같이 움직인 가구의 좌석만 새 자리로
+        owner = seat.get("furniture")
+        if owner in points:
+            k = counts.get(owner, 0)
+            counts[owner] = k + 1
+            x, y = points[owner][k][:2]
+            zone = c1.Z.zone_of((x, y), space["zones"])
+            seat.update(pos=[x, y], zone=zone, area_type=c1.layout.area_type(by_id[owner], zone))
+    new["metrics"] = {"seats": len(new["seats"]), "min_aisle_m": state.p.min_aisle()}
+    new["metrics"].update(measure(space, new))
+    new["changed_objects"] = sorted({*new.get("changed_objects", []), *ids})
+    new["revision"] = new.get("revision", 1) + 1
+    result.update(status="ok", new_revision=new["revision"], applied=[{"op": "move", "target": target, "dx": spot[0], "dy": spot[1]}])
+    result["changed"] = {"seats": [seats, new["metrics"]["seats"]], "min_aisle_m": [aisle, new["metrics"]["min_aisle_m"]]}
+    return _plain(space), _plain(new), _plain(result)
+
+
 def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """C1 수정 명령 실행(혁준 ax_bridge → modify). 반환: (공간 JSON, 후보, 실행 결과)."""
     if len(ops) == 1 and ops[0].get("op") == "rotate":
         return _rotate_furniture(space, candidate, ops[0].get("target", ""), int(ops[0].get("angle", 90)))
+    if len(ops) == 1 and ops[0].get("free"):
+        return _free_move(space, candidate, ops[0])
     c1 = _module("members/hyukjun/c1", "modify")
     bridge = _module("members/hyukjun/c1", "ax_bridge")
     # A.X 가 add 의 count·near 를 빼기도 함 (C1 기본값을 채움)
@@ -264,6 +360,7 @@ def move_groups(space: dict[str, Any], candidate: dict[str, Any]) -> dict[str, l
     return {f["id"]: [g["id"] for g in state.group(f)] for f in state.p.items}
 
 
+MAX_SPEAKERS = 3  # 추천하는 천장 스피커는 3대까지 (12.14 해찬)
 SNAP_GAP = 0.05  # 벽·물체와 남기는 틈
 SNAP_STEP = 0.01
 
@@ -345,6 +442,21 @@ def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: s
     return {"summary": _plain(summary), "heatmap": _plain(heatmap)}
 
 
+def make_speaker_options(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> list[dict[str, Any]]:
+    """스피커를 1·2·3대 놓을 때마다 추천 자리, 자리별 크기, 히트맵(스피커에서 바로 오는 소리). 지금 가구 배치로 매번 새로 계산."""
+    acoustics = _module("members/haechan/acoustic", "acoustics")
+    tables = acoustics.Tables()
+    out = []
+    for count in range(1, MAX_SPEAKERS + 1):
+        speakers, _report = acoustics.place_speakers(space, candidate, tables, occupancy=occupancy, count=count)
+        if len(speakers) < count:  # 방이 좁아 더 놓을 자리가 없음
+            break
+        summary, heatmap, _room, _speakers = acoustics.analyse(space, {**candidate, "speakers": speakers}, tables,
+                                                                  occupancy=occupancy, direct_heatmap=True)
+        out.append(_plain({"count": count, "speakers": speakers, "seats": summary.get("seats"), "heatmap": heatmap}))
+    return out
+
+
 def make_absorb_plan(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> dict[str, Any] | None:
     """울림이 목표보다 길 때 천장 흡음 타일 안내. 목표 안이면 None."""
     acoustics = _module("members/haechan/acoustic", "acoustics")
@@ -359,7 +471,7 @@ def make_empty_acoustic(space: dict[str, Any]) -> dict[str, Any]:
     empty: dict[str, Any] = {"candidate_id": "a", "store_id": meta.get("store_id"), "base_version": meta.get("version", 1),
                              "revision": 1, "style": "white_minimal", "furniture": [], "seats": [], "partitions": [],
                              "metrics": {"seats": 0, "min_aisle_m": 0}}
-    empty["speakers"], _report = acoustics.place_speakers(space, empty, tables)
+    empty["speakers"], _report = acoustics.place_speakers(space, empty, tables, most=MAX_SPEAKERS)
     return make_acoustic(space, empty, "occ_empty")
 
 

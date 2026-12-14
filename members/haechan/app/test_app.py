@@ -715,7 +715,10 @@ class PrecomputedTest(PrecomputedData):
 
         sound = self.client.get(f"/stores/{store_id}/candidates/a/acoustic?occupancy=occ_peak").json()
         self.assertEqual(sound["heatmap"]["occupancy"], "occ_peak")
-        self.assertTrue(sound["speakers"] and all(len(s["pos"]) == 3 for s in sound["speakers"]))
+        options = sound["speaker_options"]
+        self.assertEqual([(o["count"], len(o["speakers"])) for o in options], [(1, 1), (2, 2), (3, 3)])
+        self.assertTrue(all(len(s["pos"]) == 3 for o in options for s in o["speakers"]))
+        self.assertTrue(all(o["heatmap"]["values"] and o["seats"] for o in options))
         peak = sound["summary"]["rt60"]["occ_peak"]["mid"]
         if peak > sound["summary"]["rt60_limit"]:  # 흡음 안내의 "지금" 값은 화면의 울림 시간과 같아야 함
             self.assertEqual(sound["absorb_plan"]["rt60_before"], peak)
@@ -959,6 +962,52 @@ class MoveTest(PrecomputedData):
         self.assertTrue(done["result"]["move_texts"][0].endswith("옮겼어요."), done["result"])
         stale = {**body, "revision": 0}
         self.assertEqual(self.client.post(f"/stores/{store_id}/candidates/a/move", json=stale).json()["error"]["code"], "stale")
+
+    def test_hand_move_is_only_stopped_by_real_overlap(self) -> None:
+        store_id = self._ready()
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        candidate = self.client.get(f"/stores/{store_id}/candidates/a").json()
+        _, items = self._first(store_id)
+        modify = app_module.pipeline.modify
+        moved = 0
+        for dx, dy in ((1.0, 0), (0, -1.0), (-20, 0), (0, 20)):
+            for target in items:
+                _, new, result = modify(space, candidate, [{"op": "move", "target": target, "dx": dx, "dy": dy, "free": True}])
+                self.assertEqual(len(new["seats"]), len(candidate["seats"]))
+                if result["applied"]:
+                    moved += 1
+                    self.assertEqual(new["revision"], candidate["revision"] + 1)
+                    c1 = app_module.pipeline._module("members/hyukjun/c1", "modify")
+                    boxes = {f["id"]: c1._box(f).buffer(-0.04) for f in new["furniture"] if f["type"] not in c1.LAYER}
+                    before = {f["id"]: c1._box(f).buffer(-0.04) for f in candidate["furniture"] if f["type"] not in c1.LAYER}
+                    hits = [o for o in boxes if o != target and boxes[target].intersects(boxes[o]) and not before[target].intersects(before[o])]
+                    self.assertEqual(hits, [], (target, dx, dy))
+                else:
+                    self.assertEqual(new, candidate)
+        self.assertGreater(moved, len(items))
+        fixed = modify(space, candidate, [{"op": "move", "target": "counter_0", "dx": 1, "dy": 0, "free": True}])[2]
+        self.assertEqual(fixed["applied"], [])
+
+    def test_undo_and_redo(self) -> None:
+        store_id = self._ready()
+        url = f"/stores/{store_id}"
+        self.assertEqual(self.client.post(f"{url}/undo").json()["error"]["code"], "not_ready")
+        layout = lambda: self.client.get(f"{url}/candidates/a").json()["furniture"]  # noqa: E731
+        first = layout()
+        cur, _ = self._first(store_id)
+        body = {"op": "set_seats", "delta": -2, "revision": cur["revision"], "base_version": cur["base_version"]}
+        self._wait_long(self.client.post(f"{url}/candidates/a/edit", json=body).json()["job_id"])
+        second = layout()
+        self.assertNotEqual(first, second)
+        revisions = [self._first(store_id)[0]["revision"]]
+        for step, want, left in (("undo", first, (0, 1)), ("redo", second, (1, 0)), ("undo", first, (0, 1))):
+            done = self.client.post(f"{url}/{step}").json()
+            self.assertEqual((done["candidate_id"], done["undo"], done["redo"]), ("a", *left))
+            self.assertEqual(layout(), want)
+            cur = self._first(store_id)[0]
+            self.assertFalse(cur["acoustic_stale"])
+            revisions.append(cur["revision"])
+        self.assertEqual(len(set(revisions)), 4)  # 번호는 다시 쓰지 않음
 
     def test_wall_snap_goes_to_the_wall(self) -> None:
         store_id = self._ready()

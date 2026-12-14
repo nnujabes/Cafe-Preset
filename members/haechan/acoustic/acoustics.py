@@ -617,7 +617,8 @@ def distance_to_segment(points, a, b):
     return np.linalg.norm(points - (a + t[:, None] * ab), axis=1)
 
 
-def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="occ_weekday"):
+def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="occ_weekday", direct_heatmap=False):
+    """direct_heatmap: 히트맵만 반사음을 뺀 값으로 (울림이 크면 전체 값은 어디나 비슷해 스피커 자리가 안 드러남)."""
     candidate_id = candidate.get("candidate_id")
     if not isinstance(candidate_id, str) or not candidate_id:
         raise ValueError("배치 후보에 candidate_id 가 없음")
@@ -671,7 +672,7 @@ def analyse(space, candidate, tables, purpose=None, q_mode="team", occupancy="oc
                 valid &= ~box.contains(flat)
         points = np.column_stack([flat, np.full(len(flat), EAR)])
         grid = np.full(len(flat), np.nan)
-        grid[valid] = levels(room, speakers, points[valid], absorption)
+        grid[valid] = levels(room, speakers, points[valid], absorption, direct_heatmap)
         values = [[None if math.isnan(v) else round(float(v), 1) for v in row]
                   for row in grid.reshape(rows, cols)]
         heatmap = {"candidate_id": candidate_id, "base_version": base_version, "candidate_revision": revision,
@@ -745,9 +746,12 @@ def listen_points(room):
     return np.column_stack([flat, np.full(len(flat), EAR)]), "floor"
 
 
-def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekday", target=TARGET_DB):
+def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekday", target=TARGET_DB,
+                   count=None, most=None):
     """후보에 천장 스피커를 자동으로 놓는다. 돌려주는 speakers 는 후보 speakers[] 와 같은 모양.
 
+    count 를 주면 그 대수로, most 를 주면 1)의 대수를 그만큼까지만 놓는다.
+    필요한 대수보다 적으면 차이를 줄이는 대신 가장 작게 들리는 자리를 키운다 (차이만 보면 모든 자리에서 먼 구석이 뽑힘).
     1) 대수: speaker_count  2) 처음 위치: 맞출 곳을 n 묶음으로 나눈 가운데(k-평균, 무작위 없음)
     3) 한 대씩 다른 후보 위치로 옮겨 보며 직접음 차이(최대−최소)가 줄면 옮김  4) 좌석 평균이 target 이 되게 power_w
     """
@@ -758,7 +762,9 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
     if len(places) == 0:
         raise ValueError("스피커를 놓을 천장 자리가 없음 (방이 너무 좁음)")
     hall = room.floor_area - room.kitchen_area  # 가벽 뒤 주방은 빼고 셈
-    n = min(speaker_count(hall, room.height), len(places))
+    need = speaker_count(hall, room.height)
+    n = min(count or min(need, most or PLACE_MAX), len(places))
+    few = n < need
     points, kind = listen_points(room)
     model = CEILING_MODELS[0] if room.height <= 4.0 else CEILING_MODELS[1]
     q = float(tables.speaker[model]["Q_팀문서" if q_mode == "team" else "Q_지향각계산"])
@@ -774,7 +780,12 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
 
     def cost(chosen):
         level = 10 * np.log10(direct[chosen].sum(axis=0))
+        if few:
+            return round(-float(level.min()), 6), round(float(level.std()), 6)
         return round(float(np.ptp(level)), 6), round(float(level.std()), 6)
+
+    def spread(chosen):
+        return round(float(np.ptp(10 * np.log10(direct[chosen].sum(axis=0)))), 6)
 
     # 처음 위치: 맞출 곳을 k-평균으로 n 묶음 (처음 중심은 좌표 순서로 고르게 뽑음 → 같은 입력이면 같은 결과)
     xy = points[:, :2]
@@ -792,8 +803,8 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
         free = [int(i) for i in near if int(i) not in chosen
                 and all(math.dist(places[i], places[j]) >= PLACE_SPACING for j in chosen)]
         chosen.append(free[0] if free else next(int(i) for i in near if int(i) not in chosen))
-    start = cost(chosen)
-    best = start
+    first = chosen
+    best = cost(chosen)
     for _ in range(PLACE_ROUNDS):
         improved = False
         for k in range(n):
@@ -832,7 +843,7 @@ def place_speakers(space, candidate, tables, q_mode="team", occupancy="occ_weekd
         notes.append(f"후보에 있던 스피커 {len(old)}대를 바꿈: {old}")
     notes += [text for text in room.notes if "주방" in text]  # 주방 좌석·막지 못하는 가벽 알림
     report = {"count": n, "model": model, "mount": "ceiling", "target_db": target, "fit": kind,
-              "direct_spread_start": start[0], "direct_spread_end": best[0], "notes": notes}
+              "direct_spread_start": spread(first), "direct_spread_end": spread(chosen), "notes": notes}
     return placed, report
 
 
