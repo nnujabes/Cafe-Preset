@@ -202,11 +202,64 @@ TEST = ("T1", "T2", "T3", "T4", "T5")
 STATE = OUT / "state"  # 12.10: 장면별 C1 상태(공간 + 후보) — 3D에서 옮기기(serve.py /api/c1/move)가 읽고 고침
 
 
+DOOR_H = 2.2  # 영상에서 잰 문 높이가 천장까지 닿을 때 (문틀 위를 못 봄) 쓰는 값
+
+
+def closed_walls(polygon, walls, openings, height):
+    """방 윤곽의 모든 변에 벽이 하나씩 있게 → (벽, 문·창).
+
+    영상 복원은 벽 일부를 못 찾거나(3D에 뚫린 곳) 같은 벽을 여러 겹 찾음(12.14 S104: 뒤 벽 왼쪽 3 m 없음, 오른쪽은 세 겹).
+    이미 벽 하나가 변을 다 덮으면 그대로 두고, 아니면 그 변을 벽 하나로 다시 만듦. 문·창은 같은 자리로 옮겨 잼. 방 안 벽은 그대로."""
+    poly = [list(map(float, p)) for p in polygon]
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) < 0:
+        poly.reverse()  # 벽 p1→p2 의 왼쪽이 방 안
+    used, out, ops = set(), [], {o["id"]: o for o in openings}
+    for i, (a, b) in enumerate(zip(poly, poly[1:] + poly[:1])):
+        L = math.dist(a, b)
+        if L < 0.05:
+            continue
+        u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        along = lambda p: (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]
+        same = []
+        for w in walls:
+            p, q = w["p1"], w["p2"]
+            n = math.dist(p, q)
+            if w["id"] in used or w.get("neighbor") == "inner" or n < 1e-6:
+                continue
+            off = max(abs((x[0] - a[0]) * u[1] - (x[1] - a[1]) * u[0]) for x in (p, q))
+            lo, hi = sorted((along(p), along(q)))
+            if off < 0.3 and abs((q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]) / n > 0.98 and min(hi, L) - max(lo, 0) > 0.5 * n:
+                same.append((w, lo, hi))
+        used |= {w["id"] for w, _, _ in same}
+        if len(same) == 1 and same[0][1] < 0.15 and same[0][2] > L - 0.15:
+            out.append(copy.deepcopy(same[0][0]))
+            continue
+        has = {o["wall"] for o in openings}
+        main = max(same, key=lambda r: (r[0]["id"] in has, r[2] - r[1]))[0] if same else {"id": f"view_{i}", "thickness": 0.1}
+        wall = {**copy.deepcopy(main), "p1": a, "p2": b, "h": height,
+                "neighbor": "street" if any(w.get("neighbor") == "street" for w, _, _ in same) else "unit"}
+        out.append(wall)
+        for w, _, _ in same:
+            n = math.dist(w["p1"], w["p2"])
+            for o in openings:
+                if o["wall"] == w["id"]:
+                    x, y = (w["p1"][k] + (w["p2"][k] - w["p1"][k]) / n * o["offset"] for k in (0, 1))
+                    half = o["w"] / 2
+                    ops[o["id"]] = {**o, "wall": wall["id"], "offset": round(min(max(along((x, y)), half), max(L - half, half)), 3)}
+    out += [copy.deepcopy(w) for w in walls if w["id"] not in used]
+    for k, o in ops.items():
+        if o["type"] == "door" and not o.get("glazed") and o["h"] > height * 0.88:
+            ops[k] = {**o, "h": DOOR_H}
+    return out, list(ops.values())
+
+
 def view_of(spec, sid, space2, c, notes):
     """C1 후보 → 3D 보기 장면 JSON."""
     room = Z.room_poly(space2)
     v = copy.deepcopy(spec)
     v["store_id"] = f"{sid}_{c['candidate_id']}"
+    if (space2.get("meta") or {}).get("source") == "video":
+        v["walls"], v["openings"] = closed_walls(v["room"]["polygon"], v["walls"], v["openings"], v["room"]["h"])
     v["objects"] = to_objects(c, room)
     v["partitions"] = c.get("partitions", [])
     # 3D는 원본 spec만 복사하지 않고 C1이 실제 바꾼 마감도 전달받음.
