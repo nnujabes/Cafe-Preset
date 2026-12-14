@@ -1302,6 +1302,17 @@ def _optimise_style_job(payload):
     return cid,style,target,cand,info
 
 
+def single_counter(space):
+    """영상에서 카운터가 여러 개로 잡히면 가장 확실한 하나(확신도, 길이 순)만 새 제안에 씀."""
+    counters = [o for o in space["objects"] if o["type"] == "counter"]
+    if len(counters) < 2:
+        return space, None
+    keep = max(counters, key=lambda o: (o.get("conf") or 0, max(o["size"][:2])))
+    extra = [o["id"] for o in counters if o is not keep]
+    space["objects"] = [o for o in space["objects"] if o["id"] not in extra]
+    return space, f"카운터가 {len(counters)}개로 인식돼 {keep['id']}만 사용, {', '.join(extra)}는 이번 새 제안에서 제외 (원본 보존)"
+
+
 def make_candidates(space, req, obstacles=()):
     """공간 JSON + 요구사항 JSON (+ 점유 지도의 모르는 물체 도형) → (zones 를 채운 공간 JSON, [후보 a, b, c], 메모).
 
@@ -1309,7 +1320,16 @@ def make_candidates(space, req, obstacles=()):
     공간에 맞는 점수가 가장 높은 안을 고름 (optimize.py). 머무는 방식(stay) 가구는 모든 안에서 앞에.
     스타일 하나: a = 기본, b = 촘촘(좌석 많이, 통로 0.9), c = 여유(좌석 적게, 소파·암체어 위주).
     주방 벽은 세 후보 모두 같음 (partitions)."""
-    space = copy.deepcopy(space)
+    space = Z.face_walls_inward(space)
+    registered = (space.get("building") or {}).get("area_registered_m2")  # 건축물대장 전용면적이 있으면 그 값이 기준
+    store_area = registered or space["room"]["area_m2"]
+    if store_area < R.MIN_STORE_AREA:
+        raise LayoutInfeasible(f"{'건축물대장 전용면적이' if registered else '방 넓이가'} {store_area:.1f} ㎡라 배치를 추천하지 않아요. "
+                               f"주방과 손님 통로를 지키며 앉을 자리를 놓으려면 {R.MIN_STORE_AREA:.0f} ㎡ 이상이어야 해요.")
+    space, dnote = single_counter(space)
+    # 옮길 수 있는 기존 가구는 새 배치에서 빠지므로(removed_objects) 주방·통로를 정하는 동안 빼 둠
+    movable = [o for o in space["objects"] if o["type"] not in FIXED]
+    space["objects"] = [o for o in space["objects"] if o["type"] in FIXED]
     space, cnote = CP.ensure(space)  # 12.09: 빈 상가면 카운터부터 정함
     if not space.get('kitchen'):
         import kitchen_space
@@ -1319,7 +1339,9 @@ def make_candidates(space, req, obstacles=()):
                 cnote='좁은 매장용 카운터를 별도 주방과 함께 새로 제안'
             cnote = (cnote + ' · ' if cnote else '') + kitchen_note
         except ValueError as exc:
-            raise LayoutInfeasible(str(exc)) from exc
+            inner = [w["id"] for w in space["walls"] if w.get("neighbor") == "inner"]
+            hint = f" 방 안 벽으로 잡힌 {', '.join(inner)}이(가) 실제로 있는 벽인지도 확인해 주세요." if inner else ""
+            raise LayoutInfeasible(str(exc) + hint) from exc
     geoms = Z.zone_geoms(space)
     space["zones"] = Z.zones_json(geoms)
     pet = "pet" in ((req.get("purpose") or {}).get("extras") or [])
@@ -1334,14 +1356,14 @@ def make_candidates(space, req, obstacles=()):
     if area_l >= R.ACCESS_AREA:
         notes.append(f"영업장 {area_l:.0f} ㎡: 50 ㎡ 이상 카페는 주출입구 접근로·턱 없애기·출입문 폭 의무 (장애인등편의법 시행령 별표2 3호나목)")
     notes = ["매장 판정: " + ST.classify(space)["note"]] + list(notes)  # 12.10 세부 규칙표
-    if cnote:
-        notes = [cnote] + list(notes)
+    notes = [n for n in (cnote, dnote) if n] + list(notes)
     import equipment as EQ
     equipment, _ = EQ.place(space, {'partitions': parts})
     import equipment_check
     equipment_errors = equipment_check.validate(space,equipment,{'furniture':space['objects']})
     if equipment_errors:
         raise LayoutInfeasible('주방 장비 배치를 확인해 주세요: '+'; '.join(equipment_errors[:3]))
+    space["objects"] = space["objects"] + movable
     # 뷰어에서 나중에 그리는 장비도 배치 전에 실제 장애물로 반영.
     equipment_bodies = EQ.bodies(equipment)  # 12.11: 열린 장비 줄 앞 직원 통로도 좌석 금지
     obstacles = list(obstacles) + blocked + PT.inner_walls(space) + equipment_bodies

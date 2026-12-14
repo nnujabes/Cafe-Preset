@@ -14,11 +14,11 @@
 | # | 문서 | 기준 | 위치 | 지금 버전 |
 | --- | --- | --- | --- | --- |
 | 1 | 통합 ID 명세 | 병수 | [`docs/id_spec/`](id_spec/) | v2.3 (12.10) |
-| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.16 (12.14)` |
+| 2 | 공간 스키마 (공간 JSON, 배치 후보, 실행 결과) | 혁준 | [`docs/schemas/space/`](schemas/space/) | `space_json_v1.17 (12.14)` |
 | 3 | 가구 사양표 | 혁준 | [`docs/schemas/space/가구사양표.md`](schemas/space/가구사양표.md) | v1.2 (12.08) |
 | 4 | 음향 스키마 (VL 결과, 히트맵, 음향 요약, 값 목록) | 해찬 | [`docs/schemas/acoustic/`](schemas/acoustic/) | `음향VL_schema v4.4 (12.08)` |
 | 5 | 점검 결과 형식 | 병수 | [`docs/schemas/llm/`](schemas/llm/) | v0.5 (12.08) |
-| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.13 (12.14)` |
+| 6 | 스타일 정의표 | 혁준 | [`docs/schemas/style/`](schemas/style/) | `style_table_v1.14 (12.14)` |
 | 7 | 앱 API 문서 | 해찬 | [`docs/api.md`](api.md) | v0.3 (12.08) |
 
 ## 바뀔 때 고치는 곳
@@ -100,3 +100,5 @@
 | 12.14 | 6 | v1.13 | 쇼케이스 앞 .9 m, 추가 세트 간격 .6 m(양쪽 의자 인출 합), 소형 출입 대안·자동 쇼케이스 착석 공간 검사, 실제 하부 장비·싱크 상판 구멍·직원 면 보존 | 혁준 |
 | 12.14 | 2 | v1.15 | 후보 선택 필드 seat_reserve: 감소한 좌석의 가구를 보관하고 현재 통로·장애물을 재검사해 복원. 기존 후보 호환 | 혁준 |
 | 12.14 | 2 | v1.16 | 물체 선택 필드 placement_source: 자동 제안 generated와 현장 observed·사용자 user 구분. 없는 경우 현장 물체로 보존 | 혁준 |
+| 12.14 | 6 | v1.14 | 추천 최소 면적 27 ㎡(건축물대장 전용면적, 없으면 방 넓이). 미만이면 추천하지 않고 이유를 알려 줌. 형식 그대로 | 혁준 |
+| 12.14 | 2 | v1.17 | 문장만: 바깥 벽은 `p1` → `p2` 왼쪽이 방 안쪽. 예전 영상 결과는 C1이 읽을 때 맞춤. 형식 그대로 | 혁준 |

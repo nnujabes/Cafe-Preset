@@ -76,7 +76,8 @@ def plan(space, equipment_side='rear'):
     attached=[o for o in space['objects'] if o['type']=='showcase'
               and Z.obj_poly(o).distance(Z.obj_poly(counter))<.08
               and abs(math.sin(math.radians(o['rot_z']-counter['rot_z'])))<.01]
-    hard = [Z.obj_poly(o) for o in space['objects'] if o['id'] != counter['id'] and o not in attached]
+    hard = [Z.obj_poly(o) for o in space['objects']
+            if o['type'] in ('counter', 'showcase') and o['id'] != counter['id'] and o not in attached]  # 옮길 수 있는 기존 가구는 새 배치에서 빠짐
     hard += PT.inner_walls(space)
     for direction,entry_mode in ((1,'side'),(-1,'side'),(1,'front'),(-1,'front')):
         # 전면 출입은 측면 통로가 특히 비싼 초소형 공간의 대안이다.
@@ -209,7 +210,7 @@ def prepare(space):
                     continue
                 if not _proposal_clear(trial):
                     continue
-                trial['meta']['schema'] = 'space_json_v1.16 (12.14)'
+                trial['meta']['schema'] = 'space_json_v1.17 (12.14)'
                 proposal=(trial, (f'주방 우선 확보: 카운터 앞뒤 {distance:.1f} m·좌우 {lateral:.1f} m·회전 {turn}° 재계획, '
                                   f'뒤 작업 통로 목표 {WORK_AISLE:.1f} m'+show_note))
                 if len([o for o in trial['objects'] if o['type']=='showcase'])<len(showcases):
@@ -381,7 +382,7 @@ def _prepare_single_sided(space):
         except ValueError:
             continue
         if not _proposal_clear(trial):continue
-        trial['meta']['schema'] = 'space_json_v1.16 (12.14)'
+        trial['meta']['schema'] = 'space_json_v1.17 (12.14)'
         proposal=(trial,'좁은 매장: 긴 벽을 따라 세로 카운터·하부 필수 장비·뒤 직원 작업 통로를 확보'+show_note)
         if len([o for o in trial['objects'] if o['type']=='showcase'])<len(showcases):
             if '착석 공간' in show_note:return proposal
