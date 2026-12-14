@@ -16,6 +16,8 @@ import threading
 import os
 import sys
 import urllib.parse
+import hashlib
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ASSETS = os.path.normpath(os.path.join(HERE, "..", "assets"))
@@ -28,6 +30,7 @@ sys.path.insert(0, HERE)
 LOCK = threading.RLock()
 AX_LOCK = threading.Lock()
 AX_HISTORY = {}
+STARTED_SOURCE = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
 CHUNKS = os.path.normpath(os.path.join(HERE, "..", "..", "..", "data", "M5", "chunks.jsonl"))
 
 
@@ -101,7 +104,7 @@ def _apply_styled(scene, style, ops, ax_history, label):
 
 
 def api_move(body):
-    """3D에서 끌기·버튼 이동. 채팅과 같은 검사·이력 (스타일별)."""
+    """방향 버튼 이동. 채팅과 같은 검사·이력 (스타일별)."""
     import c1_store
     with LOCK:
         style = _style_of(body["scene"], body.get("style"))
@@ -314,6 +317,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         if u.path.startswith("/api/"):
             q = urllib.parse.parse_qs(u.query)
             try:
+                if u.path == "/api/health":
+                    return self._json({'service':'Cafe-Preset viewer','pid':os.getpid(),
+                                       'source':STARTED_SOURCE})
                 if u.path == "/api/c1/objects":
                     return self._json(api_objects(q["scene"][0], q.get("style", [None])[0]))
                 if u.path == "/api/c1/view":

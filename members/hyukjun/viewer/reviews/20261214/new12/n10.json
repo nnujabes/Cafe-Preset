@@ -1,0 +1,1197 @@
+{
+ "id": "n10",
+ "style": "modern",
+ "spec": {
+  "store_id": "n10",
+  "seed": 91009,
+  "room": {
+   "w": 8,
+   "d": 8,
+   "h": 3.1,
+   "polygon": [
+    [
+     0,
+     0
+    ],
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  "walls": [
+   {
+    "id": "wall_0",
+    "p1": [
+     0,
+     0
+    ],
+    "p2": [
+     8,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "street"
+   },
+   {
+    "id": "wall_1",
+    "p1": [
+     8,
+     0
+    ],
+    "p2": [
+     8,
+     8
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_2",
+    "p1": [
+     8,
+     8
+    ],
+    "p2": [
+     0,
+     8
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_3",
+    "p1": [
+     0,
+     8
+    ],
+    "p2": [
+     0,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   }
+  ],
+  "openings": [
+   {
+    "id": "glass_front_0",
+    "type": "glass_front",
+    "wall": "wall_0",
+    "offset": 3,
+    "w": 5,
+    "h": 2.7,
+    "sill": 0.05
+   },
+   {
+    "id": "door_0",
+    "type": "door",
+    "wall": "wall_0",
+    "offset": 7,
+    "w": 1.2,
+    "h": 2.2,
+    "sill": 0.0,
+    "is_entrance": true,
+    "glazed": true
+   }
+  ],
+  "columns": [
+   {
+    "id": "column_0",
+    "center": [
+     4,
+     4
+    ],
+    "size": [
+     0.7,
+     0.7
+    ],
+    "h": 3.1,
+    "round": false,
+    "attached": false
+   }
+  ],
+  "objects": [],
+  "fixtures": [],
+  "materials": {
+   "floor": "floor_concrete",
+   "wall": "wall_paint",
+   "ceiling": "ceiling_gypsum"
+  }
+ },
+ "space": {
+  "meta": {
+   "store_id": "S9910090",
+   "version": 1,
+   "source": "synthetic",
+   "recon": "synthetic",
+   "scale_method": "synthetic",
+   "created": "2026-12-03",
+   "id_spec": "v1.7",
+   "schema": "space_json_v1.15 (12.14)"
+  },
+  "room": {
+   "polygon": [
+    [
+     0,
+     0
+    ],
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "area_m2": 64.0,
+   "ceiling_h": 3.1,
+   "ceiling_h_conf": 1.0,
+   "volume_m3": 198.4,
+   "surfaces_area": {
+    "floor": 64.0,
+    "ceiling": 64.0,
+    "wall": 85.7,
+    "glass": 13.5
+   },
+   "above": "unknown"
+  },
+  "walls": [
+   {
+    "id": "wall_0",
+    "p1": [
+     0,
+     0
+    ],
+    "p2": [
+     8,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "street",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_1",
+    "p1": [
+     8,
+     0
+    ],
+    "p2": [
+     8,
+     8
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_2",
+    "p1": [
+     8,
+     8
+    ],
+    "p2": [
+     0,
+     8
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_3",
+    "p1": [
+     0,
+     8
+    ],
+    "p2": [
+     0,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   }
+  ],
+  "openings": [
+   {
+    "id": "glass_front_0",
+    "type": "glass_front",
+    "wall": "wall_0",
+    "offset": 3,
+    "w": 5,
+    "h": 2.7,
+    "sill": 0.05,
+    "conf": 0.9
+   },
+   {
+    "id": "door_0",
+    "type": "door",
+    "wall": "wall_0",
+    "offset": 7,
+    "w": 1.2,
+    "h": 2.2,
+    "sill": 0.0,
+    "conf": 0.9,
+    "is_entrance": true,
+    "glazed": true
+   }
+  ],
+  "columns": [
+   {
+    "id": "column_0",
+    "center": [
+     4,
+     4
+    ],
+    "size": [
+     0.7,
+     0.7
+    ],
+    "h": 3.1,
+    "conf": 0.9
+   }
+  ],
+  "objects": [
+   {
+    "id": "counter_0",
+    "type": "counter",
+    "model": null,
+    "center": [
+     2.3,
+     5.3999999999999995,
+     0.5
+    ],
+    "size": [
+     2.4,
+     0.7,
+     1.0
+    ],
+    "rot_z": 270.0,
+    "color": null,
+    "conf": 1.0
+   },
+   {
+    "id": "showcase_0",
+    "type": "showcase",
+    "model": null,
+    "center": [
+     2.35,
+     7.219999999999999,
+     0.6
+    ],
+    "size": [
+     1.2,
+     0.6,
+     1.2
+    ],
+    "rot_z": 270.0,
+    "color": null,
+    "conf": 1.0
+   }
+  ],
+  "surfaces": {
+   "floor": "floor_concrete",
+   "ceiling": "ceiling_gypsum",
+   "floor_conf": 1.0,
+   "ceiling_conf": 1.0,
+   "floor_color": null,
+   "wall_color": null,
+   "ceiling_color": null
+  },
+  "lighting": {
+   "brightness": 0,
+   "warmth": 0
+  },
+  "fixtures": [],
+  "zones": [
+   {
+    "id": "entrance",
+    "polygon": [
+     [
+      6.1,
+      0.0
+     ],
+     [
+      7.9,
+      0.0
+     ],
+     [
+      7.9,
+      1.5
+     ],
+     [
+      6.1,
+      1.5
+     ]
+    ]
+   },
+   {
+    "id": "counter",
+    "polygon": [
+     [
+      2.65,
+      6.6
+     ],
+     [
+      2.65,
+      4.2
+     ],
+     [
+      3.65,
+      4.2
+     ],
+     [
+      3.65,
+      6.6
+     ]
+    ]
+   },
+   {
+    "id": "column_side",
+    "polygon": [
+     [
+      3.05,
+      3.05
+     ],
+     [
+      4.95,
+      3.05
+     ],
+     [
+      4.95,
+      4.95
+     ],
+     [
+      3.05,
+      4.95
+     ]
+    ]
+   },
+   {
+    "id": "window",
+    "polygon": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      8.0,
+      0.0
+     ],
+     [
+      8.0,
+      1.8
+     ],
+     [
+      0.0,
+      1.8
+     ]
+    ]
+   },
+   {
+    "id": "inner",
+    "polygon": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      8.0,
+      0.0
+     ],
+     [
+      8.0,
+      8.0
+     ],
+     [
+      0.0,
+      8.0
+     ]
+    ]
+   }
+  ],
+  "building": {
+   "use": null,
+   "floor": 1,
+   "area_registered_m2": null,
+   "violation": null
+  },
+  "quality": {
+   "area_check_ratio": null,
+   "warnings": []
+  },
+  "kitchen": {
+   "counter_id": "counter_0",
+   "polygon": [
+    [
+     2.6900000000000004,
+     7.949999999999999
+    ],
+    [
+     2.6899999999999995,
+     3.0999999999999996
+    ],
+    [
+     0.0009999999999994458,
+     3.1
+    ],
+    [
+     0.001000000000000334,
+     7.949999999999999
+    ]
+   ],
+   "entry": [
+    [
+     0.7009999999999994,
+     3.1
+    ],
+    [
+     1.8009999999999995,
+     3.0999999999999996
+    ]
+   ],
+   "profile": "coffee_basic",
+   "staff_count": 1,
+   "service_span": [
+    -2.25,
+    1.2
+   ],
+   "screens": [
+    {
+     "id": "new_wall_0",
+     "kind": "kitchen",
+     "p1": [
+      2.6900000000000004,
+      7.949999999999999
+     ],
+     "p2": [
+      2.69,
+      6.6
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_1",
+     "kind": "kitchen",
+     "p1": [
+      2.69,
+      4.199999999999999
+     ],
+     "p2": [
+      2.6899999999999995,
+      3.0999999999999996
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_2",
+     "kind": "kitchen",
+     "p1": [
+      2.6900000000000004,
+      7.949999999999999
+     ],
+     "p2": [
+      0.001000000000000334,
+      7.949999999999999
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_3",
+     "kind": "kitchen",
+     "p1": [
+      2.6899999999999995,
+      3.0999999999999996
+     ],
+     "p2": [
+      1.8009999999999995,
+      3.0999999999999996
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_4",
+     "kind": "kitchen",
+     "p1": [
+      0.0009999999999994458,
+      3.1
+     ],
+     "p2": [
+      0.7009999999999994,
+      3.1
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    }
+   ],
+   "equipment_side": "rear",
+   "entry_approach": [
+    [
+     0.7009999999999994,
+     3.1
+    ],
+    [
+     1.8009999999999995,
+     3.0999999999999996
+    ],
+    [
+     1.8009999999999995,
+     2.0999999999999996
+    ],
+    [
+     0.7009999999999994,
+     2.1
+    ]
+   ]
+  }
+ },
+ "cand": {
+  "candidate_id": "a",
+  "store_id": "S9910090",
+  "base_version": 1,
+  "revision": 1,
+  "style": "modern",
+  "furniture": [
+   {
+    "id": "counter_0",
+    "type": "counter",
+    "model": null,
+    "center": [
+     2.3,
+     5.3999999999999995,
+     0.5
+    ],
+    "size": [
+     2.4,
+     0.7,
+     1.0
+    ],
+    "rot_z": 270.0,
+    "seats": 0,
+    "color": null
+   },
+   {
+    "id": "showcase_0",
+    "type": "showcase",
+    "model": null,
+    "center": [
+     2.35,
+     7.219999999999999,
+     0.6
+    ],
+    "size": [
+     1.2,
+     0.6,
+     1.2
+    ],
+    "rot_z": 270.0,
+    "seats": 0,
+    "color": null
+   },
+   {
+    "id": "armchair_2",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     0.425,
+     0.425,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 270,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_1",
+    "type": "bar_table",
+    "model": "bar_table_walnut_m",
+    "center": [
+     1.125,
+     0.425,
+     0.225
+    ],
+    "size": [
+     0.55,
+     0.55,
+     0.45
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     0.55,
+     0.55
+    ],
+    "top_h": 0.45
+   },
+   {
+    "id": "armchair_3",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     1.825,
+     0.425,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "armchair_4",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     6.175,
+     5.775,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 270,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_2",
+    "type": "bar_table",
+    "model": "bar_table_walnut_m",
+    "center": [
+     6.875,
+     5.775,
+     0.225
+    ],
+    "size": [
+     0.55,
+     0.55,
+     0.45
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     0.55,
+     0.55
+    ],
+    "top_h": 0.45
+   },
+   {
+    "id": "armchair_5",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     7.575,
+     5.775,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "armchair_6",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     2.275,
+     2.225,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 270,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_3",
+    "type": "bar_table",
+    "model": "bar_table_walnut_m",
+    "center": [
+     2.975,
+     2.225,
+     0.225
+    ],
+    "size": [
+     0.55,
+     0.55,
+     0.45
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     0.55,
+     0.55
+    ],
+    "top_h": 0.45
+   },
+   {
+    "id": "armchair_7",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     3.675,
+     2.225,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "table_2_0",
+    "type": "table_2",
+    "model": "table_2_walnut_m",
+    "center": [
+     4.125,
+     0.425,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 0,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_2_1",
+    "type": "table_2",
+    "model": "table_2_walnut_m",
+    "center": [
+     7.575,
+     2.625,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "armchair_8",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     6.125,
+     7.575,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 270,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_4",
+    "type": "bar_table",
+    "model": "bar_table_walnut_m",
+    "center": [
+     6.825,
+     7.575,
+     0.225
+    ],
+    "size": [
+     0.55,
+     0.55,
+     0.45
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     0.55,
+     0.55
+    ],
+    "top_h": 0.45
+   },
+   {
+    "id": "armchair_9",
+    "type": "armchair",
+    "model": "armchair_leather_m",
+    "center": [
+     7.525,
+     7.575,
+     0.4
+    ],
+    "size": [
+     0.75,
+     0.75,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 1,
+    "color": null
+   }
+  ],
+  "seats": [
+   {
+    "id": "s_01",
+    "pos": [
+     0.425,
+     0.425
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "armchair_2",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_02",
+    "pos": [
+     1.825,
+     0.425
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "armchair_3",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_03",
+    "pos": [
+     6.175,
+     5.775
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_4",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_04",
+    "pos": [
+     7.575,
+     5.775
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_5",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_05",
+    "pos": [
+     2.275,
+     2.225
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_6",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_06",
+    "pos": [
+     3.675,
+     2.225
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_7",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_07",
+    "pos": [
+     3.575,
+     0.425
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "table_2_0",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_08",
+    "pos": [
+     4.675,
+     0.425
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "table_2_0",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_09",
+    "pos": [
+     7.575,
+     2.075
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_1",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_10",
+    "pos": [
+     7.575,
+     3.175
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_1",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_11",
+    "pos": [
+     6.125,
+     7.575
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_8",
+    "seat_type": "armchair"
+   },
+   {
+    "id": "s_12",
+    "pos": [
+     7.525,
+     7.575
+    ],
+    "zone": "inner",
+    "area_type": "quiet",
+    "furniture": "armchair_9",
+    "seat_type": "armchair"
+   }
+  ],
+  "speakers": [
+   {
+    "id": "speaker_0",
+    "model": "dm5c",
+    "mount": "ceiling",
+    "pos": [
+     4.0,
+     2.0,
+     3.1
+    ],
+    "power_w": 0.001,
+    "gain_db": 0
+   },
+   {
+    "id": "speaker_1",
+    "model": "dm5c",
+    "mount": "ceiling",
+    "pos": [
+     4.0,
+     6.0,
+     3.1
+    ],
+    "power_w": 0.001,
+    "gain_db": 0
+   }
+  ],
+  "changed_objects": [
+   "armchair_2",
+   "bar_table_1",
+   "armchair_3",
+   "armchair_4",
+   "bar_table_2",
+   "armchair_5",
+   "armchair_6",
+   "bar_table_3",
+   "armchair_7",
+   "table_2_0",
+   "table_2_1",
+   "speaker_0",
+   "speaker_1",
+   "armchair_8",
+   "bar_table_4",
+   "armchair_9"
+  ],
+  "removed_objects": [],
+  "metrics": {
+   "seats": 12,
+   "min_aisle_m": 0.95,
+   "main_aisle_m": 1.7,
+   "entrance_clear_m": 1.85,
+   "wheelchair_turn": true
+  },
+  "partitions": [
+   {
+    "id": "new_wall_0",
+    "kind": "kitchen",
+    "p1": [
+     2.6900000000000004,
+     7.949999999999999
+    ],
+    "p2": [
+     2.69,
+     6.6
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_1",
+    "kind": "kitchen",
+    "p1": [
+     2.69,
+     4.199999999999999
+    ],
+    "p2": [
+     2.6899999999999995,
+     3.0999999999999996
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_2",
+    "kind": "kitchen",
+    "p1": [
+     2.6900000000000004,
+     7.949999999999999
+    ],
+    "p2": [
+     0.001000000000000334,
+     7.949999999999999
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_3",
+    "kind": "kitchen",
+    "p1": [
+     2.6899999999999995,
+     3.0999999999999996
+    ],
+    "p2": [
+     1.8009999999999995,
+     3.0999999999999996
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_4",
+    "kind": "kitchen",
+    "p1": [
+     0.0009999999999994458,
+     3.1
+    ],
+    "p2": [
+     0.7009999999999994,
+     3.1
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   }
+  ]
+ },
+ "result": {
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 0.3 m·좌우 1.4 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m · 쇼케이스를 카운터 끝으로 함께 이동",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [
+   "안전 재조정: 후보 a 12석 → 12석, 가구 세트 1묶음 제외. 손님 동선·의자 여유 검사 통과, 직원 출입 별도"
+  ],
+  "seats": 12,
+  "tables": 6,
+  "kitchen_m2": 13.0,
+  "hall_access_ratio": 0.9580913514361953
+ }
+}

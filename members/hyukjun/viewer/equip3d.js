@@ -181,16 +181,33 @@ const BUILD = {
   },
 };
 
-export function buildEquipment(e) {
+// 카운터에 넣은 개수대: 상판에 볼·수전, 앞판은 문짝만 (정면 = 바리스타 쪽)
+function counterSink(g, w, d, top, hand) {
+  const m = mats(), bw = w * (hand ? 0.6 : 0.75), bd = d * (hand ? 0.4 : 0.5), ly = d * 0.1, back = ly - bd / 2 - 0.05;
+  g.add(bx(bw + 0.04, bd + 0.04, top, top + 0.004, m.ss, 0, ly));
+  g.add(bx(bw, bd, top + 0.004, top + 0.007, m.black, 0, ly));
+  g.add(cyl(0.012, 0.26, top, m.handle, 0, back, 10)); g.add(bx(0.022, 0.18, top + 0.24, top + 0.26, m.handle, 0, back + 0.08));
+  if (hand) g.add(bx(0.06, 0.06, top, top + 0.15, m.white, bw / 2, back));  // 비누
+}
+
+export function buildEquipment(e, parentDepth = null, parentTop = null, fullBody = false) {
   const f = BUILD[e.kind];
   if (!f) return null;
   const g = new THREE.Group();
   const [w, d, h] = e.size;
-  if (e.region === 'under_counter') {
+  if (e.region === 'under_counter' && fullBody) {
+    const height=parentTop!==null && ['bar_sink','hand_sink'].includes(e.kind) ? parentTop : h;
+    f(g,w,d,height);
+  } else if (e.region === 'under_counter') {
     // 카운터 몸통 안: 바리스타 쪽(정면) 앞판만 살짝 보이게
     const inner = new THREE.Group();
-    f(inner, w, 0.04, h);
-    inner.position.set(0, 0, -(d / 2 - 0.0));
+    const sink = parentTop !== null && ['bar_sink', 'hand_sink'].includes(e.kind);
+    if (sink) {
+      const m = mats(); inner.add(bx(w, 0.02, 0.1, h - 0.03, m.ss, 0, -0.01)); legs(inner, w, 0.04); doors(inner, w, 0.04, h, 1);
+      counterSink(g, w, parentDepth ?? d, parentTop, e.kind === 'hand_sink');
+    } else f(inner, w, 0.04, h);
+    // 장비 깊이가 아니라 실제 카운터/작업대의 바깥 면보다 1 cm 앞으로.
+    inner.position.set(0, 0, -(Math.max(d, parentDepth ?? d) / 2 + 0.01));
     g.add(inner);
   } else f(g, w, d, h);
   const zBase = e.kind === 'wall_shelf' ? e.center[2] : e.region === 'on_counter' ? e.center[2] - h / 2 : 0;
