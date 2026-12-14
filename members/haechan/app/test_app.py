@@ -443,6 +443,20 @@ class SurfaceEditTest(AppTestBase):
 class PlanTest(AppTestBase):
     """후보 3안·음향·대화 (API 4장, 가짜)."""
 
+    def test_swap_same_kind_changes_only_the_model(self) -> None:
+        cand = {"style": "modern", "furniture": [{"id": "table_2_0", "type": "table_2", "size": [1.6, 0.7, 0.7]},
+                                                 {"id": "sofa_0", "type": "sofa", "size": [1.8, 0.5, 0.8]}]}
+        guide = app_module.guide
+        self.assertEqual(guide.swap_op("table_2_0", "table_2", "table_2_oak_w", cand),
+                         {"op": "replace", "target": "table_2_0", "with": "table_2_oak_w"})
+        self.assertEqual(guide.swap_op("table_2_0", "sofa", "sofa_linen_w", cand)["instead"], "table_2_0")
+        self.assertEqual(guide.swap_op("sofa_0", "sofa", "sofa_linen_w", cand)["op"], "add")  # 벽 벤치는 빼고 소파를 놓음
+
+    def test_products_come_in_three_styles(self) -> None:
+        rows = self.client.get("/products").json()
+        self.assertEqual(list(rows), ["table_2", "table_4", "seat_single", "armchair", "sofa", "plant", "shelf"])
+        self.assertTrue(all({"model", "file", "name", "style"} <= set(r) for items in rows.values() for r in items))
+
     def _chat(self, store_id: str, message: str, **kw):
         return self.client.post(f"/stores/{store_id}/chat", json={"message": message, **kw})
 

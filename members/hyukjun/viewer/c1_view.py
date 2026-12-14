@@ -27,6 +27,7 @@ from shapely.geometry import LineString, Point  # noqa: E402
 SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
 CHAIR = (0.45, 0.5, 0.8)
+PLANTS = json.loads((HERE.parent / 'assets/plant_models.json').read_text(encoding='utf-8'))['models']
 KITCHEN_MODELS = json.loads((HERE.parent / 'assets/kitchen_models.json').read_text(encoding='utf-8'))['equipment']
 STOOL = (0.4, 0.4, 0.75)
 
@@ -175,7 +176,7 @@ def to_objects(cand, room):
         role = {"table_2": "table", "table_4": "table", "bar_table": "table",
                 "seat_single": "chair", "bar_stool": "chair", "shelf": "storage"}.get(source["type"], source["type"])
         if source.get("model_source") == "user" and source.get("model") and obj["type"] == role:
-            obj["asset_model"] = f"v3/{source['model']}"
+            obj["asset_model"] = PLANTS[source["model"]]["file"] if source["model"] in PLANTS else f"v3/{source['model']}"
     return out
 
 

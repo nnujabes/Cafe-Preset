@@ -1,0 +1,21 @@
+{
+ "_note": "화분 제품 목록 (12.14). ID 명세에 화분 모델이 없어 여기에 둠. 파일 = D:/cafe-preset/assets/models/<file>.glb, 출처는 ASSETS.csv",
+ "models": {
+  "plant_olive_w": {
+   "file": "v2/w_olive_tree",
+   "name": "올리브나무"
+  },
+  "plant_potted_i": {
+   "file": "decor/potted_plant_02",
+   "name": "잎 화분"
+  },
+  "plant_leafy_i": {
+   "file": "decor/potted_plant_04",
+   "name": "작은 화분"
+  },
+  "plant_monstera_m": {
+   "file": "v2/m_monstera",
+   "name": "몬스테라"
+  }
+ }
+}
