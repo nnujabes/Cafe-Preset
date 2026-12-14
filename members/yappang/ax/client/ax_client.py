@@ -56,9 +56,10 @@ class AXClient:
         try: return json.loads(urllib.request.urlopen(self.url + "/health", timeout=3).read()).get("status") == "ok"
         except Exception: return False
     # ---------- 4) 한 턴 ----------
-    def ask(self, system, history, user, clause=None):
+    def ask(self, system, history, user, clause=None, window=None):
         """history: 이전 턴 [{"role":"user"/"assistant","content":...}] (assistant는 안전장치를 거친 답)
         clause: 점검 설명일 때 점검 결과 items[].clause (조문 요지 문장)
+        window: 배치 수정일 때 창 줄 (예 "창: 오른쪽 벽", 12.11). A.X 입력에는 넣지 않고 안전장치만 씀 ("창가 쪽으로" 방향)
         돌려줌: raw(모델 원문), final(안전장치 뒤, JSON이면 dict), notes(고친 내용), ms, history(이번 턴까지)"""
         msgs = [{"role": "system", "content": system}] + list(history) + [{"role": "user", "content": user}]
         tpl = self.pc.explain_text(system, clause) if (self.pc and self.explain_by_template) else None
@@ -76,7 +77,7 @@ class AXClient:
                 bad = [w for w in self.spec["forbidden"] if w in raw]
                 if bad: notes.append(f"금지 표현 {bad}")  # 설명은 고치지 않고 알림만 [해찬 확인: 화면 처리]
         elif self.pc:
-            final_txt, notes = self.pc.fix(system, raw, history, user=user)
+            final_txt, notes = self.pc.fix(system, raw, history, user=user, window=window)
         try: final = json.loads(final_txt)
         except Exception: final = final_txt
         hist = list(history) + [{"role": "user", "content": user}, {"role": "assistant", "content": final_txt}]

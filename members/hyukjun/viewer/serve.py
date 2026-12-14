@@ -169,6 +169,7 @@ def api_chat(body):
     """실제 A.X 서버에 요청 → 그 스타일 상태에 반영. 연결이 없으면 실패를 표시하고 대체 출력을 만들지 않음.
     12.11: 스타일별 상태·이력, A.X 대화 맥락도 스타일 상태에 저장 (되돌리면 맥락도 그 시점으로)."""
     import ax_bridge
+    import ax_context
     import c1_store
     import pathlib
     import re
@@ -190,7 +191,7 @@ def api_chat(body):
             prompt = ax_bridge.system_prompt(client, st["space"], st["cand"], body.get("selected"))
             hist = list(st["ax_history"])
         try:
-            answer = client.ask(prompt, hist, user)
+            answer = client.ask(prompt, hist, user, window=ax_context.window_line(st["space"]))
         except (OSError, TimeoutError) as e:
             raise ConnectionError("A.X 모델 서버가 응답하지 않습니다. 연결 주소와 모델 실행 상태를 확인해 주세요.") from e
         with LOCK:
