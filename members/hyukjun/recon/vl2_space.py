@@ -2,15 +2,21 @@
 입력 (WSL vl2_prep.py + SpatialLM 결과를 D:로 복사한 폴더): <ID>_layout.txt, <ID>_align.json, <ID>.txt(궤적), kf/(<ID>_0000.jpg·_orig.jpg·_al.npy·_conf.npy, frames.json)
 출력: <out>/<ID>/ <ID>_0000.jpg·_orig.jpg·.npy(float16, 공간 JSON 좌표 m, conf ≤ 3 NaN)·_conf.npy, transforms.json(walls 채움), <ID>_space.json(VL 전), <ID>_plan.png
 사용: python vl2_space.py <작업폴더> <ID> <출력 상위폴더> [--note "..."]
+벽 방향(12.14): 바깥 벽은 p1→p2 로 갈 때 왼쪽이 방 안 (room.polygon 과 같은 시계 반대). offset 도 바뀐 p1 기준. inner 벽은 양쪽이 방 안이라 그대로.
 좌표: SpatialLM 결과(align 좌표) → 90° 단위 회전 + 이동으로 주 출입구 벽이 y = 0, 안쪽 +y (공간 스키마 1장). 점 지도도 같은 변환.
 """
-import argparse, json, math, pathlib, re, shutil, sys
+import argparse, json, math, os, pathlib, re, shutil, sys
 import numpy as np
 
-REPO_C1 = pathlib.Path(r"C:\Users\user\Documents\Cafe-Preset\members\hyukjun\c1")
-REPO_VAL = pathlib.Path(r"C:\Users\user\Documents\Cafe-Preset\docs\schemas\space\tools")
+# 저장소 위치: 환경변수 CAFE_REPO → 이 파일이 든 저장소 → 혁준 PC. (앱 video_pipeline.py 가 REPO_C1·REPO_VAL 줄을 바꿔 쓰므로 한 줄씩 둠)
+_here = pathlib.Path(__file__).resolve()
+_repo = pathlib.Path(os.environ["CAFE_REPO"]) if os.environ.get("CAFE_REPO") else next((d for d in _here.parents if (d / "members/hyukjun/c1").is_dir()), pathlib.Path(r"C:\Users\user\Documents\Cafe-Preset"))
+REPO_C1 = _repo / "members/hyukjun/c1"
+REPO_VAL = _repo / "docs/schemas/space/tools"
 CONF_TH = 3.0  # 서비스 앞단과 같은 기준 (filter_conf.py 3)
 SNAP = 0.12    # 벽 끝점 잇기 허용 거리 (m)
+MIN_RING = 4.0 # 이보다 좁은 고리는 방이 아님 (㎡). 겹친 벽끼리 만든 넓이 0 고리 (12.14, 해찬 #107)
+EDGE = 0.25    # 고리가 없을 때, 바깥 사각형 변에서 이 거리 안에 두 끝이 있으면 바깥 벽 (m)
 CONF0 = 0.5    # SpatialLM은 물체별 신뢰도를 주지 않음 → 인식 결과는 0.5로 둠 (확인 질문 기준 0.5 미만엔 안 걸림)
 T0 = 0.1       # SpatialLM 1.1이 벽 두께 0을 내면 0.1 m (3D·도면 표시용)
 
@@ -44,7 +50,7 @@ E = {k: (node(v["p1"]), node(v["p2"])) for k, v in walls0.items()}
 adj = {}
 for k, (i, j) in E.items(): adj.setdefault(i, []).append((j, k)); adj.setdefault(j, []).append((i, k))
 def area(poly): return sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly))) / 2
-best = None
+best = None; ring_dir = {}  # 바깥 벽 → 고리를 도는 방향 (앞 노드, 뒤 노드)
 for start in adj:  # 차수 2 노드를 따라가는 고리 찾기
     for nxt, k0 in adj[start]:
         path, used, cur, prev_k = [start], [k0], nxt, k0
@@ -57,7 +63,9 @@ for start in adj:  # 차수 2 노드를 따라가는 고리 찾기
             n, k = cand[0]; path.append(cur); used.append(k); prev_k = k; cur = n
         if cur == start and len(path) >= 3:
             poly = [pts[i] for i in path]; A = abs(area(poly))
+            if A <= MIN_RING: continue
             if best is None or A > best[0]: best = (A, poly, set(used))
+            if best and best[1] is poly: ring_dir = {k: (path[i], path[(i + 1) % len(path)]) for i, k in enumerate(used)}
 warn = []
 if best:
     _, poly, ring = best
@@ -65,7 +73,17 @@ else:  # 고리가 안 닫히면 벽 끝점 전체를 감싸는 직사각형
     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
     poly = [[min(xs), min(ys)], [max(xs), min(ys)], [max(xs), max(ys)], [min(xs), max(ys)]]; ring = set()
     warn.append("occluded_wall")
-if area(poly) < 0: poly = poly[::-1]
+    for i in range(4):  # 사각형 변에 붙은 벽 = 바깥 벽 (모두 inner 가 되면 출입구까지 막힌 것으로 계산됨)
+        q0, q1 = np.array(poly[i]), np.array(poly[(i + 1) % 4]); u = (q1 - q0) / max(np.linalg.norm(q1 - q0), 1e-9)
+        for k, w in walls0.items():
+            v = [np.array(w[e]) - q0 for e in ("p1", "p2")]
+            if k in ring or abs(np.dot(v[1] - v[0], u)) < 0.05 or max(abs(u[0] * x[1] - u[1] * x[0]) for x in v) >= EDGE: continue
+            ring.add(k); ring_dir[k] = E[k] if np.dot(v[1] - v[0], u) > 0 else E[k][::-1]
+cw = area(poly) < 0
+if cw: poly = poly[::-1]
+# 12.14: SpatialLM 은 벽 방향이 제각각 → 바깥 벽을 시계 반대(안쪽이 p1→p2 의 왼쪽)로. C1 이 이 방향으로 안팎을 봄
+for k, d in ring_dir.items():
+    if (E[k] != d) != cw: walls0[k]["p1"], walls0[k]["p2"] = walls0[k]["p2"], walls0[k]["p1"]
 # 일직선 위 점 빼기
 def clean(p):
     out = []

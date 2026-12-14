@@ -16,7 +16,8 @@
 | --- | --- |
 | `recon_auto.sh` | 자동 복원. `single_thread` + 키프레임 기준 0.2(k20) → 0.25(k25) → 기본. 영상 80% 못 덮으면 `retake: 1` |
 | `run_exp.py` | MASt3R-SLAM 실행 감싸기: 메모리 절약(HALF·BUF), 점마다 신뢰도 저장(`SAVE_CONF=1`), 멈춤·오류 대비, **`SAVE_KF=1`이면 키프레임마다 점 지도·신뢰도·사진 저장 (12.09)** |
-| `exp_cfg/*.yaml` | 복원 설정 3개 (MASt3R-SLAM `config/sub2.yaml` 상속) |
+| `exp_cfg/*.yaml` | 복원 설정 3개 + 이들이 상속하는 `sub2.yaml` (12.14 추가). `sub2.yaml`은 MASt3R-SLAM `config/`에 복사해서 씀 |
+| `main_wsl_thread.patch` | MASt3R-SLAM `main.py` 변경 (12.14 추가). WSL은 CUDA IPC가 없어 backend를 프로세스 대신 스레드로. MASt3R-SLAM 폴더에서 `git apply` |
 | `filter_conf.py` | 신뢰도 기준으로 점 거르기 (서비스 3) |
 | `align_for_spatiallm.py` | SpatialLM 입력 좌표 맞추기. `align()` 함수를 학습 변환도 씀 |
 | `to_spatiallm_svc.py` | 합성·ScanNet++ 복원 → 학습 장면 (서비스와 같은 align) |
@@ -37,3 +38,4 @@
 - 신뢰도 지도 값은 0–1이 아니라 1 이상(MASt3R 평균 신뢰도). 3 이하는 점 지도에서 `NaN`.
 - SpatialLM이 문을 못 찾으면 첫 카메라 위치에서 가장 가까운 바깥 벽에 추정 문(`conf` 0.1) + `entrance_uncertain`.
 - 7매장(S101–S107) 모두 검사 통과 (12.09).
+- 12.14: 바깥 벽을 안쪽이 p1→p2의 왼쪽이 되게 맞춤(`offset`도 같이). 전에는 SpatialLM 방향 그대로라 C1이 안팎을 반대로 보고 입구·창가 구역이 빠졌음. 4㎡ 이하 고리는 방으로 보지 않고, 고리가 안 닫히면 바깥 사각형 변에 붙은 벽을 바깥 벽으로 봄 (해찬 #107 우회와 같은 기준).
