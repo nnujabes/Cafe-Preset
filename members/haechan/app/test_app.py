@@ -1066,6 +1066,10 @@ class MoveTest(PrecomputedData):
         self.assertNotIn(new[0], self._first(store_id)[1])
         self.assertTrue(say("되돌려 줘")["undone"])
         self.assertIn(new[0], self._first(store_id)[1])
+        count = len(self._first(store_id)[1])
+        for words in ("이거 없애지 마", "화분 추가하지 말아 줘", "돌리지 마세요", "전체 배치 바꾸지 마"):
+            self.assertIn("그대로 뒀어요", say(words, new[0])["question"], words)
+        self.assertEqual(len(self._first(store_id)[1]), count)
         self.assertTrue(say("가구 추가해 줘")["options"])
         self.assertIn("어느 쪽", say("이거 옮겨 줘", new[0])["question"])
         self.assertEqual(say("왼쪽", new[0])["intent"], "modify")
