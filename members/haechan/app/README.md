@@ -19,7 +19,7 @@ python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 
 ## 미리 복원해 둔 매장 (실제 모듈 연결)
 
-매장 데이터가 있는 PC에서 환경변수를 주고 켜면 영상 화면에 "미리 복원해 둔 매장으로 보기"가 나옴. 추가 패키지: `numpy`, `scipy`, `shapely`, `pillow`
+매장 데이터가 있는 PC에서 환경변수를 주고 켜면 영상 화면에 "미리 복원해 둔 매장으로 보기"가 나옴. 추가 패키지: `numpy`, `scipy`, `shapely`, `pillow`. 버전이 다르면 추천 좌석 수가 달라질 수 있음 (S108: `numpy 2.3.5`·`scipy 1.18.1` 은 18/18/18석, `1.26.4`·`1.13.1` 은 16/16/18석). 시연은 앞의 버전으로
 
 ```powershell
 $env:CAFEPRESET_DATA = "<데이터/비전음향 폴더>"
