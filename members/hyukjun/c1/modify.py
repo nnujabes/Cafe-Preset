@@ -34,6 +34,8 @@ from spec import AISLE, DEFAULT_MODEL, FIXED, LEGACY_STYLE, SIZE, STYLE_LETTER, 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 IDS = json.loads((ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json").read_text(encoding="utf-8"))
 MSG = IDS["failure_reasons"]
+import capabilities  # noqa: E402
+
 MODELS = set(IDS["models"])
 FT = IDS["furniture_types"]
 SCALES, TABLE_SCALES = IDS["resize"]["scales"], IDS["resize"]["table_scales"]
@@ -292,6 +294,7 @@ class State:
         near = self.find(beside) if beside else None
         near_poly = unary_union([_box(g) for g in self.group(near)]) if near else None
         hard = self._walls()
+        doors = p.g.entrance | self.primary_keep  # 주 출입구와 다른 문 앞, 쇼케이스 앞
         closed = unary_union([hard, *[Z.column_poly(c) for c in self.space["columns"]], *([self._kitchen] if self._kitchen is not None else [])])
         solids = unary_union([closed, *[_box(o) for o in p.items if o["type"] not in LAYER]])
         x0, y0, x1, y1 = p.g.room.bounds
@@ -300,7 +303,7 @@ class State:
             for x in np.arange(x0 + fw / 2 + 0.05, x1 - fw / 2, 0.15):
                 for y in np.arange(y0 + fd / 2 + 0.05, y1 - fd / 2, 0.15):
                     poly = box(x - fw / 2, y - fd / 2, x + fw / 2, y + fd / 2)
-                    if not p.g.room.contains(poly) or (p.g.raster([poly]) & p.g.entrance).any():
+                    if not p.g.room.contains(poly) or (p.g.raster([poly]) & doors).any():
                         continue
                     gap = solids.distance(poly)
                     if gap < (0.1 if t != "seat_single" else 1e-6):
@@ -741,6 +744,10 @@ def apply(space, cand, ops, mods_furniture=True):
             if t not in SIZE:
                 _fail(res, op, "no_space")
                 continue
+            model = op.get("model")  # 제품을 골라 추가 (12.14)
+            if model and (not model.startswith(t + "_") or model not in MODELS | set(capabilities.PLANTS)):
+                _fail(res, op, "no_space", "그 제품은 지금 목록에 없어요.")
+                continue
             new_ids, why, free = [], None, False
             beside = near if near and st.find(near) else None  # 고른 가구 옆 (12.14)
             for _ in range(n):
@@ -753,6 +760,8 @@ def apply(space, cand, ops, mods_furniture=True):
                 if isinstance(f, str):
                     why = f
                     break
+                if model:
+                    f["model"], f["model_source"] = model, "user"
                 new_ids.append(f["id"])
                 changed_ids.add(f["id"])
             if new_ids:

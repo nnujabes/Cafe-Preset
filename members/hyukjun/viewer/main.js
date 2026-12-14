@@ -337,6 +337,32 @@ async function placeModel(name, center, size, rotDeg, override, group) {
   return obj;
 }
 
+// 제품 목록에 쓸 작은 그림 (12.14). 파일로 저장하지 않고 모델에서 바로 그림
+let shop = null;
+function thumb(name) {
+  return once(`thumb:${name}`, async () => {
+    const { root } = await loadModel(name);
+    if (!shop) {
+      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      r.setSize(176, 144, false);
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      const s = new THREE.Scene();
+      s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(2, 4, 3);
+      s.add(sun);
+      shop = { r, s, cam: new THREE.PerspectiveCamera(28, 176 / 144, 0.01, 50) };
+    }
+    const obj = root.clone(true), box = new THREE.Box3().setFromObject(obj), ball = box.getBoundingSphere(new THREE.Sphere());
+    shop.cam.position.copy(ball.center).add(new THREE.Vector3(0.6, 0.45, 1).normalize().multiplyScalar(ball.radius * 4));
+    shop.cam.lookAt(ball.center);
+    shop.s.add(obj);
+    shop.r.render(shop.s, shop.cam);
+    shop.s.remove(obj);
+    return shop.r.domElement.toDataURL();
+  });
+}
+
 // 제 크기 그대로 놓기 (원점 = 바닥 가운데). sx: 가로만 늘릴 배율
 async function placeNative(name, x, y, z0, rotDeg, group, sx = 1, sy = 1, sd = 1) {
   const { root } = await loadModel(name);
@@ -505,6 +531,12 @@ async function build(spec, styleKey, mods = []) {
     group.userData.oid = o.id;
     rootG.add(group);
     const kind = kindOf(o);
+    if (o.asset_model && kind === 'plant') {  // 고른 화분: 모양이 늘어나지 않게 같은 비율로
+      const sz = await sizeOf(o.asset_model), u = Math.min(1.2 * o.size[0] / sz.w, 1.2 * o.size[1] / sz.d, o.size[2] / sz.h);
+      await placeNative(o.asset_model, o.center[0], o.center[1], 0, o.rot_z, group, u, u, u);
+      n++;
+      return;
+    }
     if (o.asset_model) {
       await placeModel(o.asset_model, o.center, o.size, o.rot_z, null, group);
       n++;
@@ -1117,7 +1149,7 @@ renderer.setAnimationLoop(() => {
     if (walk || true) drawPlan();
   }
 });
-window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao, select, view: viewState, setView };
+window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao, select, view: viewState, setView, thumb };
 
 
 // ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
@@ -1191,7 +1223,7 @@ function renderTools() {
     || (FRAMED && !window.__toolOp);
   if (el.hidden) return;
   const more = ADD_MORE.has(kind);
-  el.innerHTML = `<div class="keys">
+  el.innerHTML = `<div class="name">${esc(window.__toolName?.(sel.id) || NAME_KO[kind] || kind)}</div><div class="keys">
       <button data-do="turn">↻ 90도</button>
       ${more ? '<button data-do="more">＋ 하나 더</button>' : ''}
       <button data-do="gone" class="del">없애기</button></div>

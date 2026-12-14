@@ -443,6 +443,11 @@ class SurfaceEditTest(AppTestBase):
 class PlanTest(AppTestBase):
     """후보 3안·음향·대화 (API 4장, 가짜)."""
 
+    def test_products_come_in_three_styles(self) -> None:
+        rows = self.client.get("/products").json()
+        self.assertEqual(list(rows), ["table_2", "table_4", "seat_single", "armchair", "sofa", "plant", "shelf"])
+        self.assertTrue(all({"model", "file", "name", "style"} <= set(r) for items in rows.values() for r in items))
+
     def _chat(self, store_id: str, message: str, **kw):
         return self.client.post(f"/stores/{store_id}/chat", json={"message": message, **kw})
 

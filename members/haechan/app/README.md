@@ -83,7 +83,7 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 - 가구 옮기기 (미리 복원해 둔 매장, `moves.py`): 방향 기준은 입구에서 안을 본 방향(도면 위 = 안쪽)이고 도면에 표시함
   - "벽에 붙여": 고른 가구(묶음)를 말한 방향의 벽까지, 방향이 없으면 가장 가까운 벽까지. 틈 5cm, 실제로 겹치지 않는 가장 먼 곳 (통로가 좁아지면 알림)
   - 말에 방향이 분명하면 A.X 의 방향 대신 그 방향을 씀(거리는 A.X 값). "북쪽·위" = 안쪽, "남쪽·아래·입구 쪽" = 앞
-  - 3D 에서 가구를 고르면 위에 단추(↻ 90도·＋ 하나 더·없애기)가 뜸. viewer 가 `window.__toolOp(op)` 로 앱에 넘기고, 앱은 왼쪽 단추와 같은 `/rotate`·`/edit` 을 부름 (`plan.html` 의 `toolIn3d`)
+  - 3D 에서 가구를 고르면 위에 단추(↻ 90도·＋ 하나 더·없애기)가 뜸. viewer 가 `window.__toolOp(op)` 로 앱에 넘기고, 앱은 `/rotate`·`/edit` 을 부름. 단추 위 가구 이름은 `window.__toolName(id)` (`plan.html` 의 `toolIn3d`)
   - 화살표 버튼(10cm·30cm·1m)은 A.X 없이 `POST /stores/{s}/candidates/{c}/move` `{target, dx, dy, revision, base_version}`
   - 옮긴 결과는 `move_texts` 문장으로 보이고, 옮기기 전 자리를 점선으로 8초 남김
 - 음향은 추천 뒤 후보에만 보임 (`GET /stores/{s}/empty/acoustic` 은 남아 있지만 화면에서 안 씀)
@@ -96,6 +96,8 @@ A.X 의 ops 형식은 그대로 두고, 실행하기 전에 앱이 거름. 못 �
 
 - 직접 고친 것은 통로가 좁아져도 반영하고 알림만, 실제로 겹치면 거절
 - "전체 배치를 바꿔 줘"와 "다른 배치 보기"는 통로·문 앞 규칙을 지키는 다른 안만 (`c1/relayout.py`). 없으면 그대로 둠
+- 제품 골라 추가: `GET /products` → 종류마다 실제 가진 제품(세 스타일). 왼쪽 목록에서 고르면 `/edit` 의 `model` 로 보냄. 그림은 viewer 의 `__viewer.thumb(file)` 이 모델에서 바로 그림. 화분 제품은 `members/hyukjun/assets/plant_models.json`
+- 좌석 줄이기·늘리기·다른 배치 보기는 대화창의 예시 단추 (A.X 없이 바로)
 - "도면 내려받기": `GET /stores/{s}/candidates/{c}/drawings` → A3 평면도 묶음(PDF·PNG·SVG·DXF). `matplotlib` 필요
 
 되는 것의 목록은 혁준 `members/hyukjun/c1/capabilities_1210.json`.

@@ -182,6 +182,7 @@ class EditRequest(BaseModel):
     target: str | None = None  # remove
     type: Literal["table_2", "table_4", "seat_single", "armchair", "sofa", "plant", "shelf"] | None = None  # add
     near: str | None = None  # add: 이 가구 옆에 ("하나 더")
+    model: str | None = None  # add: 왼쪽 제품 목록에서 고른 것
     delta: int | None = Field(None, ge=-10, le=10)  # set_seats
     revision: int
     base_version: int
@@ -1279,6 +1280,12 @@ def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
     return {"job_id": job_id}
 
 
+@app.get("/products")
+def get_products() -> dict[str, Any]:
+    """가구 종류마다 고를 수 있는 제품 (세 스타일 모두). 왼쪽 칸의 목록."""
+    return pipeline.products()
+
+
 @app.post("/stores/{store_id}/candidates/{cid}/edit")
 def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
     """좌석 늘리기·줄이기, 가구 추가·없애기 버튼. 실행과 응답은 /move 와 같음."""
@@ -1289,6 +1296,8 @@ def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
         op["target"] = payload.target
     elif payload.op == "add" and payload.type:
         op.update(type=payload.type, count=1, near=payload.near)
+        if payload.model:
+            op["model"] = payload.model
     elif payload.op == "relayout":
         pass
     else:

@@ -287,6 +287,11 @@ def _relayout(space: dict[str, Any], candidate: dict[str, Any], seen: list[dict[
     return _plain(space), _plain(new), _plain(result)
 
 
+def products() -> dict[str, Any]:
+    """추가할 수 있는 실제 제품 목록 (혁준 c1/capabilities)."""
+    return _module("members/hyukjun/c1", "capabilities").products()
+
+
 def furniture_words(space: dict[str, Any], candidate: dict[str, Any], message: str, selected: str | None) -> dict[str, Any] | None:
     """가구 옮기기·돌리기·추가·없애기·전체 배치처럼 뜻이 분명한 말 (혁준 c1/say). A.X 로 보낼 말이면 None."""
     say = _module("members/hyukjun/c1", "say")

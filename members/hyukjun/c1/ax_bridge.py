@@ -61,7 +61,7 @@ def normalize(output):
     return value
 
 
-OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near',)}
+OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near', 'model')}
 LEVELS = {'set_light': ('brighter', 'dimmer', 'warmer', 'cooler'), 'set_zone_target': ('quieter', 'louder')}
 
 

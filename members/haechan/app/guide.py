@@ -194,7 +194,7 @@ def chosen_model(message: str, selected: str | None, candidate: dict[str, Any] |
         return None
     material = next(k for k, v in SPEC["material_ko"].items() if v == names[0])
     models = [m for m in CAN["replace_models"] if m.startswith(f"{kind}_{material}_")]
-    letter = SPEC["style_letter"].get(candidate.get("style"), "")
+    letter = next((k for k, v in SPEC["style_letter"].items() if v == candidate.get("style")), "")
     return {"op": "replace", "target": selected, "with": next((m for m in models if m.endswith(f"_{letter}")), models[0])}
 
 

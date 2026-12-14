@@ -44,6 +44,27 @@ def catalog():
                              '가구 하나 이동·돌리기·추가는 통로를 막아도 반영하고 알림, 벽·기둥·다른 가구와 겹치면 거절', '좌석 수·분위기·전체 배치는 통로·문 앞 규칙을 지킴']}
 
 
+PLANTS = json.loads((ASSETS / 'plant_models.json').read_text(encoding='utf-8'))['models']
+PRODUCT_TYPES = ['table_2', 'table_4', 'seat_single', 'armchair', 'sofa', 'plant', 'shelf']  # 앱에서 골라 추가하는 것
+
+
+@lru_cache(maxsize=1)
+def products():
+    """종류마다 실제로 가진 제품 (세 스타일 모두). 파일이 있는 것만."""
+    ids = json.loads((ROOT / 'docs/id_spec/cafepreset_id_spec.json').read_text(encoding='utf-8'))
+    letters = ids['style_letter']
+    out = {t: [] for t in PRODUCT_TYPES}
+    for model in catalog()['replace_models']:
+        kind = next((t for t in PRODUCT_TYPES if model.startswith(t + '_')), None)
+        if kind:
+            material, letter = model[len(kind) + 1:].rsplit('_', 1)
+            out[kind].append({'model': model, 'file': f'v3/{model}', 'name': ids['material_ko'][material], 'style': letters[letter]})
+    for model, plant in PLANTS.items():
+        if (DATA / 'models' / f"{plant['file']}.glb").is_file():
+            out['plant'].append({'model': model, **plant, 'style': letters[model[-1]]})
+    return out
+
+
 def check_output(output, candidate=None):
     if output.get('intent') != 'modify':
         return
