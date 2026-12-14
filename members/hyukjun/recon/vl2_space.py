@@ -16,6 +16,8 @@ REPO_VAL = _repo / "docs/schemas/space/tools"
 CONF_TH = 3.0  # 서비스 앞단과 같은 기준 (filter_conf.py 3)
 SNAP = 0.12    # 벽 끝점 잇기 허용 거리 (m)
 MIN_RING = 4.0 # 이보다 좁은 고리는 방이 아님 (㎡). 겹친 벽끼리 만든 넓이 0 고리 (12.14, 해찬 #107)
+TILT = 6.0     # 축에서 이 각도(°) 안으로 기운 벽은 축에 맞춤 (파인튜닝 모델이 1–2° 기울여 냄, 12.14)
+CORNER = 0.4   # 짝 없는 벽 끝끼리 이 거리 안이면 모서리로 이음 (m)
 EDGE = 0.25    # 고리가 없을 때, 바깥 사각형 변에서 이 거리 안에 두 끝이 있으면 바깥 벽 (m)
 CONF0 = 0.5    # SpatialLM은 물체별 신뢰도를 주지 않음 → 인식 결과는 0.5로 둠 (확인 질문 기준 0.5 미만엔 안 걸림)
 T0 = 0.1       # SpatialLM 1.1이 벽 두께 0을 내면 0.1 m (3D·도면 표시용)
@@ -39,6 +41,22 @@ for line in (W / f"{ID}_layout.txt").read_text().splitlines():
     elif kind == "Bbox":
         x, y, z, ang, sx, sy, sz = nums(args[1:]); boxes0.append({"cls": args[0], "c": [x, y, z], "ang": ang, "s": [sx, sy, sz]})
 walls0 = {k: v for k, v in walls0.items() if math.dist(v["p1"], v["p2"]) > 0.05}
+
+# ---------- 기운 벽을 축에 맞추고, 벌어진 모서리 잇기 (12.14)
+def axis(w):
+    d = math.degrees(math.atan2(w["p2"][1] - w["p1"][1], w["p2"][0] - w["p1"][0])) % 180
+    return 0 if min(d, 180 - d) <= TILT else (1 if abs(d - 90) <= TILT else None)  # 0 = 가로(y 같음), 1 = 세로(x 같음)
+ends0 = [(k, e, tuple(w[e])) for k, w in walls0.items() for e in ("p1", "p2")]
+joined = {(k, e): {(k2, e2) for k2, e2, q in ends0 if k2 != k and math.dist(p, q) < SNAP} for k, e, p in ends0}  # 원래 붙어 있던 끝
+ax0 = {k: axis(w) for k, w in walls0.items()}
+for k, w in walls0.items():
+    if ax0[k] is not None and math.dist(w["p1"], w["p2"]) >= 0.3: i = 1 - ax0[k]; w["p1"][i] = w["p2"][i] = (w["p1"][i] + w["p2"][i]) / 2
+for (k, e), js in joined.items():  # 가로·세로 벽 끝이 만나면 교점으로 (원래 붙었거나, 둘 다 짝이 없고 가까움)
+    if ax0[k] != 0: continue
+    h = walls0[k]; c = [(math.dist(h[e], walls0[k2][e2]), k2, e2) for k2, e2, _ in ends0 if ax0[k2] == 1 and ((k2, e2) in js or not js and not joined[(k2, e2)])]
+    if not c: continue
+    d, k2, e2 = min(c)
+    if d < CORNER: q = [walls0[k2][e2][0], h[e][1]]; h[e], walls0[k2][e2] = list(q), list(q)
 
 # ---------- 방 윤곽: 벽 끝점을 이어 닫힌 고리 (가장 넓은 것)
 pts = []
