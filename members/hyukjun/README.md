@@ -48,7 +48,7 @@ node test-plan-shape.mjs && node test-integrated-kitchen.mjs && node test-finish
 | 공간 JSON | M1·M2 + VL 결과 + 주소(건축물대장) → 공간 JSON | 코드, `validate_space.py`로 검사 |
 | C1 배치 | 주방·구역 계산, 배치 후보 a·b·c(3스타일), 수정 명령 11종 실행 | 규칙 + 안전 검사 |
 | C5 3D | 공간 JSON + 배치 후보 + 스타일 → 3D 화면 | three.js (해찬 협업) |
-| C6 도면 | 평면도·입면도·히트맵·DXF | 코드 (해찬 협업) |
+| C6 도면 | 지금 배치 → A3 축척 평면도 PDF·PNG·SVG·DXF·ZIP (`viewer/drawings.py`, matplotlib·맑은 고딕 필요). 입면도·히트맵 도면은 아직 없음 | 코드 |
 
 ## 남은 일정
 

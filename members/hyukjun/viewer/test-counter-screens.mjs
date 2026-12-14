@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {counterScreens} from './integrated-kitchen.mjs';
+import {counterScreens,joinedShowcases} from './integrated-kitchen.mjs';
 
 // S104와 같은 모양: 카운터 3 m, 양옆 앞 가벽, 막힌 옆, 출입구 옆 두 조각. 어느 방향으로 돌려도 같아야 한다.
 const L=1.5,D=.35,T=.08,F=D+T/2;
@@ -29,4 +29,16 @@ for(const deg of [0,90,270,33])for(const sign of [1,-1]) {
 assert.deepEqual(counterScreens({center:[0,0,.5],size:[3,.7,1],rot_z:0},[],zone).panels,[]);
 const full={kind:'kitchen',h:2.7,thickness:.12,p1:[0,-2],p2:[3,-2]};
 assert.deepEqual(counterScreens({center:[0,0,.5],size:[3,.7,1],rot_z:0},[full],zone).panels,[],'천장까지 선 벽은 그대로');
+// 쇼케이스: 카운터 끝에 틈 없이 붙고 앞뒤 폭이 같을 때만 한 덩어리로 (12.14)
+for(const deg of [0,90,270])for(const sign of [1,-1]) {
+  const r=deg*Math.PI/180,counter={center:[4,5,.5],size:[2*L,2*D,1],rot_z:deg};
+  const show=(x,d)=>({type:'showcase',center:[4+sign*x*Math.cos(r),5+sign*x*Math.sin(r),.6],size:[.9,d,1.2],rot_z:deg});
+  const ok=show(L+.45,2*D);
+  assert.equal(joinedShowcases(counter,[ok]).length,1);
+  assert.equal(joinedShowcases(counter,[show(L+.47,.6),show(L+.6,2*D),show(L+.45,.6)]).length,0,'옛 장면·떨어진 것은 따로');
+  const run=counterScreens(counter,[],[[3,4],[5,4],[5,6]],[ok]);
+  assert.equal(run.joined,true);
+  const xs=[run.panels[0].a[0],run.panels[0].b[0]].map(x=>x*sign);
+  assert.ok(Math.abs(Math.min(...xs)-L)<1e-9 && Math.abs(Math.max(...xs)-L-.9)<1e-9,'카운터 끝에서 시작');
+}
 console.log('카운터 일체형 가벽: 회전 8방향·앞면·모서리·출입구 통과');

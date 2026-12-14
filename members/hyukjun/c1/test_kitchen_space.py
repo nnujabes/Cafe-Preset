@@ -81,7 +81,9 @@ class KitchenTests(unittest.TestCase):
         lo, hi = s['kitchen']['service_span']
         screen = unary_union([LineString([w['p1'], w['p2']]).buffer(w['thickness']/2, cap_style=2)
                               for w in s['kitchen']['screens']])
-        # Both serving-counter ends meet the enclosing screen.
+        screen = unary_union([screen] + [Z.obj_poly(o).buffer(1e-6) for o in s['objects'] if o['type'] == 'showcase'])  # 12.14: 쇼케이스가 카운터와 가벽 사이를 이음
+        self.assertEqual(screen.geom_type, 'MultiPolygon')  # 직원 출입구는 열려 있음
+        # Both serving-counter ends meet the enclosing screen or the showcase.
         for sign in (-1, 1):
             from shapely.geometry import Point
             self.assertLess(screen.distance(Point(at(sign*length/2, depth/2))), .001)
