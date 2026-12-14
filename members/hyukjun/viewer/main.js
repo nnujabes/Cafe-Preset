@@ -1097,11 +1097,11 @@ renderer.setAnimationLoop(() => {
     if (walk || true) drawPlan();
   }
 });
-window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao };
+window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, renderer, composer, gtao, select };
 
 
 // ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
-// 가구 클릭은 선택만 한다. 이동은 가구 위에 뜨는 버튼이나 채팅으로만 요청한다.
+// 가구 클릭은 선택만 한다. 돌리기·하나 더·없애기는 가구 위에 뜨는 버튼, 이동은 채팅(앱에서는 끌기)으로 요청한다.
 // 화면 끌기는 OrbitControls의 둘러보기이며 가구 좌표를 수정하지 않는다.
 const pickRay = new THREE.Raycaster();
 const pickNdc = new THREE.Vector2();
@@ -1150,6 +1150,8 @@ function renderSel() {
   const el = $('chat-sel');
   if (!el) return;
   const id = sel?.id, kind = id && baseKind(id);
+  // 앱(해찬 plan.html)이 이 칸을 보고 3D에서 고른 가구를 앎. 모양(.row의 마지막 span = 이름 · ID)을 바꾸지 않기
+  $('sel').innerHTML = id ? `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || esc(kind)}</b> · ${esc(id)}</span></div>` : '';
   el.innerHTML = !id ? '<span class="sub">3D에서 가구를 누르고 말씀하세요.</span>'
     : `<span>고른 가구 <b>${NAME_KO[kind] || esc(kind)}</b> <span class="sub">${esc(id)}</span></span>
        <button type="button" id="sel-off" aria-label="고르기 풀기">✕</button>
@@ -1157,38 +1159,24 @@ function renderSel() {
   if ($('sel-off')) $('sel-off').onclick = () => { lastTarget = null; select(null); };
   $('chat-text').placeholder = id && !FIXED_KIND.has(kind) ? '예: 오른쪽으로 1m 옮겨 줘 · 90도 돌려 줘 · 없애 줘' : '예: 2인 테이블 2개 추가해 줘';
 }
-// 12.14 혁준: 고른 가구 바로 위에 뜨는 버튼. 화살표는 지금 보는 화면 기준 (위 = 화면 안쪽으로), 방의 가로·세로에 맞춤
-const TOOL_STEP = 0.3;
+// 12.14 혁준: 고른 가구 바로 위에 뜨는 버튼 (돌리기·하나 더·없애기). 옮기기는 앱에서 끌어서, 여기서는 대화창에 말로.
+// 앱처럼 다른 화면의 틀 안이면 그 화면이 window.__toolOp(op)를 넣어 준 때만 보이고, 누르면 그쪽이 처리함
 let toolMsg = '';
-function screenDir(key) {
-  const v = new THREE.Vector3();
-  camera.getWorldDirection(v);
-  if (Math.hypot(v.x, v.z) < 0.2) v.set(0, 1, 0).applyQuaternion(camera.quaternion);  // 바로 위에서 볼 때
-  const turn = { up: 0, left: 1, down: 2, right: 3 }[key];
-  const a = Math.round(Math.atan2(-v.z, v.x) / (Math.PI / 2)) + turn;  // spec 좌표: x, y = -z
-  return [[1, 0], [0, 1], [-1, 0], [0, -1]][((a % 4) + 4) % 4];
-}
+const FRAMED = window.parent !== window;
 function renderTools() {
   const el = $('tools');
   if (!el) return;
   const kind = sel && baseKind(sel.id);
-  el.hidden = !sel || !String($('scene').value).startsWith('c1:') || FIXED_KIND.has(kind) || !STYLE_KEYS.includes(current.style) || current.style === 'spec';
+  el.hidden = !sel || !String($('scene').value).startsWith('c1:') || FIXED_KIND.has(kind) || !STYLE_KEYS.includes(current.style) || current.style === 'spec'
+    || (FRAMED && !window.__toolOp);
   if (el.hidden) return;
   const more = ADD_MORE.has(kind);
   el.innerHTML = `<div class="keys">
-      <button data-go="up" title="화면 안쪽으로 조금 (0.3 m)" aria-label="앞으로 조금">↑ 앞으로</button>
-      <button data-go="down" title="화면 이쪽으로 조금 (0.3 m)" aria-label="뒤로 조금">↓ 뒤로</button>
-      <button data-go="left" title="왼쪽으로 조금 (0.3 m)" aria-label="왼쪽으로 조금">← 왼쪽</button>
-      <button data-go="right" title="오른쪽으로 조금 (0.3 m)" aria-label="오른쪽으로 조금">오른쪽 →</button>
       <button data-do="turn">↻ 90도</button>
       ${more ? '<button data-do="more">＋ 하나 더</button>' : ''}
       <button data-do="gone" class="del">없애기</button></div>
     ${toolMsg ? `<div class="say">${esc(toolMsg)}</div>` : ''}`;
   const id = sel.id, name = NAME_KO[kind] || kind;
-  el.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
-    const [x, y] = screenDir(b.dataset.go);
-    toolOp({ op: 'move', target: id, dx: x * TOOL_STEP + 0, dy: y * TOOL_STEP + 0 }, `${name} 옮기기`);
-  }));
   el.querySelectorAll('[data-do]').forEach((b) => (b.onclick = () => toolOp({
     turn: { op: 'rotate', target: id, deg: -90 }, gone: { op: 'remove', target: id },
     more: { op: 'add', type: kind, count: 1, near: id } }[b.dataset.do], `${name} ${b.textContent.trim()}`)));
@@ -1204,25 +1192,22 @@ function placeTools() {
   let x = Math.min(Math.max((p.x + 1) / 2 * W - w / 2, 8), W - w - 8);
   let y = Math.min(Math.max((1 - p.y) / 2 * H - h - 10, 40), H - h - 8);
   const c = $('chat');
-  if (x + w > c.offsetLeft - 8 && y + h > c.offsetTop - 8) {  // 대화창에 가리지 않게
+  if (c.offsetWidth && x + w > c.offsetLeft - 8 && y + h > c.offsetTop - 8) {  // 대화창에 가리지 않게
     if (c.offsetTop - h - 8 >= 40) y = c.offsetTop - h - 8; else x = Math.max(8, c.offsetLeft - w - 8);
   }
   el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 async function toolOp(op, label) {
+  if (window.__toolOp) { window.__toolOp(op, label); return; }
   if ($('chat-send').disabled) return;
   busyChat(true);
-  const send = (o) => postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [o] } });
-  let d, short = null;
+  let d;
   try {
-    d = await send(op);
-    const alt = !d.changed && op.op === 'move' && (d.boxes || []).map((b) => b.ops[0]).find((o) => o.dx * op.dx + o.dy * op.dy > 0);
-    if (alt) { short = alt; d = await send(alt); }  // 0.3 m는 안 되지만 그 앞까지는 갈 수 있음
+    d = await postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [op] } });
   } catch (e) { d = { error: String(e) }; }
   busyChat(false);
   const why = [d.error, ...(d.dropped || []).map((x) => x.message), ...(d.result?.failed || []).map((x) => x.message)].filter(Boolean);
-  toolMsg = d.changed ? [short ? `${Math.hypot(short.dx, short.dy).toFixed(2)} m만 옮겼어요. 그 뒤는 막혀 있어요.` : '',
-    ...(d.result?.notices || [])].filter(Boolean).join(' ') : (why.join(' ') || '바꿀 수 없어요.');
+  toolMsg = d.changed ? (d.result?.notices || []).join(' ') : (why.join(' ') || '바꿀 수 없어요.');
   if (d.changed) {
     const added = (d.result?.applied || []).flatMap((a) => a.new_ids || []).pop();
     await load(current.id, current.style, current.mods);
