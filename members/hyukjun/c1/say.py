@@ -39,6 +39,11 @@ MOVE = re.compile(r"옮|이동|밀어|당겨|보내|움직|붙여|붙이|쪽으�
 OTHER = re.compile(r"색|재질|원목|조명|밝|어둡|분위기|스타일|바닥|천장|크게|작게|키워|줄여|좌석|음악|소리|석\b|바꿔|교체")
 
 
+# "없애지 마", "옮기지 말고", "안 돌려도 돼" (12.14 해찬 #115). 부탁인 "어둡지 않게 해 줘", "옮기면 안 돼?"는 아님
+DONT = re.compile(r"(?:없애|빼|치우|지우|옮기|움직이|돌리|추가하|늘리|줄이|넣|놓|바꾸|건드리|만지|붙이|하)지\s*(?:는|도|를|좀)?\s*(?:마|말|않아도|않았으면)"
+                  r"|(?:^|\s)안\s*(?:없애|빼|치워|치우|옮|돌|추가|넣|놓|늘|줄여|바꾸|바꿔|건드)\S*(?:도|면\s*좋|았으면|었으면)")
+
+
 def _ga(word):
     return word + ("이" if (ord(word[-1]) - 0xAC00) % 28 else "가")
 
@@ -108,6 +113,8 @@ def parse(text, selected, cand, window=None):
     selected = selected if sel_kind else None
     if UNDO.match(t) or (BACK.search(t) and not OTHER.search(t)):
         return {"kind": "undo"}
+    if DONT.search(t):
+        return _ask("하지 말라는 말씀이 있어서 그대로 뒀어요. 바꿀 것이 있으면 그것만 말씀해 주세요.")
     this = re.search(THIS, t)
     if RELAY.search(t) and not this and not OTHER.search(re.sub(r"바꿔", "", t)) and not REMOVE.search(t) and not ADD.search(t):
         return {"kind": "relayout"}

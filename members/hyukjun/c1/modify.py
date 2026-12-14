@@ -34,6 +34,8 @@ from spec import AISLE, DEFAULT_MODEL, FIXED, LEGACY_STYLE, SIZE, STYLE_LETTER, 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 IDS = json.loads((ROOT / "docs" / "id_spec" / "cafepreset_id_spec.json").read_text(encoding="utf-8"))
 MSG = IDS["failure_reasons"]
+import capabilities  # noqa: E402
+
 MODELS = set(IDS["models"])
 FT = IDS["furniture_types"]
 SCALES, TABLE_SCALES = IDS["resize"]["scales"], IDS["resize"]["table_scales"]
@@ -275,6 +277,28 @@ class State:
                 return moved, d
         return first
 
+    def swap_in(self, old, t):
+        """old 하나를 빼고 그 자리에 t 를 놓음 (12.14 "바꾸기"). 안 맞으면 0.6 m 안에서 비켜서. 안 되면 되돌리고 사유."""
+        p = self.p
+        p.items.remove(old)
+        p.counter[t] = max(p.counter.get(t, 0), self.revision * 1000)
+        steps = [i * 0.1 for i in range(-6, 7)]
+        near = sorted((math.hypot(a, b), a, b) for a in steps for b in steps if math.hypot(a, b) <= 0.6)
+        first, turn = None, float(old.get("rot_z") or 0)
+        for _, dx, dy in near:
+            for rot in (turn, (turn + 90) % 360):
+                f = p.make(t, old["center"][0] + dx, old["center"][1] + dy, rot)
+                why = self.touch([f])
+                if not why:
+                    p.items.append(f)
+                    self.rebuild()
+                    return f
+                p.counter[t] -= 1
+                first = first or why
+        p.items.append(old)
+        self.rebuild()
+        return first
+
     def put(self, pieces):
         new = {g["id"]: g for g in pieces}
         for g in self.p.items:
@@ -282,9 +306,9 @@ class State:
                 g["center"], g["rot_z"] = new[g["id"]]["center"], new[g["id"]].get("rot_z", 0)
         self.rebuild()
 
-    def place_free(self, t, beside=None):
+    def place_free(self, t, beside=None, doors=False):
         """통로를 막더라도 실제로 겹치지 않는 자리 (규칙을 지키는 자리가 없을 때, 또는 고른 가구 바로 옆을 말했을 때).
-        문 앞에는 C1이 스스로 놓지 않음. 남은 자리 중 기존 규칙을 가장 덜 어기는 곳."""
+        문 앞은 다른 자리가 하나도 없을 때만 (doors=True, 알림이 같이 나감). 남은 자리 중 기존 규칙을 가장 덜 어기는 곳."""
         import safety
         p = self.p
         w, d, _ = SIZE[t]
@@ -292,6 +316,7 @@ class State:
         near = self.find(beside) if beside else None
         near_poly = unary_union([_box(g) for g in self.group(near)]) if near else None
         hard = self._walls()
+        avoid = np.zeros_like(p.g.entrance) if doors else p.g.entrance | self.primary_keep  # 주 출입구와 다른 문 앞, 쇼케이스 앞
         closed = unary_union([hard, *[Z.column_poly(c) for c in self.space["columns"]], *([self._kitchen] if self._kitchen is not None else [])])
         solids = unary_union([closed, *[_box(o) for o in p.items if o["type"] not in LAYER]])
         x0, y0, x1, y1 = p.g.room.bounds
@@ -300,7 +325,7 @@ class State:
             for x in np.arange(x0 + fw / 2 + 0.05, x1 - fw / 2, 0.15):
                 for y in np.arange(y0 + fd / 2 + 0.05, y1 - fd / 2, 0.15):
                     poly = box(x - fw / 2, y - fd / 2, x + fw / 2, y + fd / 2)
-                    if not p.g.room.contains(poly) or (p.g.raster([poly]) & p.g.entrance).any():
+                    if not p.g.room.contains(poly) or (p.g.raster([poly]) & avoid).any():
                         continue
                     gap = solids.distance(poly)
                     if gap < (0.1 if t != "seat_single" else 1e-6):
@@ -330,7 +355,7 @@ class State:
             if bad == 0 or tried >= 12:
                 break
         if not best:
-            return "no_space"
+            return "no_space" if doors else self.place_free(t, beside, True)
         p.counter[t] += 1
         p.items.append(best[1])
         self.rebuild()
@@ -741,6 +766,24 @@ def apply(space, cand, ops, mods_furniture=True):
             if t not in SIZE:
                 _fail(res, op, "no_space")
                 continue
+            model = op.get("model")  # 제품을 골라 추가 (12.14)
+            if model and (not model.startswith(t + "_") or model not in MODELS | set(capabilities.PLANTS)):
+                _fail(res, op, "no_space", "그 제품은 지금 목록에 없어요.")
+                continue
+            if op.get("instead"):  # 고른 가구를 다른 종류로 바꾸기: 빼고 그 자리에
+                old = next((g for g in p.items if g["id"] == op["instead"]), None)
+                got = st.swap_in(old, t) if old else ("no_space", None)
+                if isinstance(got, tuple):
+                    _fail(res, op, got[0], "이 자리에는 그 가구가 안 들어가요. 넓은 쪽으로 옮긴 뒤 바꿔 주세요.")
+                    continue
+                if model:
+                    got["model"], got["model_source"] = model, "user"
+                removed_ids.add(old["id"])
+                changed_ids.discard(old["id"])
+                changed_ids.add(got["id"])
+                res["applied"] += [{"op": "remove", "target": old["id"]}, {"op": "add", "type": t, "new_ids": [got["id"]]}]
+                cand_changed = True
+                continue
             new_ids, why, free = [], None, False
             beside = near if near and st.find(near) else None  # 고른 가구 옆 (12.14)
             for _ in range(n):
@@ -753,6 +796,8 @@ def apply(space, cand, ops, mods_furniture=True):
                 if isinstance(f, str):
                     why = f
                     break
+                if model:
+                    f["model"], f["model_source"] = model, "user"
                 new_ids.append(f["id"])
                 changed_ids.add(f["id"])
             if new_ids:

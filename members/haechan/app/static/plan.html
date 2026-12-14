@@ -135,7 +135,7 @@
     .steps-nav {
       display: flex;
       gap: 12px;
-      margin: 0 0 0 auto;
+      margin: 0;
       padding: 0;
       list-style: none;
       font-size: 13px;
@@ -266,21 +266,11 @@
     /* 도면 방향 (A.X·C1 과 같은 기준: 입구에서 안을 본 방향) */
     .compass {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      justify-items: center;
-      gap: 2px;
+      grid-template-columns: minmax(0, 1fr);
       margin-top: 6px;
       font-size: 11px;
       font-weight: 600;
       color: #b85c38;
-    }
-    .compass .side {
-      text-align: center;
-      line-height: 1.3;
-    }
-    .compass .wide {
-      grid-column: 1 / -1;
     }
     .plan-canvas-wrap {
       position: relative;
@@ -299,33 +289,12 @@
       font-size: 12px;
       color: #78716c;
     }
-    .picked {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin: 6px 0 0;
-      font-size: 13px;
-      color: #b85c38;
-      font-weight: 600;
-    }
-    .picked.is-fixed {
-      color: #92400e;
-    }
-    .picked button {
-      padding: 1px 8px;
-      font-size: 12px;
-      color: #57534e;
-      background: #fffdf9;
-      border: 1px solid rgba(28, 25, 23, 0.2);
-      border-radius: 6px;
-    }
     .move-pad {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      margin-top: 6px;
+      gap: 8px;
+      margin-top: 8px;
     }
 
     /* 가운데: 3D 가 남은 자리를 모두 씀 */
@@ -401,9 +370,7 @@
       padding-left: 16px;
       color: #92400e;
     }
-    #cards { top: 8px; }
-    #spot-seg { bottom: 8px; }
-    #cards,
+    #spot-seg { top: 8px; }
     #spot-seg {
       position: absolute;
       left: 8px;
@@ -736,12 +703,6 @@
       background-size: 6px 6px, 36px 36px, 36px 36px;
     }
 
-    /* 도면 내려받기: 오른쪽 위, 단계 표시 바로 왼쪽 */
-    #drawing-btn { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 14px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
-    #drawing-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-    #drawing-btn:disabled { opacity: 0.6; cursor: default; }
-    #drawing-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-    #drawing-btn + .steps-nav { margin-left: 8px; }
     .spark { display: block; width: 24px; height: 24px; fill: currentColor; }
     /* 말로 수정: 대화는 위에서 늘어나고 입력칸은 아래에 */
     #chat-panel:not([hidden]) { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
@@ -752,7 +713,9 @@
     .msg-app { align-self: flex-start; background: #f1e7d8; }
     .msg-app.is-error { color: #8a3c0d; background: #fbeadd; }
     .msg ul { margin: 4px 0 0; padding-left: 18px; }
-    .chat-options { flex: none; display: flex; flex-wrap: wrap; gap: 6px; max-height: 40%; overflow-y: auto; }
+    /* 예시 칸은 모두 같은 크기·같은 간격 */
+    .chat-options { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 40%; overflow-y: auto; }
+    .chat-options .option-btn { min-height: 34px; padding: 4px 6px; }
     #chat-form { flex: none; }
     /* 옮긴 결과: 3D 를 보고 있어도 보이게 */
     /* 3D 에서 끌어 놓은 뒤 적용되는 동안: 3D 와 그 위 단추를 막음 */
@@ -763,12 +726,12 @@
     .legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
     .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #f8ebd5, #b85c38); }
     #sound-panel { margin-top: 8px; padding-top: 10px; border-top: 2px solid #e8dccb; font-size: 13px; }
-    /* 빈 공실·A·B·C: 하나씩 떨어진 단추 */
-    #cards { display: flex; gap: 8px; background: none; }
-    .card { padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--ink); background: #fffdf9; border: 2px solid transparent; border-radius: var(--round); box-shadow: var(--lift); cursor: pointer; }
-    .card:hover:not(:disabled) { border-color: var(--accent); }
-    .card[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-    .card:disabled { color: var(--muted); background: #f1e7d8; box-shadow: none; cursor: default; }
+    /* 공실·미니멀·빈티지·모던: 오른쪽(대화·법령·건축물대장)과 같은 폴더 탭 */
+    .plan-card { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14)); }
+    .plan-card .plan-box { box-shadow: none; }
+    .plan-box.is-first { border-top-left-radius: 0; }
+    .plan-box.is-last { border-top-right-radius: 0; }
+    .plan-card .tabs button:disabled { color: #cdbba5; cursor: default; }
     #sound-more { margin-top: 12px; }
     #sound-more[hidden] { display: none; }
     #sound-more summary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; font-weight: 700; color: var(--ink);
@@ -782,7 +745,18 @@
     .history svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     #sound-tips { margin-top: 12px; padding-top: 12px; border-top: 2px solid #e8dccb; }
     /* 음향 탭에서는 가구 고치는 단추를 감춤 */
-    .plan-box.is-sound :is(#picked, #move-box, #edit-box, #edit-result, #water-note) { display: none; }
+    .plan-box.is-sound :is(#edit-box, #swap-note, #products) { display: none; }
+    .drawing-btn { margin-left: auto; white-space: nowrap; }
+    /* 추가할 제품 고르기: 고른 종류의 실제 제품을 스타일별로 */
+    #products { max-height: max(220px, calc(100vh - 480px)); margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
+    #swap-note { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--accent); }
+    #products h3 { margin: 8px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+    #products h3:first-child { margin-top: 0; }
+    .product-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .product { padding: 4px; font: inherit; font-size: 12px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
+    .product[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
+    .product img { display: block; width: 100%; height: 66px; object-fit: contain; }
+    .product img:not([src]) { visibility: hidden; }
     .sound-tip { font-size: 14px; }
     .sound-tip + .sound-tip { margin-top: 16px; padding-top: 16px; border-top: 2px solid #e8dccb; }
     .sound-tip h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); }
@@ -818,7 +792,7 @@
       <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
       <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
     </span>
-    <button type="button" id="drawing-btn" title="지금 배치의 A3 평면도 (PDF·PNG·SVG·CAD)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16" /></svg>도면 내려받기</button>
+    <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <ol class="steps-nav">
       <li><span class="step-num">1</span>매장 정보</li>
       <li aria-current="step"><span class="step-num">2</span>추천</li>
@@ -829,50 +803,34 @@
   <main class="layout" id="layout">
     <aside class="col-left" aria-label="후보와 도면">
       <p class="progress" id="progress" hidden></p>
-      <div class="plan-box" id="plan-box">
+      <div class="plan-card">
+      <div class="tabs" id="cards" role="tablist" aria-label="볼 배치 고르기"></div>
+      <div class="plan-box" id="plan-box" role="tabpanel">
       <div class="seg-row">
         <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
         <div class="seg" role="group" aria-label="스피커 수" id="spk-seg" hidden></div>
       </div>
       <div class="compass">
-        <span class="wide">↑ 안쪽</span>
-        <span class="side">←<br />왼쪽</span>
         <div class="plan-canvas-wrap">
           <canvas id="plan" width="260" height="260" role="img" aria-label="위에서 본 도면"></canvas>
         </div>
-        <span class="side">→<br />오른쪽</span>
-        <span class="wide">↓ 입구 쪽</span>
-      </div>
-      <p class="picked" id="picked" role="status" hidden></p>
-      <div id="move-box" hidden>
-        <div class="move-pad">
-          <div class="seg" role="group" aria-label="옮기는 방향" id="arrow-seg"></div>
-          <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
-          <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
-          <button type="button" class="option-btn" id="flip-btn">180° 뒤집기</button>
-          <button type="button" class="option-btn" id="remove-btn">이 가구 없애기</button>
-        </div>
-        <p class="small" id="move-result" role="status"></p>
       </div>
       <div id="edit-box" class="move-pad">
-        <button type="button" class="option-btn" id="seats-down">좌석 줄이기</button>
-        <button type="button" class="option-btn" id="seats-up">좌석 늘리기</button>
         <select id="add-type" aria-label="추가할 가구">
           <option value="table_2">2인 테이블</option>
           <option value="table_4">4인 테이블</option>
           <option value="seat_single">의자</option>
+          <option value="armchair">암체어</option>
           <option value="sofa">소파</option>
           <option value="plant">화분</option>
           <option value="shelf">선반</option>
         </select>
         <button type="button" class="option-btn" id="add-btn">추가하기</button>
-        <button type="button" class="option-btn" id="relayout-btn">다른 배치 보기</button>
       </div>
-      <p class="small" id="edit-result" role="status"></p>
+      <p id="swap-note" role="status" hidden></p>
+      <div id="products" role="group" aria-label="추가할 제품"></div>
       <div class="legend" id="legend" hidden><span id="legend-min"></span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max"></span></div>
       <p class="caption" id="plan-caption"></p>
-      <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
-      <p class="small" id="water-note">원래 수도·배수 위치는 알 수 없어요. 현장에서 확인해 주세요.</p>
       <section id="sound-panel" aria-label="음향" hidden>
         <p class="small" id="sound-empty" hidden>이 보기는 소리 안내가 없어요.</p>
         <div class="stat-row">
@@ -898,6 +856,7 @@
         </details>
       </section>
       </div>
+      </div>
     </aside>
 
     <section class="col-center" aria-label="3D 보기">
@@ -907,7 +866,6 @@
           <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
           <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
         </div>
-        <div id="cards" role="group" aria-label="볼 배치 고르기"></div>
         <div id="stage-busy" hidden><span class="spinner" aria-hidden="true"></span></div>
         <p class="over" id="stage-note" aria-hidden="true" hidden></p>
       </div>
@@ -972,7 +930,7 @@
   <div id="loading-overlay" hidden role="status" aria-live="polite">
     <div class="loading-box">
       <div class="spinner" aria-hidden="true"></div>
-      <p id="loading-text">A·B·C 배치 후보를 만들고 있어요.</p>
+      <p id="loading-text">미니멀·빈티지·모던 배치를 만들고 있어요.</p>
     </div>
   </div>
 
@@ -984,7 +942,8 @@
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
     const MODES = [["plan", "도면"], ["sound", "음향"]];
     // 후보 a·b·c = 세 스타일 (C1 추천 순서)
-    const STYLE_VIEWS = [["a", "화이트 미니멀"], ["b", "빈티지 인더스트리얼"], ["c", "모던"]];
+    const STYLE_VIEWS = [["a", "미니멀"], ["b", "빈티지"], ["c", "모던"]];
+    const SHORT = { white_minimal: "미니멀", vintage_industrial: "빈티지", modern: "모던" };
     const FIXED_TYPES = ["counter", "showcase"];
     const $ = (id) => document.getElementById(id);
     let candidates = [];
@@ -1112,26 +1071,28 @@
     // ---------- 보기 선택 ----------
     function renderCards() {
       const card = (id, name, hint, disabled) => {
-        const b = el("button", "card", name);
+        const b = el("button", "", name);
         b.type = "button";
         b.dataset.view = id;
         b.disabled = disabled;
         b.title = hint;
-        b.setAttribute("aria-pressed", String(id === view));
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(id === view));
         b.addEventListener("click", () => select(id));
         return b;
       };
       $("cards").replaceChildren(
-        card("empty", "빈 공실", space ? `${space.room.area_m2}㎡` : "", false),
+        card("empty", "공실", space ? `${space.room.area_m2}㎡` : "", false),
         ...STYLE_VIEWS.map(([id, fallback]) => {
           const c = candidates.find((x) => x.candidate_id === id);
-          const letter = id.toUpperCase();
-          if (!c) return card(id, `${letter}. ${fallback}`, "만들면 열려요", true);
+          if (!c) return card(id, fallback, "만들면 열려요", true);
           const rt = c.rt60_mid === null ? "" : ` · 울림 ${c.rt60_mid}초${c.acoustic_stale ? " (예전 것)" : ""}`;
           const warn = c.warnings.length ? ` · 확인할 것 ${c.warnings.length}개` : "";
-          return card(id, `${letter}. ${c.style_name}`, `${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
+          return card(id, SHORT[c.style] || fallback, `${c.style_name} · ${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
         })
       );
+      $("plan-box").classList.toggle("is-first", view === "empty");
+      $("plan-box").classList.toggle("is-last", view === "c");
     }
 
     async function select(id) {
@@ -1139,7 +1100,6 @@
         picked = null;
         ghosts = [];
         view = id;
-        $("edit-result").textContent = ""; // 다른 안에서 바꾼 결과가 남지 않게
         chatAsk = null;
       }
       renderCards();
@@ -1204,6 +1164,7 @@
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     let reloading3d = false; // 다시 그리는 동안 viewer 가 선택을 푸는 것은 무시
+    let shownStyle = ""; // 지금 3D 에 그린 스타일
     let activeSpot = 0; // 기본값: 0 (전체 위에서)
 
     async function open3d(want) {
@@ -1211,7 +1172,7 @@
       const viewer = frame.contentWindow && frame.contentWindow.__viewer;
       let savedCam = null;
       if (viewer) {
-        savedCam = { pos: viewer.camera.position.clone(), target: viewer.controls.target.clone() };
+        savedCam = { ...viewer.view(), style: shownStyle, spot: $("spot-seg").children[activeSpot]?.textContent };
         reloading3d = true;
         try {
           frame.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // 옛 선택 상자 지움
@@ -1228,6 +1189,7 @@
         frame.contentWindow.addEventListener("keydown", historyKeys);
         sync3dSelect(frame.contentDocument);
         drag3d(frame.contentWindow);
+        frame.contentWindow.__toolName = (id) => objectOf(id)?.label.replace(/ \(.*\)$/, "");
         frame.contentWindow.__toolOp = toolIn3d;
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
@@ -1236,16 +1198,18 @@
       renderFinish();
       renderSpots();
       if (savedCam) {
-        const v = frame.contentWindow.__viewer;
-        v.camera.position.copy(savedCam.pos);
-        v.controls.target.copy(savedCam.target);
-        v.controls.update();
-        frame.contentWindow.__redraw?.();
+        // 고치기만 했으면 보던 그대로. 다른 스타일이면 같은 이름의 자리로 (배치가 달라 같은 좌표가 막힐 수 있음)
+        const same = [...$("spot-seg").children].find((b) => b.textContent === savedCam.spot);
+        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0]).click();
+        else frame.contentWindow.__viewer.setView(savedCam);
       } else {
         // 기본값: 전체(위에서)
         const spots = $("spot-seg").children;
         if (spots.length > 0) spots[0].click();
       }
+      shownStyle = want.style;
+      renderChat();
+      renderProducts(); // 3D 가 열려야 제품 그림을 그릴 수 있음. 지금 스타일을 맨 위로
     }
 
     // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
@@ -1270,7 +1234,6 @@
             await loadCandidates();
             nameScene(wanted3d().scene);
             showGhosts(before);
-            $("move-result").textContent = (data.move_texts || []).join(" ");
           } finally {
             movedIn3d = false;
           }
@@ -1279,7 +1242,7 @@
       };
     }
 
-    // 3D에서 가구를 선택·해제하면 왼쪽 바(2D 도면 + 이동·회전 패널)에 동기화
+    // 3D에서 가구를 선택·해제하면 왼쪽 2D 도면에도 표시
     function sync3dSelect(doc) {
       const sel = doc.getElementById("sel");
       if (!sel) return;
@@ -1315,9 +1278,13 @@
       mark3d();
     }
 
-    // 3D 가구 위 단추 → 왼쪽 칸의 단추와 같은 일
+    // 3D 가구 위 단추(돌리기·하나 더·없애기)
     async function toolIn3d(op) {
       if (busy) return;
+      if (op.op === "swap") {
+        startSwap(op.target);
+        return;
+      }
       $("stage-busy").hidden = false;
       try {
         if (op.op === "rotate") await rotateBy(op.deg);
@@ -1339,7 +1306,7 @@
       v.scene.children.forEach((o) => { if (o.type === "Box3Helper") o.visible = false; });
       if (picked) {
         const box = new v.THREE.Box3();
-        v.scene.traverse((o) => { if (o.userData.c1 === picked) box.expandByObject(o); });
+        v.scene.traverse((o) => { if (o.userData.c1 === picked) o.children.forEach((c) => { if (!c.userData.shade) box.expandByObject(c); }); });
         if (!box.isEmpty()) v.scene.add((mark = new v.THREE.Box3Helper(box, 0xff7a00)));
       }
       win.__redraw?.();
@@ -1453,33 +1420,18 @@
     }
 
     function pick(id) {
-      if (id !== picked) $("move-result").textContent = "";
+      if (swapping && id !== swapping) {
+        swapping = null;
+        renderProducts();
+      }
       picked = id;
       renderChat();
       select3d(id);
-      $("move-box").hidden = !id || source !== "real";
-      const box = $("picked");
-      box.className = "picked";
-      box.hidden = !id;
-      if (id) {
-        const o = objectOf(id);
-        const together = o.group.filter((g) => g !== id).map((g) => (objectOf(g) || {}).label).filter(Boolean);
-        const clear = el("button", "", "해제");
-        clear.type = "button";
-        clear.addEventListener("click", () => {
-          pick(null);
-          drawPlan();
-        });
-        box.replaceChildren(el("span", "", `고른 가구: ${o.label}${together.length ? ` · 같이 움직여요: ${together.join(", ")}` : ""}`), clear);
-      }
     }
 
     function showFixed(name) {
       pick(null);
-      const box = $("picked");
-      box.className = "picked is-fixed";
-      box.hidden = false;
-      box.replaceChildren(el("span", "", `${name}: 옮길 수 없어요.`));
+      showMove(`${name}: 옮길 수 없어요.`);
     }
 
     // 도면에서 (x, y) m 에 있는 것. 겹치면 작은 것
@@ -1563,7 +1515,7 @@
       if (!space || !frame || busy) return;
       const hit = hitAt(...pointOf(e));
       if (!hit) {
-        if (picked || !$("picked").hidden) {
+        if (picked) {
           pick(null);
           drawPlan();
         }
@@ -1575,31 +1527,11 @@
       drawPlan();
     });
 
-    // ---------- 화살표 버튼 (A.X 없이 바로 C1 move) ----------
-    const ARROWS = [["←", "왼쪽", -1, 0], ["→", "오른쪽", 1, 0], ["↑", "안쪽", 0, 1], ["↓", "입구 쪽", 0, -1]];
-    const STEPS = [[0.1, "10cm"], [0.3, "30cm"], [1, "1m"]];
-    let stepSize = 0.3;
-
-    function renderPad() {
-      $("arrow-seg").replaceChildren(
-        ...ARROWS.map(([mark, name, ux, uy]) => {
-          const b = el("button", "", mark);
-          b.type = "button";
-          b.setAttribute("aria-label", `${name}으로 옮기기`);
-          b.addEventListener("click", () => moveBy(ux * stepSize, uy * stepSize));
-          return b;
-        })
-      );
-      renderSeg("step-seg", STEPS, stepSize, (key) => {
-        stepSize = key;
-        renderPad();
-      });
-    }
-
-    // 옮긴 결과는 도면 아래와 3D 위에 같이 보임 (3D 위는 잠깐만)
+    // ---------- 옮기기: 3D·도면에서 끌기 (A.X 없이 바로 C1 move) ----------
+    // 옮긴 결과는 3D 위에 잠깐 보임
     let moveTimer = null;
     function showMove(text) {
-      $("move-result").textContent = $("stage-note").textContent = text;
+      $("stage-note").textContent = text;
       $("stage-note").hidden = !text;
       clearTimeout(moveTimer);
       moveTimer = setTimeout(() => { $("stage-note").hidden = true; }, 6000);
@@ -1642,18 +1574,14 @@
       const cur = candidates.find((c) => c.candidate_id === view);
       if (busy) return;
       if (!cur) {
-        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
+        showMove("미니멀·빈티지·모던 중 하나를 먼저 골라 주세요.");
         return;
       }
       busy = true;
       $("cards").inert = true;
-      const tell = (text) => {
-        showMove(text);
-        $("edit-result").textContent = text;
-        $("move-result").textContent = "";
-      };
-      tell(op.op === "relayout" ? "통로와 문 앞을 지키는 다른 배치를 찾고 있어요. 조금 걸려요." : "바꾸고 있어요.");
+      showMove(op.op === "relayout" ? "통로와 문 앞을 지키는 다른 배치를 찾고 있어요. 조금 걸려요." : "바꾸고 있어요.");
       const seats = cur.seats;
+      let said = "";
       try {
         const { ok, data } = await api(`${base}/candidates/${view}/edit`, {
           method: "POST",
@@ -1665,21 +1593,28 @@
         const ex = result.exec_result;
         if (op.op === "remove" && ex.applied.length) pick(null);
         await loadCandidates();
-        const made = op.near && ex.applied.flatMap((a) => a.new_ids || []).pop();
+        const made = ["add", "replace"].includes(op.op) && ex.applied.flatMap((a) => a.new_ids || []).pop();
         if (made && objectOf(made)) {
-          pick(made); // "하나 더"는 새로 놓은 것을 골라 바로 끌 수 있게
+          pick(made); // 새로 놓은 것을 골라 바로 끌 수 있게
           drawPlan();
         }
         const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
-        if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
-        tell(lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.");
+        if (ex.applied.length) {
+          const now = result.candidate.seats;
+          const change = seats === now ? "" : ` 좌석 ${seats} → ${now}석.`;
+          lines.unshift(op.op === "add" ? `추가했어요.${change} 끌어서 원하는 곳 어디든 옮길 수 있어요.` : `바꿨어요.${change || ` 좌석은 ${now}석 그대로예요.`}`);
+        }
+        said = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
+        showMove(said);
       } catch (err) {
-        tell(err.message || "바꾸지 못했어요.");
+        said = err.message || "바꾸지 못했어요.";
+        showMove(said);
       } finally {
         showProgress("");
         busy = false;
         $("cards").inert = false;
       }
+      return said;
     }
 
     async function rotateBy(angle) {
@@ -1728,7 +1663,6 @@
         text = "되돌리지 못했어요.";
       } finally {
         showMove(text);
-        $("edit-result").textContent = "";
         busy = false;
         $("cards").inert = false;
       }
@@ -1745,26 +1679,89 @@
     $("redo-btn").addEventListener("click", () => stepHistory("redo"));
     addEventListener("keydown", historyKeys);
 
-    $("rotate-btn").addEventListener("click", () => rotateBy(-90));
-    $("seats-up").addEventListener("click", () => editBy({ op: "set_seats", delta: 2 }));
-    $("seats-down").addEventListener("click", () => editBy({ op: "set_seats", delta: -2 }));
-    $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
-    $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
-    $("relayout-btn").addEventListener("click", () => editBy({ op: "relayout" }));
-    // 단추가 위로 가서, 알림은 3D 화면 위에 잠깐 띄움
-    function tellDrawing(text) {
-      showMove(text);
-      $("move-result").textContent = "";
+    // ---------- 추가할 제품 고르기: 종류를 고르면 실제 제품이 세 스타일 모두 보임 ----------
+    let products = {};
+    let product = null; // 고른 제품 모델. 안 고르면 지금 스타일의 기본 제품
+    let swapping = null; // "바꾸기"를 누른 가구 id. 이때는 제품을 누르면 바로 그 가구를 바꿈
+
+    function startSwap(id) {
+      const f = candidate && candidate.furniture.find((x) => x.id === id);
+      if (!f) return;
+      swapping = id;
+      if (mode !== "plan") {
+        mode = "plan";
+        renderSegs();
+        drawPlan();
+      }
+      if (products[f.type]) $("add-type").value = f.type;
+      renderProducts();
+      $("products").scrollTop = 0;
+      $("edit-box").scrollIntoView({ block: "nearest" });
     }
+    async function swapTo(type, model) {
+      const target = swapping;
+      $("stage-busy").hidden = false;
+      try {
+        await editBy({ op: "replace", target, type, model });
+        await loading3d;
+      } finally {
+        $("stage-busy").hidden = true;
+      }
+    }
+    const productWord = (p, type) => (type === "plant" ? p.name : `${p.name} ${{ table_2: "테이블", table_4: "테이블", seat_single: "의자", armchair: "암체어", sofa: "소파", shelf: "선반" }[type]}`);
+
+    function renderProducts() {
+      const type = $("add-type").value;
+      const list = products[type] || [];
+      const target = swapping && candidate && candidate.furniture.find((f) => f.id === swapping);
+      if (!target) swapping = null;
+      $("swap-note").hidden = !target;
+      if (target) $("swap-note").textContent = `${objectOf(swapping).label.replace(/ \(.*\)$/, "")} 바꾸기: 제품을 누르세요`;
+      $("add-btn").textContent = target ? "취소" : "추가하기";
+      const now = (candidates.find((c) => c.candidate_id === view) || {}).style;
+      const order = Object.values(STYLE_IDS).sort((a, b) => (b === now) - (a === now)); // 지금 스타일 먼저
+      if (!list.some((p) => p.model === product)) product = null;
+      $("products").replaceChildren(...order.flatMap((style) => {
+        const mine = list.filter((p) => p.style === style);
+        if (!mine.length) return [];
+        const row = el("div", "product-row");
+        row.append(...mine.map((p) => {
+          const b = el("button", "product");
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(p.model === (target ? target.model : product)));
+          const img = el("img");
+          img.alt = "";
+          b.append(img, el("span", "", productWord(p, type)));
+          b.addEventListener("click", () => {
+            if (swapping) {
+              swapTo(type, p.model);
+              return;
+            }
+            product = product === p.model ? null : p.model;
+            renderProducts();
+          });
+          $("view3d").contentWindow?.__viewer?.thumb?.(p.file).then((src) => { img.src = src; }, () => {});
+          return b;
+        }));
+        return [el("h3", "", { white_minimal: "화이트 미니멀", vintage_industrial: "빈티지 인더스트리얼", modern: "모던" }[style]), row];
+      }));
+    }
+    async function loadProducts() {
+      const { ok, data } = await api("/products");
+      if (ok) products = data;
+      renderProducts();
+    }
+    $("add-type").addEventListener("change", renderProducts);
+    $("add-btn").addEventListener("click", () => swapping ? ((swapping = null), renderProducts()) : editBy({ op: "add", type: $("add-type").value, ...(product ? { model: product } : {}) }));
     $("drawing-btn").addEventListener("click", async () => {
       if (busy) return;
       if (view === "empty") {
-        tellDrawing("A·B·C 중 하나를 먼저 골라 주세요.");
+        showMove("미니멀·빈티지·모던 중 하나를 먼저 골라 주세요.");
         return;
       }
       const id = view;
       $("drawing-btn").disabled = true;
-      tellDrawing("도면을 만들고 있어요.");
+      showMove("도면을 만들고 있어요.");
       try {
         const res = await fetch(`${base}/candidates/${id}/drawings`);
         if (!res.ok) throw new Error(CafeMessages.errorText(await res.json().catch(() => null), "도면을 만들지 못했어요."));
@@ -1773,14 +1770,13 @@
         a.download = `카페프리셋_평면도_${id.toUpperCase()}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        tellDrawing("도면을 내려받았어요 (PDF·PNG·SVG·DXF).");
+        showMove("도면을 내려받았어요 (PDF·PNG·SVG·DXF).");
       } catch (err) {
-        tellDrawing(err.message || "도면을 만들지 못했어요.");
+        showMove(err.message || "도면을 만들지 못했어요.");
       } finally {
         $("drawing-btn").disabled = false;
       }
     });
-    $("flip-btn").addEventListener("click", () => rotateBy(180));
     let ghosts = [];
     let ghostTimer = null;
     const positions = () => (candidate ? candidate.furniture.map((f) => ({ ...f, center: [...f.center] })) : []);
@@ -2004,7 +2000,6 @@
         points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
         ctx.closePath();
       };
-      $("entrance-note").hidden = !((space.quality || {}).warnings || []).includes("entrance_uncertain");
       const showSound = mode === "sound" && view !== "empty" && sound;
 
       path(poly);
@@ -2146,7 +2141,7 @@
         });
         $("plan-caption").textContent = "번호는 천장 스피커 추천 자리예요. 진할수록 스피커 소리가 또렷해요 (울림은 뺀 크기).";
       } else {
-        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 스피커 자리가 없어요." : `빨간 선은 문, 파란 선은 유리예요.${candidate ? " 가구를 눌러 고르세요." : ""}`;
+        $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 스피커 자리가 없어요." : "";
       }
     }
 
@@ -2172,10 +2167,17 @@
     }
 
     // ---------- 말로 수정 (A.X 가 알아듣고 C1 이 배치를 바꿈) ----------
+    // 예시 말 6개: 앞 3개는 A.X 없이 바로, 뒤 3개는 벽·바닥 재질
+    const QUICK = [["좌석 줄이기", { op: "set_seats", delta: -2 }], ["좌석 늘리기", { op: "set_seats", delta: 2 }], ["다른 배치 보기", { op: "relayout" }]];
     const STYLE_CHIPS = {
-      white_minimal: ["벽을 벽돌로 바꿔 줘"],
-      vintage_industrial: ["벽을 페인트로 바꿔 줘", "바닥을 타일로 바꿔 줘"],
-      modern: ["바닥을 타일로 바꿔 줘", "벽을 페인트로 바꿔 줘"],
+      white_minimal: ["벽을 벽돌로 바꿔 줘", "바닥을 나무로 바꿔 줘", "벽을 목재로 바꿔 줘", "바닥을 타일로 바꿔 줘", "벽을 페인트로 바꿔 줘"],
+      vintage_industrial: ["벽을 페인트로 바꿔 줘", "바닥을 나무로 바꿔 줘", "바닥을 타일로 바꿔 줘", "벽을 목재로 바꿔 줘", "벽을 벽돌로 바꿔 줘"],
+      modern: ["벽을 페인트로 바꿔 줘", "벽을 벽돌로 바꿔 줘", "바닥을 타일로 바꿔 줘", "바닥을 콘크리트로 바꿔 줘", "벽을 목재로 바꿔 줘"],
+    };
+    // 이미 그 재질이면 권하지 않음 ("지금 재질" 칸 기준)
+    const isNow = (text) => {
+      const [, surface, name] = text.match(/^(바닥|벽)을 (.+?)로 /) || [];
+      return [...$("found-rows").children].some((li) => li.textContent.startsWith(surface) && li.querySelector("b").textContent === name.replace(/으$/, ""));
     };
     let axReady = null; // null: 아직 모름
     let sending = false; // 보낸 말의 답을 기다리는 중
@@ -2203,20 +2205,36 @@
       const can = Boolean(c) && axReady !== null && !sending;
       $("chat-note").textContent = axReady === false
         ? "말을 알아듣는 A.X 가 꺼져 있어서 지금은 가구 옮기기·돌리기·추가·없애기와 전체 배치만 말로 돼요."
-        : !c ? "A, B, C 중 하나를 고르면 말로 고칠 수 있어요."
-        : `${c.candidate_id.toUpperCase()} ${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
-      $("chat-input").placeholder = picked ? "예: 오른쪽으로 조금 옮겨 줘" : "예: 좌석 두 개 줄여 줘";
+        : !c ? "미니멀·빈티지·모던 중 하나를 고르면 말로 고칠 수 있어요."
+        : `${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
+      $("chat-input").placeholder = picked ? "예: 가죽으로 바꿔 줘" : "예: 좌석 두 개 줄여 줘";
       $("chat-input").disabled = $("chat-btn").disabled = !can;
-      const texts = chatAsk ? chatAsk.options || []
-        : picked ? ["오른쪽으로 1m 옮겨 줘", "90도 돌려 줘", "이 옆에 의자 1개 추가해 줘", "없애 줘"]
-        : c ? [...(STYLE_CHIPS[c.style || STYLE_IDS[view]] || []), "더 밝게 해 줘", "좌석 두 개 줄여 줘", "2인 테이블 1개 추가해 줘", "전체 배치를 바꿔 줘"] : [];
-      $("chat-options").replaceChildren(...(axReady !== null && c ? texts : []).map((text) => {
+      const style = c && (c.style || STYLE_IDS[view]);
+      const quick = c && !chatAsk ? QUICK.map(([text, op]) => [text, () => quickEdit(text, op), can]) : [];
+      const words = chatAsk ? chatAsk.options || [] : c ? (STYLE_CHIPS[style] || []).filter((t) => !isNow(t)).slice(0, 3) : [];
+      const chips = [...quick, ...words.map((text) => [text, () => sendChat(text), can && (chatAsk || axReady)])];
+      $("chat-options").replaceChildren(...(axReady !== null && c ? chips : []).map(([text, run, on]) => {
         const b = el("button", "option-btn", text);
         b.type = "button";
-        b.disabled = !can;
-        b.addEventListener("click", () => sendChat(text));
+        b.disabled = !on;
+        b.addEventListener("click", run);
         return b;
       }));
+      $("chat-log").scrollTop = $("chat-log").scrollHeight; // 예시 줄 수가 바뀌어도 마지막 말이 보이게
+    }
+
+    // 좌석 줄이기·늘리기, 다른 배치 보기: A.X 없이 바로 하고 답은 대화로
+    async function quickEdit(text, op) {
+      if (busy) return;
+      addMsg("user", text);
+      sending = true;
+      renderChat();
+      try {
+        addMsg("app", await editBy(op));
+      } finally {
+        sending = false;
+        renderChat();
+      }
     }
 
     function showAnswer(result) {
@@ -2243,7 +2261,7 @@
         if (seats && seats[0] !== seats[1]) lines.push(`좌석 ${seats[0]} → ${seats[1]}석`);
         lines.push(...ex.failed.map((f) => f.message), ...ex.notices);
         if (result.undone) addMsg("app", moved[0]);
-        else addMsg("app", ex.applied.length ? `${ex.candidate_id.toUpperCase()} 안을 고쳤어요.` : "고치지 못했어요.", lines);
+        else addMsg("app", ex.applied.length ? `${STYLE_VIEWS.find(([id]) => id === ex.candidate_id)[1]} 안을 고쳤어요.` : "고치지 못했어요.", lines);
       }
     }
 
@@ -2517,7 +2535,7 @@
       busy = true;
       $("cards").inert = true;
       $("loading-overlay").hidden = false;
-      $("loading-text").textContent = "A·B·C 배치 후보를 만들고 있어요.";
+      $("loading-text").textContent = "미니멀·빈티지·모던 배치를 만들고 있어요.";
       showProgress("배치 후보를 만들고 있어요.");
       let errMsg = "";
       try {
@@ -2536,7 +2554,7 @@
     }
 
     renderSegs();
-    renderPad();
+    loadProducts();
     renderCards();
     loadBuilding();
     checkAx();
