@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "candidate.schema.json",
-  "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",
+  "title": "배치 후보 JSON v1.15 (ID 명세 v2.2)",
   "type": "object",
   "properties": {
     "candidate_id": {
@@ -461,6 +461,149 @@
         ],
         "additionalProperties": false
       }
+    },
+    "seat_reserve": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+_[0-9]+$"
+          },
+          "type": {
+            "enum": [
+              "seat_single",
+              "table_2",
+              "table_4",
+              "sofa",
+              "armchair",
+              "bar_stool",
+              "bar_table",
+              "shelf",
+              "pendant_light",
+              "plant",
+              "partition",
+              "rug",
+              "curtain",
+              "speaker",
+              "counter",
+              "showcase"
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+_[wim]$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rot_z": {
+            "type": "number"
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "color": {
+            "anyOf": [
+              {
+                "enum": [
+                  "white",
+                  "light_beige",
+                  "oak",
+                  "walnut",
+                  "cement_gray",
+                  "black",
+                  "sage_green",
+                  "olive",
+                  "terracotta",
+                  "burgundy",
+                  "mustard",
+                  "navy",
+                  "cognac"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_size": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_h": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vl",
+                  "user"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "model",
+          "center",
+          "size",
+          "rot_z",
+          "seats",
+          "color"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 30
     }
   },
   "required": [

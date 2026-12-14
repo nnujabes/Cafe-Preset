@@ -45,7 +45,7 @@ STEP = {"type": "integer", "minimum": -2, "maximum": 2}
 
 space = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "space.schema.json", "title": "공간 JSON v1.14 (ID 명세 v2.2)",
+ "$id": "space.schema.json", "title": "공간 JSON v1.15 (ID 명세 v2.2)",
  **obj({
   "meta": obj({"store_id": {"type": "string", "pattern": "^S[0-9]{2,}$"},
                "version": {"type": "integer", "minimum": 1},
@@ -78,7 +78,8 @@ space = {
   "objects": {"type": "array", "items": obj({
       "id": {"type": "string", "pattern": "^[a-z0-9_]+_[0-9]+$"}, "type": {"enum": FURNITURE + FIXED},
       "model": nul(MODEL), "center": XYZ, "size": WDH, "rot_z": NUM, "color": nul({"enum": COLORS}),
-      "top_size": nul(WD), "top_h": nul(POS), "conf": CONF},
+      "top_size": nul(WD), "top_h": nul(POS), "conf": CONF,
+      "placement_source": {"enum": ["generated", "observed", "user"]}},
       required=["id", "type", "model", "center", "size", "rot_z", "color", "conf"])},
   "surfaces": obj({"floor": nul({"enum": FLOOR + ["other"]}), "ceiling": nul({"enum": CEIL + ["other"]}),
                    "floor_conf": nul(CONF), "ceiling_conf": nul(CONF),
@@ -135,7 +136,7 @@ space['properties']['kitchen']['properties'].update({
 })  # v1.14 선택: 후면 장비 줄 / 하부 장비 통합, 직원 출입 앞 예약
 candidate = {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.12 (ID 명세 v2.2)",
+ "$id": "candidate.schema.json", "title": "배치 후보 JSON v1.15 (ID 명세 v2.2)",
  **obj({
   "candidate_id": {"enum": ["a", "b", "c"]}, "store_id": {"type": "string"},
   "base_version": {"type": "integer", "minimum": 1}, "style": {"enum": STYLES},
@@ -164,6 +165,7 @@ candidate = {
 candidate["required"].remove("mods")
 candidate["required"].remove("revision")  # v1.6 선택 필드 (기존 JSON 그대로 통과)
 candidate["required"].remove("partitions")  # v1.9 선택 필드
+candidate['properties']['seat_reserve']={'type':'array','items':FURN_ITEM,'maxItems':30}
 
 OPREF = obj({"op": {"enum": OPS}}, required=["op"], extra=True)
 result = {
