@@ -370,9 +370,7 @@
       padding-left: 16px;
       color: #92400e;
     }
-    #cards { top: 8px; }
     #spot-seg { bottom: 8px; }
-    #cards,
     #spot-seg {
       position: absolute;
       left: 8px;
@@ -728,12 +726,12 @@
     .legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
     .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #f8ebd5, #b85c38); }
     #sound-panel { margin-top: 8px; padding-top: 10px; border-top: 2px solid #e8dccb; font-size: 13px; }
-    /* 빈 공실·A·B·C: 하나씩 떨어진 단추 */
-    #cards { display: flex; gap: 8px; background: none; }
-    .card { padding: 6px 14px; font-size: 14px; font-weight: 600; color: var(--ink); background: #fffdf9; border: 2px solid transparent; border-radius: var(--round); box-shadow: var(--lift); cursor: pointer; }
-    .card:hover:not(:disabled) { border-color: var(--accent); }
-    .card[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-    .card:disabled { color: var(--muted); background: #f1e7d8; box-shadow: none; cursor: default; }
+    /* 공실·미니멀·빈티지·모던: 오른쪽(대화·법령·건축물대장)과 같은 폴더 탭 */
+    .plan-card { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14)); }
+    .plan-card .plan-box { box-shadow: none; }
+    .plan-box.is-first { border-top-left-radius: 0; }
+    .plan-box.is-last { border-top-right-radius: 0; }
+    .plan-card .tabs button:disabled { color: #cdbba5; cursor: default; }
     #sound-more { margin-top: 12px; }
     #sound-more[hidden] { display: none; }
     #sound-more summary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; font-weight: 700; color: var(--ink);
@@ -805,7 +803,9 @@
   <main class="layout" id="layout">
     <aside class="col-left" aria-label="후보와 도면">
       <p class="progress" id="progress" hidden></p>
-      <div class="plan-box" id="plan-box">
+      <div class="plan-card">
+      <div class="tabs" id="cards" role="tablist" aria-label="볼 배치 고르기"></div>
+      <div class="plan-box" id="plan-box" role="tabpanel">
       <div class="seg-row">
         <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
         <div class="seg" role="group" aria-label="스피커 수" id="spk-seg" hidden></div>
@@ -856,6 +856,7 @@
         </details>
       </section>
       </div>
+      </div>
     </aside>
 
     <section class="col-center" aria-label="3D 보기">
@@ -865,7 +866,6 @@
           <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
           <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
         </div>
-        <div id="cards" role="group" aria-label="볼 배치 고르기"></div>
         <div id="stage-busy" hidden><span class="spinner" aria-hidden="true"></span></div>
         <p class="over" id="stage-note" aria-hidden="true" hidden></p>
       </div>
@@ -930,7 +930,7 @@
   <div id="loading-overlay" hidden role="status" aria-live="polite">
     <div class="loading-box">
       <div class="spinner" aria-hidden="true"></div>
-      <p id="loading-text">A·B·C 배치 후보를 만들고 있어요.</p>
+      <p id="loading-text">미니멀·빈티지·모던 배치를 만들고 있어요.</p>
     </div>
   </div>
 
@@ -942,7 +942,8 @@
     const OCC = [["occ_empty", "빈 매장"], ["occ_weekday", "평일"], ["occ_peak", "주말 피크"]];
     const MODES = [["plan", "도면"], ["sound", "음향"]];
     // 후보 a·b·c = 세 스타일 (C1 추천 순서)
-    const STYLE_VIEWS = [["a", "화이트 미니멀"], ["b", "빈티지 인더스트리얼"], ["c", "모던"]];
+    const STYLE_VIEWS = [["a", "미니멀"], ["b", "빈티지"], ["c", "모던"]];
+    const SHORT = { white_minimal: "미니멀", vintage_industrial: "빈티지", modern: "모던" };
     const FIXED_TYPES = ["counter", "showcase"];
     const $ = (id) => document.getElementById(id);
     let candidates = [];
@@ -1070,26 +1071,28 @@
     // ---------- 보기 선택 ----------
     function renderCards() {
       const card = (id, name, hint, disabled) => {
-        const b = el("button", "card", name);
+        const b = el("button", "", name);
         b.type = "button";
         b.dataset.view = id;
         b.disabled = disabled;
         b.title = hint;
-        b.setAttribute("aria-pressed", String(id === view));
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(id === view));
         b.addEventListener("click", () => select(id));
         return b;
       };
       $("cards").replaceChildren(
-        card("empty", "빈 공실", space ? `${space.room.area_m2}㎡` : "", false),
+        card("empty", "공실", space ? `${space.room.area_m2}㎡` : "", false),
         ...STYLE_VIEWS.map(([id, fallback]) => {
           const c = candidates.find((x) => x.candidate_id === id);
-          const letter = id.toUpperCase();
-          if (!c) return card(id, `${letter}. ${fallback}`, "만들면 열려요", true);
+          if (!c) return card(id, fallback, "만들면 열려요", true);
           const rt = c.rt60_mid === null ? "" : ` · 울림 ${c.rt60_mid}초${c.acoustic_stale ? " (예전 것)" : ""}`;
           const warn = c.warnings.length ? ` · 확인할 것 ${c.warnings.length}개` : "";
-          return card(id, `${letter}. ${c.style_name}`, `${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
+          return card(id, SHORT[c.style] || fallback, `${c.style_name} · ${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
         })
       );
+      $("plan-box").classList.toggle("is-first", view === "empty");
+      $("plan-box").classList.toggle("is-last", view === "c");
     }
 
     async function select(id) {
@@ -1571,7 +1574,7 @@
       const cur = candidates.find((c) => c.candidate_id === view);
       if (busy) return;
       if (!cur) {
-        showMove("A·B·C 중 하나를 먼저 골라 주세요.");
+        showMove("미니멀·빈티지·모던 중 하나를 먼저 골라 주세요.");
         return;
       }
       busy = true;
@@ -1753,7 +1756,7 @@
     $("drawing-btn").addEventListener("click", async () => {
       if (busy) return;
       if (view === "empty") {
-        showMove("A·B·C 중 하나를 먼저 골라 주세요.");
+        showMove("미니멀·빈티지·모던 중 하나를 먼저 골라 주세요.");
         return;
       }
       const id = view;
@@ -2202,8 +2205,8 @@
       const can = Boolean(c) && axReady !== null && !sending;
       $("chat-note").textContent = axReady === false
         ? "말을 알아듣는 A.X 가 꺼져 있어서 지금은 가구 옮기기·돌리기·추가·없애기와 전체 배치만 말로 돼요."
-        : !c ? "A, B, C 중 하나를 고르면 말로 고칠 수 있어요."
-        : `${c.candidate_id.toUpperCase()} ${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
+        : !c ? "미니멀·빈티지·모던 중 하나를 고르면 말로 고칠 수 있어요."
+        : `${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
       $("chat-input").placeholder = picked ? "예: 가죽으로 바꿔 줘" : "예: 좌석 두 개 줄여 줘";
       $("chat-input").disabled = $("chat-btn").disabled = !can;
       const style = c && (c.style || STYLE_IDS[view]);
@@ -2258,7 +2261,7 @@
         if (seats && seats[0] !== seats[1]) lines.push(`좌석 ${seats[0]} → ${seats[1]}석`);
         lines.push(...ex.failed.map((f) => f.message), ...ex.notices);
         if (result.undone) addMsg("app", moved[0]);
-        else addMsg("app", ex.applied.length ? `${ex.candidate_id.toUpperCase()} 안을 고쳤어요.` : "고치지 못했어요.", lines);
+        else addMsg("app", ex.applied.length ? `${STYLE_VIEWS.find(([id]) => id === ex.candidate_id)[1]} 안을 고쳤어요.` : "고치지 못했어요.", lines);
       }
     }
 
@@ -2532,7 +2535,7 @@
       busy = true;
       $("cards").inert = true;
       $("loading-overlay").hidden = false;
-      $("loading-text").textContent = "A·B·C 배치 후보를 만들고 있어요.";
+      $("loading-text").textContent = "미니멀·빈티지·모던 배치를 만들고 있어요.";
       showProgress("배치 후보를 만들고 있어요.");
       let errMsg = "";
       try {
