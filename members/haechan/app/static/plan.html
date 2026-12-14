@@ -266,21 +266,11 @@
     /* 도면 방향 (A.X·C1 과 같은 기준: 입구에서 안을 본 방향) */
     .compass {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      justify-items: center;
-      gap: 2px;
+      grid-template-columns: minmax(0, 1fr);
       margin-top: 6px;
       font-size: 11px;
       font-weight: 600;
       color: #b85c38;
-    }
-    .compass .side {
-      text-align: center;
-      line-height: 1.3;
-    }
-    .compass .wide {
-      grid-column: 1 / -1;
     }
     .plan-canvas-wrap {
       position: relative;
@@ -821,13 +811,9 @@
         <div class="seg" role="group" aria-label="스피커 수" id="spk-seg" hidden></div>
       </div>
       <div class="compass">
-        <span class="wide">↑ 안쪽</span>
-        <span class="side">←<br />왼쪽</span>
         <div class="plan-canvas-wrap">
           <canvas id="plan" width="260" height="260" role="img" aria-label="위에서 본 도면"></canvas>
         </div>
-        <span class="side">→<br />오른쪽</span>
-        <span class="wide">↓ 입구 쪽</span>
       </div>
       <div id="edit-box" class="move-pad">
         <select id="add-type" aria-label="추가할 가구">
