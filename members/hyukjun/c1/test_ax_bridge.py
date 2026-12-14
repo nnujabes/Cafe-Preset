@@ -10,6 +10,7 @@ import ax_bridge as B
 import metrics
 import optimize
 import safety
+import audit
 from replay_ax_samples import fixture
 
 SAMPLES = pathlib.Path(__file__).resolve().parents[2] / 'yappang/ax/c1_link'
@@ -87,11 +88,13 @@ class BridgeTests(unittest.TestCase):
     def test_explicit_20_seats_not_reduced_for_takeout_or_style(self):
         space, cand = fixture()
         info = {'tried': 1, 'name': 'test', 'score': 1, 'main_ok': True, 'window': 2}
-        with patch.object(optimize, 'best', side_effect=lambda *a: (copy.deepcopy(cand), info)) as best, \
+        with patch.dict('os.environ', {'CAFE_C1_WORKERS':'1'}), \
+             patch.object(optimize, 'best', side_effect=lambda *a: (copy.deepcopy(cand), info)) as best, \
              patch.object(metrics, 'measure', return_value={}), \
              patch.object(metrics, 'staff_access', return_value=True), \
              patch.object(safety, 'repair', side_effect=lambda s, c: (c, [])), \
-             patch.object(safety.Inspector, 'measure', return_value={'penalty': 0}):
+             patch.object(safety.Inspector, 'measure', return_value={'penalty': 0,'main':True}), \
+             patch.object(audit,'audit_cand',return_value=([],{})):
             B.apply(space, None, {'intent': 'requirements', 'purpose': {'stay': 'takeout'},
                                   'style': 'recommend', 'seats': 20, 'mods': []})
             self.assertEqual([c.args[5] for c in best.call_args_list], [20, 20, 20])
@@ -119,6 +122,15 @@ class SplitOpsTests(unittest.TestCase):
     cand = {'style': 'white_minimal', 'furniture': [
         {'id': 'table_2_3', 'type': 'table_2', 'model': 'table_2_marble_w', 'size': [0.6, 0.6, 0.75]},
         {'id': 'sofa_0', 'type': 'sofa', 'model': 'sofa_fabric_w', 'size': [1.6, 0.8, 0.8]}]}
+
+    def test_add_without_position_uses_c1_search_and_missing_count_defaults_to_one(self):
+        kept,dropped,notes=B.split_ops([{'op':'add','type':'sofa'}],self.cand)
+        self.assertEqual(kept,[{'op':'add','type':'sofa','count':1}])
+        self.assertFalse(dropped)
+        self.assertTrue(any('빈자리' in note for note in notes))
+        kept,dropped,_=B.split_ops([{'op':'add','type':'sofa','count':0}],self.cand)
+        self.assertFalse(kept)
+        self.assertTrue(dropped)
 
     def test_every_op_kind_passes_when_valid(self):
         ops = [{'op': 'set_light', 'level': 'brighter'}, {'op': 'set_material', 'target': 'floor', 'value': 'floor_wood'},

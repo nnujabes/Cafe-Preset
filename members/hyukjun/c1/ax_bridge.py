@@ -10,7 +10,7 @@ import modify
 
 IDS = json.loads((pathlib.Path(__file__).resolve().parents[3] / 'docs/id_spec/cafepreset_id_spec.json').read_text(encoding='utf-8'))
 REQ_KEYS = ('purpose', 'style', 'mods', 'seats', 'roasting', 'area_types', 'music_importance', 'budget_krw', 'missing')
-OP_FIELDS = {'move': ('target', 'dx', 'dy'), 'add': ('type', 'count', 'near'),
+OP_FIELDS = {'move': ('target', 'dx', 'dy'), 'add': ('type', 'count'),
              'remove': ('target',), 'resize': ('target', 'scale'), 'replace': ('target', 'with'),
              'set_seats': ('delta',), 'set_color': ('target', 'value'),
              'set_material': ('target', 'value'), 'set_light': ('level',),
@@ -59,7 +59,7 @@ def normalize(output):
     return value
 
 
-OP_EXTRA = {'set_style': ('value', 'mods')}
+OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near',)}
 LEVELS = {'set_light': ('brighter', 'dimmer', 'warmer', 'cooler'), 'set_zone_target': ('quieter', 'louder')}
 
 
@@ -74,13 +74,18 @@ def check_op(op, cand=None):
     if not isinstance(op, dict) or op.get('op') not in IDS['ops']:
         return None, '이 요청은 아직 지원하지 않아요.', []
     kind = op['op']
+    notes=[]
+    if kind=='add' and 'count' not in op:
+        op={**op,'count':1}
+        notes.append('추가 개수가 없어 기본 1개로 반영했어요.')
+    if kind=='add' and 'near' not in op:
+        notes.append('위치는 C1이 통로를 지키는 빈자리에서 찾았어요.')
     required = OP_FIELDS.get(kind, ())
     if any(k not in op for k in required):
         return None, '무엇을 어떻게 바꿀지 정보가 부족해서 하지 않았어요.', []
     keep = {'op': kind, **{k: op[k] for k in (*required, *OP_EXTRA.get(kind, ())) if k in op}}
     if kind == 'add' and 'near' not in op:
         keep.pop('near', None)
-    notes = []
     extra = [k for k in op if k not in keep and k != 'op']
     if extra:  # 예: resize의 shape (명세에 없는 필드) → 빼고 나머지만 반영
         notes.append(f"'{', '.join(extra)}'는 바꿀 수 없는 항목이라 빼고 반영했어요.")
@@ -164,7 +169,7 @@ def check_op(op, cand=None):
             notes.append('말씀하신 위치를 몰라서 빈자리에 놓았어요.')
         c = keep.get('count', 1)
         if type(c) is not int or c < 1:
-            keep['count'] = 1
+            return None, '추가 개수는 1 이상의 정수로 말씀해 주세요.', notes
     elif kind == 'replace':
         w = LEGACY_MODELS.get(keep['with'], keep['with'])
         f = next((x for x in (cand or {}).get('furniture', []) if x['id'] == keep['target']), None)
@@ -249,8 +254,11 @@ def apply_checked(space, cand, ops):
     """명령을 하나씩 반영하고, 그때마다 실제 가구로 손님 동선·의자 여유를 다시 잼 (safety.Inspector).
     전보다 나빠지면 그 명령만 되돌림. 분위기(mods)는 모양은 남기고 더한 가구만 뺌."""
     import safety
+    import equipment
+    import equipment_check
     insp = safety.Inspector(space, cand)
     pen = insp.measure(cand)['penalty']
+    geometry = set(equipment_check.validate(space,equipment.place(space,cand)[0],cand))
     v0, r0 = space['meta']['version'], cand.get('revision', 1)
     seats0, aisle0 = cand['metrics']['seats'], cand['metrics']['min_aisle_m']
     total = {'status': 'ok', 'candidate_id': cand['candidate_id'], 'base_version': cand['base_version'],
@@ -260,14 +268,17 @@ def apply_checked(space, cand, ops):
         s2, c2, r = modify.apply(cur_s, cur_c, [op])
         if r['applied'] and (op['op'] in LAYOUT_OPS or (op['op'] == 'set_style' and op.get('mods'))):
             p2 = insp.measure(c2)['penalty']
-            if p2 > pen and op['op'] == 'set_style':
+            g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
+            if (p2 > pen or g2-geometry) and op['op'] == 'set_style':
                 s2, c2, r = modify.apply(cur_s, cur_c, [op], mods_furniture=False)
                 p2 = insp.measure(c2)['penalty']
+                g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
                 r['notices'].append('분위기는 바꿨지만, 통로가 좁아져서 가구는 더하지 않았어요.')
-            if p2 > pen:
+            if p2 > pen or g2-geometry:
                 total['failed'].append(_failed(op, 'aisle_too_narrow', modify._msg('aisle_too_narrow')))
                 continue
             pen = p2
+            geometry = g2
         for k in ('applied', 'failed', 'alternatives', 'notices'):
             total[k] += r[k]
         cur_s, cur_c = s2, c2

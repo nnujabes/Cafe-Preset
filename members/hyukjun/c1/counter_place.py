@@ -159,6 +159,7 @@ def ensure(space):
             proposed.setdefault('color', None)
             # A proposed object is not a low-confidence VL observation.
             proposed.setdefault('conf', 1.0)
+            proposed['placement_source'] = 'generated'
     space.setdefault("objects", []).append(c)
     if show and not any(o["type"] == "showcase" for o in space["objects"]):
         space["objects"].append(show)

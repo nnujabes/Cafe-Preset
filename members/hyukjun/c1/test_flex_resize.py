@@ -37,14 +37,27 @@ class FlexResizeTests(unittest.TestCase):
         self.assertTrue(result['notices'])
         self.assertEqual(self.cand, original)
 
-    def test_wall_blocked_enlargement_keeps_everything(self):
+    def test_wall_near_table_moves_a_little_to_enlarge_without_losing_seats(self):
         target = next(f for f in self.cand['furniture'] if f['id'] == 'table_2_0')
         target['center'][0] = .85
         original = copy.deepcopy(self.cand)
-        _, cand, result = modify.apply(self.space, self.cand,
+        space, cand, result = modify.apply(self.space, self.cand,
             [{'op': 'resize', 'target': 'table_2_0', 'scale': 1.2}])
+        self.assertFalse(result['failed'])
+        resized=next(f for f in cand['furniture'] if f['id']=='table_2_0')
+        self.assertEqual(resized['top_size'],[.84,.84])
+        self.assertNotEqual(resized['center'],target['center'])
+        self.assertEqual(len(cand['seats']),len(original['seats']))
+        self.assertEqual(safety.Inspector(space,cand).measure(cand)['penalty'],0)
+        self.assertEqual(validate(space,cand,'wall-near'),[])
+        self.assertTrue(any('고른 탁자 세트' in n for n in result['notices']))
+        self.assertEqual(self.cand,original)
+
+    def test_unsupported_scale_does_not_move_or_remove_anything(self):
+        original=copy.deepcopy(self.cand)
+        _,cand,result=modify.apply(self.space,self.cand,[{'op':'resize','target':'table_2_0','scale':1.5}])
         self.assertFalse(result['applied'])
-        self.assertEqual(cand, original)
+        self.assertEqual(cand,original)
 
 
 if __name__ == '__main__':

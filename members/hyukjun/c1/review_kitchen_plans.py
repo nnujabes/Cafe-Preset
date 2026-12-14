@@ -66,7 +66,8 @@ def generate(sp, style):
     cand, _ = layout.candidate(space, space['zones'], geoms, 'a', style, spec['pattern'], goal,
                                 obstacles=blocked + PT.inner_walls(space) + EQ.bodies(units),
                                 gap=spec['gap'], partitions=parts)
-    cand, repair_notes = safety.repair(space, cand)
+    cand, repair_notes = layout.finalize_generated(space,cand,goal,
+        obstacles=blocked + PT.inner_walls(space) + EQ.bodies(units),partitions=parts)
     cand['metrics'].update(metrics.measure(space,cand))
     failures, _ = audit.audit_cand(sp,space,cand,0,True)
     mandatory = [p for p in failures if p[0] in audit.MUST_CHECKS]
@@ -80,7 +81,11 @@ def generate(sp, style):
     mandatory.extend(('형식',e) for e in schema)
     mandatory.extend(('주방 필수 장비',e) for e in K.check_inventory(units))
     tables = sum(f['type'] in ('table_2','table_4','bar_table') for f in cand['furniture'])
-    return space,cand, {'status':'C1 필수 검사 통과' if not mandatory else '검토 필요', 'reason':note,
+    status=('좌석 없음 · 포장형 검토 필요' if not cand['seats'] else
+            'C1 필수 검사 통과' if not mandatory else '검토 필요')
+    if not cand['seats']:
+        note += ' · '+K.seating_review_note(space)
+    return space,cand, {'status':status, 'reason':note,
                        'mandatory':mandatory, 'advisory':failures, 'notes':repair_notes,
                        'seats':len(cand['seats']), 'tables':tables,
                        'kitchen_m2':round(Polygon(space['kitchen']['polygon']).area,1)}

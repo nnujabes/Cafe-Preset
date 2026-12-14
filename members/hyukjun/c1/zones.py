@@ -1,4 +1,5 @@
 """위치 구역 계산 (공간 스키마 2장 "위치 구역 계산 기준"). 방이 ㄱ자여도 되게 다각형으로 처리."""
+import functools
 import math
 
 import shapely
@@ -34,9 +35,13 @@ def wall_band(wall, depth, s0=None, s1=None):
 
 def obj_poly(o):
     """가구·고정 물체 바닥 사각형 (center, size, rot_z 도, 시계 반대 +)."""
-    x, y = o["center"][0], o["center"][1]
-    w, d = o["size"][0], o["size"][1]
-    return rotate(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2), o.get("rot_z") or 0, origin=(x, y))
+    return _rect_poly(o["center"][0], o["center"][1], o["size"][0], o["size"][1], o.get("rot_z") or 0)
+
+
+@functools.lru_cache(maxsize=20000)
+def _rect_poly(x, y, w, d, rot):
+    """같은 사각형을 배치 탐색에서 수십만 번 만들던 것을 다시 씀 (도형은 바뀌지 않는 값)."""
+    return rotate(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2), rot, origin=(x, y))
 
 
 def column_poly(c):

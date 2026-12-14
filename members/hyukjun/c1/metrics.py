@@ -46,6 +46,12 @@ def staff_access(space, cand, equipment_override=None):
                         item['center'][1] + math.cos(angle)*off)
             if not (0 <= y < g.ny and 0 <= x < g.nx) or not connected[max(0,y-1):y+2,max(0,x-1):x+2].any():
                 return False
+        serving_front=PT.counter_frame(cnt,Z.room_poly(space))[2]
+        for show in (o for o in space['objects'] if o['type']=='showcase'):
+            off=show['size'][1]/2+R.STAFF_ENTRY/2
+            j,i=g.ij(show['center'][0]-serving_front[0]*off,show['center'][1]-serving_front[1]*off)
+            if not (0<=j<g.ny and 0<=i<g.nx) or not connected[max(0,j-1):j+2,max(0,i-1):i+2].any():
+                return False
     center, _, front, _, depth = PT.counter_frame(cnt, Z.room_poly(space))
     off = depth / 2 + R.BARISTA_AISLE / 2
     j, i = g.ij(center[0] - front[0] * off, center[1] - front[1] * off)

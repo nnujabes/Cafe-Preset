@@ -16,12 +16,14 @@ import copy
 import json
 import math
 import pathlib
+import time
 
 import numpy as np
 from shapely.geometry import box
 
 import layout
 import partition as PT
+import rules as R
 import zones as Z
 from spec import AISLE, DEFAULT_MODEL, FIXED, LEGACY_STYLE, SIZE, STYLE_LETTER, TOP
 
@@ -96,15 +98,21 @@ class State:
 
     def __init__(self, space, cand):
         self.space = space
+        self.revision = cand.get('revision', 1)
+        self.seed = cand
+        self.seat_reserve = copy.deepcopy(cand.get('seat_reserve', []))
         self.geoms = Z.zone_geoms(space)
         _, blocked, _ = PT.plan(space)
         self.obstacles = blocked + PT.inner_walls(space)
         letter = STYLE_LETTER.get(cand["style"], "w")
         self.p = layout.Planner(space, self.geoms, letter, self.obstacles, AISLE)
+        primary_keep = self.p.g.keep.copy()
+        self.primary_keep = primary_keep.copy()
         self.p.items = [f for f in cand["furniture"] if f["type"] not in FIXED]
         if self.geoms.get("counter"):  # 추가·이동도 주 통로 1.2 m 를 막지 않게
             c = self.geoms["counter"][0].centroid
             self.p.reserve_main((c.x, c.y), route=self._route(c))
+        self.p.reserve_staff()
         for f in self.p.items:
             t, n = f["id"].rsplit("_", 1)
             if n.isdigit():
@@ -112,6 +120,7 @@ class State:
         if self.p.items:  # 12.09: 다시 찾은 주 통로가 원래 놓인 가구와 겹치면 그 칸은 비움 칸에서 뺌 (제자리도 실패하던 것)
             occ = self.p.g.raster([_box(f) for f in self.p.items if f["type"] not in LAYER])
             self.p.g.keep &= ~occ
+            self.p.g.keep |= primary_keep  # 문·주문·직원 출입 앞은 새 주 통로와 구분해 보존
         self.base = (self.p.g.solid.copy(), self.p.g.struct.copy())  # 칸막이 빼고 (칸막이는 rebuild 때마다 다시 올림)
         self.rebuild()
 
@@ -286,8 +295,68 @@ class State:
             return True
         return any(o["id"] == target and o["type"] in FIXED for o in self.space["objects"])
 
+    SPACED = ('table_2', 'table_4', 'sofa')  # 새로 더할 때 옆 가구와 R.SET_GAP 을 띄우는 좌석 세트
+
+    def restore_seat(self, maximum):
+        """방금 비운 좌석 세트를 현재 조건으로 재검사한다. 과거 배치를 강제하지 않는다."""
+        for index in range(len(self.seat_reserve)-1,-1,-1):
+            old = self.seat_reserve[index]
+            count = len(layout.seat_points(old))
+            if not 0 < count <= maximum:
+                continue
+            f = copy.deepcopy(old)
+            kind = f['type']
+            self.p.counter[kind] = max(self.p.counter.get(kind,0),self.revision*1000)
+            f['id'] = self.p.new_id(kind)
+            if f.get('model_source') != 'user':
+                f['model'] = DEFAULT_MODEL[STYLE_LETTER[self.seed['style']]].get(kind, f.get('model'))
+            if kind not in ('table_2','table_4'):
+                tops=[o for o in self.p.items if o['type'] in ('table_2','table_4','bar_table')]
+                if not any(_box(f).distance(_box(t)) <= .6 for t in tops):
+                    continue
+            furniture=[o for o in self.seed['furniture'] if o['type'] in FIXED]+self.p.items+[f]
+            trial_cand={**self.seed,'furniture':furniture,
+                'seats':[{'pos':pt,'furniture':o['id']} for o in furniture for pt in layout.seat_points(o)]}
+            trial=State(self.space,trial_cand)
+            if trial.check(f) is not None:
+                continue
+            import safety
+            if safety.Inspector(self.space,trial_cand).measure(trial_cand)['penalty']:
+                continue
+            # apply() keeps a reference to this Planner; preserve its identity.
+            self.p.__dict__.update(trial.p.__dict__)
+            self.base,self.parts=trial.base,trial.parts
+            self.seat_reserve.pop(index)
+            return f
+        return None
+
+    def fill_existing_lounge(self):
+        """좌석 증가: 기존 낮은 탁자의 빈 암체어 자리부터 확인한다."""
+        p = self.p
+        aw, ad, _ = SIZE['armchair']
+        for table in list(p.items):
+            if table['type'] != 'bar_table' or table['size'][2] >= .85:
+                continue
+            tw, td = table['size'][:2]
+            if abs(tw-td) > .1:
+                continue  # 긴 소파 탁자와 바 테이블에는 임의로 암체어를 붙이지 않음
+            angle = math.radians(table['rot_z'])
+            offset = aw/2 + tw/2 + .05
+            for side in (-1, 1):
+                x = table['center'][0] + side*math.cos(angle)*offset
+                y = table['center'][1] + side*math.sin(angle)*offset
+                # 새 좌석이 과거 삭제한 좌석의 이름을 재사용하지 않게 한다.
+                p.counter['armchair'] = max(p.counter.get('armchair',0), self.revision*1000)
+                f = p.make('armchair', x, y, (table['rot_z']+side*90)%360)
+                if self.check(f) is None and p.accept(f,aw,ad):
+                    return f
+                p.counter['armchair'] -= 1
+        return None
+
     def place(self, t, near=None, wall=False):
-        """빈자리에 t 하나 놓기 → 가구 또는 사유."""
+        """안전한 빈자리를 끝까지 비교한다. 첫 후보가 실패해도 다음 후보로 간다."""
+        import safety
+        import metrics
         p = self.p
         region = None
         if near:
@@ -296,13 +365,63 @@ class State:
                 return "out_of_zone"
             region = p.g.raster(gs)
         w, d, _ = SIZE[t]
-        for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
-            for j, i in p.candidates(fw, fd, p.gap, wall, region)[:60]:
-                x, y = p.g.xy(j, i)
-                f = p.make(t, x, y, rot)
-                if p.accept(f, fw, fd):
+        fixed = [f for f in self.seed['furniture'] if f['type'] in FIXED]
+
+        def candidate(extra=()):
+            furniture = fixed + p.items + list(extra)
+            return {**self.seed, 'furniture': furniture,
+                    'seats': [{'id': f's_{i}_{j}', 'pos': pt, 'furniture': f['id']}
+                              for i, f in enumerate(furniture) for j, pt in enumerate(layout.seat_points(f))]}
+
+        inspector = safety.Inspector(self.space, candidate())
+        penalty = inspector.measure(candidate())['penalty']
+        staff_before = metrics.staff_access(self.space, candidate())
+        deadline = time.monotonic() + 8.0
+        p.counter[t] = max(p.counter.get(t, 0), self.revision * 1000)
+        options=[]
+        for gap in (p.gap,0.0):
+            saved_hard=p.g.hard
+            if gap==0:
+                p.g.hard=~p.g.inside | p.g.solid | self.primary_keep
+            try:
+                for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
+                    options.extend((j,i,rot,fw,fd,gap==0) for j,i in
+                        layout.spread(p.candidates(fw,fd,gap,wall,region),30,extra=160))
+            finally:p.g.hard=saved_hard
+        # 점수순 표본이 놓치는 벽 가까운 자리도 25 cm 격자로 확인한다.
+        # 전체 탐색 시간은 같은 8초 예산을 공유한다.
+        options.extend((j,i,rot,w if rot==0 else d,d if rot==0 else w,True)
+            for j in range(0,p.g.ny,5) for i in range(0,p.g.nx,5)
+            if p.g.inside[j,i] and not p.g.solid[j,i] and not self.primary_keep[j,i]
+            for rot in (0,90))
+        others = [o for o in p.items if o['type'] not in LAYER and o['type'] != 'partition']
+        visited=set()
+        for j,i,rot,fw,fd,reroute in options:
+            if (j,i,rot,reroute) in visited:continue
+            visited.add((j,i,rot,reroute))
+            if time.monotonic()>=deadline:return 'no_space'
+            x,y=p.g.xy(j,i);f=p.make(t,x,y,rot);trial=candidate([f])
+            saved_keep,saved_hard=p.g.keep,p.g.hard
+            if reroute:
+                # 이전에 그어 둔 길 한 줄은 바꿀 수 있다. 문·주문 줄은 계속 비운다.
+                # 실제 주 통로 1.2·좌석/직원 통로 0.9·의자 여유는 아래에서 다시 잰다.
+                p.g.keep=self.primary_keep
+                p.g.hard=~p.g.inside | p.g.solid | p.g.keep
+            try:
+                valid = t not in self.SPACED or all(_box(f).distance(_box(o)) >= R.SET_GAP - 1e-6 for o in others)
+                if valid:
+                    valid = self.check(f) is None
+                if valid:
+                    valid = inspector.measure(trial)['penalty'] <= penalty
+                if valid:
+                    staff_after = metrics.staff_access(self.space, trial)
+                    # 별도 주방이 생기기 전의 저장 장면은 기존 실패를 새 실패로 세지 않는다.
+                    # 새 주방 안은 기존 상태와 관계없이 실제 직원 접근을 통과해야 한다.
+                    valid = staff_after is not False or (staff_before is False and not self.space.get('kitchen'))
+                if valid and p.accept(f, fw, fd):
                     return f
-                p.counter[t] -= 1
+            finally:p.g.keep,p.g.hard=saved_keep,saved_hard
+            p.counter[t]-=1
         if near:  # 그 구역은 안 되지만 다른 곳은 되는지 → out_of_zone
             for rot, (fw, fd) in ((0, (w, d)), (90, (d, w))):
                 if p.candidates(fw, fd, p.gap, wall)[:1]:
@@ -453,7 +572,7 @@ def apply(space, cand, ops, mods_furniture=True):
                 continue
             size = [round(f["size"][0] * sc, 3), round(f["size"][1] * sc, 3), f["size"][2]]
             why = st.check(f, size=size)
-            if why in ('overlap_object', 'aisle_too_narrow') and sc > 1 and f['type'] in ('table_2', 'table_4'):
+            if why in ('overlap_object', 'aisle_too_narrow', 'entrance_blocked', 'overlap_wall') and sc > 1 and f['type'] in ('table_2', 'table_4'):
                 import flex_resize
                 plan = flex_resize.propose(st, cand, f, size)
                 if plan:
@@ -463,7 +582,7 @@ def apply(space, cand, ops, mods_furniture=True):
                     f = st.find(tg)
                     why = None
                     if plan['moved']:
-                        res['notices'].append(f"탁자를 키우려고 주변 가구 {len(plan['moved'])}개를 세트로 옮겼어요.")
+                        res['notices'].append(f"탁자를 키우려고 {'고른 탁자 세트' if tg in plan['moved'] else '주변 가구 '+str(len(plan['moved']))+'개를 세트로'} 옮겼어요.")
                     if plan['removed']:
                         res['notices'].append(f"탁자를 키우려고 주변 가구 {len(plan['removed'])}개를 세트로 줄였어요. 좌석 수를 확인해 주세요.")
             if why:
@@ -522,7 +641,13 @@ def apply(space, cand, ops, mods_furniture=True):
                 new_ids = []
                 while len(p.seats) - before < want:
                     left = want - (len(p.seats) - before)
-                    f = st.place("table_2")  # 12.09: 1석이 남아도 2인 테이블 (탁자 없는 의자는 두지 않음)
+                    f = st.restore_seat(left)
+                    if not isinstance(f,dict):
+                        f = st.fill_existing_lounge()
+                    if not isinstance(f,dict):
+                        if left < 2:
+                            break  # 남은 요청이 1석일 때 2인 세트를 넣어 요청량을 넘기지 않음
+                        f = st.place("table_2")  # 기존 탁자에 자리가 없으면 탁자 포함 세트를 추가
                     if not isinstance(f, dict):
                         f = st.place("table_2", wall=True)
                     if not isinstance(f, dict):
@@ -530,6 +655,25 @@ def apply(space, cand, ops, mods_furniture=True):
                     new_ids.append(f["id"])
                     changed_ids.add(f["id"])
                 got = len(p.seats) - before
+                if got == 0 and want >= 2:  # 12.14: 줄 선 테이블이 홀을 막고 있으면 하나를 조금 옮긴 뒤 다시 찾음
+                    import flex_seats
+                    plan = flex_seats.open_hall(st, cand)
+                    if plan:
+                        old_items = p.items
+                        p.items = plan['items']
+                        st.rebuild()
+                        while len(p.seats) - before + 2 <= want:
+                            f = st.place("table_2")
+                            if not isinstance(f, dict):
+                                break
+                            changed_ids.add(f["id"])
+                        got = len(p.seats) - before
+                        if got:
+                            changed_ids.update(plan['moved'])
+                            res['notices'].append(f"안쪽 자리로 가는 길을 열려고 {', '.join(plan['moved'])}을(를) 조금 옮겼어요.")
+                        else:
+                            p.items = old_items
+                            st.rebuild()
             else:
                 ent = st.geoms["entrance"][0].centroid if st.geoms.get("entrance") else None
                 order = sorted([f for f in p.items if layout.seat_points(f)],
@@ -538,6 +682,7 @@ def apply(space, cand, ops, mods_furniture=True):
                 for f in order:  # 안쪽부터, 남은 수보다 큰 가구는 건너뜀
                     s = len(layout.seat_points(f))
                     if s <= need:
+                        st.seat_reserve.append(copy.deepcopy(f))
                         p.items.remove(f)
                         removed_ids.add(f["id"])
                         need -= s
@@ -546,7 +691,26 @@ def apply(space, cand, ops, mods_furniture=True):
                 st.rebuild()
                 got = len(p.seats) - before
             if got == 0:
-                _fail(res, op, "no_space")
+                direction = '늘릴' if want > 0 else '줄일'
+                message = f'현재 배치에서 {abs(want)}석만 {direction} 구성을 찾지 못했어요.'
+                reason = 'no_space'
+                if abs(want) == 1:
+                    alternate = {'op':'set_seats','delta':2 if want > 0 else -2}
+                    probe = copy.deepcopy(cand)
+                    probe['furniture']=[o for o in cand['furniture'] if o['type'] in FIXED]+copy.deepcopy(p.items)
+                    probe['metrics']['seats']=len(p.seats)
+                    probe['seat_reserve']=copy.deepcopy(st.seat_reserve)
+                    ps,pc,pr=apply(space,probe,[alternate],mods_furniture=mods_furniture)
+                    import safety
+                    import metrics
+                    if (pr['applied'] and pr['applied'][0].get('delta')==alternate['delta']
+                            and not safety.Inspector(ps,pc).measure(pc)['penalty']
+                            and metrics.staff_access(ps,pc) is not False):
+                        reason='out_of_range'
+                        action='늘리는' if want > 0 else '줄이는'
+                        message=f'현재 좌석 구성에서는 1석만 바꾸기 어려워요. 2석씩 {action} 안을 선택할 수 있어요.'
+                        res['alternatives'].append({'ops':[alternate],'effect':{'seats':alternate['delta']}})
+                _fail(res, op, reason, message)
                 continue
             res["applied"].append({"op": "set_seats", "delta": got})
             if abs(got) < abs(want):
@@ -652,6 +816,8 @@ def apply(space, cand, ops, mods_furniture=True):
         cand["base_version"] = space["meta"]["version"]
         cand_changed = True
     if cand_changed:
+        if st.seat_reserve or 'seat_reserve' in cand:
+            cand['seat_reserve'] = st.seat_reserve[-30:]
         fixed = [f for f in cand["furniture"] if f["type"] in FIXED]
         cand["furniture"] = fixed + p.items
         seats = []
