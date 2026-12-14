@@ -126,7 +126,7 @@ def score(cand, p, space, geoms, style, target, area):
     return total, main_ok, win
 
 
-def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
+def best(space, geoms, cid, style, lead, target, obstacles, parts, area, every=False):
     """1단계: 안 MAX_VARIANTS 개 (주 통로 = 가장 짧은 길). 2단계: 점수 상위 REFINE_TOP 개를 주 통로 모양만 바꿔 다시
     (ell 곧은 길, hug 벽 쪽 길). 12.09: 방 모양(ㄱ자·기둥·사선 벽)에 따라 좋은 길이 달라서."""
     L = STYLE_LAYOUT[style]
@@ -163,6 +163,8 @@ def best(space, geoms, cid, style, lead, target, obstacles, parts, area):
     for extra in (0.3, 0.6):
         n0, pat, dv, gp, dens = base
         run(n0 + f" 간격 +{extra}", pat, dv, gp + extra, dens, "short")
+    if every:  # 전체 배치 바꾸기(relayout.py): 좋은 순서대로 모두
+        return [(row[1], row[2]) for row in sorted(tried, key=rank, reverse=True)]
     top = max(tried, key=rank)
     top[2]["tried"] = len(tried)
     top[2]['composition'] = composition.evaluate(space, top[1])

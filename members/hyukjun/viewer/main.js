@@ -1014,6 +1014,8 @@ async function load(id, styleKey, mods = current.mods || []) {
   window.__ready = true;
   if (typeof chatRender === 'function') { chatRender(); renderUndo(spec.c1 || {}); }
   lastTarget = null;
+  const again = sel && (spec.objects || []).some((o) => (o.of || o.id) === sel.id) ? sel.id : null;  // 되돌리기 뒤에도 같은 가구, 다른 장면이면 풀기
+  select(again);
   window.__redrawFor?.(90);  // 질감이 늦게 들어와도 보이게 잠깐 계속 그림
   document.title = 'READY';
   status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
@@ -1086,6 +1088,7 @@ renderer.setAnimationLoop(() => {
   if (LITE && !moved && dirty <= 0) return;
   dirty--;
   composer.render();
+  placeTools();
   frames++;
   const now = performance.now();
   if (now - last > 1000) {
@@ -1098,7 +1101,7 @@ window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, render
 
 
 // ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
-// 가구 클릭은 선택만 한다. 이동은 방향 버튼이나 채팅으로만 요청한다.
+// 가구 클릭은 선택만 한다. 이동은 가구 위에 뜨는 버튼이나 채팅으로만 요청한다.
 // 화면 끌기는 OrbitControls의 둘러보기이며 가구 좌표를 수정하지 않는다.
 const pickRay = new THREE.Raycaster();
 const pickNdc = new THREE.Vector2();
@@ -1128,7 +1131,8 @@ function groupsOf(id) {
 function select(id) {
   if (sel?.box) scene.remove(sel.box);
   sel = null;
-  if (!id) { window.__redraw?.(); renderSel(); return; }
+  toolMsg = '';
+  if (!id) { window.__redraw?.(); renderSel(); renderTools(); return; }
   const groups = groupsOf(id);
   const bb = new THREE.Box3();
   groups.forEach((g) => bb.expandByObject(g));
@@ -1137,86 +1141,112 @@ function select(id) {
   sel = { id, groups, box };
   window.__redraw?.();
   renderSel();
+  renderTools();
 }
-function renderSel(msg = '', alts = []) {
-  const el = $('sel');
-  if (!el) return;
-  const isC1 = String($('scene').value).startsWith('c1:');
-  const addRow = isC1 ? `<div class="addrow"><select id="add-type" aria-label="추가할 가구">${Object.entries(ADD_KO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button id="add-go">추가하기</button></div>` : '';
-  if (!sel) {
-    el.innerHTML = '<div class="sub">3D에서 가구를 고르면 옮기거나 없앨 수 있어요.</div>' + addRow + (msg ? `<div class="msg">${msg}</div>` : '');
-    bindAdd();
-    return;
-  }
-  const kind = sel.id.replace(/_\d+$/, '');
-  el.innerHTML = `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || kind}</b> · ${sel.id}</span></div>
-    ${FIXED_KIND.has(kind) ? '<div class="sub">카운터·쇼케이스는 주방과 이어져 있어 옮기거나 없앨 수 없어요.</div>' : `<div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
-    <div class="sub">입구에서 본 방향, 한 번에 0.3 m ("조금")</div>
-    <button id="remove-go" class="del">이 가구 없애기</button>`}
-    ${addRow}
-    ${msg ? `<div class="msg">${msg}</div>` : ''}
-    ${alts.map((a, i) => `<button class="alt" data-alt="${i}">대안: ${a.ops[0].dx >= 0 ? '오른쪽' : '왼쪽'} ${Math.abs(a.ops[0].dx).toFixed(1)} m · ${a.ops[0].dy >= 0 ? '안쪽' : '입구 쪽'} ${Math.abs(a.ops[0].dy).toFixed(1)} m</button>`).join('')}`;
-  el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { const [dx, dy] = b.dataset.d.split(',').map(Number); sendMove(sel.id, dx, dy); }));
-  if ($('remove-go')) $('remove-go').onclick = () => sendEdit({ op: 'remove', target: sel.id }, `${NAME_KO[kind] || kind} 없애기`);
-  bindAdd();
-  el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => { const o = alts[+b.dataset.alt].ops[0]; sendMove(o.target, o.dx, o.dy); }));
-}
-// 12.14 고른 가구 없애기 · 가구 추가하기. 채팅과 같은 C1 검사·되돌리기 이력을 씀
+// 12.14 혁준: 가구는 눌러서 고르고, 옮기기·돌리기·없애기·추가하기는 대화창에 말로. 고른 가구는 대화창 위에 보여 줌
 const FIXED_KIND = new Set(['counter', 'showcase']);
-const ADD_KO = { table_2: '2인 테이블 (의자 포함)', table_4: '4인 테이블 (의자 포함)', sofa: '소파', plant: '화분', shelf: '선반' };
-let editBusy = false;
-let addType = 'table_2';
-function bindAdd() {
-  if (!$('add-go')) return;
-  $('add-type').value = addType;
-  $('add-type').onchange = () => { addType = $('add-type').value; };
-  $('add-go').onclick = () => sendEdit({ op: 'add', type: addType, count: 1 }, `${ADD_KO[addType]} 추가`);
+const baseKind = (id) => id.replace(/_\d+$/, '');
+function renderSel() {
+  const el = $('chat-sel');
+  if (!el) return;
+  const id = sel?.id, kind = id && baseKind(id);
+  el.innerHTML = !id ? '<span class="sub">3D에서 가구를 누르고 말씀하세요.</span>'
+    : `<span>고른 가구 <b>${NAME_KO[kind] || esc(kind)}</b> <span class="sub">${esc(id)}</span></span>
+       <button type="button" id="sel-off" aria-label="고르기 풀기">✕</button>
+       ${FIXED_KIND.has(kind) ? '<div class="sub">주방과 이어져 있어 옮기거나 없앨 수 없어요.</div>' : ''}`;
+  if ($('sel-off')) $('sel-off').onclick = () => { lastTarget = null; select(null); };
+  $('chat-text').placeholder = id && !FIXED_KIND.has(kind) ? '예: 오른쪽으로 1m 옮겨 줘 · 90도 돌려 줘 · 없애 줘' : '예: 2인 테이블 2개 추가해 줘';
 }
-async function sendEdit(op, label) {
-  if (editBusy) return;
-  if (!STYLE_KEYS.includes(current.style) || current.style === 'spec') { renderSel('세 스타일 중 하나를 먼저 골라 주세요.'); return; }
-  editBusy = true;
-  status('C1 검사 중…');
-  const busy = [...document.querySelectorAll('#sel button')];
-  busy.forEach((b) => (b.disabled = true));
-  let d;
-  try {
-    d = await postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [op] } });
-  } catch (e) { d = { error: String(e) }; }
-  editBusy = false;
-  const why = [d.error, ...(d.dropped || []).map((x) => x.message), ...(d.result?.failed || []).map((x) => x.message)].filter(Boolean).join(' ');
-  if (!d.changed) { renderSel(esc(why || '바꿀 수 없어요. 배치는 그대로예요.')); status(''); return; }
-  const added = (d.result?.applied || []).flatMap((a) => a.new_ids || []).pop();
-  const seats = d.seats[0] === d.seats[1] ? `좌석 ${d.seats[1]}` : `좌석 ${d.seats[0]} → ${d.seats[1]}`;
-  if (op.op === 'remove') lastTarget = null;
-  await load('c1:' + sceneId(), current.style, current.mods);
-  select(added || null);
-  if (added) lastTarget = added;
-  renderSel(`${op.op === 'remove' ? '없앴어요.' : '추가했어요.'} ${seats}. 채팅창의 되돌리기로 취소할 수 있어요.`);
-  chatAdd('sys', `${esc(label)} (${seats})`);
-  renderUndo(d);
+// 12.14 혁준: 고른 가구 바로 위에 뜨는 버튼. 화살표는 지금 보는 화면 기준 (위 = 화면 안쪽으로), 방의 가로·세로에 맞춤
+const TOOL_STEP = 0.3;
+let toolMsg = '';
+function screenDir(key) {
+  const v = new THREE.Vector3();
+  camera.getWorldDirection(v);
+  if (Math.hypot(v.x, v.z) < 0.2) v.set(0, 1, 0).applyQuaternion(camera.quaternion);  // 바로 위에서 볼 때
+  const turn = { up: 0, left: 1, down: 2, right: 3 }[key];
+  const a = Math.round(Math.atan2(-v.z, v.x) / (Math.PI / 2)) + turn;  // spec 좌표: x, y = -z
+  return [[1, 0], [0, 1], [-1, 0], [0, -1]][((a % 4) + 4) % 4];
 }
-async function sendMove(id, dx, dy) {
-  status('C1 검사 중…');
-  let res;
-  try {
-    res = await fetch('/api/c1/move', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), style: current.style, target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
-  } catch (e) { res = { error: String(e) }; }
-  if (res.error) { status('C1 오류: ' + res.error); renderSel('C1 오류: ' + res.error); return; }
-  const ok = res.applied && res.applied.length;
-  const msg = ok ? ['옮겼어요.', ...(res.notices || [])].join(' ') : (res.failed?.[0]?.message || '옮길 수 없어요.');
-  if (ok) {
-    await load('c1:' + sceneId(), current.style, current.mods);
-    select(id);
-    lastTarget = id;
-    renderSel(msg + ` (좌석 ${res.seats[1]})`);
-    chatAdd('sys', `방향 버튼으로 옮김: ${(res.applied_text || []).join(', ')}`);
-    renderUndo(res);
-  } else {
-    renderSel(msg, res.alternatives || []);
-    status('C1: ' + msg);
+function renderTools() {
+  const el = $('tools');
+  if (!el) return;
+  const kind = sel && baseKind(sel.id);
+  el.hidden = !sel || !String($('scene').value).startsWith('c1:') || FIXED_KIND.has(kind) || !STYLE_KEYS.includes(current.style) || current.style === 'spec';
+  if (el.hidden) return;
+  const more = ADD_MORE.has(kind);
+  el.innerHTML = `<div class="keys">
+      <button data-go="up" title="화면 안쪽으로 조금 (0.3 m)" aria-label="앞으로 조금">↑ 앞으로</button>
+      <button data-go="down" title="화면 이쪽으로 조금 (0.3 m)" aria-label="뒤로 조금">↓ 뒤로</button>
+      <button data-go="left" title="왼쪽으로 조금 (0.3 m)" aria-label="왼쪽으로 조금">← 왼쪽</button>
+      <button data-go="right" title="오른쪽으로 조금 (0.3 m)" aria-label="오른쪽으로 조금">오른쪽 →</button>
+      <button data-do="turn">↻ 90도</button>
+      ${more ? '<button data-do="more">＋ 하나 더</button>' : ''}
+      <button data-do="gone" class="del">없애기</button></div>
+    ${toolMsg ? `<div class="say">${esc(toolMsg)}</div>` : ''}`;
+  const id = sel.id, name = NAME_KO[kind] || kind;
+  el.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
+    const [x, y] = screenDir(b.dataset.go);
+    toolOp({ op: 'move', target: id, dx: x * TOOL_STEP + 0, dy: y * TOOL_STEP + 0 }, `${name} 옮기기`);
+  }));
+  el.querySelectorAll('[data-do]').forEach((b) => (b.onclick = () => toolOp({
+    turn: { op: 'rotate', target: id, deg: -90 }, gone: { op: 'remove', target: id },
+    more: { op: 'add', type: kind, count: 1, near: id } }[b.dataset.do], `${name} ${b.textContent.trim()}`)));
+  placeTools();
+}
+const ADD_MORE = new Set(['table_2', 'table_4', 'seat_single', 'armchair', 'sofa', 'plant', 'shelf']);
+function placeTools() {
+  const el = $('tools');
+  if (!el || el.hidden || !sel) return;
+  const b = sel.box.box, p = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(camera);
+  const W = canvas.clientWidth, H = canvas.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
+  el.style.visibility = p.z > 1 ? 'hidden' : 'visible';  // 가구가 등 뒤에 있을 때
+  let x = Math.min(Math.max((p.x + 1) / 2 * W - w / 2, 8), W - w - 8);
+  let y = Math.min(Math.max((1 - p.y) / 2 * H - h - 10, 40), H - h - 8);
+  const c = $('chat');
+  if (x + w > c.offsetLeft - 8 && y + h > c.offsetTop - 8) {  // 대화창에 가리지 않게
+    if (c.offsetTop - h - 8 >= 40) y = c.offsetTop - h - 8; else x = Math.max(8, c.offsetLeft - w - 8);
   }
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+async function toolOp(op, label) {
+  if ($('chat-send').disabled) return;
+  busyChat(true);
+  const send = (o) => postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [o] } });
+  let d, short = null;
+  try {
+    d = await send(op);
+    const alt = !d.changed && op.op === 'move' && (d.boxes || []).map((b) => b.ops[0]).find((o) => o.dx * op.dx + o.dy * op.dy > 0);
+    if (alt) { short = alt; d = await send(alt); }  // 0.3 m는 안 되지만 그 앞까지는 갈 수 있음
+  } catch (e) { d = { error: String(e) }; }
+  busyChat(false);
+  const why = [d.error, ...(d.dropped || []).map((x) => x.message), ...(d.result?.failed || []).map((x) => x.message)].filter(Boolean);
+  toolMsg = d.changed ? [short ? `${Math.hypot(short.dx, short.dy).toFixed(2)} m만 옮겼어요. 그 뒤는 막혀 있어요.` : '',
+    ...(d.result?.notices || [])].filter(Boolean).join(' ') : (why.join(' ') || '바꿀 수 없어요.');
+  if (d.changed) {
+    const added = (d.result?.applied || []).flatMap((a) => a.new_ids || []).pop();
+    await load(current.id, current.style, current.mods);
+    const keep = op.op === 'remove' ? null : added || op.target;
+    const msg = toolMsg;
+    select(keep);
+    toolMsg = msg;
+    lastTarget = keep;
+    const [a, b] = d.seats || [0, 0];
+    chatAdd('sys', `${(d.applied_text || []).map(esc).join(', ')}${a !== b ? ` (좌석 ${a} → ${b})` : ''}`);
+    renderUndo(d);
+  }
+  renderTools();
+}
+// 대화창 박스(막혔을 때의 대안)를 누르면 그 명령을 그대로 반영
+async function sendOps(ops, label) {
+  if ($('chat-send').disabled) return;
+  chatAdd('user', esc(label));
+  busyChat(true);
+  let d;
+  try { d = await postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops } }); }
+  catch (e) { d = { error: String(e) }; }
+  busyChat(false);
+  await showReply(d, ops[0].target);
 }
 canvas.addEventListener('pointerdown', (e) => {
   pickStart = e.button === 0 && String($('scene').value).startsWith('c1:')
@@ -1250,9 +1280,10 @@ function chatRender() {
   const box = $('chat-log');
   if (!box) return;
   box.innerHTML = chatLog().map((m) => `<div class="msg-${m.who}">${m.html}</div>`).join('') ||
-    '<div class="msg-sys">예: "바닥을 원목으로", "분위기 따뜻하게", "좌석 4개 늘려 줘", (가구를 고른 뒤) "이거 오른쪽으로 조금"</div>';
+    '<div class="msg-sys">가구를 누르고: "오른쪽으로 1m 옮겨 줘", "90도 돌려 줘", "이거 없애 줘", "이 옆에 의자 하나 추가해 줘"<br>전체: "2인 테이블 2개 추가해 줘", "전체 배치 바꿔 줘", "바닥을 원목으로", "좌석 4개 늘려 줘"</div>';
   box.scrollTop = box.scrollHeight;
   box.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => { $('chat-text').value = b.dataset.opt; $('chat-form').requestSubmit(); }));
+  box.querySelectorAll('[data-ops]').forEach((b) => (b.onclick = () => sendOps(JSON.parse(b.dataset.ops), b.textContent)));
 }
 function chatAdd(who, html) {
   const log = chatLog();
@@ -1273,7 +1304,8 @@ function replyHtml(d) {
   else if (d.response) {  // 되묻기·안내·거절: 배치 그대로
     const q = d.response.question || d.response.reason || d.response.text || '';
     parts.push(esc(q));
-    (d.response.options || []).slice(0, 8).forEach((o) => parts.push(`<button class="opt" data-opt="${esc(String(o).replace(/\(.*\)$/, ''))}">${esc(o)}</button>`));
+    const boxes = (d.response.options || []).slice(0, 8).map((o) => `<button class="opt" data-opt="${esc(String(o).replace(/\(.*\)$/, ''))}">${esc(o)}</button>`);
+    if (boxes.length) parts.push(`<div class="boxes">${boxes.join('')}</div>`);
   } else if (d.changed) {
     parts.push('<b>바꿨어요.</b>');
     (d.applied_text || []).forEach((t) => parts.push('· ' + esc(t)));
@@ -1284,6 +1316,7 @@ function replyHtml(d) {
   (d.dropped || []).forEach((x) => parts.push(`<span class="bad">못 한 것: ${esc(x.message)}</span>`));
   (d.result?.failed || []).forEach((x) => parts.push(`<span class="bad">${esc(x.message)}</span>`));
   (d.result?.notices || []).forEach((x) => parts.push(`<span class="note">${esc(x)}</span>`));
+  if (d.boxes?.length) parts.push(`<div class="boxes">${d.boxes.map((b) => `<button class="opt" data-ops="${esc(JSON.stringify(b.ops))}">${esc(b.label)}</button>`).join('')}</div>`);
   return parts.join('<br>');
 }
 function setStyleButton(style) {
@@ -1294,22 +1327,12 @@ async function postC1(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return r.json();
 }
-if ($('chat-form')) $('chat-form').onsubmit = async (e) => {
-  e.preventDefault();
-  const input = $('chat-text'), button = $('chat-send');
-  const text = input.value.trim();
-  if (!text) return;
-  if (!current.id?.startsWith('c1:') || !STYLE_KEYS.includes(current.style) || current.style === 'spec') {
-    chatAdd('sys', 'C1 배치 장면과 세 스타일 중 하나를 먼저 골라 주세요.'); return;
-  }
-  const selected = sel?.id || lastTarget;
-  chatAdd('user', esc(text) + (selected ? ` <span class="sub">[${esc(selected)}]</span>` : ''));
-  input.value = ''; button.disabled = true;
-  $('chat-busy').hidden = false;
-  let d;
-  try { d = await postC1('/api/c1/chat', { scene: sceneId(), style: current.style, selected, text }); }
-  catch (err) { d = { error: String(err) }; }
-  $('chat-busy').hidden = true; button.disabled = false;
+function busyChat(on) {
+  $('chat-busy').hidden = !on; $('chat-send').disabled = on;
+  $('tools').querySelectorAll('button').forEach((b) => (b.disabled = on));
+}
+// 응답 → 3D 다시 그리기 · 고른 가구 이어 가기 · 대화에 남기기
+async function showReply(d, selected) {
   const fromStyle = current.style;
   if (d.style && d.style !== fromStyle) {  // 스타일 이름을 말한 경우: 그 스타일 상태로 넘어감 (다른 스타일은 그대로)
     setStyleButton(d.style);
@@ -1318,12 +1341,37 @@ if ($('chat-form')) $('chat-form').onsubmit = async (e) => {
     await load(current.id, current.style, current.mods);
   }
   if (d.changed) {
-    const t = (d.result?.applied || []).map((a) => a.target).filter((x) => x && !['floor', 'wall', 'ceiling'].includes(x)).pop();
-    if (t) lastTarget = t;
-    if (selected && (current.spec.objects || []).some((o) => (o.of || o.id) === selected)) select(selected);
+    const ids = new Set((current.spec.objects || []).map((o) => o.of || o.id));
+    const done = d.result?.applied || [];
+    const added = done.flatMap((a) => a.new_ids || []).pop();  // 추가한 가구를 골라 두어 바로 옮길 수 있게
+    const t = added || done.map((a) => a.target).filter((x) => x && !['floor', 'wall', 'ceiling'].includes(x)).pop();
+    if (t) lastTarget = ids.has(t) ? t : null;
+    if (lastTarget && !ids.has(lastTarget)) lastTarget = null;
+    const keep = added || selected;
+    select(keep && ids.has(keep) ? keep : null);
   }
-  chatAdd('ax', replyHtml(d) + (d.ax_ms ? ` <span class="sub">${(d.ax_ms / 1000).toFixed(1)}초</span>` : ''));
+  const how = d.ax_ms ? `A.X ${(d.ax_ms / 1000).toFixed(1)}초` : d.ax_down ? 'A.X가 꺼져 있어 바로 처리했어요' : '';
+  chatAdd('ax', replyHtml(d) + (how ? ` <span class="sub">${how}</span>` : ''));
   renderUndo(d);
+}
+if ($('chat-form')) $('chat-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const input = $('chat-text');
+  const text = input.value.trim();
+  if (!text || $('chat-send').disabled) return;
+  if (!current.id?.startsWith('c1:') || !STYLE_KEYS.includes(current.style) || current.style === 'spec') {
+    chatAdd('sys', 'C1 배치 장면과 세 스타일 중 하나를 먼저 골라 주세요.'); return;
+  }
+  const selected = sel?.id || lastTarget;
+  chatAdd('user', esc(text) + (selected ? ` <span class="sub">[${esc(selected)}]</span>` : ''));
+  input.value = '';
+  busyChat(true);
+  let d;
+  try { d = await postC1('/api/c1/chat', { scene: sceneId(), style: current.style, selected, text }); }
+  catch (err) { d = { error: String(err) }; }
+  busyChat(false);
+  await showReply(d, selected);
+  input.focus();
 };
 async function undoRedo(redo) {
   const d = await postC1(redo ? '/api/c1/redo' : '/api/c1/undo', { scene: sceneId(), style: current.style });

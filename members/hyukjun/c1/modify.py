@@ -6,6 +6,8 @@ A.X(병수)가 사장님 말을 ops로 바꿔 보내면, 앱이 지금 보는 �
 apply(space, cand, ops) → (새 공간 JSON, 새 후보, 실행 결과)
 - 후보 가구는 그대로 두고 그 위에서 바꿈 (다시 배치하지 않음). 놓을 때 규칙은 layout.Planner 와 같음
   (방 안, 기둥·고정 물체·다른 가구와 안 겹침, 입구·카운터 앞 비움, 입구에서 모든 자리까지 통로 0.9)
+- 12.14 혁준: 사장님이 가구 하나를 직접 옮기기·돌리기·추가·크기 조절할 때는 통로를 막아도 됨 (touch 로 실제로 겹치는지만 봄,
+  막힌 것은 ax_bridge.apply_checked 가 알림). 좌석 수·분위기·전체 배치처럼 C1이 자리를 정하는 것은 통로 규칙을 그대로 지킴
 - 하나라도 바뀌면 후보 revision +1. set_material·set_light·바닥/벽/천장 set_color는 공간 version +1 (후보 base_version도)
 - 문구는 ID 명세 json에서 읽음 (failure_reasons, 구역 음악 안내)
 
@@ -19,7 +21,9 @@ import pathlib
 import time
 
 import numpy as np
-from shapely.geometry import box
+from shapely.affinity import rotate as turn_xy
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
 
 import layout
 import partition as PT
@@ -34,6 +38,7 @@ MODELS = set(IDS["models"])
 FT = IDS["furniture_types"]
 SCALES, TABLE_SCALES = IDS["resize"]["scales"], IDS["resize"]["table_scales"]
 LAYER = ("rug", "pendant_light")
+MODEL_TYPES = ("table_2", "table_4", "seat_single", "armchair", "sofa", "bar_table", "bar_stool", "plant", "shelf", "partition")
 SEAT_DEFAULT = 2      # set_seats "+"/"-"
 GAIN_STEP, GAIN_MIN, GAIN_MAX = 3, -12, 6
 LIGHT_MIN, LIGHT_MAX = -2, 2
@@ -133,6 +138,7 @@ class State:
 
     def rebuild(self):
         p = self.p
+        self._stuck = None
         p.furn = np.zeros(p.g.X.shape, bool)
         p.seats = []
         p.g.solid, p.g.struct = self.base[0].copy(), self.base[1].copy()
@@ -198,9 +204,149 @@ class State:
                 reserve = p._pull_mask(o)
                 if reserve is not None:
                     occupancy |= reserve
-            if not p.reachable(seats + ([] if _bench(f) else layout.seat_points(moved)), occupancy, AISLE / 2):
-                return 'aisle_too_narrow'
+            mine = [] if _bench(f) else layout.seat_points(moved)
+            if not p.reachable(seats + mine, occupancy, AISLE / 2):
+                stuck = self.stuck()  # 사장님이 이미 막아 둔 자리는 빼고 봄 (그 뒤의 다른 수정까지 막히지 않게)
+                if not stuck or not p.reachable([q for q in seats if q not in stuck] + mine, occupancy, AISLE / 2):
+                    return 'aisle_too_narrow'
         return None
+
+    def _walls(self):
+        """실제로 부딪히는 것 (통로·비움 칸은 빼고): 카운터·쇼케이스·장비·가벽·방 안 벽. → (이름, 도형) 목록"""
+        if getattr(self, "_hard_shapes", None) is None:
+            import equipment as EQ
+            fixed = {o["id"]: o for o in [*self.space["objects"], *self.seed["furniture"]] if o["type"] in FIXED}
+            out = [Z.obj_poly(o) for o in fixed.values()] + list(PT.inner_walls(self.space))
+            out += [Z.obj_poly(e) for e in EQ.place(self.space, self.seed)[0] if e.get("region") != "on_counter"]
+            kitchen = self.space.get("kitchen") or {}
+            out += [LineString([w["p1"], w["p2"]]).buffer(w["thickness"] / 2, cap_style=2) for w in kitchen.get("screens", [])]
+            self._hard_shapes = unary_union(out)
+            self._kitchen = Polygon(kitchen["polygon"]) if kitchen.get("polygon") else None
+        return self._hard_shapes
+
+    def touch(self, pieces):
+        """pieces(새 자리의 가구들)가 실제로 벽·기둥·물건과 겹치는지만 봄 → None 또는 (사유, 문장 또는 None).
+        통로·문 앞·의자 빼는 여유는 보지 않음 (12.14 혁준: 직접 옮기는 것은 사장님이 조정)."""
+        ids = {f["id"] for f in pieces}
+        hard = self._walls()
+        for f in pieces:
+            poly = _box(f)
+            if not self.p.g.room.buffer(0.011).contains(poly):
+                return "overlap_wall", None
+            if any(poly.intersection(Z.column_poly(c)).area > 1e-4 for c in self.space["columns"]):
+                return "blocked_by_column", None
+            if f["type"] in LAYER:
+                continue
+            if self._kitchen is not None and poly.intersection(self._kitchen).area > R.OVERLAP_MIN:
+                return "overlap_object", "주방 안이라 손님 가구를 둘 수 없어요."
+            if poly.intersection(hard).area > R.OVERLAP_MIN:
+                return "overlap_object", None
+            for o in self.p.items:
+                if o["id"] not in ids and o["type"] not in LAYER and poly.intersection(_box(o)).area > R.OVERLAP_MIN:
+                    return "overlap_object", None
+        return None
+
+    def shifted(self, f, dx, dy):
+        out = [copy.deepcopy(g) for g in self.group(f)]
+        for g in out:
+            g["center"][0], g["center"][1] = round(g["center"][0] + dx, 3), round(g["center"][1] + dy, 3)
+        return out
+
+    def turned(self, f, deg):
+        """세트를 그 자리에서 deg 만큼 (위에서 봐 반시계 +) 돌림. 벽·가구에 닿으면 0.6 m 안에서 가장 가까운 빈자리로 비켜 놓음.
+        → (가구들, 비켜난 거리) 또는 (사유, 문장)"""
+        group = self.group(f)
+        x0, y0, x1, y1 = unary_union([_box(g) for g in group]).bounds
+        px, py = ((x0 + x1) / 2, (y0 + y1) / 2) if len(group) > 1 else f["center"][:2]
+        out = [copy.deepcopy(g) for g in group]
+        for g in out:
+            q = turn_xy(Point(*g["center"][:2]), deg, origin=(px, py))
+            g["center"][0], g["center"][1] = round(q.x, 3), round(q.y, 3)
+            g["rot_z"] = round(((g.get("rot_z") or 0) + deg) % 360, 1)
+        first = self.touch(out)
+        if not first:
+            return out, 0.0
+        steps = [i * 0.05 for i in range(-12, 13)]
+        for d, vx, vy in sorted((math.hypot(a, b), a, b) for a in steps for b in steps if 0 < math.hypot(a, b) <= 0.6):
+            moved = copy.deepcopy(out)
+            for g in moved:
+                g["center"][0], g["center"][1] = round(g["center"][0] + vx, 3), round(g["center"][1] + vy, 3)
+            if not self.touch(moved):
+                return moved, d
+        return first
+
+    def put(self, pieces):
+        new = {g["id"]: g for g in pieces}
+        for g in self.p.items:
+            if g["id"] in new:
+                g["center"], g["rot_z"] = new[g["id"]]["center"], new[g["id"]].get("rot_z", 0)
+        self.rebuild()
+
+    def place_free(self, t, beside=None):
+        """통로를 막더라도 실제로 겹치지 않는 자리 (규칙을 지키는 자리가 없을 때, 또는 고른 가구 바로 옆을 말했을 때).
+        문 앞에는 C1이 스스로 놓지 않음. 남은 자리 중 기존 규칙을 가장 덜 어기는 곳."""
+        import safety
+        p = self.p
+        w, d, _ = SIZE[t]
+        p.counter[t] = max(p.counter.get(t, 0), self.revision * 1000)
+        near = self.find(beside) if beside else None
+        near_poly = unary_union([_box(g) for g in self.group(near)]) if near else None
+        hard = self._walls()
+        closed = unary_union([hard, *[Z.column_poly(c) for c in self.space["columns"]], *([self._kitchen] if self._kitchen is not None else [])])
+        solids = unary_union([closed, *[_box(o) for o in p.items if o["type"] not in LAYER]])
+        x0, y0, x1, y1 = p.g.room.bounds
+        rows = []
+        for rot, fw, fd in ((0, w, d), (90, d, w)):
+            for x in np.arange(x0 + fw / 2 + 0.05, x1 - fw / 2, 0.15):
+                for y in np.arange(y0 + fd / 2 + 0.05, y1 - fd / 2, 0.15):
+                    poly = box(x - fw / 2, y - fd / 2, x + fw / 2, y + fd / 2)
+                    if not p.g.room.contains(poly) or (p.g.raster([poly]) & p.g.entrance).any():
+                        continue
+                    gap = solids.distance(poly)
+                    if gap < (0.1 if t != "seat_single" else 1e-6):
+                        continue
+                    away = near_poly.distance(poly) if near else -min(gap, 0.6)
+                    if near and (poly.intersects(near_poly) or away > 1.5):
+                        continue
+                    same = near is None or round((near.get("rot_z") or 0) - rot) % 180 == 0
+                    rows.append((round(abs(away - (0.05 if t == "seat_single" else 0.3)) if near else away, 2), not same, round(float(x), 3), round(float(y), 3), rot))
+        rows.sort()
+        base = safety.from_planner(self.seed, p)
+        inspector, best = safety.Inspector(self.space, base), None
+        tried = 0
+        for away, _, x, y, rot in rows[:400]:
+            if t == "seat_single" and near:  # 의자는 고른 가구를 바라보게
+                dx, dy = near["center"][0] - x, near["center"][1] - y
+                rot = (round(math.degrees(math.atan2(-dx, dy)) / 90) * 90) % 360
+            f = p.make(t, x, y, rot)
+            p.counter[t] -= 1
+            if self.touch([f]):
+                continue
+            tried += 1
+            bad = inspector.measure({**base, "furniture": base["furniture"] + [f],
+                                     "seats": base["seats"] + [{"id": f"n{i}", "pos": q, "furniture": f["id"]} for i, q in enumerate(layout.seat_points(f))]})["penalty"]
+            if best is None or bad < best[0]:
+                best = (bad, f)
+            if bad == 0 or tried >= 12:
+                break
+        if not best:
+            return "no_space"
+        p.counter[t] += 1
+        p.items.append(best[1])
+        self.rebuild()
+        return best[1]
+
+    def stuck(self):
+        """지금 배치에서 이미 걸어갈 수 없는 자리."""
+        if self._stuck is None:
+            p = self.p
+            occ = p.furn | p.queue
+            for o in p.items:
+                pull = None if o["type"] in LAYER else p._pull_mask(o)
+                if pull is not None:
+                    occ |= pull
+            self._stuck = [q for q in p.seats if not p.reachable([q], occ, AISLE / 2)]
+        return self._stuck
 
     def find(self, fid):
         for f in self.p.items:
@@ -248,9 +394,9 @@ class State:
         return why
 
     def move_plan(self, f, dx, dy):
-        """12.14 혁준: 고른 세트만 움직임. 막히면 옮기지 않고 사유를 알림 (옆 가구를 밀지 않음).
-        → 막은 사유 또는 None"""
-        return self._try([(g, dx, dy) for g in self.group(f)])
+        """12.14 혁준: 고른 세트만 움직임 (옆 가구를 밀지 않음). 통로는 막아도 되고, 실제로 겹칠 때만 못 옮김.
+        → 막은 (사유, 문장) 또는 None"""
+        return self.touch(self.shifted(f, dx, dy))
 
     def shorter_move(self, f, dx, dy):
         """같은 방향으로 갈 수 있는 가장 먼 거리 (0.05 m 씩, 0.1 m 이상) → (dx, dy) 또는 None. 대안으로만 보여 줌."""
@@ -482,7 +628,7 @@ def apply(space, cand, ops, mods_furniture=True):
     for op in ops:
         k = op.get("op")
         tg = op.get("target")
-        if k in ("move", "remove", "resize", "replace") and tg and st.is_fixed(tg):
+        if k in ("move", "rotate", "remove", "resize", "replace") and tg and st.is_fixed(tg):
             _fail(res, op, "fixed_object", _fixed(st, tg))
             continue
 
@@ -494,17 +640,33 @@ def apply(space, cand, ops, mods_furniture=True):
             dx, dy = float(op.get("dx", 0)), float(op.get("dy", 0))
             why = st.move_plan(f, dx, dy)
             if why:
-                _fail(res, op, why)
+                _fail(res, op, *why)
                 options = [st.shorter_move(f, dx, dy)]
                 options += [v for v in ((-dx, -dy), (-dy, dx), (dy, -dx)) if not st.move_plan(f, *v)]  # 12.09: 반대쪽·옆
                 for bx, by in [v for v in options if v][:2]:
                     res["alternatives"].append({"ops": [{"op": "move", "target": tg, "dx": bx + 0.0, "dy": by + 0.0}], "effect": {"seats": 0}})
                 continue
-            for g in st.group(f):
-                g["center"][0], g["center"][1] = round(g["center"][0] + dx, 3), round(g["center"][1] + dy, 3)
-                changed_ids.add(g["id"])
-            st.rebuild()
+            moved = st.shifted(f, dx, dy)
+            changed_ids.update(g["id"] for g in moved)
+            st.put(moved)
             res["applied"].append({"op": "move", "target": tg, "dx": dx, "dy": dy})
+            cand_changed = True
+
+        elif k == "rotate":  # 12.14 (공간 스키마 v1.19): deg 는 위에서 봐 반시계 +
+            f = st.find(tg)
+            if not f:
+                _fail(res, op, "no_space")
+                continue
+            deg = float(op.get("deg", 90))
+            got, extra = st.turned(f, deg)
+            if isinstance(got, str):
+                _fail(res, op, got, extra or "돌리면 벽이나 다른 가구에 닿아요. 넓은 쪽으로 옮긴 뒤 돌려 주세요.")
+                continue
+            changed_ids.update(g["id"] for g in got)
+            st.put(got)
+            res["applied"].append({"op": "rotate", "target": tg, "deg": deg})
+            if extra:
+                res["notices"].append(f"벽이나 옆 가구에 닿지 않게 {extra:.1f} m 비켜서 돌렸어요.")
             cand_changed = True
 
         elif k == "remove":
@@ -547,8 +709,10 @@ def apply(space, cand, ops, mods_furniture=True):
                     why = None
                     res['notices'].append('탁자를 키우려고 고른 탁자 세트를 조금 옮겼어요.')
             if why:
-                _fail(res, op, why)
-                continue
+                hit = st.touch([{**f, "size": size}])  # 통로만 좁아지는 것이면 사장님 뜻대로
+                if hit:
+                    _fail(res, op, *hit)
+                    continue
             f["size"] = size
             if f.get("top_size"):
                 f["top_size"] = [round(f["top_size"][0] * sc, 3), round(f["top_size"][1] * sc, 3)]
@@ -577,9 +741,15 @@ def apply(space, cand, ops, mods_furniture=True):
             if t not in SIZE:
                 _fail(res, op, "no_space")
                 continue
-            new_ids, why = [], None
+            new_ids, why, free = [], None, False
+            beside = near if near and st.find(near) else None  # 고른 가구 옆 (12.14)
             for _ in range(n):
-                f = st.place(t, near, wall=t in ("sofa", "shelf", "plant"))
+                f = "no_space"
+                if not free and not beside:
+                    f = st.place(t, near, wall=t in ("sofa", "shelf", "plant"))
+                if f == "no_space" and t in MODEL_TYPES:  # 통로를 지키는 자리가 없으면 겹치지 않는 자리에
+                    free = True
+                    f = st.place_free(t, beside)
                 if isinstance(f, str):
                     why = f
                     break
