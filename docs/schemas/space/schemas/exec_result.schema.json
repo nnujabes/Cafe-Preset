@@ -47,7 +47,8 @@
               "set_material",
               "set_light",
               "set_seats",
-              "set_zone_target"
+              "set_zone_target",
+              "rotate"
             ]
           },
           "new_ids": {
@@ -80,7 +81,8 @@
               "set_material",
               "set_light",
               "set_seats",
-              "set_zone_target"
+              "set_zone_target",
+              "rotate"
             ]
           },
           "reason": {
@@ -135,7 +137,8 @@
                     "set_material",
                     "set_light",
                     "set_seats",
-                    "set_zone_target"
+                    "set_zone_target",
+                    "rotate"
                   ]
                 }
               },

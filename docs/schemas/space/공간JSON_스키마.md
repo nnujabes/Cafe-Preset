@@ -1,6 +1,14 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.18** (`space_json_v1.18 (12.14)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.19** (`space_json_v1.19 (12.14)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+
+### v1.19 가구 돌리기, 직접 수정은 통로를 막아도 됨
+
+- 명령 `rotate` 추가: `target`, `deg`(위에서 봐 반시계 +). 벽·옆 가구에 닿으면 0.6 m 안에서 비켜서 돌리고 `notices`에 알림
+- `move`·`rotate`·`add`·`resize`: 사장님이 직접 조정하는 것이라 통로·문 앞·의자 여유가 부족해져도 반영하고 `notices`로 알림. 벽·기둥·다른 가구·주방과 실제로 겹칠 때만 `failed`
+- `add`의 `near`에 가구 ID도 됨 (그 가구 바로 옆). 자리를 C1이 고를 때는 통로를 지키는 자리를 먼저 찾고, 문 앞에는 두지 않음
+- `set_seats`·`set_style`의 `mods`·전체 배치(새 추천)는 C1이 자리를 정하므로 통로 규칙을 그대로 지킴
+- 기존 JSON은 그대로 통과. A.X 출력(통합 ID 명세)은 아직 11종 그대로
 
 ### v1.18 유리문 냉장고, 카운터 높이 가벽
 
@@ -206,10 +214,10 @@ docs/schemas/space/
 | `changed` | 바뀐 값 `[전, 후]` (예: `seats`, `min_aisle_m`) |
 | `notices[]` | 실패가 아닌 안내. 문구는 통합 ID 명세 값규칙 기준 (예: `set_zone_target` 때 "다른 자리 음악도 함께 작아져요.") |
 
-**C1이 실행하는 명령 (11종 모두)**
+**C1이 실행하는 명령 (A.X 11종 + `rotate`)**
 | op | 바뀌는 곳 | 규칙 |
 | --- | --- | --- |
-| `move`, `add`, `remove`, `replace` | 그 후보 `furniture` | 위치·겹침·좌석 수 규칙, 실패 사유 |
+| `move`, `rotate`, `add`, `remove`, `replace` | 그 후보 `furniture` | 겹치면 실패 사유, 통로가 막히면 반영하고 `notices` (v1.19) |
 | `resize` | 그 후보 `furniture` | w·d에만 배율, h 그대로. `table_2`·`table_4`는 0.8·1.2배만 (상판도 같은 배율, 좌석 수 그대로), 0.5·1.5배는 `out_of_range`. 목록 밖 종류는 `not_resizable` |
 | `set_style` (`value` 또는 `mods`) | 그 후보 `style`, 가구 `model`·`color` | 스타일 정의표(`docs/schemas/style/`, v1.0) 6장: 기본 모델로, 색은 `null`. 마감·조명도 새 스타일 값, 사장님이 고친 마감(`*_source: user`)은 유지 |
 | `set_seats` (정수 또는 `"+"`·`"-"`, 기본 2석) | 그 후보 `furniture`·`seats` | 늘릴 때는 빈자리에 `table_2` 세트·`seat_single` 추가, 줄일 때는 안쪽부터 제거. 모자라면 부분 성공 |

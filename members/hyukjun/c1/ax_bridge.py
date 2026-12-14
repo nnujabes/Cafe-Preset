@@ -14,7 +14,9 @@ OP_FIELDS = {'move': ('target', 'dx', 'dy'), 'add': ('type', 'count'),
              'remove': ('target',), 'resize': ('target', 'scale'), 'replace': ('target', 'with'),
              'set_seats': ('delta',), 'set_color': ('target', 'value'),
              'set_material': ('target', 'value'), 'set_light': ('level',),
-             'set_zone_target': ('zone', 'level')}
+             'set_zone_target': ('zone', 'level'), 'rotate': ('target', 'deg')}
+C1_OPS = ('rotate',)  # 12.14 공간 스키마 v1.19. A.X(ID 명세)에는 아직 없어 say.py 가 만듦
+FREE_OPS = ('move', 'rotate', 'add', 'resize')  # 사장님이 가구 하나를 직접 바꾸는 명령: 통로를 막아도 하고 알림 (12.14 혁준)
 
 
 def normalize(output):
@@ -71,7 +73,7 @@ def check_op(op, cand=None):
     """명령 하나 → (반영할 명령 또는 None, 뺀 이유 문장 또는 None, 알림 목록). 명세·가진 에셋 범위 안만 통과."""
     import capabilities
     cat = capabilities.catalog()
-    if not isinstance(op, dict) or op.get('op') not in IDS['ops']:
+    if not isinstance(op, dict) or op.get('op') not in (*IDS['ops'], *C1_OPS):
         return None, '이 요청은 아직 지원하지 않아요.', []
     kind = op['op']
     notes=[]
@@ -79,7 +81,7 @@ def check_op(op, cand=None):
         op={**op,'count':1}
         notes.append('추가 개수가 없어 기본 1개로 반영했어요.')
     if kind=='add' and 'near' not in op:
-        notes.append('위치는 C1이 통로를 지키는 빈자리에서 찾았어요.')
+        notes.append('위치를 말씀하지 않아 빈자리를 찾아 놓았어요. 놓인 가구를 눌러 옮길 수 있어요.')
     required = OP_FIELDS.get(kind, ())
     if any(k not in op for k in required):
         return None, '무엇을 어떻게 바꿀지 정보가 부족해서 하지 않았어요.', []
@@ -94,7 +96,7 @@ def check_op(op, cand=None):
     names = cat['color_names']
     ids = {x['id'] for x in (cand or {}).get('furniture', [])}
     tg = keep.get('target')
-    if cand and 'furniture' in cand and kind in ('move', 'remove', 'resize', 'replace') and tg not in ids:
+    if cand and 'furniture' in cand and kind in ('move', 'rotate', 'remove', 'resize', 'replace') and tg not in ids:
         return None, '말씀하신 가구를 찾지 못했어요. 3D에서 가구를 눌러 고른 뒤 말씀해 주세요.', notes
     if cand and 'furniture' in cand and kind == 'set_color' and tg not in ('floor', 'wall', 'ceiling') and tg not in ids:
         return None, '말씀하신 가구를 찾지 못했어요. 3D에서 가구를 눌러 고른 뒤 말씀해 주세요.', notes
@@ -124,6 +126,9 @@ def check_op(op, cand=None):
     elif kind == 'move':
         if not (_num(keep['dx']) and _num(keep['dy'])):
             return None, '옮길 거리를 알아듣지 못했어요.', notes
+    elif kind == 'rotate':
+        if not _num(keep['deg']) or not keep['deg'] % 360:
+            return None, '얼마나 돌릴지 알아듣지 못했어요.', notes
     elif kind == 'resize':
         if not _num(keep['scale']):
             return None, '크기를 얼마나 바꿀지 알아듣지 못했어요.', notes
@@ -164,7 +169,7 @@ def check_op(op, cand=None):
     elif kind == 'add':
         if keep['type'] not in cat['add_types']:
             return None, '그 가구는 지금 추가할 수 있는 목록에 없어요.', notes
-        if keep.get('near') is not None and keep['near'] not in IDS['near']:
+        if keep.get('near') is not None and keep['near'] not in IDS['near'] and keep['near'] not in ids:
             keep.pop('near')
             notes.append('말씀하신 위치를 몰라서 빈자리에 놓았어요.')
         c = keep.get('count', 1)
@@ -247,17 +252,42 @@ def split_ops(ops, cand=None):
     return kept, dropped, notes
 
 
-LAYOUT_OPS = ('move', 'add', 'remove', 'resize', 'set_seats', 'replace')
+LAYOUT_OPS = ('move', 'rotate', 'add', 'remove', 'resize', 'set_seats', 'replace')
+
+
+def _door_front(insp, cand):
+    g = insp.p.g
+    return {f['id'] for f in cand['furniture'] if f['type'] not in (*layout.FIXED, *modify.LAYER) and
+            (g.raster([modify._box(f)]) & g.entrance).any()}
+
+
+def free_notice(insp, before, after, cand0, cand1, staff):
+    """직접 옮긴 뒤 새로 막힌 것 → 알림 한 줄 (없으면 None). 막아도 명령은 반영함."""
+    out = []
+    if _door_front(insp, cand1) - _door_front(insp, cand0):
+        out.append('출입문 앞을 막고 있어요')
+    if before['main'] and not after['main']:
+        out.append('입구에서 카운터까지 가는 길이 1.2 m보다 좁아졌어요')
+    n = len(set(after['unreachable']) - set(before['unreachable']))
+    if n and len(after['unreachable']) > len(before['unreachable']):
+        out.append(f"걸어가기 어려운 자리가 {len(after['unreachable'])}석 있어요")
+    if len(after['invalid']) > len(before['invalid']):
+        out.append('의자를 뒤로 뺄 자리가 부족한 곳이 있어요')
+    if staff:
+        out.append('직원이 주방에 드나드는 길이 좁아졌어요')
+    return '말씀하신 대로 두었어요. 다만 ' + ', '.join(out) + '.' if out else None
 
 
 def apply_checked(space, cand, ops):
     """명령을 하나씩 반영하고, 그때마다 실제 가구로 손님 동선·의자 여유를 다시 잼 (safety.Inspector).
+    12.14 혁준: 직접 옮기기·돌리기·추가·크기(FREE_OPS)는 통로를 막아도 반영하고 알림만. 나머지는
     전보다 나빠지면 그 명령만 되돌림. 분위기(mods)는 모양은 남기고 더한 가구만 뺌."""
     import safety
     import equipment
     import equipment_check
     insp = safety.Inspector(space, cand)
-    pen = insp.measure(cand)['penalty']
+    seen = insp.measure(cand)
+    pen = seen['penalty']
     geometry = set(equipment_check.validate(space,equipment.place(space,cand)[0],cand))
     v0, r0 = space['meta']['version'], cand.get('revision', 1)
     seats0, aisle0 = cand['metrics']['seats'], cand['metrics']['min_aisle_m']
@@ -267,17 +297,24 @@ def apply_checked(space, cand, ops):
     for op in ops:
         s2, c2, r = modify.apply(cur_s, cur_c, [op])
         if r['applied'] and (op['op'] in LAYOUT_OPS or (op['op'] == 'set_style' and op.get('mods'))):
-            p2 = insp.measure(c2)['penalty']
+            now = insp.measure(c2)
+            p2 = now['penalty']
             g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
+            if op['op'] in FREE_OPS:
+                note = free_notice(insp, seen, now, cur_c, c2, bool(g2-geometry))
+                if note:
+                    r['notices'].append(note)
+                pen, geometry = p2, g2  # 이제부터는 이 상태가 기준
             if (p2 > pen or g2-geometry) and op['op'] == 'set_style':
                 s2, c2, r = modify.apply(cur_s, cur_c, [op], mods_furniture=False)
-                p2 = insp.measure(c2)['penalty']
+                now = insp.measure(c2)
+                p2 = now['penalty']
                 g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
                 r['notices'].append('분위기는 바꿨지만, 통로가 좁아져서 가구는 더하지 않았어요.')
             if p2 > pen or g2-geometry:
                 total['failed'].append(_failed(op, 'aisle_too_narrow', modify._msg('aisle_too_narrow')))
                 continue
-            pen = p2
+            pen, seen = p2, now
             geometry = g2
         for k in ('applied', 'failed', 'alternatives', 'notices'):
             total[k] += r[k]

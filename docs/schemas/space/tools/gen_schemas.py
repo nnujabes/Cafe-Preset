@@ -24,7 +24,8 @@ REASONS = ["aisle_too_narrow", "entrance_blocked", "overlap_wall", "overlap_obje
 SEAT_TYPES = ["table_2", "table_4", "seat_single", "sofa", "armchair", "bar_stool"]
 SPEAKER_MODELS = ["dm5c", "dm8c", "dm3se", "dm5se"]  # 기준: 음향VL_schema v4.2 (12.07) values.md. 바뀌면 음향 목록에 맞춤
 OPS = ["move", "add", "remove", "resize", "replace", "set_style", "set_color", "set_material", "set_light",
-       "set_seats", "set_zone_target"]
+       "set_seats", "set_zone_target",
+       "rotate"]  # v1.19: 가구 돌리기 (3D 버튼·앱이 C1에 바로 보냄, A.X 출력에는 아직 없음)
 
 def nul(s): return {"anyOf": [s, {"type": "null"}]}
 NUM = {"type": "number"}
