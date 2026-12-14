@@ -106,5 +106,6 @@ def explain_checkup_items(result: dict[str, Any]) -> dict[str, str]:
         sys_txt = ax_cls.sys_explain(item.get("name", ""), item.get("status_ax", ""), item.get("statute", ""), listing)
         text = pc.explain_text(sys_txt, item.get("clause"))
         if text:
-            out[item["id"]] = text
+            # 명세 문장 틀의 "… 매물 정보를 살펴보니"는 화면에서 어색해 매장 기준으로 바꿈
+            out[item["id"]] = text.replace(f"{listing} 매물 정보를 살펴", f"이 매장({listing})을 살펴")
     return out

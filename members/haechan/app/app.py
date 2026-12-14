@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Callable, Literal
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -61,9 +61,9 @@ if os.environ.get("CAFEPRESET_LAWSEARCH") == "real" and lawsearch is None:
     raise RuntimeError(f"CAFEPRESET_LAWSEARCH=real 인데 law_search 를 불러오지 못했어요 ({LAW_IMPORT_ERROR})")
 
 PAGES = {
-    "/": "input.html",
+    "/": "home.html",
+    "/address": "input.html",
     "/upload": "upload.html",
-    "/material": "material.html",  # 재질·부착물 분석 결과 (읽기 전용)
     "/plan": "plan.html",  # 스타일 3안, 3D·음향·대화, 법령·점검 박스
 }
 
@@ -366,6 +366,18 @@ def _store_view(store: dict[str, Any]) -> dict[str, Any]:
 def messages_js() -> FileResponse:
     """화면 공통 사장님용 오류·진행 문장 (이슈 #79, ID 명세 v2.2 예정)."""
     return FileResponse(STATIC_DIR / "messages.js", media_type="text/javascript")
+
+
+@app.get("/static/theme.css", include_in_schema=False)
+def theme_css() -> FileResponse:
+    """모든 화면이 함께 쓰는 색·테두리."""
+    return FileResponse(STATIC_DIR / "theme.css", media_type="text/css")
+
+
+@app.get("/static/home/{name}.webp", include_in_schema=False)
+def home_image(name: Literal["empty", "a", "b", "c"]) -> FileResponse:
+    """첫 화면 그림 (예시 매장을 3D 보기로 찍은 것)."""
+    return FileResponse(STATIC_DIR / "home" / f"{name}.webp", media_type="image/webp")
 
 
 def _page(name: str) -> Callable[[], FileResponse]:
@@ -872,6 +884,10 @@ def get_candidate_acoustic(store_id: str, cid: str, occupancy: str = "occ_weekda
         stale = _acoustic_stale(store, cid)
     try:
         out = _acoustic_of(store, done, occupancy)
+        # 화면 안내용: 스키마의 요약·히트맵과 따로 둠. 예시 매장은 실제 계산이 아니라 비움
+        real = store["precomputed"] is not None
+        out["speakers"] = copy.deepcopy(done.get("speakers") or []) if real else []
+        out["absorb_plan"] = pipeline.make_absorb_plan(_plan_space(store), done, occupancy) if real else None
     except Exception as exc:  # noqa: BLE001
         raise ApiError(500, "module_failed", f"acoustic: {exc}") from exc
     out["warning_texts"] = plan_mock.acoustic_warning_texts(out["summary"])

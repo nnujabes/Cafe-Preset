@@ -6,6 +6,7 @@ import math
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -599,6 +600,23 @@ class KitchenPartitions(unittest.TestCase):
             for h, blocks in ((1.0, False), (1.2, False), (1.5, True)):
                 wall = ac.box_of(item("partition", x=1.0, y=4.3, w=1.2, d=0.1, h=h))
                 self.assertEqual(bool(ac.blocked_by(np.array(source), seat, wall)[0]), blocks, (source, h))
+
+    def test_absorb_plan_finds_smallest_area(self):
+        """흡음 안내: 목표에 드는 가장 작은 넓이, 이미 목표 안이면 None."""
+        space, cand = plain_room(), layout()
+        plan = ac.absorb_plan(space, cand, TABLES)
+        room = ac.Room(space, cand, TABLES)
+        base = room.absorption(ac.OCCUPANCY["occ_weekday"])
+        gain = TABLES.db[ac.ABSORB_TILE] - room.material("ceiling", room.surfaces.get("ceiling"), "천장")
+        mid = lambda m2: round(float(room.rt60(base + m2 * gain)[list(ac.MID)].mean()), 2)
+        self.assertEqual((plan["rt60_before"], plan["rt60_after"]), (mid(0), mid(plan["area_m2"])))
+        self.assertGreater(plan["rt60_before"], plan["limit"])
+        self.assertLessEqual(plan["area_m2"], plan["ceiling_m2"] * ac.ABSORB_MAX_SHARE)
+        self.assertEqual(plan["reached"], plan["rt60_after"] <= plan["limit"])
+        if plan["reached"]:
+            self.assertGreater(mid(plan["area_m2"] - 1), plan["limit"])
+        with mock.patch.dict(ac.RT_LIMIT, {None: 99.0}):
+            self.assertIsNone(ac.absorb_plan(space, cand, TABLES))
 
 
 if __name__ == "__main__":

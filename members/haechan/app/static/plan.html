@@ -524,7 +524,8 @@
     }
     #law-panel,
     #bld-panel,
-    #check-panel {
+    #check-panel,
+    #sound-panel {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
@@ -702,11 +703,149 @@
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
+
+    /* ---------- 테마: 밝은 회색 바탕에 흰 판 ---------- */
+    .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
+    .brand { font-size: 18px; color: var(--ink); }
+    .back, .info-btn, .side-toggle, .compass, .picked { color: var(--blue); }
+    .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
+    .col-left, .col-right { background: none; border: none; }
+    .col-left { padding: 4px; margin-bottom: 12px; }
+    .col-center { padding: 4px 0 8px; }
+    .stage, .col-right { border: none; border-radius: var(--round); box-shadow: var(--lift); }
+    .col-right { background: #fff; overflow: hidden; margin: 4px 0 34px; }
+    .stage { border-radius: var(--round); }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card, .card[aria-pressed="true"] {
+      position: relative; display: block; height: 106px; padding: 0; overflow: hidden;
+      background: #fff; border: 3px solid transparent; border-radius: var(--round); box-shadow: var(--lift);
+    }
+    .card:hover:not(:disabled) { box-shadow: var(--lift-on); }
+    .card[aria-pressed="true"] { background: var(--glow); box-shadow: var(--lift-on); }
+    .card[aria-pressed="true"] .card-name { color: var(--blue); }
+    .card:disabled { opacity: 1; box-shadow: none; background: #f7f8f9; }
+    .card-pic { position: absolute; inset: 5px 5px 44px; width: calc(100% - 10px); height: calc(100% - 49px); object-fit: cover; border-radius: 11px; background: #e9ebec; }
+    .card-text { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; padding: 3px 9px 0; background: none; line-height: 1.3; }
+    .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-line { color: var(--muted); }
+    .plan-box { padding: 10px; background: #fff; border-radius: var(--round); box-shadow: var(--lift); }
+    .seg { border: 2px solid var(--line); border-radius: var(--round); }
+    .seg button { color: var(--ink); border-left: none; padding: 4px 11px; }
+    .seg button[aria-pressed="true"] { background: var(--blue); }
+    .over { background: #fff; border: none; box-shadow: var(--lift); border-radius: var(--round); }
+    #detail-title { padding: 5px 14px; font-size: 15px; }
+    #acoustic-panel { padding: 8px 14px 10px; max-width: 290px; }
+    #finish-now { padding: 4px 12px; bottom: 50px; color: var(--ink); }
+    .stat-row { justify-content: space-between; }
+    .stat-label, .stat-sub, .small, .caption, .legend { color: var(--muted); }
+    .stat-sub.is-over, #acoustic-panel summary, .warn-list, .stale-note { color: var(--warn); }
+    .legend-bar { background: linear-gradient(to right, #e8eefc, #2c5fd0); }
+    #how-btn { width: 100%; margin-top: 8px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: var(--blue);
+      background: var(--glow); border: 3px solid transparent; border-radius: var(--round); }
+    .tabs { gap: 2px; margin: 10px 10px 0; padding: 4px; border: none; border-radius: var(--round); background: #f1f3f5; }
+    .tabs button { padding: 7px 0; font-size: 13px; color: var(--muted); border: 2px solid transparent; border-radius: 14px; }
+    .tabs button[aria-selected="true"] { color: var(--blue); background: var(--glow); border-color: transparent; }
+    .law-form input { border: 2px solid var(--line); border-radius: var(--round); padding-left: 14px; }
+    .option-btn { color: var(--ink); border: 2px solid var(--line); border-radius: var(--round); }
+    .check-explain { background: #f1f4f6; }
+    .badge { background: #fbeadd; color: #8a3c0d; }
+    #loading-overlay { background: rgba(240, 243, 245, 0.75); }
+    .loading-box { border: none; box-shadow: var(--lift-on); border-radius: var(--round); }
+    .spinner { border-top-color: var(--sky); }
+    #loading-text { color: var(--ink); }
+
+    /* 영상에서 찾은 재질: 바닥·벽·천장 한 줄씩, 작게 */
+    .found { flex: none; margin-top: auto; padding: 10px 16px 12px; border-top: 2px solid #e1e5e8; }
+    .found[hidden] { display: none; }
+    .found h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .found ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .found li { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+    .found b { display: block; color: var(--ink); }
+    .swatch { display: block; height: 24px; margin-bottom: 4px; border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 6px; background: #efece4; }
+    .sw-tile {
+      background-color: #e7e4dc;
+      background-image:
+        linear-gradient(to right, rgba(87, 83, 78, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .sw-decotile {
+      background-color: #c9b79c;
+      background-image:
+        linear-gradient(to right, rgba(87, 63, 38, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 63, 38, 0.22) 1px, transparent 1px);
+      background-size: 48px 16px;
+    }
+    .sw-wood {
+      background-color: #b68b5e;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(76, 46, 20, 0.2) 0 1px, transparent 1px 16px),
+        linear-gradient(180deg, rgba(255, 245, 230, 0.12), rgba(60, 34, 12, 0.1));
+    }
+    .sw-concrete {
+      background-color: #b4b1aa;
+      background-image:
+        radial-gradient(circle at 22% 34%, rgba(45, 45, 42, 0.16) 1px, transparent 1.5px),
+        radial-gradient(circle at 74% 68%, rgba(255, 255, 255, 0.24) 1px, transparent 1.5px);
+      background-size: 20px 20px, 28px 28px;
+    }
+    .sw-paint {
+      background-color: #efebe2;
+    }
+    .sw-gypsum {
+      background-color: #e9e6df;
+      background-image: linear-gradient(to right, transparent 49.5%, rgba(87, 83, 78, 0.16) 49.5% 50.5%, transparent 50.5%);
+    }
+    .sw-brick {
+      background-color: #a65d44;
+      background-image:
+        linear-gradient(to bottom, rgba(240, 234, 222, 0.7) 2px, transparent 2px),
+        linear-gradient(to right, rgba(240, 234, 222, 0.7) 2px, transparent 2px);
+      background-size: 36px 14px, 36px 28px;
+    }
+    .sw-glass {
+      background-color: #cfd9db;
+      background-image: linear-gradient(120deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.04) 68%);
+    }
+    .sw-exposed {
+      background-color: #8f8d88;
+      background-image:
+        linear-gradient(to bottom, transparent 30%, rgba(40, 40, 38, 0.5) 30% 38%, transparent 38%),
+        radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.14) 1px, transparent 1.5px);
+      background-size: 100% 100%, 18px 18px;
+    }
+    .sw-tex {
+      background-color: #f1efe9;
+      background-image:
+        radial-gradient(circle, rgba(87, 83, 78, 0.28) 0.8px, transparent 1.2px),
+        linear-gradient(to right, rgba(87, 83, 78, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(87, 83, 78, 0.22) 1px, transparent 1px);
+      background-size: 6px 6px, 36px 36px, 36px 36px;
+    }
+
+    /* 소리 안내: 무엇이 문제이고 무엇을 하면 되는지 */
+    .sound-tip { font-size: 14px; }
+    .sound-tip + .sound-tip { margin-top: 16px; padding-top: 16px; border-top: 2px solid #e1e5e8; }
+    .sound-tip h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .sound-tip p { margin: 0 0 6px; }
+    .rt-line { display: grid; grid-template-columns: 80px minmax(0, 1fr) 50px; align-items: center; gap: 6px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+    .rt-track { position: relative; height: 10px; border-radius: 5px; background: #e6eaed; }
+    .rt-fill { height: 100%; border-radius: 5px; background: #c96a33; }
+    .rt-fill.is-ok { background: #2b8f63; }
+    .rt-goal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+    @media (max-width: 1279px) {
+      .layout { grid-template-columns: 290px minmax(0, 1fr) 310px; gap: 10px; padding: 0 12px; }
+      .layout.side-closed { grid-template-columns: 290px minmax(0, 1fr); }
+    }
+    @media (max-width: 899px) {
+      .layout, .layout.side-closed { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
+  <link rel="stylesheet" href="/static/theme.css" />
 </head>
 <body>
   <header class="topbar">
-    <span class="brand">CAFE-PRESET</span>
+    <span class="brand">카페프리셋</span>
     <h1>배치 후보</h1>
     <span class="store-code" data-store-code></span>
     <span class="info">
@@ -718,10 +857,8 @@
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
       <li><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>분석 결과</li>
-      <li aria-current="step"><span class="step-num">4</span>추천</li>
+      <li aria-current="step"><span class="step-num">3</span>추천</li>
     </ol>
-    <a class="back" id="material-link" href="#">분석 결과 다시 보기</a>
     <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true">사이드 접기</button>
   </header>
 
@@ -729,6 +866,7 @@
     <aside class="col-left" aria-label="후보와 도면">
       <div class="cards" id="cards"></div>
       <p class="progress" id="progress" hidden></p>
+      <div class="plan-box">
       <div class="seg-row">
         <div class="seg" role="group" aria-label="도면 종류" id="mode-seg"></div>
         <div class="seg" role="group" aria-label="손님 상태" id="occ-seg" hidden></div>
@@ -756,6 +894,7 @@
       <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
       <p class="caption" id="plan-caption"></p>
       <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
+      </div>
     </aside>
 
     <section class="col-center" aria-label="3D 보기">
@@ -784,17 +923,19 @@
             <summary id="warn-count"></summary>
             <ul class="warn-list" id="warn-list"></ul>
           </details>
+          <button type="button" id="how-btn" hidden>울림 줄이는 방법 보기</button>
         </div>
         <div class="over" id="finish-now" hidden></div>
       </div>
       <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구를 누르면 3D 안에서도 옮길 수 있어요.</p>
     </section>
 
-    <aside class="col-right" aria-label="법령과 건축물대장, 점검">
+    <aside class="col-right" aria-label="법령과 건축물대장, 점검, 소리">
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-law" aria-controls="law-panel" aria-selected="true">법령 검색</button>
         <button type="button" role="tab" id="tab-bld" aria-controls="bld-panel" aria-selected="false">건축물대장</button>
         <button type="button" role="tab" id="tab-check" aria-controls="check-panel" aria-selected="false">점검 설명</button>
+        <button type="button" role="tab" id="tab-sound" aria-controls="sound-panel" aria-selected="false">소리</button>
       </div>
       <section id="law-panel" role="tabpanel" aria-labelledby="tab-law">
         <form class="law-form" id="law-form">
@@ -825,6 +966,14 @@
         <h3 id="ref-title" hidden>참고</h3>
         <ul class="items" id="ref-items"></ul>
       </section>
+      <section id="sound-panel" role="tabpanel" aria-labelledby="tab-sound" hidden>
+        <p class="small" id="sound-empty">A, B, C 중 하나를 고르면 울림을 줄이는 방법과 스피커 자리를 보여 드려요.</p>
+        <div id="sound-tips" hidden></div>
+      </section>
+      <section class="found" id="found" aria-labelledby="found-title" hidden>
+        <h2 id="found-title">영상에서 찾은 재질</h2>
+        <ul id="found-rows"></ul>
+      </section>
     </aside>
   </main>
   <div id="loading-overlay" hidden role="status" aria-live="polite">
@@ -851,11 +1000,11 @@
     let space = null;
     let candidate = null; // 고른 후보 JSON (빈 공실이면 null)
     let heat = null;
+    let sound = null; // 음향 응답 전체 (스피커 자리, 흡음 안내)
     let busy = false;
     let source = "mock";
 
     const base = `/stores/${encodeURIComponent(storeId)}`;
-    if (storeId) $("material-link").href = `/material?store=${encodeURIComponent(storeId)}`;
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -894,12 +1043,54 @@
         return name ? `${["바닥", "벽", "천장"][i]} ${name}` : null;
       }).filter(Boolean);
       $("finish-now").textContent = parts.join(" · ");
-      $("finish-now").hidden = !parts.length;
+      $("finish-now").hidden = !parts.length || view === "empty"; // 빈 공실은 왼쪽 "영상에서 찾은 재질"이 보여 줌
+    }
+
+    // ---------- 영상에서 찾은 재질: 확실한 것만. 못 찾은 칸은 빼고, 하나도 없으면 상자째 숨김 ----------
+    const SWATCH = {
+      tile: "sw-tile", decotile: "sw-decotile", wood: "sw-wood", concrete: "sw-concrete", paint: "sw-paint",
+      brick: "sw-brick", glass: "sw-glass", exposed: "sw-exposed", tex: "sw-tex", gypsum: "sw-gypsum",
+    };
+
+    // 벽은 길이로 따져 절반 넘게 찾았을 때만, 가장 긴 재질 하나
+    function mainWall(values) {
+      const byId = Object.fromEntries((space.walls || []).map((w) => [w.id, Math.hypot(w.p2[0] - w.p1[0], w.p2[1] - w.p1[1])]));
+      const sums = {};
+      let total = 0;
+      let found = 0;
+      values.forEach((w) => {
+        const length = byId[w.id] || 0;
+        total += length;
+        if (!FINISH_NAMES.wall[(w.value || "").replace(/^wall_/, "")]) return;
+        found += length;
+        sums[w.value] = (sums[w.value] || 0) + length;
+      });
+      if (found <= total / 2) return null;
+      return Object.keys(sums).sort((a, b) => sums[b] - sums[a])[0];
+    }
+
+    async function renderFound() {
+      const { ok, data } = await api(`${base}/space/surfaces`);
+      if (!ok || !data || !space) return;
+      const sure = (part) => (part && part.value && (part.conf === null || part.conf >= 0.5) ? part.value : null);
+      const rows = [["floor", "바닥", sure(data.floor)], ["wall", "벽", mainWall(data.walls)], ["ceiling", "천장", sure(data.ceiling)]]
+        .map(([key, label, value]) => {
+          const short = (value || "").replace(/^[a-z]+_/, "");
+          const name = FINISH_NAMES[key][short];
+          if (!name) return null;
+          const li = el("li");
+          const sw = el("span", `swatch ${SWATCH[short] || ""}`);
+          sw.setAttribute("aria-hidden", "true");
+          li.append(sw, label, el("b", null, name));
+          return li;
+        }).filter(Boolean);
+      $("found-rows").replaceChildren(...rows);
+      $("found").hidden = !rows.length;
     }
 
     // ---------- 오른쪽 칸: 탭과 접기 ----------
     function showTab(name) {
-      ["law", "bld", "check"].forEach((key) => {
+      ["law", "bld", "check", "sound"].forEach((key) => {
         $(`tab-${key}`).setAttribute("aria-selected", String(key === name));
         $(`${key}-panel`).hidden = key !== name;
       });
@@ -907,12 +1098,114 @@
     $("tab-law").addEventListener("click", () => showTab("law"));
     $("tab-bld").addEventListener("click", () => showTab("bld"));
     $("tab-check").addEventListener("click", () => showTab("check"));
+    $("tab-sound").addEventListener("click", () => openSound());
+    // 소리 탭과 왼쪽 음향 도면을 함께 엶 (스피커 번호가 도면에 있어서)
+    function openSound() {
+      showTab("sound");
+      if (view !== "empty") mode = "sound";
+      renderSegs();
+      drawPlan();
+    }
     $("side-toggle").addEventListener("click", () => {
       const closed = $("layout").classList.toggle("side-closed");
       $("side-toggle").textContent = closed ? "사이드 열기" : "사이드 접기";
       $("side-toggle").setAttribute("aria-expanded", String(!closed));
     });
     addEventListener("resize", () => drawPlan());
+
+    // ---------- 카드 그림: 3D 로 본 적이 있으면 그 장면, 아직이면 위에서 본 도면 ----------
+    const shots = {}; // 보기 id → {key, url}
+    const layouts = {}; // 후보 id → {key, furniture}
+    const CARD_FLOOR = { empty: "#f4f4f2", a: "#f3ece1", b: "#cfc8bd", c: "#a9745a" };
+
+    function cardKey(id) {
+      const c = candidates.find((x) => x.candidate_id === id);
+      return c ? `${c.base_version}_${c.revision}_${(c.mods || []).join("_")}` : `${candidates[0]?.base_version || 0}`;
+    }
+
+    function cardPicture(id) {
+      const shot = shots[id];
+      if (shot && shot.key === cardKey(id)) {
+        const img = el("img", "card-pic");
+        img.alt = "";
+        img.src = shot.url;
+        return img;
+      }
+      const cv = el("canvas", "card-pic");
+      cv.width = 280;
+      cv.height = 112;
+      if (space) drawCardPlan(cv, id);
+      return cv;
+    }
+
+    function drawCardPlan(cv, id) {
+      const ctx = cv.getContext("2d");
+      const poly = space.room.polygon;
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      // 카드가 가로로 길어서 도면을 옆으로 눕힘
+      const k = Math.min((cv.width - 20) / (y1 - y0), (cv.height - 12) / (x1 - x0));
+      ctx.translate(cv.width / 2, cv.height / 2);
+      ctx.rotate(Math.PI / 2);
+      const P = (x, y) => [(x - (x0 + x1) / 2) * k, -(y - (y0 + y1) / 2) * k];
+      const shape = (points) => {
+        ctx.beginPath();
+        points.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](...P(x, y)));
+        ctx.closePath();
+      };
+      shape(poly);
+      ctx.fillStyle = CARD_FLOOR[id];
+      ctx.fill();
+      ctx.strokeStyle = "#4b5157";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      const c = candidates.find((x) => x.candidate_id === id);
+      const kept = layouts[id];
+      if (!c) return;
+      if (!kept || kept.key !== cardKey(id)) {
+        const key = cardKey(id);
+        if (kept && kept.asked === key) return;
+        layouts[id] = { asked: key };
+        api(`${base}/candidates/${id}`).then(({ ok, data }) => {
+          if (!ok) return;
+          layouts[id] = { key, furniture: data.furniture || [] };
+          renderCards();
+        }).catch(() => {});
+        return;
+      }
+      kept.furniture.forEach((f) => {
+        if (["rug", "pendant_light"].includes(f.type)) return;
+        const [w, d] = f.size;
+        const a = ((f.rot_z || 0) * Math.PI) / 180;
+        shape([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [
+          f.center[0] + u * Math.cos(a) - v * Math.sin(a),
+          f.center[1] + u * Math.sin(a) + v * Math.cos(a),
+        ]));
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+
+    // 3D 장면을 작은 그림으로 남김. 그린 직후에 읽어야 해서 한 번 그리고 바로 복사
+    function keepShot(id, key) {
+      try {
+        const v = $("view3d").contentWindow.__viewer;
+        if (id !== view || key !== cardKey(id)) return;
+        v.composer.render();
+        const from = v.renderer.domElement;
+        const cv = document.createElement("canvas");
+        cv.width = 280;
+        cv.height = 112;
+        const w = from.width * 0.8;
+        const h = (w * cv.height) / cv.width;
+        cv.getContext("2d").drawImage(from, from.width * 0.1, Math.max(0, from.height * 0.45 - h / 2), w, h, 0, 0, cv.width, cv.height);
+        shots[id] = { key, url: cv.toDataURL("image/jpeg", 0.85) };
+        renderCards();
+      } catch (_err) {}
+    }
 
     // ---------- 보기 선택 ----------
     function renderCards() {
@@ -922,8 +1215,10 @@
         b.dataset.view = id;
         b.disabled = disabled;
         b.setAttribute("aria-pressed", String(id === view));
-        b.append(el("div", "card-name", name));
-        b.append(el("div", "card-line", line));
+        if (!disabled) b.append(cardPicture(id));
+        const text = el("div", "card-text");
+        text.append(el("div", "card-name", name), el("div", "card-line", line));
+        b.append(text);
         b.addEventListener("click", () => select(id));
         return b;
       };
@@ -1039,6 +1334,8 @@
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderFinish();
       renderSpots();
+      const [shotView, shotKey] = [view, cardKey(view)];
+      setTimeout(() => activeSpot === 0 && keepShot(shotView, shotKey), 2500); // 질감이 다 들어온 뒤
       if (savedCam) {
         const v = frame.contentWindow.__viewer;
         v.camera.position.copy(savedCam.pos);
@@ -1393,6 +1690,7 @@
       source = data.source;
       const res = await api(`${base}/space`); // 대화로 재질이 바뀔 수 있어 다시 읽음
       if (res.ok) space = res.data;
+      renderFound();
       await select(next || view);
     }
 
@@ -1412,6 +1710,7 @@
     function renderSegs() {
       renderSeg("mode-seg", MODES, mode, (key) => {
         mode = key;
+        if (key === "sound") showTab("sound");
         renderSegs();
         drawPlan();
       });
@@ -1423,6 +1722,7 @@
       $("mode-seg").hidden = view === "empty";
       $("occ-seg").hidden = mode !== "sound" || view === "empty";
       $("acoustic-panel").hidden = view === "empty";
+      renderSoundTips();
     }
 
     function setWarnings(texts) {
@@ -1438,6 +1738,8 @@
       const asked = view;
       if (view === "empty") {
         heat = null;
+        sound = null;
+        renderSoundTips();
         renderSegs();
         drawPlan();
         return;
@@ -1445,6 +1747,8 @@
       const { ok, data } = await api(`${base}/candidates/${view}/acoustic?occupancy=${occupancy}`);
       if (asked !== view) return; // 그사이 다른 보기를 고름
       heat = ok ? data.heatmap : null;
+      sound = ok ? data : null;
+      renderSoundTips();
       if (!ok) {
         $("rt60-value").textContent = "-";
         $("rt60-sub").textContent = "";
@@ -1473,10 +1777,60 @@
       drawPlan();
     }
 
+    // ---------- 소리 안내: 왜 불편한지, 무엇을 하면 되는지 ----------
+    function renderSoundTips() {
+      const box = $("sound-tips");
+      const plan = sound && sound.absorb_plan;
+      const speakers = (sound && sound.speakers) || [];
+      $("how-btn").hidden = !plan;
+      box.hidden = view === "empty" || !sound || (!plan && !speakers.length);
+      $("sound-empty").hidden = !box.hidden;
+      $("sound-empty").textContent = view === "empty"
+        ? "A, B, C 중 하나를 고르면 울림을 줄이는 방법과 스피커 자리를 보여 드려요."
+        : "이 보기는 소리 안내가 없어요.";
+      if (box.hidden) return;
+      const out = [];
+      if (plan) {
+        const tip = el("div", "sound-tip");
+        tip.append(el("h3", "", "울림 줄이기"));
+        tip.append(el("p", "", "지금은 소리가 오래 남아서, 손님이 많으면 말소리가 섞여 시끄럽게 느껴질 수 있어요."));
+        const longest = Math.max(plan.rt60_before, plan.limit * 1.2);
+        [["지금", plan.rt60_before], ["타일 붙이면", plan.rt60_after]].forEach(([name, value]) => {
+          const row = el("div", "rt-line");
+          const track = el("div", "rt-track");
+          const fill = el("div", value <= plan.limit ? "rt-fill is-ok" : "rt-fill");
+          fill.style.width = `${(value / longest) * 100}%`;
+          const goal = el("span", "rt-goal");
+          goal.style.left = `${(plan.limit / longest) * 100}%`;
+          track.append(fill, goal);
+          row.append(el("span", "", name), track, el("b", "", `${value.toFixed(2)}초`));
+          tip.append(row);
+        });
+        tip.append(el("p", "", plan.reached
+          ? `천장 ${plan.ceiling_m2}㎡ 중 약 ${plan.area_m2}㎡에 흡음 타일을 붙이면 목표 ${plan.limit}초(세로선) 안으로 들어와요.`
+          : `천장에 흡음 타일을 ${plan.area_m2}㎡ 붙여도 목표 ${plan.limit}초보다 길어요. 벽 흡음재도 업자와 상의해 보세요.`));
+        tip.append(el("p", "small", "일반 흡음 천장 타일 값으로 어림한 넓이예요. 제품마다 달라요."));
+        out.push(tip);
+      }
+      if (speakers.length) {
+        const tip = el("div", "sound-tip");
+        tip.append(el("h3", "", `스피커 자리 (천장형 ${speakers.length}대)`));
+        const seats = sound.summary.seats;
+        const gap = seats ? seats.direct_spread : null;
+        tip.append(el("p", "", gap === null || gap <= 3
+          ? "왼쪽 도면의 번호가 추천 자리예요. 한 대를 크게 트는 대신 나눠 놓아서 음악이 고르게 들려요."
+          : `왼쪽 도면의 번호가 처음 추천한 자리예요. 가구를 옮겨서 스피커와 먼 좌석이 생겼어요. (자리 차이 ${gap}dB)`));
+        tip.append(el("p", "small", "에어컨, 배관, 소방 설비와 겹치는지는 설치 전에 확인해 주세요."));
+        out.push(tip);
+      }
+      box.replaceChildren(...out);
+    }
+    $("how-btn").addEventListener("click", openSound);
+
     // ---------- 2D 도면 ----------
     // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
-    const LIGHT = [238, 242, 247];
-    const DARK = [30, 58, 95];
+    const LIGHT = [232, 238, 252];
+    const DARK = [44, 95, 208];
     function color(t) {
       const c = LIGHT.map((v, i) => Math.round(v + (DARK[i] - v) * t));
       return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -1495,7 +1849,7 @@
       const ys = poly.map((p) => p[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       const width = Math.max(180, Math.min(340, cv.parentElement.clientWidth));
-      const height = Math.max(180, Math.min(420, window.innerHeight - 450)); // 카드·버튼을 뺀 높이
+      const height = Math.max(180, Math.min(420, window.innerHeight - 490)); // 카드·버튼을 뺀 높이
       const pad = 8;
       const scale = Math.min((width - pad * 2) / (x1 - x0), height / (y1 - y0));
       cv.width = Math.round((x1 - x0) * scale + pad * 2);
@@ -1510,16 +1864,16 @@
         ctx.closePath();
       };
       $("entrance-note").hidden = !((space.quality || {}).warnings || []).includes("entrance_uncertain");
-      const sound = mode === "sound" && view !== "empty" && heat;
-      const span = sound ? Math.max(6, heat.max - heat.min) : 6;
-      const mid = sound ? (heat.min + heat.max) / 2 : 0;
+      const showSound = mode === "sound" && view !== "empty" && heat;
+      const span = showSound ? Math.max(6, heat.max - heat.min) : 6;
+      const mid = showSound ? (heat.min + heat.max) / 2 : 0;
       const lo = mid - span / 2;
       const hi = mid + span / 2;
 
       path(poly);
       ctx.fillStyle = "#fff";
       ctx.fill();
-      if (sound) {
+      if (showSound) {
         const size = heat.cell * scale;
         ctx.save();
         path(poly);
@@ -1548,7 +1902,7 @@
           f.center[1] + u * Math.sin(a) + v * Math.cos(a),
         ]);
         path(corners);
-        ctx.fillStyle = sound ? "rgba(255,255,255,0.45)" : FIXED_TYPES.includes(f.type) ? "#d6d3cb" : "#ede6d8";
+        ctx.fillStyle = showSound ? "rgba(255,255,255,0.45)" : FIXED_TYPES.includes(f.type) ? "#d6d3cb" : "#ede6d8";
         ctx.fill();
         ctx.strokeStyle = "#57534e";
         ctx.lineWidth = 1;
@@ -1636,12 +1990,26 @@
         }
       });
 
-      if (sound) {
+      if (showSound) {
+        (sound ? sound.speakers || [] : []).forEach((s, i) => {
+          ctx.beginPath();
+          ctx.arc(X(s.pos[0]), Y(s.pos[1]), 10, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+          ctx.strokeStyle = "#c2561a";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#8a3c0d";
+          ctx.fillText(String(i + 1), X(s.pos[0]), Y(s.pos[1]) + 0.5);
+        });
         $("legend").hidden = false;
         $("legend-min").textContent = `${lo.toFixed(1)}dB`;
         $("legend-max").textContent = `${hi.toFixed(1)}dB`;
         const occName = OCC.find(([id]) => id === heat.occupancy)[1];
-        $("plan-caption").textContent = `${occName} 음악 크기, 진할수록 커요.`;
+        $("plan-caption").textContent = `${occName} 음악 크기, 진할수록 커요. 번호는 스피커 자리예요.`;
       } else {
         $("plan-caption").textContent = mode === "sound" && view !== "empty" ? "이 보기는 음향 결과가 없어요." : `빨간 선은 문, 파란 선은 유리예요.${candidate ? " 가구를 눌러 고르세요." : ""}`;
       }

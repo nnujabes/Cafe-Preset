@@ -73,9 +73,9 @@ class AppTestBase(unittest.TestCase):
 class PagesTest(AppTestBase):
     def test_pages_serve_html_without_cdn(self) -> None:
         expect = {
-            "/": "허가 판단이 아닌 사전 점검이에요",
+            "/": "내 매장으로 시작",
+            "/address": "매장 주소 입력",
             "/upload": "매장 영상 올리기",
-            "/material": "재질·부착물 분석 결과",
             "/plan": "배치 후보",
         }
         for path, text in expect.items():
@@ -84,15 +84,20 @@ class PagesTest(AppTestBase):
             self.assertIn(text, res.text, path)
             self.assertNotIn("cdn.jsdelivr", res.text, path)
 
-    def test_removed_pages_and_read_only_material(self) -> None:
-        for path in ("/details", "/checkup"):
+    def test_home_images(self) -> None:
+        html = self.client.get("/").text
+        self.assertIn('href="/address"', html)
+        for name in ("empty", "a", "b", "c"):
+            path = f"/static/home/{name}.webp"
+            self.assertIn(path, html)
+            self.assertEqual(self.client.get(path).headers["content-type"], "image/webp", path)
+        self.assertNotEqual(self.client.get("/static/home/x.webp").status_code, 200)
+
+    def test_removed_pages(self) -> None:
+        for path in ("/details", "/checkup", "/material"):
             self.assertEqual(self.client.get(path).status_code, 404, path)
-        material = self.client.get("/material").text
-        self.assertIn("추천 받기", material)
-        self.assertNotIn("PUT", material)
-        self.assertNotIn("<select", material)
         plan = self.client.get("/plan").text
-        for text in ("/recommend", "/law/search", "/checkup", "직접 확인할 것"):
+        for text in ("/recommend", "/law/search", "/checkup", "직접 확인할 것", "영상에서 찾은 재질"):
             self.assertIn(text, plan)
         self.assertNotIn("empty/acoustic", plan)
 
@@ -107,7 +112,7 @@ class MessagesTest(AppTestBase):
         for key in ("not_found", "bad_input", "stale", "busy", "not_ready:order", "not_ready:warming",
                     "read_only", "module_failed", "building", "merge", "mood_image"):
             self.assertIn(key, res.text)
-        for page in ("/", "/upload", "/material", "/plan"):
+        for page in ("/", "/address", "/upload", "/plan"):
             self.assertIn('<script src="/static/messages.js"></script>', self.client.get(page).text, page)
 
     def test_error_has_reason(self) -> None:
@@ -709,6 +714,13 @@ class PrecomputedTest(PrecomputedData):
 
         sound = self.client.get(f"/stores/{store_id}/candidates/a/acoustic?occupancy=occ_peak").json()
         self.assertEqual(sound["heatmap"]["occupancy"], "occ_peak")
+        self.assertTrue(sound["speakers"] and all(len(s["pos"]) == 3 for s in sound["speakers"]))
+        peak = sound["summary"]["rt60"]["occ_peak"]["mid"]
+        if peak > sound["summary"]["rt60_limit"]:  # 흡음 안내의 "지금" 값은 화면의 울림 시간과 같아야 함
+            self.assertEqual(sound["absorb_plan"]["rt60_before"], peak)
+            self.assertLess(sound["absorb_plan"]["rt60_after"], peak)
+        else:
+            self.assertIsNone(sound["absorb_plan"])
         png = self.client.get(f"/stores/{store_id}/candidates/a/plan.png")
         self.assertEqual(png.content[:4], b"\x89PNG")
         empty = self.client.get(f"/stores/{store_id}/empty/acoustic").json()

@@ -316,6 +316,12 @@ def make_acoustic(space: dict[str, Any], candidate: dict[str, Any], occupancy: s
     return {"summary": _plain(summary), "heatmap": _plain(heatmap)}
 
 
+def make_absorb_plan(space: dict[str, Any], candidate: dict[str, Any], occupancy: str) -> dict[str, Any] | None:
+    """울림이 목표보다 길 때 천장 흡음 타일 안내. 목표 안이면 None."""
+    acoustics = _module("members/haechan/acoustic", "acoustics")
+    return _plain(acoustics.absorb_plan(space, candidate, acoustics.Tables(), occupancy=occupancy))
+
+
 def make_empty_acoustic(space: dict[str, Any]) -> dict[str, Any]:
     """빈 공실(가구·손님 없음)의 음향. 스피커는 자동 배치."""
     acoustics = _module("members/haechan/acoustic", "acoustics")

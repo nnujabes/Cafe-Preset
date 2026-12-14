@@ -67,13 +67,85 @@
       font-size: 16px;
       font-weight: 700;
     }
-    .tips {
-      margin: 0 0 16px;
-      padding-left: 20px;
-      font-size: 14px;
-      color: #57534e;
+    .limits {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 16px;
+      margin: 0 0 24px;
+      font-size: 15px;
     }
-    .tips li + li {
+    .limits dt {
+      color: #5f666d;
+    }
+    .limits dd {
+      margin: 0;
+      font-weight: 600;
+    }
+    .limits small {
+      font-size: 14px;
+      font-weight: 400;
+      color: #5f666d;
+    }
+    /* 찍는 법: 장면마다 svg 하나, 지금 장면만 보임 */
+    .how {
+      margin: 0 0 24px;
+    }
+    .how-stage {
+      background: #f1f4f6;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .how-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      font-family: inherit;
+    }
+    .how-stage svg[hidden] {
+      display: none;
+    }
+    .how-text {
+      min-height: 3.2em;
+      margin: 12px 0 8px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .how-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .how-nav .how-count {
+      flex: 1;
+      text-align: center;
+      font-size: 14px;
+      color: #5f666d;
+      font-variant-numeric: tabular-nums;
+    }
+    .panel .how-nav button {
+      width: auto;
+      min-height: 44px;
+      padding: 8px 16px;
+      font-size: 14px;
+      color: #2d2d2d;
+      background: #fff;
+      border: 2px solid #c3c8ce;
+    }
+    .how-all {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .how-all summary {
+      padding: 8px 0;
+      cursor: pointer;
+      color: #2c5fd0;
+      font-weight: 600;
+    }
+    .how-all ol {
+      margin: 4px 0 0;
+      padding-left: 20px;
+    }
+    .how-all li + li {
       margin-top: 4px;
     }
     .drop {
@@ -322,30 +394,92 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="/static/theme.css" />
 </head>
 <body>
   <main class="page">
     <ol class="steps-nav">
       <li><span class="step-num">1</span>주소</li>
       <li aria-current="step"><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>분석 결과</li>
-      <li><span class="step-num">4</span>추천</li>
+      <li><span class="step-num">3</span>추천</li>
     </ol>
     <h1>매장 영상 올리기</h1>
     <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 재질과 부착물을 찾아요.</p>
 
     <section class="panel" id="pick-panel">
-      <h2>찍을 때</h2>
-      <ul class="tips">
-        <li>매장을 천천히 한 바퀴 돌며 찍어 주세요.</li>
-        <li>천장과 바닥이 함께 보이게 찍어 주세요.</li>
-        <li>유리창 쪽은 한 번 더 찍어 주세요.</li>
-      </ul>
+      <h2>올리기 전에</h2>
+      <dl class="limits">
+        <dt>매장 크기</dt><dd>9평 이상, 35평 이하, 한 층</dd>
+        <dt>영상 길이</dt><dd>30초~1분 권장, 최대 2분 <small>(20초 미만은 안 돼요)</small></dd>
+        <dt>파일</dt><dd>mp4, mov · 500MB 이하</dd>
+      </dl>
 
-      <input class="file-input" type="file" id="file-input" accept="video/*" />
+      <h2>찍는 법</h2>
+      <div class="how">
+        <div class="how-stage" id="how-stage">
+          <svg viewBox="0 0 560 260" aria-hidden="true">
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text>
+<path d="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" pathLength="100" fill="none" stroke="#4fa3f2" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;.85;1" dur="7s" repeatCount="indefinite"/></path>
+<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateMotion path="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><g transform="translate(280 126)"><circle r="76" fill="none" stroke="#dde2e6" stroke-width="6"/>
+<circle r="76" fill="none" stroke="#4fa3f2" stroke-width="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="15s" repeatCount="indefinite"/></circle>
+<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="15s" repeatCount="indefinite"/></g></g>
+<text x="485" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="#2c5fd0">15초 이상</text><text x="485" y="144" text-anchor="middle" font-size="14" fill="#5f666d">실제 빠르기예요</text>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<path d="M30 36H380V214H30" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M250 36v22M238 58h24l-5 12h-14z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M300 170h52M326 170v42" stroke="#b5b9bd" stroke-width="7"/><circle cx="92" cy="102" r="13" fill="#2c5fd0"/><path d="M92 118v52M92 170l-13 42M92 170l13 42M92 130l28-6" stroke="#2c5fd0" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g><animate attributeName="opacity" values="1;0" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L250 212H150Z" fill="#a3460f" opacity=".22"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40" transform="rotate(50 122 122)"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 120h74v80a5 5 0 0 1-5 5h-64a5 5 0 0 1-5-5z" fill="#d8dcdf"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#a3460f">✕ 바닥만 보임</text></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L376 40V210Z" fill="#4fa3f2" opacity=".3"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 66h74l-18 26h-38z" fill="#e9edf0"/><path d="M474 80v12M466 92h16l-3 8h-10z" fill="#ffe08a" stroke="#343a40" stroke-width="1.5"/><path d="M455 168h38l18 30v7h-74v-7z" fill="#d8dcdf"/><path d="M462 150h24M474 150v26" stroke="#b5b9bd" stroke-width="5"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">✓ 천장과 바닥</text></g>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><rect x="160" y="44" width="34" height="104" rx="4" fill="#dcc6a4" stroke="#8a6a3c" stroke-width="2"/><text x="177" y="101" text-anchor="middle" font-size="11" fill="#343a40">카운터</text><text x="384" y="50" text-anchor="middle" font-size="13" fill="#5f666d">구석</text>
+<g><circle r="11" fill="#2c5fd0"/><animateMotion path="M280 188L240 100L365 74" keyPoints="0;0;.432;.432;1;1" keyTimes="0;.25;.4;.62;.78;1" calcMode="linear" dur="8s" repeatCount="indefinite"/></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.001;.25" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="280" cy="188" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="280" y="158" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.4;.62" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="240" cy="100" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="240" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.78;.999" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="365" cy="74" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="365" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><path d="M410 46V206" stroke="#4fa3f2" stroke-width="9"/><text x="424" y="130" font-size="14" fill="#2c5fd0">유리창</text>
+<g><path d="M0 0L52-26V26Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><animateMotion path="M335 192V62V192" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+<g font-size="22" font-weight="700" fill="#2c5fd0" text-anchor="middle"><text x="235" y="126"><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>첫 번째</text><text x="235" y="126" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>한 번 더</text></g>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<rect x="90" y="36" width="380" height="178" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M180 36v24M166 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M172 76L134 210h92L188 76Z" fill="#ffe08a" opacity=".45"/><path d="M280 36v24M266 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M272 76L234 210h92L288 76Z" fill="#ffe08a" opacity=".45"/><path d="M380 36v24M366 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M372 76L334 210h92L388 76Z" fill="#ffe08a" opacity=".45"/><path d="M150 170h60M180 170v42M350 170h60M380 170v42" stroke="#b5b9bd" stroke-width="7"/>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;250 0;250 0" keyTimes="0;.12;.5;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.4;.5;1" dur="6s" repeatCount="indefinite"/><circle cx="250" cy="122" r="12" fill="#8b9299"/><path d="M250 137v42M250 179l-11 32M250 179l11 32" stroke="#8b9299" stroke-width="8" stroke-linecap="round"/><text x="250" y="102" text-anchor="middle" font-size="14" fill="#5f666d">손님</text></g>
+<rect x="92" y="38" width="376" height="174" fill="#1d2833" opacity=".62"><animate attributeName="opacity" values=".62;.62;0;0" keyTimes="0;.5;.62;1" dur="6s" repeatCount="indefinite"/></rect>
+<text x="280" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.62" calcMode="discrete" dur="6s" repeatCount="indefinite"/>✓ 이제 찍어요</text>
+          </svg>
+          <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
+<rect x="62" y="22" width="112" height="206" rx="16" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M72 60h92l-24 30H96zM96 150h44l24 40H72z" fill="#e9edf0"/><path d="M96 90h44v60H96z" fill="#f7f8f9" stroke="#dde2e6"/><circle cx="118" cy="208" r="10" fill="#c62f2f"><animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="118" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#c62f2f">찍는 중</text>
+<g transform="translate(262 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><circle cx="-4" cy="-4" r="12" fill="none" stroke="#343a40" stroke-width="4"/><path d="M5 5l11 11M-10-4H2M-4-10V2" stroke="#343a40" stroke-width="3"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">확대</text></g><g transform="translate(366 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="#343a40">0.5×</text><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">렌즈 바꾸기</text></g><g transform="translate(470 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><path d="M-9-12v24M9-12v24" stroke="#343a40" stroke-width="8"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">중간에 끊기</text></g>
+<rect x="226" y="196" width="284" height="12" rx="6" fill="#dde2e6"/><rect x="226" y="196" width="0" height="12" rx="6" fill="#4fa3f2"><animate attributeName="width" values="0;284;284" keyTimes="0;.85;1" dur="6s" repeatCount="indefinite"/></rect><text x="368" y="234" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">처음부터 끝까지 한 번에</text>
+          </svg>
+        </div>
+        <p class="how-text" id="how-text">휴대폰을 세로로 들고, 입구에서 시작해 한 바퀴 돌아 처음 자리로 돌아와 주세요.</p>
+        <div class="how-nav">
+          <button type="button" id="how-prev">이전</button>
+          <span class="how-count" id="how-count">1 / 7</span>
+          <button type="button" id="how-play">멈추기</button>
+          <button type="button" id="how-next">다음</button>
+        </div>
+        <details class="how-all">
+          <summary>글로 한 번에 보기</summary>
+          <ol id="how-list">
+            <li>휴대폰을 세로로 들고, 입구에서 시작해 한 바퀴 돌아 처음 자리로 돌아와 주세요.</li>
+            <li>천천히 걷고, 몸을 돌릴 때는 한 바퀴에 15초 이상 걸리게 해 주세요.</li>
+            <li>바닥과 천장이 함께 보이게 찍어 주세요.</li>
+            <li>문, 카운터, 구석은 잠깐 멈춰서 찍어 주세요.</li>
+            <li>유리창 쪽은 한 번 더 찍어 주세요.</li>
+            <li>불을 모두 켜고, 손님이 없을 때 찍어 주세요.</li>
+            <li>확대하거나 렌즈를 바꾸지 말고, 끊지 말고 한 번에 찍어 주세요.</li>
+          </ol>
+        </details>
+      </div>
+
+      <input class="file-input" type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov" />
       <label class="drop" for="file-input" id="drop-zone">
         <span class="drop-main">영상 파일 고르기</span>
-        <span class="drop-sub">여기로 끌어 놓아도 돼요 · mp4, mov · 500MB까지</span>
+        <span class="drop-sub">여기로 끌어 놓아도 돼요</span>
       </label>
       <p class="file-info" id="file-info" hidden>
         <span class="file-name" id="file-name"></span>
@@ -372,7 +506,7 @@
       <ol class="stages" id="stages"></ol>
       <div class="result" id="result" role="status" hidden></div>
       <div class="next-row" id="next-row" hidden>
-        <a class="next-link" id="material-link" href="#">분석 결과 보기</a>
+        <a class="next-link" id="plan-link" href="#">추천 받기</a>
       </div>
     </section>
   </main>
@@ -400,14 +534,14 @@
     const stagesEl = document.getElementById("stages");
     const resultEl = document.getElementById("result");
     const nextRowEl = document.getElementById("next-row");
-    const materialLinkEl = document.getElementById("material-link");
+    const planLinkEl = document.getElementById("plan-link");
 
     let chosenFile = null;
     let pollTimerId = null;
     const stageEls = {};
 
     if (storeId) {
-      materialLinkEl.href = `/material?store=${encodeURIComponent(storeId)}`;
+      planLinkEl.href = `/plan?store=${encodeURIComponent(storeId)}`;
     }
 
     function el(tag, className, text) {
@@ -424,25 +558,88 @@
     }
 
     function isVideo(file) {
-      return file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+      return /\.(mp4|mov)$/i.test(file.name);
     }
 
-    function chooseFile(file) {
+    // 영상 길이(초). 브라우저가 못 읽는 형식이면 null → 길이 검사 없이 올림
+    function videoSeconds(file) {
+      return new Promise((resolve) => {
+        const video = document.createElement("video");
+        const url = URL.createObjectURL(file);
+        const finish = (value) => {
+          clearTimeout(timer);
+          URL.revokeObjectURL(url);
+          resolve(Number.isFinite(value) ? value : null);
+        };
+        const timer = setTimeout(() => finish(NaN), 5000);
+        video.preload = "metadata";
+        video.onloadedmetadata = () => finish(video.duration);
+        video.onerror = () => finish(NaN);
+        video.src = url;
+      });
+    }
+
+    function rejectFile(text) {
+      chosenFile = null;
+      fileInfoEl.hidden = true;
+      startBtnEl.disabled = true;
+      pickMessageEl.textContent = text;
+    }
+
+    let pickCount = 0;
+    async function chooseFile(file) {
       pickMessageEl.textContent = "";
       if (!file) return;
-      if (!isVideo(file)) {
-        chosenFile = null;
-        fileInfoEl.hidden = true;
-        startBtnEl.disabled = true;
-        pickMessageEl.textContent = "영상 파일만 올릴 수 있어요.";
-        return;
-      }
+      const pick = ++pickCount;
+      if (!isVideo(file)) return rejectFile("mp4, mov 영상만 올릴 수 있어요.");
+      if (file.size > 500 * 1024 * 1024) return rejectFile("영상이 500MB보다 커요. 1분 안팎으로 다시 찍어 주세요.");
+      startBtnEl.disabled = true;
+      const seconds = await videoSeconds(file);
+      if (pick !== pickCount) return; // 그사이 다른 파일을 고름
+      if (seconds !== null && seconds < 20) return rejectFile("영상이 너무 짧아요. 20초 이상, 되도록 30초~1분으로 찍어 주세요.");
+      if (seconds !== null && seconds > 121) return rejectFile("영상이 2분보다 길어요. 2분 안으로 다시 찍어 주세요.");
       chosenFile = file;
       fileNameEl.textContent = file.name;
-      fileSizeEl.textContent = formatSize(file.size);
+      fileSizeEl.textContent = [seconds && `${Math.round(seconds)}초`, formatSize(file.size)].filter(Boolean).join(" · ");
       fileInfoEl.hidden = false;
       startBtnEl.disabled = false;
     }
+
+    // 찍는 법: 장면을 차례로 보여 줌. 움직임을 줄인 기기에서는 멈춘 채로 시작
+    const howSvgs = [...document.querySelectorAll("#how-stage svg")];
+    const howTexts = [...document.querySelectorAll("#how-list li")].map((li) => li.textContent);
+    const HOW_SECONDS = [7, 8, 6, 8, 7, 6, 6];
+    const howPlayEl = document.getElementById("how-play");
+    let howIndex = 0;
+    let howPlaying = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let howTimer = null;
+
+    function showHow(index) {
+      howIndex = (index + howSvgs.length) % howSvgs.length;
+      howSvgs.forEach((svg, i) => svg.toggleAttribute("hidden", i !== howIndex));
+      document.getElementById("how-text").textContent = howTexts[howIndex];
+      document.getElementById("how-count").textContent = `${howIndex + 1} / ${howSvgs.length}`;
+      howSvgs[howIndex].setCurrentTime(howPlaying ? 0 : HOW_SECONDS[howIndex] * 0.7);
+      runHow();
+    }
+
+    function runHow() {
+      clearTimeout(howTimer);
+      howPlayEl.textContent = howPlaying ? "멈추기" : "움직이기";
+      const svg = howSvgs[howIndex];
+      if (!howPlaying) return svg.pauseAnimations();
+      svg.unpauseAnimations();
+      const left = HOW_SECONDS[howIndex] - (svg.getCurrentTime() % HOW_SECONDS[howIndex]);
+      howTimer = setTimeout(() => showHow(howIndex + 1), left * 1000);
+    }
+
+    document.getElementById("how-prev").addEventListener("click", () => showHow(howIndex - 1));
+    document.getElementById("how-next").addEventListener("click", () => showHow(howIndex + 1));
+    howPlayEl.addEventListener("click", () => {
+      howPlaying = !howPlaying;
+      runHow();
+    });
+    showHow(0);
 
     fileInputEl.addEventListener("change", () => chooseFile(fileInputEl.files[0]));
     dropZoneEl.addEventListener("dragover", (e) => {

@@ -9,11 +9,11 @@ pip install fastapi uvicorn httpx python-multipart
 ```bash
 python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 ```
-`http://localhost:8000/` → 주소 → 영상(`/upload`) → 분석 결과(`/material`) → 추천(`/plan`).
+`http://localhost:8000/`(첫 화면) → 주소(`/address`) → 영상(`/upload`) → 추천(`/plan`).
 
 - 건축물대장: 환경변수 `JUSO_API_KEY`·`BLD_API_KEY`가 둘 다 있으면 실제 조회, 없으면 가짜 조회. `CAFEPRESET_LOOKUP=real|mock`으로 강제 (`real`인데 환경변수가 없으면 `building.py`가 저장소 루트 `.env`를 읽음)
 - 영상 분석은 아직 가짜: `quality → recon → detect → vl → merge` 단계를 지나고 결과는 `docs/schemas/space/examples/space_S03.json` 복사본. 파일 이름에 "오류"가 있으면 `recon`에서 멈춤
-- 분석 결과: VL 결과(예시 또는 미리 계산)의 바닥·천장·벽 재질과 부착물을 보여 주기만 함. 재질은 추천 뒤 말로 바꿈. `PUT /stores/{s}/space/surfaces` 는 남아 있지만 화면에서 안 씀
+- 재질 인식 결과: 추천 화면 오른쪽 아래 "영상에서 찾은 재질"에 바닥·벽·천장 한 줄씩만 보임. 못 찾은 칸은 숨김 (벽은 길이의 절반 넘게 찾았을 때만). 부착물은 화면에 안 보임. `PUT /stores/{s}/space/surfaces` 는 남아 있지만 화면에서 안 씀
 - 점검: 병수 `checkup.run()` 결과를 추천 화면의 작은 박스에 보임. 매장 정보를 묻지 않아 `user_input` 은 null → 화장실·조리장 구획·급수·출입구 문턱은 판정 대신 "직접 확인할 것"으로 보임
 - 외부 CDN 없음 (글꼴은 시스템 글꼴)
 
