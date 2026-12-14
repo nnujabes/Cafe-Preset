@@ -1198,6 +1198,7 @@
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     let reloading3d = false; // 다시 그리는 동안 viewer 가 선택을 푸는 것은 무시
+    let shownStyle = ""; // 지금 3D 에 그린 스타일
     let activeSpot = 0; // 기본값: 0 (전체 위에서)
 
     async function open3d(want) {
@@ -1205,7 +1206,7 @@
       const viewer = frame.contentWindow && frame.contentWindow.__viewer;
       let savedCam = null;
       if (viewer) {
-        savedCam = { pos: viewer.camera.position.clone(), target: viewer.controls.target.clone() };
+        savedCam = { ...viewer.view(), style: shownStyle, spot: $("spot-seg").children[activeSpot]?.textContent };
         reloading3d = true;
         try {
           frame.contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); // 옛 선택 상자 지움
@@ -1230,16 +1231,16 @@
       renderFinish();
       renderSpots();
       if (savedCam) {
-        const v = frame.contentWindow.__viewer;
-        v.camera.position.copy(savedCam.pos);
-        v.controls.target.copy(savedCam.target);
-        v.controls.update();
-        frame.contentWindow.__redraw?.();
+        // 고치기만 했으면 보던 그대로. 다른 스타일이면 같은 이름의 자리로 (배치가 달라 같은 좌표가 막힐 수 있음)
+        const same = [...$("spot-seg").children].find((b) => b.textContent === savedCam.spot);
+        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0]).click();
+        else frame.contentWindow.__viewer.setView(savedCam);
       } else {
         // 기본값: 전체(위에서)
         const spots = $("spot-seg").children;
         if (spots.length > 0) spots[0].click();
       }
+      shownStyle = want.style;
     }
 
     // viewer 는 장면 목록(select)에 있는 c1 장면만 가구를 고를 수 있음 → 앱 장면 이름을 목록에 넣음
