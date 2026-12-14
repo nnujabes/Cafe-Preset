@@ -123,7 +123,7 @@ space["required"].remove("user_input")  # v1.1 선택 필드
 space['properties']['kitchen'] = obj({
     'counter_id': {'type': 'string'}, 'polygon': POLY,
     'entry': {'type': 'array', 'items': XY, 'minItems': 2, 'maxItems': 2},
-    'profile': {'enum': ['coffee_basic']}, 'staff_count': {'const': 1},
+    'profile': {'enum': ['coffee_basic', 'coffee_large']}, 'staff_count': {'const': 1},
     'service_span': XY,
     'screens': {'type': 'array', 'items': obj({
         'id': {'type': 'string', 'pattern': '^new_wall_[0-9]+$'},

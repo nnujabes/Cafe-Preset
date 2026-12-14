@@ -41,9 +41,10 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
   for (const w of given || []) {
     const [x1, y1] = w.p1, [x2, y2] = w.p2, L = Math.hypot(x2 - x1, y2 - y1);
     if (L < 0.01) continue;
+    const styled = mats.joinedScreens && w.kind === 'kitchen';  // 카운터와 일체로 style3d.js가 그림
     const ux = (x2 - x1) / L, uy = (y2 - y1) / L, r = Math.atan2(uy, ux);
     const seg = (a, b, z0, z1, mat) => {
-      if (b - a < 0.01 || z1 - z0 < 0.01) return;
+      if (styled || b - a < 0.01 || z1 - z0 < 0.01) return;
       const m = box(b - a, z1 - z0, w.thickness, mat);
       const t = (a + b) / 2;
       m.position.copy(P(x1 + ux * t, y1 + uy * t, (z0 + z1) / 2));
