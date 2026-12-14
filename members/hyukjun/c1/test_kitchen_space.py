@@ -39,7 +39,7 @@ class KitchenTests(unittest.TestCase):
 
     def test_basic_profile_has_no_restaurant_inventory(self):
         items, _ = EQ.place(self.space(), {})
-        self.assertEqual(len(items), 7)
+        self.assertEqual(len(items), 8)  # 기본 7개 + 20평 넘는 매장의 유리문 냉장고
         kinds = {e['kind'] for e in items}
         self.assertTrue({'table_fridge', 'bar_sink', 'hand_sink', 'prep_table'} <= kinds)
         self.assertFalse(kinds & {'fridge_4door', 'freezer', 'work_oven', 'storage_shelf', 'dishwasher'})
