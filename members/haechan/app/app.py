@@ -178,9 +178,10 @@ class MoveRequest(BaseModel):
 
 class EditRequest(BaseModel):
     """버튼 하나 = 명령 하나. A.X 를 거치지 않음."""
-    op: Literal["set_seats", "add", "remove"]
+    op: Literal["set_seats", "add", "remove", "relayout"]
     target: str | None = None  # remove
-    type: Literal["table_2", "table_4", "sofa", "plant", "shelf"] | None = None  # add
+    type: Literal["table_2", "table_4", "seat_single", "armchair", "sofa", "plant", "shelf"] | None = None  # add
+    near: str | None = None  # add: 이 가구 옆에 ("하나 더")
     delta: int | None = Field(None, ge=-10, le=10)  # set_seats
     revision: int
     base_version: int
@@ -942,6 +943,24 @@ def get_candidate_plan(store_id: str, cid: str) -> Response:
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/stores/{store_id}/candidates/{cid}/drawings")
+def get_candidate_drawings(store_id: str, cid: str) -> Response:
+    """지금 배치(고친 것까지)의 A3 평면도 묶음: PDF·PNG·SVG·DXF."""
+    with _lock:
+        store = _plan_store(store_id)
+        candidate = copy.deepcopy(_candidate(store, cid))
+        if not store["precomputed"]:
+            raise ApiError(404, "not_found", "예시 매장은 도면이 없어요")
+        space = copy.deepcopy(_plan_space(store))
+        name = store.get("name") or store_id
+    try:
+        data = pipeline.drawings_zip(space, candidate, name)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(500, "module_failed", f"drawings: {exc}") from exc
+    return Response(content=data, media_type="application/zip",
+                    headers={"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="cafe_plan_{cid}.zip"'})
+
+
 AX_MORE = {"intent": "clarify", "target": None, "field": "value", "question": "조금 더 자세히 말씀해 주시겠어요?", "options": []}
 
 
@@ -1071,10 +1090,10 @@ def _restore(store: dict[str, Any], snap: dict[str, Any]) -> None:
     store["last_question"] = None
 
 
-def _step_back(store_id: str, take: str, keep: str) -> dict[str, Any]:
+def _step_back(store_id: str, take: str, keep: str, in_chat: bool = False) -> dict[str, Any]:
     with _lock:
         store = _plan_store(store_id)
-        if store["chat_job_id"] is not None:
+        if store["chat_job_id"] is not None and not in_chat:
             raise ApiError(409, "busy", "앞의 작업을 아직 처리하고 있어요")
         if not store[take]:
             raise ApiError(409, "not_ready", "되돌릴 것이 없어요" if take == "undo" else "다시 실행할 것이 없어요")
@@ -1104,6 +1123,8 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
         store = _stores[store_id]
         space = copy.deepcopy(_plan_space(store))
         candidate = copy.deepcopy(store["candidates"][cid])
+        if ops and ops[0].get("op") == "relayout":  # 앞에 보여 준 전체 배치는 다시 안 보여 줌
+            ops = [{**ops[0], "seen": [copy.deepcopy(s["candidates"][cid]) for s in store["undo"] if s["cid"] == cid and s.get("relayout")][-3:]}]
     version = space["meta"]["version"]
     new_space, new_candidate, exec_result = pipeline.modify(space, candidate, ops)
     exec_result["failed"] = guide.friendly([{**f, "message": f.get("message") or "그 변경은 할 수 없어요."}
@@ -1113,6 +1134,7 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
     with _lock:
         if changed or space_changed or any(op.get("mods") for op in exec_result["applied"]):
             store["undo"] = [*store["undo"], _snapshot(store, cid)][-UNDO_MAX:]
+            store["undo"][-1]["relayout"] = any(op["op"] == "relayout" for op in exec_result["applied"])
             store["redo"] = []
         if space_changed:  # 재질·조명·색: 공간이 바뀌면 모든 후보 음향을 다시 (API 4.2 4번)
             before = store["space"]
@@ -1147,7 +1169,7 @@ def _modify_real(store_id: str, cid: str, ops: list[dict[str, Any]], step: Calla
         exec_result["notices"].extend(told)
         # 문장으로 말한 것은 "바꾼 것: …" 목록에서 뺌
         said = {"set_material"} | ({"replace"} if any(op["op"] == "replace" for op in exec_result["applied"]) else set())
-        op_names = {"rotate": "회전"}
+        op_names = {"rotate": "회전", "relayout": "전체 배치"}
         names = list(dict.fromkeys(
             op_names.get(op["op"]) or axlink.SPEC["ops"][op["op"]]["name"]
             for op in exec_result["applied"]
@@ -1169,8 +1191,10 @@ def _move_texts(exec_result: dict[str, Any]) -> list[str]:
             if t:
                 out.append(t)
         elif op["op"] == "rotate":
-            ang = op.get("angle", 90)
+            ang = abs(round(op.get("deg", 90)))
             out.append("180° 뒤집었어요." if ang == 180 else f"{ang}° 돌렸어요.")
+        elif op["op"] == "relayout":
+            out.append("전체 배치를 다른 안으로 바꿨어요.")
     return out
 
 
@@ -1246,7 +1270,9 @@ def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
     elif payload.op == "remove" and payload.target:
         op["target"] = payload.target
     elif payload.op == "add" and payload.type:
-        op.update(type=payload.type, count=1)
+        op.update(type=payload.type, count=1, near=payload.near)
+    elif payload.op == "relayout":
+        pass
     else:
         raise ApiError(422, "bad_input", "바꿀 내용이 비어 있어요")
     with _lock:
@@ -1266,7 +1292,7 @@ def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
 
 @app.post("/stores/{store_id}/candidates/{cid}/rotate")
 def post_rotate(store_id: str, cid: str, payload: RotateRequest) -> dict[str, str]:
-    """90도 회전 버튼: C1 규칙(벽·기둥·다른 가구 충돌) 검사 후 회전."""
+    """90도 회전 버튼: C1 이 돌림 (위에서 봐 반시계 +). 닿으면 조금 비켜서 돌리고, 통로가 좁아지면 알림만."""
     with _lock:
         store = _plan_store(store_id)
         cur = _candidate(store, cid)
@@ -1278,7 +1304,7 @@ def post_rotate(store_id: str, cid: str, payload: RotateRequest) -> dict[str, st
             raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
         job_id = _new_job("layout")
         store["chat_job_id"] = job_id
-    op = {"op": "rotate", "target": payload.target, "angle": payload.angle}
+    op = {"op": "rotate", "target": payload.target, "deg": payload.angle}
     _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
     return {"job_id": job_id}
 
@@ -1319,6 +1345,32 @@ def _screen(store: dict[str, Any], payload: ChatRequest, intent: dict[str, Any])
     return intent, notes
 
 
+def _direct(store_id: str, payload: ChatRequest, said: dict[str, Any], step: Callable[[str], None]) -> dict[str, Any]:
+    """뜻이 분명한 가구 말: A.X 없이 바로. 12.14 실제 시험에서 A.X 가 돌리기·옆에 추가·전체 배치를 못 하고 "20m"를 2m 로 냄."""
+    cid = payload.candidate_id
+    with _lock:
+        store = _stores[store_id]
+        store["last_question"] = said["question"] if said["kind"] == "ask" else None
+        if said["kind"] == "ask":
+            return {"intent": "clarify", "target": payload.selected_object, "field": "value", "question": said["question"], "options": said["options"]}
+        empty = said["kind"] == "undo" and not store["undo"]
+    if empty:
+        return {"intent": "clarify", "field": "value", "question": "되돌릴 것이 없어요.", "options": []}
+    if said["kind"] == "undo":
+        back = _step_back(store_id, "undo", "redo", in_chat=True)
+        with _lock:
+            cand = _candidate_summary(store, back["candidate_id"])
+        return {"intent": "modify", "exec_result": {"applied": [], "failed": [], "notices": []}, "applied_names": [], "undone": True,
+                "changed_candidates": [back["candidate_id"]], "candidate": cand, "move_texts": ["방금 바꾼 것을 취소했어요."]}
+    ops = said["ops"] if said["kind"] == "ops" else [{"op": "relayout"}]
+    if all(op["op"] == "move" and not op["dx"] and not op["dy"] for op in ops):
+        return {"intent": "clarify", "field": "value", "question": "이미 그쪽 벽에 붙어 있어요.", "options": []}
+    result = {"intent": "modify", "ops": said.get("ops") or [], **_modify_real(store_id, cid, ops, step, defer_acoustic=True)}
+    result["move_texts"] = _move_texts(result["exec_result"])
+    result["exec_result"]["notices"] += [f"'{x}'은(는) 따로 한 번 더 말씀해 주세요." for x in said.get("left") or []]
+    return result
+
+
 def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float) -> None:
     def step(name: str) -> None:
         with _lock:
@@ -1329,8 +1381,25 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
         step("llm")
         with _lock:
             store = _stores[store_id]
+            said = None
+            if store["candidates"] and store["precomputed"] and not moves.is_wall_snap(payload.message):
+                words = moves.normalize(payload.message)
+                if (store.get("last_question") or "").startswith("어느 쪽으로 옮길까요") and moves.direction_of(words) and len(words) <= 6:
+                    words = f"{moves.NAME[moves.direction_of(words)]}으로 조금 옮겨 줘"  # 되물은 것에 "왼쪽"처럼 짧게 답한 때
+                said = pipeline.furniture_words(_plan_space(store), store["candidates"][payload.candidate_id], words, payload.selected_object)
+        if said:
+            result = {**_direct(store_id, payload, said, step), "ax": "direct"}
+            with _lock:
+                store["chat_history"].append({"user": payload.message, "intent": result["intent"]})
+                _jobs[job_id].update(status="done", result=result)
+            return
         # "북쪽·아래" 같은 말은 도면 기준 방향말로 바꿔 A.X 에 넘김
-        intent, source = _understand(store, payload.model_copy(update={"message": moves.normalize(payload.message)}))
+        if store["candidates"] and store["precomputed"] and payload.selected_object and re.fullmatch(
+                r"(?:이거|이것|이 가구)?(?:를|을)? ?(?:왼쪽|오른쪽|안쪽|앞|가까운)? ?벽(?:에|으로|쪽으로)? ?(?:딱|바짝)? ?붙여 ?(?:줘|주세요|줄래)?[.!?]*",
+                moves.normalize(payload.message)):
+            intent, source = {"intent": "modify", "ops": []}, "direct"  # 고른 가구를 벽에: 거리는 앱이 재므로 A.X 없이
+        else:
+            intent, source = _understand(store, payload.model_copy(update={"message": moves.normalize(payload.message)}))
         snap, notes = None, []
         if store["candidates"] and store["precomputed"]:
             intent, snap = _wall_snap(store_id, payload, intent)
@@ -1338,12 +1407,12 @@ def _run_chat_job(job_id: str, store_id: str, payload: ChatRequest, delay: float
                 intent = moves.follow_words(payload.message, payload.selected_object, intent)
             if intent.get("intent") == "clarify" and intent.get("field") == "direction":
                 intent = {**intent, "question": moves.GUIDE, "options": moves.GUIDE_OPTIONS}
-            elif source == "real" or snap:
+            elif source in ("real", "direct") or snap:
                 intent, notes = _screen(store, payload, intent)
         result: dict[str, Any] = {**intent, "ax": source}
         if intent["intent"] == "requirements":
             result.update(_make_layout(store_id, intent, step))
-        elif intent["intent"] == "modify" and store["precomputed"] and (source == "real" or snap):
+        elif intent["intent"] == "modify" and store["precomputed"] and (source in ("real", "direct") or snap):
             result.update(_modify_real(store_id, payload.candidate_id, intent.get("ops") or [], step))
             result["exec_result"]["notices"] += notes
             result["move_texts"] = moves.snap_texts(snap) if snap else _move_texts(result["exec_result"])

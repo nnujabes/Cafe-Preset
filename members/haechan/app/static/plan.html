@@ -853,11 +853,14 @@
         <select id="add-type" aria-label="추가할 가구">
           <option value="table_2">2인 테이블</option>
           <option value="table_4">4인 테이블</option>
+          <option value="seat_single">의자</option>
           <option value="sofa">소파</option>
           <option value="plant">화분</option>
           <option value="shelf">선반</option>
         </select>
         <button type="button" class="option-btn" id="add-btn">추가하기</button>
+        <button type="button" class="option-btn" id="relayout-btn">다른 배치 보기</button>
+        <button type="button" class="option-btn" id="drawing-btn">도면 내려받기 (PDF·CAD)</button>
       </div>
       <p class="small" id="edit-result" role="status"></p>
       <div class="legend" id="legend" hidden><span id="legend-min"></span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max"></span></div>
@@ -902,7 +905,7 @@
         <div id="stage-busy" hidden><span class="spinner" aria-hidden="true"></span></div>
         <p class="over" id="stage-note" aria-hidden="true" hidden></p>
       </div>
-      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구는 눌러서 고른 뒤 끌면 옮겨져요.</p>
+      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구는 눌러서 고른 뒤 끌면 옮겨지고, 위에 뜨는 단추로 돌리거나 늘리거나 없애요.</p>
     </section>
 
     <aside class="col-right" aria-label="말로 수정, 법령, 건축물대장, 점검">
@@ -1229,8 +1232,10 @@
         frame.contentWindow.addEventListener("keydown", historyKeys);
         sync3dSelect(frame.contentDocument);
         drag3d(frame.contentWindow);
+        frame.contentWindow.__toolOp = toolIn3d;
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
+      select3d(picked); // 다시 그려도 고른 가구와 그 위 단추는 그대로
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderFinish();
       renderSpots();
@@ -1343,6 +1348,28 @@
         }
       };
       new MutationObserver(sync).observe(sel, { childList: true });
+    }
+
+    // 도면·목록에서 골라도 3D 가구 위에 단추(↻ 90도·하나 더·없애기)가 뜨게
+    function select3d(id) {
+      const v = $("view3d").contentWindow?.__viewer;
+      if (!v || !v.select) return;
+      const now = $("view3d").contentDocument.querySelector("#sel .row span:last-child")?.textContent.split(" · ").pop().trim() || null;
+      if (now !== (id || null)) v.select(id || null);
+      mark3d();
+    }
+
+    // 3D 가구 위 단추 → 왼쪽 칸의 단추와 같은 일
+    async function toolIn3d(op) {
+      if (busy) return;
+      $("stage-busy").hidden = false;
+      try {
+        if (op.op === "rotate") await rotateBy(op.deg);
+        else await editBy(op);
+        await loading3d;
+      } finally {
+        $("stage-busy").hidden = true;
+      }
     }
 
     // 고른 가구는 어디서 골랐든 3D 에 주황 상자 하나로 (viewer 가 그린 상자는 감춤)
@@ -1473,7 +1500,7 @@
       if (id !== picked) $("move-result").textContent = "";
       picked = id;
       renderChat();
-      mark3d();
+      select3d(id);
       $("move-box").hidden = !id || source !== "real";
       const box = $("picked");
       box.className = "picked";
@@ -1664,7 +1691,12 @@
       }
       busy = true;
       $("cards").inert = true;
-      $("edit-result").textContent = "바꾸고 있어요.";
+      const tell = (text) => {
+        showMove(text);
+        $("edit-result").textContent = text;
+        $("move-result").textContent = "";
+      };
+      tell(op.op === "relayout" ? "통로와 문 앞을 지키는 다른 배치를 찾고 있어요. 조금 걸려요." : "바꾸고 있어요.");
       const seats = cur.seats;
       try {
         const { ok, data } = await api(`${base}/candidates/${view}/edit`, {
@@ -1677,11 +1709,16 @@
         const ex = result.exec_result;
         if (op.op === "remove" && ex.applied.length) pick(null);
         await loadCandidates();
+        const made = op.near && ex.applied.flatMap((a) => a.new_ids || []).pop();
+        if (made && objectOf(made)) {
+          pick(made); // "하나 더"는 새로 놓은 것을 골라 바로 끌 수 있게
+          drawPlan();
+        }
         const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
         if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
-        $("edit-result").textContent = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
+        tell(lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.");
       } catch (err) {
-        $("edit-result").textContent = err.message || "바꾸지 못했어요.";
+        tell(err.message || "바꾸지 못했어요.");
       } finally {
         showProgress("");
         busy = false;
@@ -1694,7 +1731,7 @@
       if (!cur || !picked || busy) return;
       busy = true;
       $("cards").inert = true;
-      $("move-result").textContent = "돌리고 있어요.";
+      showMove("돌리고 있어요.");
       const before = positions();
       try {
         const { ok, data } = await api(`${base}/candidates/${view}/rotate`, {
@@ -1708,9 +1745,9 @@
         const lines = [...(result.move_texts || []), ...ex.failed.map((f) => f.message), ...ex.notices];
         await loadCandidates();
         showGhosts(before);
-        $("move-result").textContent = lines.join(" ");
+        showMove(lines.join(" "));
       } catch (err) {
-        $("move-result").textContent = err.message || "돌리지 못했어요.";
+        showMove(err.message || "돌리지 못했어요.");
       } finally {
         showProgress("");
         busy = false;
@@ -1752,11 +1789,36 @@
     $("redo-btn").addEventListener("click", () => stepHistory("redo"));
     addEventListener("keydown", historyKeys);
 
-    $("rotate-btn").addEventListener("click", () => rotateBy(90));
+    $("rotate-btn").addEventListener("click", () => rotateBy(-90));
     $("seats-up").addEventListener("click", () => editBy({ op: "set_seats", delta: 2 }));
     $("seats-down").addEventListener("click", () => editBy({ op: "set_seats", delta: -2 }));
     $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
     $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
+    $("relayout-btn").addEventListener("click", () => editBy({ op: "relayout" }));
+    $("drawing-btn").addEventListener("click", async () => {
+      if (busy) return;
+      if (view === "empty") {
+        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
+        return;
+      }
+      const id = view;
+      $("drawing-btn").disabled = true;
+      $("edit-result").textContent = "도면을 만들고 있어요.";
+      try {
+        const res = await fetch(`${base}/candidates/${id}/drawings`);
+        if (!res.ok) throw new Error(CafeMessages.errorText(await res.json().catch(() => null), "도면을 만들지 못했어요."));
+        const a = el("a");
+        a.href = URL.createObjectURL(await res.blob());
+        a.download = `카페프리셋_평면도_${id.toUpperCase()}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        $("edit-result").textContent = "도면을 내려받았어요 (PDF·PNG·SVG·DXF).";
+      } catch (err) {
+        $("edit-result").textContent = err.message || "도면을 만들지 못했어요.";
+      } finally {
+        $("drawing-btn").disabled = false;
+      }
+    });
     $("flip-btn").addEventListener("click", () => rotateBy(180));
     let ghosts = [];
     let ghostTimer = null;
@@ -2177,17 +2239,17 @@
 
     function renderChat() {
       const c = candidates.find((x) => x.candidate_id === view);
-      const can = Boolean(c) && axReady === true && !sending;
+      const can = Boolean(c) && axReady !== null && !sending;
       $("chat-note").textContent = axReady === false
-        ? "말을 알아듣는 A.X 가 꺼져 있어요. 왼쪽 도면과 버튼으로는 바꿀 수 있어요."
+        ? "말을 알아듣는 A.X 가 꺼져 있어서 지금은 가구 옮기기·돌리기·추가·없애기와 전체 배치만 말로 돼요."
         : !c ? "A, B, C 중 하나를 고르면 말로 고칠 수 있어요."
         : `${c.candidate_id.toUpperCase()} ${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
       $("chat-input").placeholder = picked ? "예: 오른쪽으로 조금 옮겨 줘" : "예: 좌석 두 개 줄여 줘";
       $("chat-input").disabled = $("chat-btn").disabled = !can;
       const texts = chatAsk ? chatAsk.options || []
-        : picked ? ["오른쪽으로 조금 옮겨 줘", "치워 줘"]
-        : c ? [...(STYLE_CHIPS[c.style || STYLE_IDS[view]] || []), "더 밝게 해 줘", "좌석 두 개 줄여 줘"] : [];
-      $("chat-options").replaceChildren(...(axReady && c ? texts : []).map((text) => {
+        : picked ? ["오른쪽으로 1m 옮겨 줘", "90도 돌려 줘", "이 옆에 의자 1개 추가해 줘", "없애 줘"]
+        : c ? [...(STYLE_CHIPS[c.style || STYLE_IDS[view]] || []), "더 밝게 해 줘", "좌석 두 개 줄여 줘", "2인 테이블 1개 추가해 줘", "전체 배치를 바꿔 줘"] : [];
+      $("chat-options").replaceChildren(...(axReady !== null && c ? texts : []).map((text) => {
         const b = el("button", "option-btn", text);
         b.type = "button";
         b.disabled = !can;
@@ -2213,13 +2275,14 @@
       } else if (result.intent === "modify") {
         const ex = result.exec_result;
         const moved = result.move_texts || [];
-        const names = (result.applied_names || []).filter((n) => !moved.length || n !== "이동");
+        const names = (result.applied_names || []).filter((n) => !moved.length || !["이동", "회전", "전체 배치"].includes(n));
         const lines = [...moved, ...(result.change_texts || [])];
         if (names.length) lines.push(`바꾼 것: ${names.join(", ")}`);
         const seats = ex.changed && ex.changed.seats;
         if (seats && seats[0] !== seats[1]) lines.push(`좌석 ${seats[0]} → ${seats[1]}석`);
         lines.push(...ex.failed.map((f) => f.message), ...ex.notices);
-        addMsg("app", ex.applied.length ? `${ex.candidate_id.toUpperCase()} 안을 고쳤어요.` : "고치지 못했어요.", lines);
+        if (result.undone) addMsg("app", moved[0]);
+        else addMsg("app", ex.applied.length ? `${ex.candidate_id.toUpperCase()} 안을 고쳤어요.` : "고치지 못했어요.", lines);
       }
     }
 
