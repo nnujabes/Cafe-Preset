@@ -178,11 +178,11 @@ class MoveRequest(BaseModel):
 
 class EditRequest(BaseModel):
     """버튼 하나 = 명령 하나. A.X 를 거치지 않음."""
-    op: Literal["set_seats", "add", "remove", "relayout"]
-    target: str | None = None  # remove
+    op: Literal["set_seats", "add", "remove", "replace", "relayout"]
+    target: str | None = None  # remove, replace
     type: Literal["table_2", "table_4", "seat_single", "armchair", "sofa", "plant", "shelf"] | None = None  # add
     near: str | None = None  # add: 이 가구 옆에 ("하나 더")
-    model: str | None = None  # add: 왼쪽 제품 목록에서 고른 것
+    model: str | None = None  # add, replace: 왼쪽 제품 목록에서 고른 것
     delta: int | None = Field(None, ge=-10, le=10)  # set_seats
     revision: int
     base_version: int
@@ -1298,6 +1298,8 @@ def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
         op.update(type=payload.type, count=1, near=payload.near)
         if payload.model:
             op["model"] = payload.model
+    elif payload.op == "replace" and payload.target and payload.type and payload.model:
+        pass  # 고른 가구의 종류를 봐야 해서 아래에서 정함
     elif payload.op == "relayout":
         pass
     else:
@@ -1311,6 +1313,8 @@ def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
             raise ApiError(409, "busy", "앞의 작업을 아직 처리하고 있어요")
         if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
             raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
+        if payload.op == "replace":
+            op = guide.swap_op(payload.target, payload.type, payload.model, cur)
         job_id = _new_job("layout")
         store["chat_job_id"] = job_id
     _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))

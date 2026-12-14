@@ -116,18 +116,17 @@ export async function buildBackOfHouse(spec, group, mats, box, kit, place, insid
     // 마른 쪽 끝부터 정수기(C1) · 포스 · 그라인더 · 머신, 머신 바로 옆이 세척 싱크.
     const wet = (spec.equipment || []).filter((e) => e.region === 'under_counter' && ['bar_sink', 'hand_sink'].includes(e.kind))
       .map((e) => ({ lx: (e.center[0] - cx) * s[0] + (e.center[1] - cy) * s[1], w: e.size[0] }));
-    let spots = { machine: side0 * (-L / 2 + 0.55), grinder: side0 * (-L / 2 + 1.1), pos: side0 * (L / 2 - 0.35), cake: side0 * (L / 2 - 0.9) };
+    let spots = { machine: side0 * (-L / 2 + 0.55), grinder: side0 * (-L / 2 + 1.1), pos: side0 * (L / 2 - 0.35) };
     if (wet.length) {
       const wetEnd = wet[0].lx < 0 ? -1 : 1;
       const edge = Math.min(...wet.map((q) => wetEnd * q.lx - q.w / 2));  // 개수대가 시작하는 곳 (젖은 쪽 +)
-      spots = { machine: wetEnd * (edge - 0.45), grinder: wetEnd * (edge - 1.0), pos: wetEnd * (edge - 1.4), cake: null };
+      spots = { machine: wetEnd * (edge - 0.45), grinder: wetEnd * (edge - 1.0), pos: wetEnd * (edge - 1.4) };
     }
     const jobs = [
       onTop(eq.espresso, spots.machine, -0.05, behind, 'machine', '#7d8790', 0.75, 0.55),
       onTop(eq.grinder, spots.grinder, -0.1, behind, 'grinder', '#444', 0.25, 0.3),
       onTop(eq.pos, spots.pos, 0.05, behind, 'pos', '#444', 0.4, 0.3),
     ];
-    if (spots.cake !== null) jobs.push(onTop('v2/a_cake', spots.cake, 0.1, rot, null, null));
     // 카운터 옆 (손님 쪽을 봄): 케이크 쇼케이스 · 음료 냉장고
     const side = async (path, lx, w, d, kind, color) => {
       const pts = quad(lx - w / 2, lx + w / 2, -d / 2, d / 2);

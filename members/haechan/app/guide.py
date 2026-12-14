@@ -202,6 +202,14 @@ def _is_bench(item: dict[str, Any]) -> bool:
     return item["type"] == "sofa" and item["size"][1] <= 0.6 + 1e-6
 
 
+def swap_op(target: str, kind: str, model: str, candidate: dict[str, Any]) -> dict[str, Any]:
+    """"바꾸기": 같은 종류면 모양만(replace), 다른 종류·화분·벽 벤치면 빼고 그 자리에 놓음."""
+    item = next((f for f in candidate["furniture"] if f["id"] == target), None)
+    if item and item["type"] == kind and model in CAN["replace_models"] and not _is_bench(item):
+        return {"op": "replace", "target": target, "with": model}
+    return {"op": "add", "type": kind, "count": 1, "model": model, "instead": target}
+
+
 def check_unclear(intent: dict[str, Any], message: str, selected: str | None, previous: str | None,
                   candidate: dict[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
     """A.X 의 되묻기·거절 → 필요하면 가능한 것 안내로 바꿈. 반환: (intent, 안내로 바꿨는지)."""

@@ -7,6 +7,8 @@ import pathlib
 import ax_context
 import layout
 import modify
+import rules as R
+import zones as Z
 
 IDS = json.loads((pathlib.Path(__file__).resolve().parents[3] / 'docs/id_spec/cafepreset_id_spec.json').read_text(encoding='utf-8'))
 REQ_KEYS = ('purpose', 'style', 'mods', 'seats', 'roasting', 'area_types', 'music_importance', 'budget_krw', 'missing')
@@ -61,7 +63,7 @@ def normalize(output):
     return value
 
 
-OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near', 'model')}
+OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near', 'model', 'instead')}
 LEVELS = {'set_light': ('brighter', 'dimmer', 'warmer', 'cooler'), 'set_zone_target': ('quieter', 'louder')}
 
 
@@ -255,16 +257,20 @@ def split_ops(ops, cand=None):
 LAYOUT_OPS = ('move', 'rotate', 'add', 'remove', 'resize', 'set_seats', 'replace')
 
 
-def _door_front(insp, cand):
+def _door_front(insp, cand, space):
+    """주 출입구나 다른 문 바로 앞에 있는 가구."""
     g = insp.p.g
+    walls = {w['id']: w for w in space['walls']}
+    front = g.entrance | g.raster([Z.wall_band(walls[o['wall']], R.DOOR_FRONT, o['offset'] - o['w'] / 2, o['offset'] + o['w'] / 2)
+                                   for o in space['openings'] if o.get('type') == 'door' and not o.get('is_entrance') and o['wall'] in walls])
     return {f['id'] for f in cand['furniture'] if f['type'] not in (*layout.FIXED, *modify.LAYER) and
-            (g.raster([modify._box(f)]) & g.entrance).any()}
+            (g.raster([modify._box(f)]) & front).any()}
 
 
-def free_notice(insp, before, after, cand0, cand1, staff):
+def free_notice(insp, before, after, cand0, cand1, staff, space):
     """직접 옮긴 뒤 새로 막힌 것 → 알림 한 줄 (없으면 None). 막아도 명령은 반영함."""
     out = []
-    if _door_front(insp, cand1) - _door_front(insp, cand0):
+    if _door_front(insp, cand1, space) - _door_front(insp, cand0, space):
         out.append('출입문 앞을 막고 있어요')
     if before['main'] and not after['main']:
         out.append('입구에서 카운터까지 가는 길이 1.2 m보다 좁아졌어요')
@@ -301,7 +307,7 @@ def apply_checked(space, cand, ops):
             p2 = now['penalty']
             g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
             if op['op'] in FREE_OPS:
-                note = free_notice(insp, seen, now, cur_c, c2, bool(g2-geometry))
+                note = free_notice(insp, seen, now, cur_c, c2, bool(g2-geometry), s2)
                 if note:
                     r['notices'].append(note)
                 pen, geometry = p2, g2  # 이제부터는 이 상태가 기준

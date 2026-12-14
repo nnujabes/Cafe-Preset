@@ -303,8 +303,8 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      margin-top: 6px;
+      gap: 8px;
+      margin-top: 8px;
     }
 
     /* 가운데: 3D 가 남은 자리를 모두 씀 */
@@ -725,7 +725,9 @@
     .msg-app { align-self: flex-start; background: #f1e7d8; }
     .msg-app.is-error { color: #8a3c0d; background: #fbeadd; }
     .msg ul { margin: 4px 0 0; padding-left: 18px; }
-    .chat-options { flex: none; display: flex; flex-wrap: wrap; gap: 6px; max-height: 40%; overflow-y: auto; }
+    /* 예시 칸은 모두 같은 크기·같은 간격 */
+    .chat-options { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 40%; overflow-y: auto; }
+    .chat-options .option-btn { min-height: 34px; padding: 4px 6px; }
     #chat-form { flex: none; }
     /* 옮긴 결과: 3D 를 보고 있어도 보이게 */
     /* 3D 에서 끌어 놓은 뒤 적용되는 동안: 3D 와 그 위 단추를 막음 */
@@ -755,13 +757,14 @@
     .history svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     #sound-tips { margin-top: 12px; padding-top: 12px; border-top: 2px solid #e8dccb; }
     /* 음향 탭에서는 가구 고치는 단추를 감춤 */
-    .plan-box.is-sound :is(#edit-box, #products) { display: none; }
+    .plan-box.is-sound :is(#edit-box, #swap-note, #products) { display: none; }
     .drawing-btn { margin-left: auto; white-space: nowrap; }
     /* 추가할 제품 고르기: 고른 종류의 실제 제품을 스타일별로 */
     #products { max-height: max(220px, calc(100vh - 480px)); margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
-    #products h3 { margin: 8px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    #swap-note { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--accent); }
+    #products h3 { margin: 8px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
     #products h3:first-child { margin-top: 0; }
-    .product-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .product-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .product { padding: 4px; font: inherit; font-size: 12px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
     .product[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
     .product img { display: block; width: 100%; height: 66px; object-fit: contain; }
@@ -838,6 +841,7 @@
         </select>
         <button type="button" class="option-btn" id="add-btn">추가하기</button>
       </div>
+      <p id="swap-note" role="status" hidden></p>
       <div id="products" role="group" aria-label="추가할 제품"></div>
       <div class="legend" id="legend" hidden><span id="legend-min"></span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max"></span></div>
       <p class="caption" id="plan-caption"></p>
@@ -1288,6 +1292,10 @@
     // 3D 가구 위 단추(돌리기·하나 더·없애기)
     async function toolIn3d(op) {
       if (busy) return;
+      if (op.op === "swap") {
+        startSwap(op.target);
+        return;
+      }
       $("stage-busy").hidden = false;
       try {
         if (op.op === "rotate") await rotateBy(op.deg);
@@ -1309,7 +1317,7 @@
       v.scene.children.forEach((o) => { if (o.type === "Box3Helper") o.visible = false; });
       if (picked) {
         const box = new v.THREE.Box3();
-        v.scene.traverse((o) => { if (o.userData.c1 === picked) box.expandByObject(o); });
+        v.scene.traverse((o) => { if (o.userData.c1 === picked) o.children.forEach((c) => { if (!c.userData.shade) box.expandByObject(c); }); });
         if (!box.isEmpty()) v.scene.add((mark = new v.THREE.Box3Helper(box, 0xff7a00)));
       }
       win.__redraw?.();
@@ -1423,6 +1431,10 @@
     }
 
     function pick(id) {
+      if (swapping && id !== swapping) {
+        swapping = null;
+        renderProducts();
+      }
       picked = id;
       renderChat();
       select3d(id);
@@ -1592,13 +1604,17 @@
         const ex = result.exec_result;
         if (op.op === "remove" && ex.applied.length) pick(null);
         await loadCandidates();
-        const made = op.op === "add" && ex.applied.flatMap((a) => a.new_ids || []).pop();
+        const made = ["add", "replace"].includes(op.op) && ex.applied.flatMap((a) => a.new_ids || []).pop();
         if (made && objectOf(made)) {
           pick(made); // 새로 놓은 것을 골라 바로 끌 수 있게
           drawPlan();
         }
         const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
-        if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
+        if (ex.applied.length) {
+          const now = result.candidate.seats;
+          const change = seats === now ? "" : ` 좌석 ${seats} → ${now}석.`;
+          lines.unshift(op.op === "add" ? `추가했어요.${change} 끌어서 원하는 곳 어디든 옮길 수 있어요.` : `바꿨어요.${change || ` 좌석은 ${now}석 그대로예요.`}`);
+        }
         said = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
         showMove(said);
       } catch (err) {
@@ -1677,11 +1693,42 @@
     // ---------- 추가할 제품 고르기: 종류를 고르면 실제 제품이 세 스타일 모두 보임 ----------
     let products = {};
     let product = null; // 고른 제품 모델. 안 고르면 지금 스타일의 기본 제품
+    let swapping = null; // "바꾸기"를 누른 가구 id. 이때는 제품을 누르면 바로 그 가구를 바꿈
+
+    function startSwap(id) {
+      const f = candidate && candidate.furniture.find((x) => x.id === id);
+      if (!f) return;
+      swapping = id;
+      if (mode !== "plan") {
+        mode = "plan";
+        renderSegs();
+        drawPlan();
+      }
+      if (products[f.type]) $("add-type").value = f.type;
+      renderProducts();
+      $("products").scrollTop = 0;
+      $("edit-box").scrollIntoView({ block: "nearest" });
+    }
+    async function swapTo(type, model) {
+      const target = swapping;
+      $("stage-busy").hidden = false;
+      try {
+        await editBy({ op: "replace", target, type, model });
+        await loading3d;
+      } finally {
+        $("stage-busy").hidden = true;
+      }
+    }
     const productWord = (p, type) => (type === "plant" ? p.name : `${p.name} ${{ table_2: "테이블", table_4: "테이블", seat_single: "의자", armchair: "암체어", sofa: "소파", shelf: "선반" }[type]}`);
 
     function renderProducts() {
       const type = $("add-type").value;
       const list = products[type] || [];
+      const target = swapping && candidate && candidate.furniture.find((f) => f.id === swapping);
+      if (!target) swapping = null;
+      $("swap-note").hidden = !target;
+      if (target) $("swap-note").textContent = `${objectOf(swapping).label.replace(/ \(.*\)$/, "")} 바꾸기: 제품을 누르세요`;
+      $("add-btn").textContent = target ? "취소" : "추가하기";
       const now = (candidates.find((c) => c.candidate_id === view) || {}).style;
       const order = Object.values(STYLE_IDS).sort((a, b) => (b === now) - (a === now)); // 지금 스타일 먼저
       if (!list.some((p) => p.model === product)) product = null;
@@ -1692,11 +1739,15 @@
         row.append(...mine.map((p) => {
           const b = el("button", "product");
           b.type = "button";
-          b.setAttribute("aria-pressed", String(p.model === product));
+          b.setAttribute("aria-pressed", String(p.model === (target ? target.model : product)));
           const img = el("img");
           img.alt = "";
           b.append(img, el("span", "", productWord(p, type)));
           b.addEventListener("click", () => {
+            if (swapping) {
+              swapTo(type, p.model);
+              return;
+            }
             product = product === p.model ? null : p.model;
             renderProducts();
           });
@@ -1712,7 +1763,7 @@
       renderProducts();
     }
     $("add-type").addEventListener("change", renderProducts);
-    $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value, ...(product ? { model: product } : {}) }));
+    $("add-btn").addEventListener("click", () => swapping ? ((swapping = null), renderProducts()) : editBy({ op: "add", type: $("add-type").value, ...(product ? { model: product } : {}) }));
     $("drawing-btn").addEventListener("click", async () => {
       if (busy) return;
       if (view === "empty") {
@@ -2127,27 +2178,18 @@
     }
 
     // ---------- 말로 수정 (A.X 가 알아듣고 C1 이 배치를 바꿈) ----------
-    // 예시 말 6개: 앞 3개는 A.X 없이 바로, 뒤 3개는 재질 (가구를 고르면 그 가구의 재질)
+    // 예시 말 6개: 앞 3개는 A.X 없이 바로, 뒤 3개는 벽·바닥 재질
     const QUICK = [["좌석 줄이기", { op: "set_seats", delta: -2 }], ["좌석 늘리기", { op: "set_seats", delta: 2 }], ["다른 배치 보기", { op: "relayout" }]];
     const STYLE_CHIPS = {
       white_minimal: ["벽을 벽돌로 바꿔 줘", "바닥을 나무로 바꿔 줘", "벽을 목재로 바꿔 줘", "바닥을 타일로 바꿔 줘", "벽을 페인트로 바꿔 줘"],
       vintage_industrial: ["벽을 페인트로 바꿔 줘", "바닥을 나무로 바꿔 줘", "바닥을 타일로 바꿔 줘", "벽을 목재로 바꿔 줘", "벽을 벽돌로 바꿔 줘"],
       modern: ["벽을 페인트로 바꿔 줘", "벽을 벽돌로 바꿔 줘", "바닥을 타일로 바꿔 줘", "바닥을 콘크리트로 바꿔 줘", "벽을 목재로 바꿔 줘"],
     };
-    const withRo = (word) => word + ([0, 8].includes((word.charCodeAt(word.length - 1) - 0xac00) % 28) ? "로" : "으로");
     // 이미 그 재질이면 권하지 않음 ("지금 재질" 칸 기준)
     const isNow = (text) => {
       const [, surface, name] = text.match(/^(바닥|벽)을 (.+?)로 /) || [];
       return [...$("found-rows").children].some((li) => li.textContent.startsWith(surface) && li.querySelector("b").textContent === name.replace(/으$/, ""));
     };
-    // 고른 가구를 바꿀 수 있는 재질 (지금 재질은 빼고, 지금 스타일 것 먼저)
-    function materialChips(style) {
-      const f = candidate && candidate.furniture.find((x) => x.id === picked);
-      const list = f && f.type !== "plant" && !(f.type === "sofa" && f.size[1] <= 0.6) ? products[f.type] || [] : [];
-      const now = (list.find((p) => p.model === f.model) || {}).name;
-      const names = [...list].sort((a, b) => (b.style === style) - (a.style === style)).map((p) => p.name).filter((n) => n !== now);
-      return [...new Set(names)].map((n) => `${withRo(n)} 바꿔 줘`);
-    }
     let axReady = null; // null: 아직 모름
     let sending = false; // 보낸 말의 답을 기다리는 중
     let chatAsk = null; // 되묻는 중이면 그 질문 {question, options}
@@ -2176,11 +2218,11 @@
         ? "말을 알아듣는 A.X 가 꺼져 있어서 지금은 가구 옮기기·돌리기·추가·없애기와 전체 배치만 말로 돼요."
         : !c ? "A, B, C 중 하나를 고르면 말로 고칠 수 있어요."
         : `${c.candidate_id.toUpperCase()} ${c.style_name}을 말로 고쳐요. 바닥·벽은 세 안에 모두 적용돼요.`;
-      $("chat-input").placeholder = picked ? "예: 오른쪽으로 조금 옮겨 줘" : "예: 좌석 두 개 줄여 줘";
+      $("chat-input").placeholder = picked ? "예: 가죽으로 바꿔 줘" : "예: 좌석 두 개 줄여 줘";
       $("chat-input").disabled = $("chat-btn").disabled = !can;
       const style = c && (c.style || STYLE_IDS[view]);
       const quick = c && !chatAsk ? QUICK.map(([text, op]) => [text, () => quickEdit(text, op), can]) : [];
-      const words = chatAsk ? chatAsk.options || [] : c ? [...materialChips(style), ...(STYLE_CHIPS[style] || []).filter((t) => !isNow(t))].slice(0, 3) : [];
+      const words = chatAsk ? chatAsk.options || [] : c ? (STYLE_CHIPS[style] || []).filter((t) => !isNow(t)).slice(0, 3) : [];
       const chips = [...quick, ...words.map((text) => [text, () => sendChat(text), can && (chatAsk || axReady)])];
       $("chat-options").replaceChildren(...(axReady !== null && c ? chips : []).map(([text, run, on]) => {
         const b = el("button", "option-btn", text);

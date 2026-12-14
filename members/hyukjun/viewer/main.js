@@ -35,6 +35,8 @@ const SCENES = [
 const STYLE_KEYS = ['spec', 'white_minimal', 'vintage_industrial', 'modern'];
 const STYLE_NAME = { spec: '합성 정답', white_minimal: '화이트 미니멀', vintage_industrial: '빈티지 인더스트리얼', modern: '모던' };
 const EYE = 1.5;
+// 12.14 그림자가 보이게: 사방에서 오는 빛을 줄인 만큼 위에서 비추는 빛(그림자를 냄)으로 옮기는 비율
+const SOFT = { env: 0.75, hemi: 0.7, ceiling: 0.5, pendant: 0.7 };
 const TEXTILE = new Set(['fabric', 'linen', 'velvet']);
 const MOD_KEYS = ['brighter', 'cozier', 'premium', 'minimal', 'natural', 'quieter', 'livelier'];
 let MODEL_MATS = {};  // 종류 → 스타일 글자 → 쓸 수 있는 재질 (style_presets.json model_materials)
@@ -298,7 +300,7 @@ function buildShell(spec, mats, group) {
         const d = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, b - a, 20), duct);
         d.rotation.x = Math.PI / 2;
         d.position.copy(P(x, (a + b) / 2, H - 0.35));
-        d.castShadow = true;
+        d.castShadow = !LITE;
         group.add(d);
       }
     }
@@ -361,6 +363,25 @@ function thumb(name) {
     shop.s.remove(obj);
     return shop.r.domElement.toDataURL();
   });
+}
+
+// 가구가 바닥에 닿은 자리의 부드러운 그림자 (12.14). 조명이 많은 곳에서도 떠 보이지 않게. 가구와 같이 움직임
+function floorShade(o) {
+  const mat = once('floorShade', () => {
+    const N = 64, px = new Uint8Array(N * N * 4);
+    const fade = (i) => THREE.MathUtils.smoothstep(Math.min(i + 0.5, N - i - 0.5) / N, 0, 0.36);  // 가운데는 진하고 가장자리로 갈수록 옅게
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) px[(y * N + x) * 4 + 3] = 255 * fade(x) * fade(y);
+    const t = new THREE.DataTexture(px, N, N);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return new THREE.MeshBasicMaterial({ color: 0x000000, map: t, transparent: true, opacity: 0.86, depthWrite: false });
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(o.size[0] * 1.68 + 0.16, o.size[1] * 1.68 + 0.16), mat);
+  m.rotation.set(-Math.PI / 2, 0, THREE.MathUtils.degToRad(o.rot_z || 0));
+  m.position.copy(P(o.center[0], o.center[1], 0.006));
+  m.raycast = () => {};
+  m.userData.shade = true;
+  return m;
 }
 
 // 제 크기 그대로 놓기 (원점 = 바닥 가운데). sx: 가로만 늘릴 배율
@@ -531,6 +552,7 @@ async function build(spec, styleKey, mods = []) {
     group.userData.oid = o.id;
     rootG.add(group);
     const kind = kindOf(o);
+    if (LITE && !['rug', 'curtain', 'partition'].includes(kind)) group.add(floorShade(o));
     if (o.asset_model && kind === 'plant') {  // 고른 화분: 모양이 늘어나지 않게 같은 비율로
       const sz = await sizeOf(o.asset_model), u = Math.min(1.2 * o.size[0] / sz.w, 1.2 * o.size[1] / sz.d, o.size[2] / sz.h);
       await placeNative(o.asset_model, o.center[0], o.center[1], 0, o.rot_z, group, u, u, u);
@@ -686,7 +708,7 @@ async function build(spec, styleKey, mods = []) {
         group.add(c);
       }
       if (pl < LIGHT_MAX) {
-        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
+        const L = new THREE.PointLight(warm, (LITE ? 10 * SOFT.pendant : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], top - 0.3));
         group.add(L);
         pl++;
@@ -702,7 +724,7 @@ async function build(spec, styleKey, mods = []) {
       c.visible = pSize.h <= 0.8;
       group.add(c);
       if (pl < LIGHT_MAX) {
-        const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
+        const L = new THREE.PointLight(warm, (LITE ? 10 * SOFT.pendant : 6) * lightCfg.pendant, 6, 2);
         L.position.copy(P(t.center[0], t.center[1], z0 - 0.1));
         group.add(L);
         pl++;
@@ -716,7 +738,7 @@ async function build(spec, styleKey, mods = []) {
     c.position.copy(P(t.center[0], t.center[1], H - 0.3));
     group.add(c);
     if (pl < LIGHT_MAX) {
-      const L = new THREE.PointLight(warm, (LITE ? 10 : 6) * lightCfg.pendant, 6, 2);
+      const L = new THREE.PointLight(warm, (LITE ? 10 * SOFT.pendant : 6) * lightCfg.pendant, 6, 2);
       L.position.copy(P(t.center[0], t.center[1], top - 0.45));
       group.add(L);
       pl++;
@@ -759,8 +781,8 @@ async function build(spec, styleKey, mods = []) {
   }
 
   // 빛
-  scene.environmentIntensity = 0.45 * lightCfg.ambient;
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7f74, 0.6 * lightCfg.ambient);
+  scene.environmentIntensity = 0.45 * lightCfg.ambient * (LITE ? SOFT.env : 1);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7f74, 0.6 * lightCfg.ambient * (LITE ? SOFT.hemi : 1));
   group.add(hemi);
   const streetWall = spec.walls.find((w) => w.neighbor === 'street') || spec.walls[0];
   const f = wallFrame(spec, streetWall);
@@ -777,6 +799,19 @@ async function build(spec, styleKey, mods = []) {
   const sc = sun.shadow.camera;
   sc.left = sc.bottom = -span * 0.75; sc.right = sc.top = span * 0.75; sc.near = 1; sc.far = 60;
   group.add(sun, sun.target);
+  if (LITE) {  // 12.14 혁준: 그림자. 낮은 해는 벽에 다 가리므로 빛의 일부를 위에서 비추는 빛으로 옮겨 그 빛만 그림자를 냄
+    const onFloor = sun.intensity * 9 / Math.hypot(sun.position.x - sun.target.position.x, 9, sun.position.z - sun.target.position.z);
+    const top = new THREE.DirectionalLight(0xfff3e0, 0.9 * onFloor + 0.8 * lightCfg.ambient + 0.9);
+    top.position.copy(P(ctr[0] + 2.5, ctr[1] - 3.5, 16));
+    top.target.position.copy(sun.target.position);
+    top.castShadow = true;
+    top.shadow.mapSize.set(2048, 2048);
+    top.shadow.bias = -0.0004; top.shadow.normalBias = 0.02; top.shadow.radius = 5;
+    Object.assign(top.shadow.camera, { left: -span * 0.75, bottom: -span * 0.75, right: span * 0.75, top: span * 0.75, near: 1, far: 40 });
+    sun.castShadow = false;
+    sun.intensity *= 0.25;
+    group.add(top, top.target);
+  }
   // 천장 다운라이트: 2.5m 격자, 빛은 6개까지
   const dl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: warm, emissiveIntensity: 2.5 });
   const disc = new THREE.CircleGeometry(0.07, 16);
@@ -789,7 +824,7 @@ async function build(spec, styleKey, mods = []) {
     d.position.copy(P(x, y, H - 0.005));
     group.add(d);
     if (i % Math.max(1, Math.ceil(spots.length / (LITE ? 3 : 6))) === 0) {
-      const L = new THREE.PointLight(warm, (LITE ? 16 : 10) * lightCfg.ambient, LITE ? 12 : 9, 2);
+      const L = new THREE.PointLight(warm, (LITE ? 16 * SOFT.ceiling : 10) * lightCfg.ambient, LITE ? 12 : 9, 2);
       L.position.copy(P(x, y, H - 0.3));
       group.add(L);
     }
@@ -1079,7 +1114,10 @@ function applyToggles() {
   scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   window.__redraw?.();
 }
-if (LITE) { $('ao').checked = false; $('shadow').checked = false; }
+if (LITE) {  // 그림자는 가구가 움직일 때만 다시 계산 (화면만 돌릴 때는 그대로 씀)
+  $('ao').checked = false;
+  renderer.shadowMap.autoUpdate = false;
+}
 $('ao').onchange = applyToggles;
 $('shadow').onchange = applyToggles;
 
@@ -1132,8 +1170,8 @@ load(startScene, startStyle, startMods).then(async () => {
 let frames = 0, last = performance.now();
 
 let dirty = 3;  // 다시 그릴 프레임 수 (가벼운 보기: 움직일 때만)
-window.__redraw = () => { dirty = Math.max(dirty, 2); };
-window.__redrawFor = (n) => { dirty = Math.max(dirty, n); };
+window.__redraw = (e) => { dirty = Math.max(dirty, 2); if (!e) renderer.shadowMap.needsUpdate = true; };
+window.__redrawFor = (n) => { dirty = Math.max(dirty, n); renderer.shadowMap.needsUpdate = true; };
 controls.addEventListener('change', window.__redraw);
 renderer.setAnimationLoop(() => {
   const moved = controls.update();
@@ -1187,7 +1225,7 @@ function select(id) {
   if (!id) { window.__redraw?.(); renderSel(); renderTools(); return; }
   const groups = groupsOf(id);
   const bb = new THREE.Box3();
-  groups.forEach((g) => bb.expandByObject(g));
+  groups.forEach((g) => g.children.forEach((c) => { if (!c.userData.shade) bb.expandByObject(c); }));
   const box = new THREE.Box3Helper(bb, 0xff7a00);
   scene.add(box);
   sel = { id, groups, box };
@@ -1225,12 +1263,14 @@ function renderTools() {
   const more = ADD_MORE.has(kind);
   el.innerHTML = `<div class="name">${esc(window.__toolName?.(sel.id) || NAME_KO[kind] || kind)}</div><div class="keys">
       <button data-do="turn">↻ 90도</button>
+      ${window.__toolOp ? '<button data-do="swap">바꾸기</button>' : ''}
       ${more ? '<button data-do="more">＋ 하나 더</button>' : ''}
       <button data-do="gone" class="del">없애기</button></div>
     ${toolMsg ? `<div class="say">${esc(toolMsg)}</div>` : ''}`;
   const id = sel.id, name = NAME_KO[kind] || kind;
   el.querySelectorAll('[data-do]').forEach((b) => (b.onclick = () => toolOp({
     turn: { op: 'rotate', target: id, deg: -90 }, gone: { op: 'remove', target: id },
+    swap: { op: 'swap', target: id },
     more: { op: 'add', type: kind, count: 1, near: id } }[b.dataset.do], `${name} ${b.textContent.trim()}`)));
   placeTools();
 }

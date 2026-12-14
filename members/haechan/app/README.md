@@ -97,6 +97,7 @@ A.X 의 ops 형식은 그대로 두고, 실행하기 전에 앱이 거름. 못 �
 - 직접 고친 것은 통로가 좁아져도 반영하고 알림만, 실제로 겹치면 거절
 - "전체 배치를 바꿔 줘"와 "다른 배치 보기"는 통로·문 앞 규칙을 지키는 다른 안만 (`c1/relayout.py`). 없으면 그대로 둠
 - 제품 골라 추가: `GET /products` → 종류마다 실제 가진 제품(세 스타일). 왼쪽 목록에서 고르면 `/edit` 의 `model` 로 보냄. 그림은 viewer 의 `__viewer.thumb(file)` 이 모델에서 바로 그림. 화분 제품은 `members/hyukjun/assets/plant_models.json`
+- 바꾸기: 3D 단추 "바꾸기" → 왼쪽 목록에서 제품을 누르면 `/edit` `{op: "replace", target, type, model}`. 같은 종류면 모양만, 다른 종류면 빼고 그 자리에 놓음 (안 들어가면 그대로 두고 안내)
 - 좌석 줄이기·늘리기·다른 배치 보기는 대화창의 예시 단추 (A.X 없이 바로)
 - "도면 내려받기": `GET /stores/{s}/candidates/{c}/drawings` → A3 평면도 묶음(PDF·PNG·SVG·DXF). `matplotlib` 필요
 
