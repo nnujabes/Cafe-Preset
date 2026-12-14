@@ -26,11 +26,21 @@ export function sinkCutouts(counter,equipment) {
   return integratedUnits(counter,equipment).filter(e => ['bar_sink','hand_sink'].includes(e.kind))
     .map(e => ({center:localPoint(counter,e.center),width:e.size[0]-.06,depth:e.size[1]-.08}));
 }
+// 카운터 끝에 틈 없이 붙고 앞뒤 폭이 같은 쇼케이스 = 카운터와 한 덩어리로 그릴 것 (12.14 혁준). 옛 장면(0.6 m·틈)은 해당 없음
+export function joinedShowcases(counter, objects) {
+  return (objects || []).filter((o) => {
+    if (o.type !== 'showcase' || Math.abs(o.size[1]-counter.size[1])>.02) return false;
+    if (Math.abs(Math.sin(((o.rot_z||0)-(counter.rot_z||0))*Math.PI/180))>.01) return false;
+    const [x,y]=localPoint(counter,o.center);
+    return Math.abs(y)<.02 && Math.abs(Math.abs(x)-(counter.size[0]+o.size[0])/2)<.015;
+  });
+}
+export const SHOWCASE_BASE = .6;  // v3/cake_showcase 유리 아래 몸통 높이
 // 주방 가벽(C1 screens)을 카운터 좌표로 바꿈. 앞줄은 카운터 앞면과 같은 면에 놓아 한 덩어리로 보이게 한다.
-// → {side: 손님 쪽 부호, joined, panels:[{kind:'front'|'side', a:[x,y], b:[x,y], out:[nx,ny]}]}  a→b 는 바깥면의 선
-export function counterScreens(counter, partitions, polygon) {
+// → {side: 손님 쪽 부호, joined, panels:[{kind:'front'|'side'|'showcase', a:[x,y], b:[x,y], out:[nx,ny]}]}  a→b 는 바깥면의 선
+export function counterScreens(counter, partitions, polygon, showcases = []) {
   const screens=(partitions || []).filter(w=>w.kind==='kitchen' && w.h<=counter.center[2]+counter.size[2]/2+.35);
-  if(!screens.length || !polygon?.length)return {side:1,joined:false,panels:[]};
+  if((!screens.length && !showcases.length) || !polygon?.length)return {side:1,joined:false,panels:[]};
   const pts=polygon.map(p=>localPoint(counter,p));
   const mean=i=>pts.reduce((n,p)=>n+p[i],0)/pts.length;
   const side=mean(1)>0?-1:1,midX=mean(0),D=counter.size[1]/2,L=counter.size[0]/2;
@@ -59,6 +69,11 @@ export function counterScreens(counter, partitions, polygon) {
       const n=[-(b[1]-a[1]),b[0]-a[0]],m=Math.hypot(...n);
       panels.push({kind:'side',a,b,out:[n[0]/m,n[1]/m],thickness:T});
     }
+  }
+  for(const o of showcases) {
+    const x=localPoint(counter,o.center)[0],w=o.size[0]/2;
+    panels.push({kind:'showcase',a:[x-w,side*D],b:[x+w,side*D],out:[0,side],thickness:2*D,top:SHOWCASE_BASE});
+    joined=true;
   }
   return {side,joined,panels};
 }
