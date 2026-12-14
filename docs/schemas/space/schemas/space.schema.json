@@ -1097,7 +1097,8 @@
         },
         "profile": {
           "enum": [
-            "coffee_basic"
+            "coffee_basic",
+            "coffee_large"
           ]
         },
         "staff_count": {

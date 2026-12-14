@@ -16,13 +16,14 @@ import zones as Z
 import rules as R
 
 ENTRY = 1.1  # 0.9 m 실제 통행 폭과 5 cm 격자 오차를 함께 확보
-SCREEN_H = 1.3
 SCREEN_T = .08
 WORK_AISLE = 1.2
 BACK_DEPTH = .65
 MIN_BACK = WORK_AISLE + BACK_DEPTH + .05
 REQUIRED = frozenset(('table_fridge', 'ice_maker', 'prep_table', 'bar_sink',
                       'hand_sink', 'water_station', 'waste_bin'))
+# 20평 넘는 별도 주방(profile=coffee_large)에만 더하는 키 큰 유리문 냉장고
+TALL_FRIDGE = ('drink_fridge', .75, .65, 1.9)
 # A prep counter is also dry storage; no tall stock shelves by default.
 UNITS = [('table_fridge', 1.2, .65, .85), ('ice_maker', .6, .65, .85),
          ('prep_table', .6, .65, .85), ('bar_sink', .6, .65, .85),
@@ -30,7 +31,7 @@ UNITS = [('table_fridge', 1.2, .65, .85), ('ice_maker', .6, .65, .85),
 NAMES = {'table_fridge': '하부 우유 냉장고', 'ice_maker': '소형 제빙기',
          'bar_sink': '세척 싱크·피처 린서', 'hand_sink': '손 씻는 개수대',
          'prep_table': '제조 작업대·하부 수납', 'water_station': '정수·온수 장치',
-         'waste_bin': '뚜껑 폐기물 용기'}
+         'waste_bin': '뚜껑 폐기물 용기', 'drink_fridge': '유리문 냉장고 (음료·우유)'}
 
 
 def frame(space):
@@ -117,6 +118,7 @@ def plan(space, equipment_side='rear'):
         if any(polygon.intersection(g).area > .02 for g in hard + doors):
             continue
         # No extra opaque screen in front of the existing serving counter.
+        # 12.14 혁준: 가벽은 카운터와 일체형 → 높이를 상판에 맞춤 (3D는 같은 앞판·상판으로 이어 그림)
         segments = []
         runs=[(-length/2,length/2)]
         if front_open:runs.append(front_open)
@@ -151,7 +153,7 @@ def plan(space, equipment_side='rear'):
         if any(.05 < Point(a).distance(Point(b)) < .3-1e-6 for a,b in segments):
             continue
         screens = [{'id': f'new_wall_{i}', 'kind': 'kitchen', 'p1': a, 'p2': b,
-                    'h': min(SCREEN_H, space['room']['ceiling_h']), 'thickness': SCREEN_T,
+                    'h': round(min(counter['center'][2]+counter['size'][2]/2, space['room']['ceiling_h']), 3), 'thickness': SCREEN_T,
                     'material': 'wall_gypsum', 'door': None}
                    for i, (a, b) in enumerate(segments) if Point(a).distance(Point(b)) > .05]
         return {'counter_id': counter['id'], 'polygon': list(map(list, polygon.exterior.coords))[:-1],
@@ -164,6 +166,30 @@ def plan(space, equipment_side='rear'):
 
 
 def prepare(space):
+    """기본 주방을 정한 뒤, 20평 넘는 매장이면 큰 냉장고를 더한다."""
+    space, note = _prepare(space)
+    space, more = _enlarge(space)
+    return space, note + more
+
+
+def _enlarge(space):
+    """20평 초과: 주방 출입구 옆 벽에 키 큰 유리문 냉장고를 더한다. 주방 크기·출입구·카운터는 그대로.
+
+    기본 주방과 같은 검사를 통과해야 하고, 못 넣으면 이유를 남긴다."""
+    import strategy
+    import metrics
+    if strategy.classify(space)['size'] not in ('L', 'XL'):
+        return space, ''
+    if space['kitchen'].get('equipment_side', 'rear') != 'rear':
+        return space, ' · 큰 냉장고는 넣지 못함: 폭이 좁아 장비를 카운터 아래에 모은 주방이라 세울 벽이 없음'
+    trial = copy.deepcopy(space)
+    trial['kitchen']['profile'] = 'coffee_large'
+    if not _proposal_clear(trial) or not metrics.staff_access(trial, {'furniture': trial['objects']}):
+        return space, ' · 큰 냉장고는 넣지 못함: 직원 통로·기둥·문 여유와 겹침'
+    return trial, ' · 유리문 냉장고를 주방 벽에 배치'
+
+
+def _prepare(space):
     """주방 우선: 원본은 보존하고, 요청에 따라 카운터를 홀 쪽으로 옮긴 새 제안."""
     if not any(o['type']=='counter' for o in space['objects']):
         return _prepare_single_sided(space)
@@ -210,7 +236,7 @@ def prepare(space):
                     continue
                 if not _proposal_clear(trial):
                     continue
-                trial['meta']['schema'] = 'space_json_v1.17 (12.14)'
+                trial['meta']['schema'] = 'space_json_v1.18 (12.14)'
                 proposal=(trial, (f'주방 우선 확보: 카운터 앞뒤 {distance:.1f} m·좌우 {lateral:.1f} m·회전 {turn}° 재계획, '
                                   f'뒤 작업 통로 목표 {WORK_AISLE:.1f} m'+show_note))
                 if len([o for o in trial['objects'] if o['type']=='showcase'])<len(showcases):
@@ -382,7 +408,7 @@ def _prepare_single_sided(space):
         except ValueError:
             continue
         if not _proposal_clear(trial):continue
-        trial['meta']['schema'] = 'space_json_v1.17 (12.14)'
+        trial['meta']['schema'] = 'space_json_v1.18 (12.14)'
         proposal=(trial,'좁은 매장: 긴 벽을 따라 세로 카운터·하부 필수 장비·뒤 직원 작업 통로를 확보'+show_note)
         if len([o for o in trial['objects'] if o['type']=='showcase'])<len(showcases):
             if '착석 공간' in show_note:return proposal
@@ -413,6 +439,8 @@ def equipment(space):
         result.append({'kind': kind, 'name': NAMES[kind], 'center': [*center, h/2],
                        'size': [w, d, h], 'rot_z': rot, 'region': 'under_counter' if integrated else 'kitchen'})
         x += w
+    if kitchen.get('profile') == 'coffee_large':
+        result.append(_tall_fridge(space, result, rear + inset, rot, at, u))
     # Leave the center of the bar for espresso production; utilities use an end.
     # 12.14: 통합 카운터는 hi 쪽 끝이 개수대라, 정수기는 반대쪽 마른 끝(작업대 위)에 둔다.
     center = at(max(-length/2, lo)+.2 if integrated else min(length/2-.25, hi-.25), 0)
@@ -426,7 +454,35 @@ def equipment(space):
                    'center': [*center, .25], 'size': [.25, .35, .5],
                    'rot_z': rot, 'region': 'under_counter'})
     return result, ['커피 중심 소형 주방: 냉장·제빙·세척·손 씻기·제조/수납·정수/온수·폐기물',
-                    '대형 냉장고·냉동고·오븐·식기세척기·블렌더·추가 선반은 기본 배치에서 제외']
+                    ('유리문 냉장고 포함, 냉동고·오븐·식기세척기·블렌더·추가 선반은' if kitchen.get('profile') == 'coffee_large'
+                     else '대형 냉장고·냉동고·오븐·식기세척기·블렌더·추가 선반은') + ' 기본 배치에서 제외']
+
+
+def _tall_fridge(space, row, back, rot, at, u):
+    """장비 줄에서 직원 출입구 쪽 끝. 그 벽에 창이 있으면 줄을 밀고 반대쪽 끝에 세운다."""
+    kind, w, d, h = TALL_FRIDGE
+    origin = at(0, 0)
+    def lx(p):
+        return (p[0]-origin[0])*u[0] + (p[1]-origin[1])*u[1]
+    entry_x = lx(space['kitchen']['entry'][0])
+    lo = min(lx(e['center'])-e['size'][0]/2 for e in row)
+    hi = max(lx(e['center'])+e['size'][0]/2 for e in row)
+    sign = 1 if entry_x > (lo+hi)/2 else -1
+    item = {'kind': kind, 'name': NAMES[kind], 'size': [w, d, h], 'rot_z': rot, 'region': 'kitchen'}
+    def put(x):
+        return {**item, 'center': [*at(x, back+d/2), h/2]}
+    near = put(hi+w/2 if sign > 0 else lo-w/2)
+    far = put((lo if sign > 0 else hi) + sign*w/2)
+    walls = {o['id']: o for o in space['walls']}
+    glass = [Z.wall_band(walls[o['wall']], d+.2, o['offset']-o['w']/2, o['offset']+o['w']/2)
+             for o in space['openings'] if o['type'] in ('window', 'glass_front')]
+    covers = lambda e: any(Z.obj_poly(e).intersection(g).area > .02 for g in glass)
+    if covers(near) and not covers(far):
+        for e in row:
+            e['center'][0] += sign*w*u[0]
+            e['center'][1] += sign*w*u[1]
+        return far
+    return near
 
 
 def check_inventory(items):

@@ -15,7 +15,7 @@ import { placeKit } from './decor.js';
 import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 import { applyFinishOverrides, mergeFinish, applyLightingSteps } from './finish-overrides.mjs';
 import { shapeName, ductRuns, showCeilingDucts } from './plan-shape.mjs';
-import { integratedUnits, isSinkUpperPart } from './integrated-kitchen.mjs';
+import { counterScreens, integratedUnits, isSinkUpperPart } from './integrated-kitchen.mjs';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -406,6 +406,7 @@ async function build(spec, styleKey, mods = []) {
     cabinet: await furnMaterial(preset ? ({ white: 'oak', metal: 'metal', steel: 'steel' }[preset.counter.body] || 'oak') : 'oak',
       preset?.counter.body === 'white' ? presets.colors.white : null),
     top: await furnMaterial(preset ? preset.counter.top : 'birch'),
+    joinedScreens: Boolean(preset && spec.kitchen),
   };
   const kit = preset?.kit;
   // 스타일 붙박이 (style3d.js): 카운터·냉장고·천장 조명
@@ -544,7 +545,8 @@ async function build(spec, styleKey, mods = []) {
       return;
     }
     if (kind === 'counter' && preset) {
-      const c = await buildCounter(o, styleKey, {...s3,integrated:integratedUnits(o,spec.equipment || [])});
+      const c = await buildCounter(o, styleKey, {...s3,integrated:integratedUnits(o,spec.equipment || []),
+        screens:spec.kitchen?.counter_id===o.id ? counterScreens(o,spec.partitions || spec.kitchen.screens,spec.kitchen.polygon) : null});
       if (c) { group.add(c); n++; return; }
     }
     // 12.09: 상판 모양(c1_view TOP_MODEL, spec.SHAPE)과 낮은 탁자는 키트의 해당 모델로
