@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>매장 영상 올리기</title>
+  <title>매장 정보 넣기 · CafePreset</title>
   <style>
     * {
       box-sizing: border-box;
@@ -34,7 +34,7 @@
       color: #78716c;
     }
     .steps-nav li[aria-current="step"] {
-      color: #1e3a5f;
+      color: #b85c38;
       font-weight: 600;
     }
     .step-num {
@@ -75,7 +75,7 @@
       font-size: 15px;
     }
     .limits dt {
-      color: #5f666d;
+      color: #735641;
     }
     .limits dd {
       margin: 0;
@@ -84,14 +84,14 @@
     .limits small {
       font-size: 14px;
       font-weight: 400;
-      color: #5f666d;
+      color: #735641;
     }
     /* 찍는 법: 장면마다 svg 하나, 지금 장면만 보임 */
     .how {
       margin: 0 0 24px;
     }
     .how-stage {
-      background: #f1f4f6;
+      background: #f1e7d8;
       border-radius: 12px;
       overflow: hidden;
     }
@@ -119,7 +119,7 @@
       flex: 1;
       text-align: center;
       font-size: 14px;
-      color: #5f666d;
+      color: #735641;
       font-variant-numeric: tabular-nums;
     }
     .panel .how-nav button {
@@ -127,9 +127,9 @@
       min-height: 44px;
       padding: 8px 16px;
       font-size: 14px;
-      color: #2d2d2d;
-      background: #fff;
-      border: 2px solid #c3c8ce;
+      color: #2a1d16;
+      background: #fffdf9;
+      border: 2px solid #dccbb6;
     }
     .how-all {
       margin-top: 12px;
@@ -138,7 +138,7 @@
     .how-all summary {
       padding: 8px 0;
       cursor: pointer;
-      color: #2c5fd0;
+      color: #b85c38;
       font-weight: 600;
     }
     .how-all ol {
@@ -152,7 +152,7 @@
       display: block;
       padding: 32px 16px;
       text-align: center;
-      background: #ffffff;
+      background: #fffdf9;
       border: 1px dashed rgba(28, 25, 23, 0.32);
       border-radius: 12px;
       cursor: pointer;
@@ -160,8 +160,8 @@
     }
     .drop:hover,
     .drop.is-over {
-      border-color: #1e3a5f;
-      background: #eef2f7;
+      border-color: #b85c38;
+      background: #f8ebe0;
     }
     .file-input {
       position: absolute;
@@ -170,7 +170,7 @@
       height: 1px;
     }
     .file-input:focus-visible + .drop {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     .drop-main {
@@ -215,16 +215,16 @@
       font-weight: 600;
       border: 1px solid transparent;
       border-radius: 8px;
-      background: #1e3a5f;
+      background: #b85c38;
       color: #ffffff;
       cursor: pointer;
       transition: background-color 150ms ease-out;
     }
     button:hover:not(:disabled) {
-      background: #162c48;
+      background: #9c4a2a;
     }
     button:focus-visible {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     button:disabled {
@@ -288,20 +288,20 @@
       padding-top: 4px;
     }
     .stage.is-active .stage-mark {
-      border-color: #1e3a5f;
-      color: #1e3a5f;
-      box-shadow: inset 0 0 0 1px #1e3a5f;
+      border-color: #b85c38;
+      color: #b85c38;
+      box-shadow: inset 0 0 0 1px #b85c38;
     }
     .stage.is-active .stage-name,
     .stage.is-active .stage-state {
-      color: #1e3a5f;
+      color: #b85c38;
     }
     .stage.is-active .stage-desc {
       color: #57534e;
     }
     .stage.is-done .stage-mark {
-      background: #1e3a5f;
-      border-color: #1e3a5f;
+      background: #b85c38;
+      border-color: #b85c38;
       color: #ffffff;
     }
     .stage.is-done .stage-name {
@@ -328,7 +328,7 @@
     .bar-fill {
       height: 100%;
       width: 0;
-      background: #1e3a5f;
+      background: #b85c38;
       transition: width 150ms ease-out;
     }
     .result {
@@ -364,7 +364,7 @@
     .next-link {
       padding: 12px 16px;
       border-radius: 8px;
-      background: #1e3a5f;
+      background: #b85c38;
       color: #ffffff;
       font-size: 15px;
       font-weight: 600;
@@ -372,10 +372,10 @@
       transition: background-color 150ms ease-out;
     }
     .next-link:hover {
-      background: #162c48;
+      background: #9c4a2a;
     }
     .next-link:focus-visible {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     @media (max-width: 420px) {
@@ -395,64 +395,159 @@
     }
   </style>
   <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    /* 왼쪽 찍는 법, 오른쪽 주소·영상. 두 쪽 길이를 맞추고 남는 높이는 영상 칸이 채움 */
+    body { padding: 0 24px 32px; }
+    .page { max-width: 1200px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; }
+    .brand { font-size: 20px; font-weight: 700; color: #713d27; text-decoration: none; }
+    .steps-nav { margin: 0; font-size: 15px; }
+    h1 { margin: 8px 0 2px; font-size: 30px; letter-spacing: -0.03em; }
+    .lead { margin: 0 0 20px; font-size: 16px; }
+    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: stretch; }
+    .cols[hidden], #address-panel[hidden] { display: none; }
+    .cols .panel { margin: 0; padding: 22px 24px; }
+    .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .cols h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 19px; }
+    .cols h2 small { font-size: 14px; font-weight: 400; color: var(--muted); }
+    .cols h2 i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; font-style: normal; color: #5f7052; background: #e9ecdf; }
+    .side:not(.has-address) h2 i { display: none; }
+    .how { margin: 0; }
+    .how-text { min-height: 0; margin: 12px 2px; font-size: 16px; }
+    .how-all { margin-top: 8px; }
+    .limits { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 12px; margin: 12px 0 0; padding-top: 14px; border-top: 2px solid #e8dccb; font-size: 14px; }
+    .limits dd { font-size: 16px; color: var(--ink); }
+    #pick-panel { flex: 1; display: flex; flex-direction: column; }
+    .drop { flex: 1; display: grid; place-content: center; min-height: 130px; border-radius: 16px; }
+    .drop-main { font-size: 20px; font-weight: 700; }
+    .drop-sub { font-size: 15px; color: var(--muted); }
+    .panel #start-btn { width: 100%; margin-top: 14px; padding: 14px; font-size: 18px; }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input { flex: 1; min-width: 0; padding: 11px 18px; font: inherit; font-size: 16px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); }
+    .input-row input::placeholder { color: #8a7362; }
+    .input-row button { flex: none; padding: 11px 22px; }
+    #address-result { margin-top: 12px; padding: 10px 16px; font-size: 15px; color: var(--muted); background: #f1e7d8; border-radius: 12px; }
+    #address-result[hidden] { display: none; }
+    #address-result.is-error { color: #991b1b; }
+    #address-result b { color: var(--ink); }
+    #address-result p { margin: 0; }
+    #address-result p + p { margin-top: 4px; font-size: 14px; }
+    .facts { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+    .units { display: flex; flex-wrap: wrap; gap: 8px; max-height: 150px; margin-top: 8px; overflow-y: auto; }
+    .panel .units button { padding: 6px 14px; font-size: 14px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); }
+    .panel .units button:hover:not(:disabled) { color: var(--accent); background: #fffdf9; border-color: var(--accent); box-shadow: none; }
+    .more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 14px; font-size: 15px; color: var(--muted); }
+    .more[hidden], .demo-row[hidden] { display: none; }
+    .panel .link { width: auto; padding: 2px; font-size: 15px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; background: none; border: none; }
+    .panel .link:hover:not(:disabled) { color: #9c4a2a; background: none; box-shadow: none; }
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 14px; font-size: 15px; background: #f1e7d8; border-radius: 14px; }
+    .demo-row select { flex: 1; min-width: 90px; background: #fffdf9; }
+    .demo-row button { padding: 8px 16px; }
+    .demo-row p { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--muted); }
+    /* 진행: 왼쪽 단계별 %, 오른쪽 만들어지는 3D. 두 쪽 길이를 맞춤 */
+    #progress-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+    .total { display: flex; align-items: center; gap: 20px; margin-bottom: 10px; padding-bottom: 18px; border-bottom: 2px solid #e8dccb; }
+    .ring { position: relative; flex: none; display: grid; place-items: center; width: 104px; height: 104px; font-size: 24px; font-weight: 700; color: #713d27; font-variant-numeric: tabular-nums; }
+    .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 8; }
+    .ring .track { stroke: #f1e7d8; }
+    .ring .fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray 0.9s linear; }
+    .ring::after { content: ""; position: absolute; inset: 11px; border: 3px solid transparent; border-top-color: #e0a458; border-radius: 50%; animation: spin 1.4s linear infinite; }
+    .ring.is-still::after { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .total b { display: block; font-size: 19px; line-height: 1.4; }
+    .total span { font-size: 15px; color: var(--muted); }
+    .stage { grid-template-columns: 38px 1fr auto; align-items: center; gap: 14px; padding: 13px 0; }
+    .stage-mark { position: relative; width: 38px; height: 38px; font-size: 15px; }
+    .stage-name { font-size: 17px; }
+    .stage-desc { font-size: 14px; color: var(--muted); }
+    .stage-state { min-width: 3.2em; padding: 0; text-align: right; font-size: 17px; font-weight: 700; }
+    .stage:not(.is-active):not(.is-done):not(.is-failed) .stage-state { font-size: 14px; font-weight: 400; }
+    .stage.is-active .stage-mark { border-color: #f1e7d8; box-shadow: none; }
+    .stage.is-active .stage-mark::after { content: ""; position: absolute; inset: -3px; border: 4px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+    .stage .bar { height: 6px; border-radius: 3px; }
+    .stage:not(.is-active) .bar { display: none; }
+    .bar-fill { transition: width 0.9s linear; }
+    .next-link { flex: 1; padding: 14px; text-align: center; font-size: 18px; }
+    #model-panel { display: flex; flex-direction: column; }
+    .model-stage { position: relative; flex: 1; min-height: 400px; overflow: hidden; background: #f1e7d8; border-radius: 16px; }
+    .model-stage canvas, .model-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .model-stage iframe { opacity: 0; pointer-events: none; transition: opacity 0.8s; }
+    .model-stage.is-real iframe { opacity: 1; pointer-events: auto; }
+    #model-note { margin: 12px 2px 0; font-size: 15px; color: var(--muted); }
+    @media (max-width: 900px) {
+      #progress-cols { grid-template-columns: minmax(0, 1fr); }
+      .model-stage { min-height: 300px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ring::after, .stage.is-active .stage-mark::after { animation-duration: 4s; }
+    }
+    .foot { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+    @media (max-width: 900px) {
+      body { padding: 0 16px 24px; }
+      .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .side { order: -1; }
+      h1 { font-size: 25px; }
+    }
+    @media (max-width: 420px) {
+      .cols .panel { padding: 16px; }
+      .input-row button, .panel .how-nav button, .demo-row button { width: auto; }
+      .limits dd { font-size: 14px; }
+    }
+  </style>
 </head>
 <body>
   <main class="page">
-    <ol class="steps-nav">
-      <li><span class="step-num">1</span>주소</li>
-      <li aria-current="step"><span class="step-num">2</span>영상</li>
-      <li><span class="step-num">3</span>추천</li>
-    </ol>
-    <h1>매장 영상 올리기</h1>
-    <p class="lead">매장을 찍은 영상을 올리면 공간을 3D로 만들고 재질과 부착물을 찾아요.</p>
+    <div class="top">
+      <a class="brand" href="/">CafePreset</a>
+      <ol class="steps-nav">
+        <li aria-current="step"><span class="step-num">1</span>매장 정보</li>
+        <li><span class="step-num">2</span>추천</li>
+      </ol>
+    </div>
+    <h1 id="title">매장 영상을 올려 주세요</h1>
+    <p class="lead" id="lead">영상만으로도 매장을 3D로 만들고 배치를 추천해요.</p>
 
-    <section class="panel" id="pick-panel">
-      <h2>올리기 전에</h2>
-      <dl class="limits">
-        <dt>매장 크기</dt><dd>9평 이상, 35평 이하, 한 층</dd>
-        <dt>영상 길이</dt><dd>30초~1분 권장, 최대 2분 <small>(20초 미만은 안 돼요)</small></dd>
-        <dt>파일</dt><dd>mp4, mov · 500MB 이하</dd>
-      </dl>
-
-      <h2>찍는 법</h2>
+    <div class="cols" id="cols">
+      <section class="panel">
+        <h2>찍는 법</h2>
       <div class="how">
         <div class="how-stage" id="how-stage">
           <svg viewBox="0 0 560 260" aria-hidden="true">
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text>
-<path d="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" pathLength="100" fill="none" stroke="#4fa3f2" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;.85;1" dur="7s" repeatCount="indefinite"/></path>
-<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateMotion path="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text>
+<path d="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" pathLength="100" fill="none" stroke="#e0a458" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;.85;1" dur="7s" repeatCount="indefinite"/></path>
+<g><path d="M0 0L62-30V30Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#2a1d16"/><animateMotion path="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><g transform="translate(280 126)"><circle r="76" fill="none" stroke="#dde2e6" stroke-width="6"/>
-<circle r="76" fill="none" stroke="#4fa3f2" stroke-width="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="15s" repeatCount="indefinite"/></circle>
-<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="15s" repeatCount="indefinite"/></g></g>
-<text x="485" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="#2c5fd0">15초 이상</text><text x="485" y="144" text-anchor="middle" font-size="14" fill="#5f666d">실제 빠르기예요</text>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><g transform="translate(280 126)"><circle r="76" fill="none" stroke="#e8dccb" stroke-width="6"/>
+<circle r="76" fill="none" stroke="#e0a458" stroke-width="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="15s" repeatCount="indefinite"/></circle>
+<g><path d="M0 0L62-30V30Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#2a1d16"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="15s" repeatCount="indefinite"/></g></g>
+<text x="485" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="#b85c38">15초 이상</text><text x="485" y="144" text-anchor="middle" font-size="14" fill="#735641">실제 빠르기예요</text>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<path d="M30 36H380V214H30" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M250 36v22M238 58h24l-5 12h-14z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M300 170h52M326 170v42" stroke="#b5b9bd" stroke-width="7"/><circle cx="92" cy="102" r="13" fill="#2c5fd0"/><path d="M92 118v52M92 170l-13 42M92 170l13 42M92 130l28-6" stroke="#2c5fd0" stroke-width="9" stroke-linecap="round" fill="none"/>
-<g><animate attributeName="opacity" values="1;0" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L250 212H150Z" fill="#a3460f" opacity=".22"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40" transform="rotate(50 122 122)"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 120h74v80a5 5 0 0 1-5 5h-64a5 5 0 0 1-5-5z" fill="#d8dcdf"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#a3460f">✕ 바닥만 보임</text></g>
-<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L376 40V210Z" fill="#4fa3f2" opacity=".3"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 66h74l-18 26h-38z" fill="#e9edf0"/><path d="M474 80v12M466 92h16l-3 8h-10z" fill="#ffe08a" stroke="#343a40" stroke-width="1.5"/><path d="M455 168h38l18 30v7h-74v-7z" fill="#d8dcdf"/><path d="M462 150h24M474 150v26" stroke="#b5b9bd" stroke-width="5"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">✓ 천장과 바닥</text></g>
+<path d="M30 36H380V214H30" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M250 36v22M238 58h24l-5 12h-14z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M300 170h52M326 170v42" stroke="#b5b9bd" stroke-width="7"/><circle cx="92" cy="102" r="13" fill="#b85c38"/><path d="M92 118v52M92 170l-13 42M92 170l13 42M92 130l28-6" stroke="#b85c38" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g><animate attributeName="opacity" values="1;0" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L250 212H150Z" fill="#a3460f" opacity=".22"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#2a1d16" transform="rotate(50 122 122)"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M437 120h74v80a5 5 0 0 1-5 5h-64a5 5 0 0 1-5-5z" fill="#d8dcdf"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#a3460f">✕ 바닥만 보임</text></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L376 40V210Z" fill="#e0a458" opacity=".3"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#2a1d16"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M437 66h74l-18 26h-38z" fill="#f1e7d8"/><path d="M474 80v12M466 92h16l-3 8h-10z" fill="#ffe08a" stroke="#2a1d16" stroke-width="1.5"/><path d="M455 168h38l18 30v7h-74v-7z" fill="#d8dcdf"/><path d="M462 150h24M474 150v26" stroke="#b5b9bd" stroke-width="5"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">✓ 천장과 바닥</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><rect x="160" y="44" width="34" height="104" rx="4" fill="#dcc6a4" stroke="#8a6a3c" stroke-width="2"/><text x="177" y="101" text-anchor="middle" font-size="11" fill="#343a40">카운터</text><text x="384" y="50" text-anchor="middle" font-size="13" fill="#5f666d">구석</text>
-<g><circle r="11" fill="#2c5fd0"/><animateMotion path="M280 188L240 100L365 74" keyPoints="0;0;.432;.432;1;1" keyTimes="0;.25;.4;.62;.78;1" calcMode="linear" dur="8s" repeatCount="indefinite"/></g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.001;.25" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="280" cy="188" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="280" y="158" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.4;.62" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="240" cy="100" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="240" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.78;.999" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="365" cy="74" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="365" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text><rect x="160" y="44" width="34" height="104" rx="4" fill="#dcc6a4" stroke="#8a6a3c" stroke-width="2"/><text x="177" y="101" text-anchor="middle" font-size="11" fill="#2a1d16">카운터</text><text x="384" y="50" text-anchor="middle" font-size="13" fill="#735641">구석</text>
+<g><circle r="11" fill="#b85c38"/><animateMotion path="M280 188L240 100L365 74" keyPoints="0;0;.432;.432;1;1" keyTimes="0;.25;.4;.62;.78;1" calcMode="linear" dur="8s" repeatCount="indefinite"/></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.001;.25" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="280" cy="188" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="280" y="158" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.4;.62" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="240" cy="100" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="240" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.78;.999" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="365" cy="74" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="365" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><path d="M410 46V206" stroke="#4fa3f2" stroke-width="9"/><text x="424" y="130" font-size="14" fill="#2c5fd0">유리창</text>
-<g><path d="M0 0L52-26V26Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><animateMotion path="M335 192V62V192" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
-<g font-size="22" font-weight="700" fill="#2c5fd0" text-anchor="middle"><text x="235" y="126"><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>첫 번째</text><text x="235" y="126" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>한 번 더</text></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text><path d="M410 46V206" stroke="#e0a458" stroke-width="9"/><text x="424" y="130" font-size="14" fill="#b85c38">유리창</text>
+<g><path d="M0 0L52-26V26Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><animateMotion path="M335 192V62V192" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+<g font-size="22" font-weight="700" fill="#b85c38" text-anchor="middle"><text x="235" y="126"><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>첫 번째</text><text x="235" y="126" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>한 번 더</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="90" y="36" width="380" height="178" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M180 36v24M166 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M172 76L134 210h92L188 76Z" fill="#ffe08a" opacity=".45"/><path d="M280 36v24M266 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M272 76L234 210h92L288 76Z" fill="#ffe08a" opacity=".45"/><path d="M380 36v24M366 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M372 76L334 210h92L388 76Z" fill="#ffe08a" opacity=".45"/><path d="M150 170h60M180 170v42M350 170h60M380 170v42" stroke="#b5b9bd" stroke-width="7"/>
-<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;250 0;250 0" keyTimes="0;.12;.5;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.4;.5;1" dur="6s" repeatCount="indefinite"/><circle cx="250" cy="122" r="12" fill="#8b9299"/><path d="M250 137v42M250 179l-11 32M250 179l11 32" stroke="#8b9299" stroke-width="8" stroke-linecap="round"/><text x="250" y="102" text-anchor="middle" font-size="14" fill="#5f666d">손님</text></g>
-<rect x="92" y="38" width="376" height="174" fill="#1d2833" opacity=".62"><animate attributeName="opacity" values=".62;.62;0;0" keyTimes="0;.5;.62;1" dur="6s" repeatCount="indefinite"/></rect>
-<text x="280" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.62" calcMode="discrete" dur="6s" repeatCount="indefinite"/>✓ 이제 찍어요</text>
+<rect x="90" y="36" width="380" height="178" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M180 36v24M166 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M172 76L134 210h92L188 76Z" fill="#ffe08a" opacity=".45"/><path d="M280 36v24M266 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M272 76L234 210h92L288 76Z" fill="#ffe08a" opacity=".45"/><path d="M380 36v24M366 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M372 76L334 210h92L388 76Z" fill="#ffe08a" opacity=".45"/><path d="M150 170h60M180 170v42M350 170h60M380 170v42" stroke="#b5b9bd" stroke-width="7"/>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;250 0;250 0" keyTimes="0;.12;.5;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.4;.5;1" dur="6s" repeatCount="indefinite"/><circle cx="250" cy="122" r="12" fill="#8b9299"/><path d="M250 137v42M250 179l-11 32M250 179l11 32" stroke="#8b9299" stroke-width="8" stroke-linecap="round"/><text x="250" y="102" text-anchor="middle" font-size="14" fill="#735641">손님</text></g>
+<rect x="92" y="38" width="376" height="174" fill="#2a1d16" opacity=".62"><animate attributeName="opacity" values=".62;.62;0;0" keyTimes="0;.5;.62;1" dur="6s" repeatCount="indefinite"/></rect>
+<text x="280" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.62" calcMode="discrete" dur="6s" repeatCount="indefinite"/>✓ 이제 찍어요</text>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="62" y="22" width="112" height="206" rx="16" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M72 60h92l-24 30H96zM96 150h44l24 40H72z" fill="#e9edf0"/><path d="M96 90h44v60H96z" fill="#f7f8f9" stroke="#dde2e6"/><circle cx="118" cy="208" r="10" fill="#c62f2f"><animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="118" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#c62f2f">찍는 중</text>
-<g transform="translate(262 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><circle cx="-4" cy="-4" r="12" fill="none" stroke="#343a40" stroke-width="4"/><path d="M5 5l11 11M-10-4H2M-4-10V2" stroke="#343a40" stroke-width="3"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">확대</text></g><g transform="translate(366 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="#343a40">0.5×</text><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">렌즈 바꾸기</text></g><g transform="translate(470 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><path d="M-9-12v24M9-12v24" stroke="#343a40" stroke-width="8"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">중간에 끊기</text></g>
-<rect x="226" y="196" width="284" height="12" rx="6" fill="#dde2e6"/><rect x="226" y="196" width="0" height="12" rx="6" fill="#4fa3f2"><animate attributeName="width" values="0;284;284" keyTimes="0;.85;1" dur="6s" repeatCount="indefinite"/></rect><text x="368" y="234" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">처음부터 끝까지 한 번에</text>
+<rect x="62" y="22" width="112" height="206" rx="16" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M72 60h92l-24 30H96zM96 150h44l24 40H72z" fill="#f1e7d8"/><path d="M96 90h44v60H96z" fill="#f7f8f9" stroke="#e8dccb"/><circle cx="118" cy="208" r="10" fill="#c62f2f"><animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="118" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#c62f2f">찍는 중</text>
+<g transform="translate(262 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><circle cx="-4" cy="-4" r="12" fill="none" stroke="#2a1d16" stroke-width="4"/><path d="M5 5l11 11M-10-4H2M-4-10V2" stroke="#2a1d16" stroke-width="3"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">확대</text></g><g transform="translate(366 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="#2a1d16">0.5×</text><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">렌즈 바꾸기</text></g><g transform="translate(470 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><path d="M-9-12v24M9-12v24" stroke="#2a1d16" stroke-width="8"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">중간에 끊기</text></g>
+<rect x="226" y="196" width="284" height="12" rx="6" fill="#e8dccb"/><rect x="226" y="196" width="0" height="12" rx="6" fill="#e0a458"><animate attributeName="width" values="0;284;284" keyTimes="0;.85;1" dur="6s" repeatCount="indefinite"/></rect><text x="368" y="234" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">처음부터 끝까지 한 번에</text>
           </svg>
         </div>
         <p class="how-text" id="how-text">휴대폰을 세로로 들고, 입구에서 시작해 한 바퀴 돌아 처음 자리로 돌아와 주세요.</p>
@@ -475,52 +570,102 @@
           </ol>
         </details>
       </div>
+        <dl class="limits">
+          <div><dt>매장 크기</dt><dd>9~35평, 한 층</dd></div>
+          <div><dt>영상 길이</dt><dd>30초~1분</dd></div>
+          <div><dt>파일</dt><dd>mp4, mov · 500MB 이하</dd></div>
+        </dl>
+      </section>
 
-      <input class="file-input" type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov" />
-      <label class="drop" for="file-input" id="drop-zone">
-        <span class="drop-main">영상 파일 고르기</span>
-        <span class="drop-sub">여기로 끌어 놓아도 돼요</span>
-      </label>
-      <p class="file-info" id="file-info" hidden>
-        <span class="file-name" id="file-name"></span>
-        <span class="file-size" id="file-size"></span>
-      </p>
-      <p class="message" id="pick-message" role="alert"></p>
-      <div class="actions">
-        <button type="button" id="start-btn" disabled>올리고 분석 시작</button>
-      </div>
-    </section>
+      <div class="side" id="side">
+        <section class="panel" id="address-panel" hidden>
+          <h2><i>1</i>매장 주소 <small>몰라도 영상을 올릴 수 있어요</small></h2>
+          <form class="input-row" id="address-form">
+            <input type="text" id="address-input" aria-label="매장 주소 (도로명과 동·호수)" placeholder="예: 서울 강남구 테헤란로 1 상가동 101호" autocomplete="street-address" />
+            <button type="submit" id="lookup-btn">조회</button>
+          </form>
+          <div id="address-result" role="status" hidden></div>
+        </section>
 
-    <section class="panel" id="precomputed-panel" hidden>
-      <h2>미리 복원해 둔 매장으로 보기</h2>
-      <p class="lead">영상 없이 해 볼 수 있어요. 3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
-      <label for="precomputed-select">매장</label>
-      <select id="precomputed-select"></select>
-      <div class="actions">
-        <button type="button" id="precomputed-btn">이 매장으로 시작</button>
+        <section class="panel" id="pick-panel">
+          <h2><i>2</i>매장 영상</h2>
+          <input class="file-input" type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov" />
+          <label class="drop" for="file-input" id="drop-zone">
+            <span class="drop-main">영상 파일 고르기</span>
+            <span class="drop-sub">여기로 끌어 놓아도 돼요</span>
+          </label>
+          <p class="file-info" id="file-info" hidden>
+            <span class="file-name" id="file-name"></span>
+            <span class="file-size" id="file-size"></span>
+          </p>
+          <p class="message" id="pick-message" role="alert"></p>
+          <button type="button" id="start-btn" disabled>올리고 분석 시작</button>
+          <div class="more" id="demo-more" hidden>
+            <span>영상이 없나요?</span>
+            <button type="button" class="link" id="demo-open" aria-expanded="false" aria-controls="demo-row">예시 매장으로 해 보기</button>
+          </div>
+          <div class="demo-row" id="demo-row" hidden>
+            <label for="precomputed-select">매장</label>
+            <select id="precomputed-select"></select>
+            <button type="button" id="precomputed-btn">이 매장으로 시작</button>
+            <p>3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
+          </div>
+          <div class="more" id="address-more">
+            <span>주소를 알게 되면 면적이 더 정확해져요.</span>
+            <button type="button" class="link" id="address-open">주소 넣기</button>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
 
-    <section class="panel" id="progress-panel" hidden>
-      <h2>진행 상태</h2>
-      <ol class="stages" id="stages"></ol>
-      <div class="result" id="result" role="status" hidden></div>
-      <div class="next-row" id="next-row" hidden>
-        <a class="next-link" id="plan-link" href="#">추천 받기</a>
-      </div>
-    </section>
+    <div class="cols" id="progress-cols" hidden>
+      <section class="panel" id="progress-panel">
+        <div class="total">
+          <div class="ring" id="ring">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="track" cx="50" cy="50" r="45" />
+              <circle class="fill" id="ring-fill" cx="50" cy="50" r="45" pathLength="100" />
+            </svg>
+            <span id="total-pct">0%</span>
+          </div>
+          <div>
+            <b id="total-now" role="status">시작하고 있어요.</b>
+            <span id="total-left"></span>
+          </div>
+        </div>
+        <ol class="stages" id="stages"></ol>
+        <div class="result" id="result" role="status" hidden></div>
+        <div class="next-row" id="next-row" hidden>
+          <a class="next-link" id="plan-link" href="#">추천 배치 보러 가기</a>
+        </div>
+      </section>
+      <section class="panel" id="model-panel">
+        <h2 id="model-title">매장을 만들고 있어요</h2>
+        <div class="model-stage" id="model-stage">
+          <canvas id="build" aria-hidden="true"></canvas>
+          <iframe id="model3d" title="내 매장 3D"></iframe>
+        </div>
+        <p id="model-note"></p>
+      </section>
+    </div>
+    <p class="foot">허가 판단이 아닌 사전 점검이에요</p>
   </main>
 
   <script src="/static/messages.js"></script>
+  <script src="/static/view3d.js"></script>
+  <script src="/static/build3d.js"></script>
   <script>
-    // 화면 단계 ↔ API 5.2 영상 분석 단계(step)
+    // 화면 단계 ↔ API 5.2 영상 분석·추천 단계(step). steps 의 숫자는 보통 걸리는 초
+    // (12.11~14 영상 7개와 S108 을 잰 값). 재질 찾기는 서버가 실제 %를 주고, 나머지는 걸린 시간으로 냄
     const STAGES = [
-      { id: "upload", name: "업로드", desc: "영상을 서버로 보내요", steps: [] },
-      { id: "space", name: "3D 복원", desc: "영상 품질을 보고 매장 공간을 3D로 만들어요", steps: ["quality", "recon", "detect"] },
-      { id: "vl", name: "재질·부착물 찾기", desc: "바닥·벽·천장 재질과 소방 설비를 찾아요", steps: ["vl"] },
-      { id: "merge", name: "공간 정리", desc: "찾은 것을 하나로 모아요", steps: ["merge"] },
+      { id: "upload", name: "영상 올리기", desc: "영상을 서버로 보내요", steps: { upload: 5 } },
+      { id: "space", name: "3D 만들기", desc: "영상으로 매장 공간을 3D로 만들어요", steps: { quality: 3, recon: 150, detect: 45 } },
+      { id: "vl", name: "재질·부착물 찾기", desc: "바닥·벽·천장 재질과 소방 설비를 찾아요", steps: { vl: 135 } },
+      { id: "merge", name: "공간 정리", desc: "찾은 것을 하나로 모아요", steps: { merge: 3 } },
+      { id: "furnish", name: "가구 배치", desc: "스타일 세 가지로 가구를 놓고 소리와 점검까지 해요", steps: { layout: 50, acoustic: 1, checkup: 1 } },
     ];
-    const storeId = new URLSearchParams(location.search).get("store");
+    const VL_LOAD = 0.2; // 재질 찾기에서 모델을 올리는 몫 (서버가 %를 주기 전)
+    let storeId = new URLSearchParams(location.search).get("store"); // 처음 필요할 때 만듦 (ensureStore)
 
     const fileInputEl = document.getElementById("file-input");
     const dropZoneEl = document.getElementById("drop-zone");
@@ -529,8 +674,8 @@
     const fileSizeEl = document.getElementById("file-size");
     const pickMessageEl = document.getElementById("pick-message");
     const startBtnEl = document.getElementById("start-btn");
-    const pickPanelEl = document.getElementById("pick-panel");
-    const progressPanelEl = document.getElementById("progress-panel");
+    const colsEl = document.getElementById("cols");
+    const progressColsEl = document.getElementById("progress-cols");
     const stagesEl = document.getElementById("stages");
     const resultEl = document.getElementById("result");
     const nextRowEl = document.getElementById("next-row");
@@ -540,9 +685,156 @@
     let pollTimerId = null;
     const stageEls = {};
 
-    if (storeId) {
-      planLinkEl.href = `/plan?store=${encodeURIComponent(storeId)}`;
+    async function ensureStore() {
+      if (storeId) return storeId;
+      const res = await fetch("/stores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "내 매장" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(CafeMessages.errorText(data, "매장을 만들지 못했어요. 다시 해 볼까요?"));
+      storeId = data.store_id;
+      history.replaceState(null, "", `${location.pathname}?store=${encodeURIComponent(storeId)}`); // 새로 고쳐도 이어지게
+      return storeId;
     }
+
+    // ---------- 주소 ----------
+    // /address = 주소 + 영상, /upload = 영상만. "주소 넣기"를 누르면 고른 영상은 둔 채 주소 칸만 더 보임
+    const addressPanelEl = document.getElementById("address-panel");
+    const addressInputEl = document.getElementById("address-input");
+    const addressResultEl = document.getElementById("address-result");
+    const lookupBtnEl = document.getElementById("lookup-btn");
+    let lookedAddress = ""; // 조회한 주소
+
+    function showAddress() {
+      addressPanelEl.hidden = false;
+      document.getElementById("side").classList.add("has-address");
+      document.getElementById("address-more").hidden = true;
+      setTitle();
+    }
+
+    function setTitle() {
+      const both = !addressPanelEl.hidden;
+      document.getElementById("title").textContent = both ? "주소와 영상을 넣어 주세요" : "매장 영상을 올려 주세요";
+      document.getElementById("lead").textContent = both
+        ? "주소로 면적과 용도를 확인하고, 영상으로 매장을 3D로 만들어요."
+        : "영상만으로도 매장을 3D로 만들고 배치를 추천해요.";
+    }
+
+    function addressResult(isError, ...nodes) {
+      addressResultEl.className = isError ? "is-error" : "";
+      addressResultEl.replaceChildren(...nodes);
+      addressResultEl.hidden = !nodes.length;
+    }
+
+    function unitButtons(title, choices) {
+      const wrap = el("div", "units");
+      choices.forEach(({ text, lookup }) => {
+        const btn = el("button", "", text);
+        btn.type = "button";
+        btn.addEventListener("click", () => lookupAddress(lookup));
+        wrap.append(btn);
+      });
+      return [el("p", "", title), wrap];
+    }
+
+    // 조회 결과의 notes 는 개발용 문장이라 화면에 안 보이고 로그에만 남김 (병수 #62 리뷰)
+    function showBuilding(result) {
+      const b = result.building;
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      if (notes.length) console.log("건축물대장 조회 notes:", notes);
+      const mock = result.detail && result.detail.mock ? [el("p", "", "시험용 가짜 조회 결과예요.")] : [];
+      if (b && b.area_registered_m2 !== null && b.area_registered_m2 !== undefined) {
+        const floor = b.floor === null || b.floor === undefined ? null : b.floor < 0 ? `지하 ${-b.floor}층` : `${b.floor}층`;
+        const facts = el("div", "facts");
+        [["용도", b.use], ["층", floor], ["전용면적", `${b.area_registered_m2}㎡`]].forEach(([name, value]) => {
+          const item = el("span", "", `${name} `);
+          item.append(el("b", "", value || "모름"));
+          facts.append(item);
+        });
+        const extra = [];
+        if (!b.use) extra.push(el("p", "", "건축물 정보 일부를 확인하지 못했어요. 동·호수·층을 확인해 주세요."));
+        if (notes.some((n) => n.includes("층별개요 면적을 씀"))) extra.push(el("p", "", "면적은 층 전체 기준이라 실제 매장보다 클 수 있어요."));
+        return addressResult(false, facts, ...extra, ...mock);
+      }
+      const { units = [], dongs = [], addresses = [] } = result.candidates || {};
+      // 호별 대장이 없는 일반 건물은 층을 알아야 면적이 나옴. 동만 물으면 같은 질문이 되풀이됨
+      if (!units.length && notes.some((n) => n.includes("층을 몰라"))) {
+        const what = dongs.length > 1 ? "동과 층" : "층";
+        return addressResult(false, el("p", "", `${what}을 알아야 면적을 찾을 수 있어요. 주소 끝에 "${dongs.length > 1 ? "○○동 1층" : "1층"}"처럼 붙여서 다시 조회해 주세요.`), ...mock);
+      }
+      if (units.length) {
+        return addressResult(false, ...unitButtons("호실을 골라 주세요", units.map((u) => ({
+          text: [u.dongNm, u.hoNm && (/\d$/.test(u.hoNm) ? `${u.hoNm}호` : u.hoNm)].filter(Boolean).join(" "),
+          lookup: { dong: u.dongNm, ho: u.hoNm, floor: u.floor },
+        }))), ...mock);
+      }
+      if (dongs.length > 1) {
+        return addressResult(false, ...unitButtons("동을 골라 주세요", dongs.filter((d) => d.dongNm).map((d) => ({ text: d.dongNm, lookup: { dong: d.dongNm } }))), ...mock);
+      }
+      if (addresses.length > 1) {
+        return addressResult(false, ...unitButtons("주소를 골라 주세요", addresses.map((a, i) => ({ text: a.bdNm ? `${a.roadAddr} (${a.bdNm})` : a.roadAddr, lookup: { pick: i } }))), ...mock);
+      }
+      addressResult(false, el("p", "", "자동으로 찾지 못했어요. 영상 그대로 크기를 보여 드릴게요."), ...mock);
+    }
+
+    async function lookupAddress(lookup = null) {
+      const address = addressInputEl.value.trim();
+      if (!address) return addressResult(true, el("p", "", "주소를 입력해 주세요."));
+      lookedAddress = address;
+      pickMessageEl.textContent = "";
+      lookupBtnEl.disabled = addressInputEl.disabled = true;
+      addressResult(false, el("p", "", `${CafeMessages.stepText("building")} (최대 20초)`));
+      const FAIL = "조회에 실패했어요. 다시 해 볼까요?";
+      try {
+        const id = await ensureStore();
+        const res = await fetch(`/stores/${encodeURIComponent(id)}/input`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(lookup ? { address, lookup } : { address }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) throw new Error(CafeMessages.errorText(data, FAIL));
+        for (;;) {
+          const jobRes = await fetch(`/jobs/${encodeURIComponent(data.job_id)}`);
+          if (!jobRes.ok) throw new Error(FAIL);
+          const job = await jobRes.json();
+          if (job.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
+          if (job.status === "done") {
+            showBuilding(job.result || {});
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      } catch (err) {
+        lookedAddress = "";
+        addressResult(true, el("p", "", err instanceof TypeError ? FAIL : err.message));
+      } finally {
+        lookupBtnEl.disabled = addressInputEl.disabled = false;
+      }
+    }
+
+    // 적어 놓고 조회를 안 누른 주소가 빠진 채 분석되지 않게
+    function addressLeft() {
+      if (addressPanelEl.hidden || addressInputEl.value.trim() === lookedAddress) return false;
+      if (!addressInputEl.value.trim()) return false;
+      pickMessageEl.textContent = "주소를 적으셨어요. 조회를 먼저 눌러 주세요. 주소 없이 하려면 칸을 비워 주세요.";
+      return true;
+    }
+
+    document.getElementById("address-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      lookupAddress();
+    });
+    document.getElementById("address-open").addEventListener("click", () => {
+      showAddress();
+      history.replaceState(null, "", `/address${location.search}`);
+      addressInputEl.focus();
+    });
+    if (location.pathname === "/address") showAddress();
+
+    // ---------- 영상 ----------
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -653,6 +945,9 @@
       chooseFile(e.dataTransfer.files[0]);
     });
 
+    const sumOf = (list) => list.reduce((a, b) => a + b, 0);
+    const stageSec = (stage) => sumOf(Object.values(stage.steps));
+
     function buildStages() {
       stagesEl.innerHTML = "";
       STAGES.forEach((stage, i) => {
@@ -660,46 +955,149 @@
         const mark = el("span", "stage-mark", String(i + 1));
         mark.setAttribute("aria-hidden", "true");
         const body = el("div");
-        const desc = el("div", "stage-desc", stage.desc);
-        body.append(el("div", "stage-name", stage.name), desc);
-        if (stage.id === "upload") {
-          const bar = el("div", "bar");
-          bar.append(el("div", "bar-fill"));
-          body.append(bar);
-        }
+        const bar = el("div", "bar");
+        const fill = el("div", "bar-fill");
+        bar.append(fill);
+        body.append(el("div", "stage-name", stage.name), el("div", "stage-desc", stage.desc), bar);
         const state = el("span", "stage-state", "대기");
         li.append(mark, body, state);
         stagesEl.append(li);
-        stageEls[stage.id] = { li, mark, state, desc, index: i, baseDesc: stage.desc };
+        stageEls[stage.id] = { li, mark, state, fill, index: i, part: 0 };
       });
+      document.getElementById("ring").classList.remove("is-still");
+      drawTotal("시작하고 있어요.");
     }
 
-    function setStage(id, kind, text) {
+    // part: 그 단계가 끝난 정도 0~1. 뒤로 가지 않음
+    function setStage(id, kind, part) {
       const s = stageEls[id];
+      s.part = kind === "done" ? 1 : kind ? Math.max(s.part, part || 0) : 0;
+      const pct = Math.floor(s.part * 100);
       s.li.className = kind ? `stage is-${kind}` : "stage";
       s.mark.textContent = kind === "done" ? "✓" : kind === "failed" ? "!" : String(s.index + 1);
-      s.state.textContent = text;
+      s.state.textContent = kind === "failed" ? "실패" : kind ? `${pct}%` : "대기";
+      s.fill.style.width = `${pct}%`;
     }
 
-    // 서버 step → 화면 단계. 앞은 완료, 지금은 진행 중(또는 실패), 뒤는 대기
-    function showServerStep(step, status) {
-      const current = STAGES.findIndex((s) => s.steps.includes(step));
+    function drawTotal(text) {
+      const total = sumOf(STAGES.map(stageSec));
+      const done = sumOf(STAGES.map((s) => stageSec(s) * stageEls[s.id].part));
+      const pct = Math.floor((done / total) * 100);
+      document.getElementById("total-pct").textContent = `${pct}%`;
+      document.getElementById("ring-fill").style.strokeDasharray = `${pct} 100`;
+      if (text) document.getElementById("total-now").textContent = text;
+      const left = total - done;
+      document.getElementById("total-left").textContent =
+        pct >= 100 ? "" : left > 75 ? `약 ${Math.round(left / 60)}분 남았어요` : left > 12 ? "1분 안에 끝나요" : "거의 다 됐어요";
+    }
+
+    // 단계 안에서 끝난 정도. 보통보다 오래 걸리면 99% 를 넘지 않게 천천히 감
+    function partOf(job) {
+      const stage = STAGES.find((s) => job.step in s.steps);
+      const usual = stage.steps[job.step];
+      const x = job.step_sec / usual;
+      let part = x < 0.9 ? x : 0.99 - 0.09 * Math.exp((0.9 - x) * 4);
+      if (job.progress !== null) part = job.progress / 100;
+      else if (job.step === "vl") part = Math.min(part, VL_LOAD);
+      const names = Object.keys(stage.steps);
+      const before = sumOf(names.slice(0, names.indexOf(job.step)).map((n) => stage.steps[n]));
+      return (before + part * usual) / stageSec(stage);
+    }
+
+    // 서버 작업 → 화면 단계. 앞은 100%, 지금은 %, 뒤는 대기
+    function showServerStep(job) {
+      const current = STAGES.findIndex((s) => job.step in s.steps);
       STAGES.forEach((stage, i) => {
-        stageEls[stage.id].desc.textContent = stageEls[stage.id].baseDesc;
-        if (stage.id === "upload" || i < current || status === "done") {
-          setStage(stage.id, "done", "완료");
-        } else if (i === current) {
-          // 진행 중인 단계는 서버 step 문장(#79)으로 바꿔 보임
-          stageEls[stage.id].desc.textContent = CafeMessages.stepText(step) || stageEls[stage.id].baseDesc;
-          if (status === "failed") setStage(stage.id, "failed", "실패");
-          else if (status === "queued") setStage(stage.id, "active", "차례 기다림");
-          else setStage(stage.id, "active", "진행 중");
-        } else {
-          setStage(stage.id, "", "대기");
-        }
+        if (i < current || (i === current && job.status === "done")) setStage(stage.id, "done");
+        else if (i === current) setStage(stage.id, job.status === "failed" ? "failed" : "active", job.status === "queued" ? 0 : partOf(job));
+        else setStage(stage.id, "");
       });
-      const bar = stageEls.upload.li.querySelector(".bar");
-      if (bar) bar.hidden = true;
+      drawTotal(job.status === "failed" ? "멈췄어요." : CafeMessages.stepText(job.step));
+      build.set(stageEls.space.part);
+    }
+
+    // ---------- 오른쪽 3D: 만들어지는 그림 → 빈 매장 → 가구를 놓은 매장 ----------
+    const build = Build3d.create(document.getElementById("build"));
+    const modelStageEl = document.getElementById("model-stage");
+    const modelEl = document.getElementById("model3d");
+    let modelScene = ""; // 지금 보이거나 여는 중인 장면
+    let modelWork = Promise.resolve();
+    let turnTimer = null;
+
+    function modelText(title, note) {
+      document.getElementById("model-title").textContent = title;
+      document.getElementById("model-note").textContent = note;
+    }
+
+    function resetModel() {
+      clearInterval(turnTimer);
+      modelScene = "";
+      modelWork = Promise.resolve();
+      modelEl.removeAttribute("src");
+      modelStageEl.classList.remove("is-real");
+      build.reset();
+      build.start();
+      modelText("매장을 만들고 있어요", "만드는 과정을 나타낸 그림이에요. 3D가 완성되면 여기에 내 매장이 나와요.");
+    }
+
+    // 천천히 돌려 보여 줌. 사장님이 직접 돌리면 멈춤
+    function turnModel(win) {
+      const { camera, controls } = win.__viewer;
+      controls.addEventListener("start", () => clearInterval(turnTimer));
+      camera.position.sub(controls.target).multiplyScalar(1.22).add(controls.target); // 돌 때 모서리가 안 잘리게
+      controls.update();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      clearInterval(turnTimer);
+      turnTimer = setInterval(() => {
+        if (document.hidden) return;
+        const from = camera.position.clone().sub(controls.target);
+        const angle = 0.006;
+        camera.position.x = controls.target.x + from.x * Math.cos(angle) + from.z * Math.sin(angle);
+        camera.position.z = controls.target.z - from.x * Math.sin(angle) + from.z * Math.cos(angle);
+        controls.update();
+        win.__redraw?.();
+      }, 40);
+    }
+
+    // which: empty(빈 매장)·a(첫 배치). mark 가 다르면 다시 읽음 (재질을 찾은 뒤)
+    function showModel(which, mark, title, note) {
+      const scene = `c1:app_${storeId}_${which}_${mark}`;
+      if (scene === modelScene) return;
+      modelScene = scene;
+      modelWork = modelWork.then(async () => {
+        if (scene !== modelScene) return; // 기다리는 사이 더 새 장면이 생김
+        const status = await (await fetch("/view3d/status")).json();
+        if (!status.available) return;
+        const want = { scene, style: which === "empty" ? "spec" : "white_minimal", mods: [] };
+        const viewer = modelEl.contentWindow.__viewer;
+        if (viewer) {
+          const [pos, target] = [viewer.camera.position.clone(), viewer.controls.target.clone()];
+          await viewer.load(want.scene, want.style, want.mods);
+          viewer.camera.position.copy(pos);
+          viewer.controls.target.copy(target);
+          viewer.controls.update();
+        } else {
+          await CafeView3d.open(modelEl, want);
+          modelEl.contentWindow.dispatchEvent(new Event("resize"));
+          turnModel(modelEl.contentWindow);
+        }
+        modelStageEl.classList.add("is-real");
+        build.stop();
+        modelText(title, note);
+      }).catch(() => {}); // 3D 를 못 열어도 분석은 그대로 감
+    }
+
+    function showEmptyModel(mark) {
+      showModel("empty", mark, "내 매장이에요", "영상으로 만든 내 매장이에요. 끌어서 둘러보세요.");
+    }
+
+    // 실제 방 모양으로 그림을 바꿈 (3D 보기가 없는 매장·PC 에서 보임)
+    function drawRealRoom(space) {
+      build.room({
+        poly: space.room.polygon,
+        h: space.room.ceiling_h,
+        holes: [],
+      });
     }
 
     function showResult(text, isError) {
@@ -709,7 +1107,7 @@
       p.style.margin = "0";
       resultEl.append(p);
       if (isError) {
-        const retry = el("button", "", "다시 올리기");
+        const retry = el("button", "", "다시 하기");
         retry.type = "button";
         retry.addEventListener("click", resetToPick);
         resultEl.append(retry);
@@ -717,24 +1115,31 @@
       resultEl.hidden = false;
     }
 
-    const precomputedPanelEl = document.getElementById("precomputed-panel");
+    const demoRowEl = document.getElementById("demo-row");
+    const demoOpenEl = document.getElementById("demo-open");
     const precomputedSelectEl = document.getElementById("precomputed-select");
 
     async function loadPrecomputed() {
-      if (!storeId) return;
       try {
         const res = await fetch("/precomputed");
         const data = await res.json();
         if (!data.stores.length) return;
         data.stores.forEach((id) => precomputedSelectEl.append(new Option(id, id)));
         if (data.stores.includes("S108")) precomputedSelectEl.value = "S108";
-        precomputedPanelEl.hidden = pickPanelEl.hidden;
+        document.getElementById("demo-more").hidden = false;
       } catch (_err) {}
     }
 
+    demoOpenEl.addEventListener("click", () => {
+      demoRowEl.hidden = !demoRowEl.hidden;
+      demoOpenEl.setAttribute("aria-expanded", String(!demoRowEl.hidden));
+    });
+
     document.getElementById("precomputed-btn").addEventListener("click", async () => {
+      if (addressLeft()) return;
       showProgressPanel();
       try {
+        await ensureStore();
         const res = await fetch(`/stores/${encodeURIComponent(storeId)}/precomputed`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -745,25 +1150,29 @@
         CafeMessages.showPrecomputedNotice(storeId);
         watchJob(data.job_id);
       } catch (err) {
-        showResult(err.message, true);
+        finish("멈췄어요.");
+        showResult(err instanceof TypeError ? "서버에 연결하지 못했어요. 다시 해 볼까요?" : err.message, true);
       }
     });
 
     function showProgressPanel() {
-      precomputedPanelEl.hidden = true;
-      pickPanelEl.hidden = true;
-      progressPanelEl.hidden = false;
+      colsEl.hidden = true;
+      progressColsEl.hidden = false;
       resultEl.hidden = true;
+      nextRowEl.hidden = true;
+      document.getElementById("title").textContent = "매장을 만들고 배치를 추천하고 있어요";
+      document.getElementById("lead").textContent = "이 화면을 켜 두면 끝까지 알아서 진행돼요.";
       buildStages();
+      resetModel();
     }
 
     function resetToPick() {
       stopPolling();
-      progressPanelEl.hidden = true;
-      nextRowEl.hidden = true;
-      resultEl.hidden = true;
-      pickPanelEl.hidden = false;
-      precomputedPanelEl.hidden = !precomputedSelectEl.options.length;
+      resetModel();
+      build.stop();
+      progressColsEl.hidden = true;
+      colsEl.hidden = false;
+      setTitle();
       startBtnEl.disabled = !chosenFile;
     }
 
@@ -772,31 +1181,86 @@
       pollTimerId = null;
     }
 
-    async function pollJob(jobId) {
+    let pollFails = 0;
+    async function pollJob(jobId, onDone) {
+      let job;
+      const turn = pollTimerId; // 늦게 온 답이 다음 작업을 건드리지 않게
       try {
         const res = await fetch(`/jobs/${encodeURIComponent(jobId)}`);
         if (!res.ok) throw new Error();
-        const job = await res.json();
-        showServerStep(job.step, job.status);
-        if (job.status === "done") {
-          stopPolling();
-          showResult("분석이 끝났어요.", false);
-          nextRowEl.hidden = false;
-        } else if (job.status === "failed") {
-          stopPolling();
-          nextRowEl.hidden = true;
-          showResult(CafeMessages.JOB_FAILED_TEXT, true);
-        }
+        job = await res.json();
+        pollFails = 0;
       } catch (_err) {
+        if (turn !== pollTimerId || ++pollFails < 5) return; // 잠깐 끊긴 것은 넘어감
         stopPolling();
-        showResult("진행 상태를 확인하지 못했어요. 다시 올려 볼까요?", true);
+        finish("멈췄어요.");
+        return showResult("진행 상태를 확인하지 못했어요. 다시 해 볼까요?", true);
+      }
+      if (turn !== pollTimerId) return; // 그사이 끝났거나 처음으로 돌아감
+      showServerStep(job);
+      if (job.preview) showEmptyModel("early");
+      if (job.status === "done") {
+        stopPolling();
+        onDone(job);
+      } else if (job.status === "failed") {
+        stopPolling();
+        finish("멈췄어요.");
+        if (job.step in STAGES[STAGES.length - 1].steps) furnishFailed(job.user_message);
+        else showResult(CafeMessages.JOB_FAILED_TEXT, true);
       }
     }
 
-    function watchJob(jobId) {
-      nextRowEl.hidden = true;
-      pollJob(jobId);
-      pollTimerId = setInterval(() => pollJob(jobId), 1000);
+    function watchJob(jobId, onDone = furnish) {
+      stopPolling();
+      pollFails = 0;
+      pollTimerId = setInterval(() => pollJob(jobId, onDone), 1000);
+      pollJob(jobId, onDone);
+    }
+
+    function finish(text) {
+      document.getElementById("ring").classList.add("is-still");
+      if (text) document.getElementById("total-now").textContent = text;
+      document.getElementById("total-left").textContent = "";
+    }
+
+    function showNext(label) {
+      planLinkEl.href = `/plan?store=${encodeURIComponent(storeId)}`;
+      planLinkEl.textContent = label;
+      nextRowEl.hidden = false;
+    }
+
+    // 분석이 끝나면 이어서 스타일 3안을 만듦. 그동안 빈 매장을 보여 줌
+    async function furnish(job) {
+      if (job && job.result && job.result.space) drawRealRoom(job.result.space);
+      showEmptyModel("done");
+      setStage("furnish", "active", 0);
+      drawTotal(CafeMessages.stepText("layout"));
+      let data = null;
+      try {
+        const res = await fetch(`/stores/${encodeURIComponent(storeId)}/recommend`, { method: "POST" });
+        data = await res.json();
+        if (res.ok) return watchJob(data.job_id, ready);
+      } catch (_err) {}
+      if (data && data.error && data.error.code === "stale") return ready(); // 이미 만든 배치가 있음
+      setStage("furnish", "failed");
+      finish("멈췄어요.");
+      furnishFailed(CafeMessages.errorText(data, null));
+    }
+
+    function furnishFailed(text) {
+      showResult(text || "가구 배치를 만들지 못했어요.", false);
+      resultEl.className = "result is-error";
+      showNext("빈 매장 보러 가기");
+    }
+
+    function ready() {
+      STAGES.forEach((s) => setStage(s.id, "done"));
+      drawTotal();
+      finish("다 됐어요!");
+      document.getElementById("title").textContent = "추천 배치가 나왔어요";
+      document.getElementById("lead").textContent = "세 가지 배치를 비교하고 마음대로 고쳐 보세요.";
+      showModel("a", "done", "가구를 놓은 모습이에요", "추천 A 배치예요. B·C 배치는 다음 화면에서 비교해요.");
+      showNext("추천 배치 보러 가기");
     }
 
     async function startAnalyze() {
@@ -808,16 +1272,19 @@
       watchJob(data.job_id);
     }
 
-    function upload() {
-      if (!chosenFile) return;
-      if (!storeId) {
-        pickMessageEl.textContent = "매장 정보가 없어요. 주소 입력부터 다시 해 주세요.";
+    async function upload() {
+      if (!chosenFile || addressLeft()) return;
+      startBtnEl.disabled = true;
+      try {
+        await ensureStore();
+      } catch (err) {
+        pickMessageEl.textContent = err instanceof TypeError ? "매장을 만들지 못했어요. 다시 해 볼까요?" : err.message;
+        startBtnEl.disabled = false;
         return;
       }
-      startBtnEl.disabled = true;
       showProgressPanel();
-      setStage("upload", "active", "0%");
-      const fillEl = stageEls.upload.li.querySelector(".bar-fill");
+      setStage("upload", "active", 0);
+      drawTotal("영상을 올리고 있어요.");
 
       const form = new FormData();
       form.append("file", chosenFile);
@@ -825,9 +1292,8 @@
       xhr.open("POST", `/stores/${encodeURIComponent(storeId)}/video`);
       xhr.upload.addEventListener("progress", (e) => {
         if (!e.lengthComputable) return;
-        const pct = Math.round((e.loaded / e.total) * 100);
-        fillEl.style.width = `${pct}%`;
-        stageEls.upload.state.textContent = `${pct}%`;
+        setStage("upload", "active", e.loaded / e.total);
+        drawTotal();
       });
       xhr.addEventListener("load", async () => {
         let data = null;
@@ -835,19 +1301,22 @@
           data = JSON.parse(xhr.responseText);
         } catch (_err) {}
         if (xhr.status !== 200 || !data) {
-          setStage("upload", "failed", "실패");
+          setStage("upload", "failed");
+          finish("멈췄어요.");
           showResult(CafeMessages.errorText(data, "업로드에 실패했어요. 다시 올려 볼까요?"), true);
           return;
         }
-        setStage("upload", "done", "완료");
+        setStage("upload", "done");
         try {
           await startAnalyze();
         } catch (err) {
-          showResult(err.message, true);
+          finish("멈췄어요.");
+          showResult(err instanceof TypeError ? "서버에 연결하지 못했어요. 다시 해 볼까요?" : err.message, true);
         }
       });
       xhr.addEventListener("error", () => {
-        setStage("upload", "failed", "실패");
+        setStage("upload", "failed");
+        finish("멈췄어요.");
         showResult("업로드에 실패했어요. 다시 올려 볼까요?", true);
       });
       xhr.send(form);

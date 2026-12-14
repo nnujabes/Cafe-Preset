@@ -74,9 +74,9 @@ class AppTestBase(unittest.TestCase):
 class PagesTest(AppTestBase):
     def test_pages_serve_html_without_cdn(self) -> None:
         expect = {
-            "/": "내 매장으로 시작",
-            "/address": "매장 주소 입력",
-            "/upload": "매장 영상 올리기",
+            "/": "주소가 있어요",
+            "/address": "매장 주소",
+            "/upload": "매장 영상을 올려 주세요",
             "/plan": "배치 후보",
         }
         for path, text in expect.items():
@@ -85,14 +85,11 @@ class PagesTest(AppTestBase):
             self.assertIn(text, res.text, path)
             self.assertNotIn("cdn.jsdelivr", res.text, path)
 
-    def test_home_images(self) -> None:
+    def test_home_choices(self) -> None:
         html = self.client.get("/").text
         self.assertIn('href="/address"', html)
-        for name in ("empty", "a", "b", "c"):
-            path = f"/static/home/{name}.webp"
-            self.assertIn(path, html)
-            self.assertEqual(self.client.get(path).headers["content-type"], "image/webp", path)
-        self.assertNotEqual(self.client.get("/static/home/x.webp").status_code, 200)
+        self.assertIn("주소가 없어요", html)
+        self.assertIn('href="/upload"', html)
 
     def test_removed_pages(self) -> None:
         for path in ("/details", "/checkup", "/material"):
@@ -113,7 +110,7 @@ class MessagesTest(AppTestBase):
         for key in ("not_found", "bad_input", "stale", "busy", "not_ready:order", "not_ready:warming",
                     "read_only", "module_failed", "building", "merge", "mood_image"):
             self.assertIn(key, res.text)
-        for page in ("/", "/address", "/upload", "/plan"):
+        for page in ("/address", "/upload", "/plan"):  # 첫 화면은 링크만 있어 안 씀
             self.assertIn('<script src="/static/messages.js"></script>', self.client.get(page).text, page)
 
     def test_error_has_reason(self) -> None:
@@ -236,9 +233,34 @@ class VideoAnalyzeTest(AppTestBase):
         job = self._wait_for_job(job_id)
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["step"], "merge")
+        self.assertIsNone(job["progress"])  # 가짜 분석은 잰 값이 없음: 화면이 걸린 시간(step_sec)으로 %를 냄
+        self.assertGreaterEqual(job["step_sec"], 0)
         self.assertEqual(job["result"]["example"], "space_S03.json")
         self.assertEqual(self.client.get(f"/stores/{store_id}").json()["state"], "space_ready")
         self.assertIn("room", self.client.get(f"/stores/{store_id}/space").json())
+
+    def test_real_video_reports_progress_and_early_model(self) -> None:
+        """재질 찾기의 %와, 재질을 찾기 전에 미리 보여 주는 빈 매장 3D."""
+        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        seen = {}
+
+        def run(_video, _sid, on_step, on_progress, on_space) -> None:
+            on_step("vl")
+            on_space(space)
+            on_progress(60)
+            job = self.client.get(f"/jobs/{app_module._stores[store_id]['analyze_job_id']}").json()
+            seen.update(job, scene=self.client.get(f"/assets/c1view/app_{store_id}_empty_early.json").status_code)
+            raise RuntimeError("여기까지")
+
+        store_id = self._create_store()
+        pipe = app_module.video_pipeline
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(pipe, "work_root", lambda: Path(tmp)), \
+                unittest.mock.patch.object(pipe, "enabled", lambda: True), unittest.mock.patch.object(pipe, "run", run), \
+                unittest.mock.patch.object(pipe, "new_store_id", lambda: "S999"):
+            self._upload(store_id)
+            job = self._wait_for_job(self.client.post(f"/stores/{store_id}/analyze").json()["job_id"])
+        self.assertIn("여기까지", job["error"])
+        self.assertEqual((seen["step"], seen["progress"], seen["preview"], seen["scene"]), ("vl", 60, True, 200))
 
     def test_analyze_failure_stops_at_recon(self) -> None:
         store_id = self._create_store()
@@ -715,7 +737,10 @@ class PrecomputedTest(PrecomputedData):
 
         sound = self.client.get(f"/stores/{store_id}/candidates/a/acoustic?occupancy=occ_peak").json()
         self.assertEqual(sound["heatmap"]["occupancy"], "occ_peak")
-        self.assertTrue(sound["speakers"] and all(len(s["pos"]) == 3 for s in sound["speakers"]))
+        options = sound["speaker_options"]
+        self.assertEqual([(o["count"], len(o["speakers"])) for o in options], [(1, 1), (2, 2), (3, 3)])
+        self.assertTrue(all(len(s["pos"]) == 3 for o in options for s in o["speakers"]))
+        self.assertTrue(all(o["heatmap"]["values"] and o["seats"] for o in options))
         peak = sound["summary"]["rt60"]["occ_peak"]["mid"]
         if peak > sound["summary"]["rt60_limit"]:  # 흡음 안내의 "지금" 값은 화면의 울림 시간과 같아야 함
             self.assertEqual(sound["absorb_plan"]["rt60_before"], peak)
@@ -960,6 +985,107 @@ class MoveTest(PrecomputedData):
         stale = {**body, "revision": 0}
         self.assertEqual(self.client.post(f"/stores/{store_id}/candidates/a/move", json=stale).json()["error"]["code"], "stale")
 
+    def test_hand_move_is_only_stopped_by_real_overlap(self) -> None:
+        store_id = self._ready()
+        space = self.client.get(f"/stores/{store_id}/space").json()
+        candidate = self.client.get(f"/stores/{store_id}/candidates/a").json()
+        _, items = self._first(store_id)
+        modify = app_module.pipeline.modify
+        moved = 0
+        for dx, dy in ((1.0, 0), (0, -1.0), (-20, 0), (0, 20)):
+            for target in items:
+                _, new, result = modify(space, candidate, [{"op": "move", "target": target, "dx": dx, "dy": dy, "free": True}])
+                self.assertEqual(len(new["seats"]), len(candidate["seats"]))
+                if result["applied"]:
+                    moved += 1
+                    self.assertEqual(new["revision"], candidate["revision"] + 1)
+                    c1 = app_module.pipeline._module("members/hyukjun/c1", "modify")
+                    boxes = {f["id"]: c1._box(f).buffer(-0.04) for f in new["furniture"] if f["type"] not in c1.LAYER}
+                    before = {f["id"]: c1._box(f).buffer(-0.04) for f in candidate["furniture"] if f["type"] not in c1.LAYER}
+                    hits = [o for o in boxes if o != target and boxes[target].intersects(boxes[o]) and not before[target].intersects(before[o])]
+                    self.assertEqual(hits, [], (target, dx, dy))
+                else:
+                    self.assertEqual(new, candidate)
+        self.assertGreater(moved, len(items))
+        fixed = modify(space, candidate, [{"op": "move", "target": "counter_0", "dx": 1, "dy": 0, "free": True}])[2]
+        self.assertEqual(fixed["applied"], [])
+
+    def test_undo_and_redo(self) -> None:
+        store_id = self._ready()
+        url = f"/stores/{store_id}"
+        self.assertEqual(self.client.post(f"{url}/undo").json()["error"]["code"], "not_ready")
+        layout = lambda: self.client.get(f"{url}/candidates/a").json()["furniture"]  # noqa: E731
+        first = layout()
+        cur, _ = self._first(store_id)
+        body = {"op": "set_seats", "delta": -2, "revision": cur["revision"], "base_version": cur["base_version"]}
+        self._wait_long(self.client.post(f"{url}/candidates/a/edit", json=body).json()["job_id"])
+        second = layout()
+        self.assertNotEqual(first, second)
+        revisions = [self._first(store_id)[0]["revision"]]
+        for step, want, left in (("undo", first, (0, 1)), ("redo", second, (1, 0)), ("undo", first, (0, 1))):
+            done = self.client.post(f"{url}/{step}").json()
+            self.assertEqual((done["candidate_id"], done["undo"], done["redo"]), ("a", *left))
+            self.assertEqual(layout(), want)
+            cur = self._first(store_id)[0]
+            self.assertFalse(cur["acoustic_stale"])
+            revisions.append(cur["revision"])
+        self.assertEqual(len(set(revisions)), 4)  # 번호는 다시 쓰지 않음
+
+    def test_furniture_buttons_and_words_without_ax(self) -> None:
+        """돌리기·하나 더·없애기·전체 배치·취소: 단추와 말 모두 A.X 없이 (가짜 A.X 로 확인)."""
+        store_id = self._ready()
+        _, items = self._first(store_id)
+        table = next(i for i, f in items.items() if f["type"] in ("table_2", "table_4"))
+        kind = items[table]["type"]
+
+        def post(path: str, body: dict) -> dict:
+            cur = self._first(store_id)[0]
+            res = self.client.post(f"/stores/{store_id}/{path}", json={**body, "revision": cur["revision"], "base_version": cur["base_version"]})
+            self.assertEqual(res.status_code, 200, res.text)
+            done = self._wait_long(res.json()["job_id"])
+            self.assertEqual(done["status"], "done", done["error"])
+            return done["result"]
+
+        def say(message: str, selected: str | None = None) -> dict:
+            return post("chat", {"message": message, "selected_object": selected, "candidate_id": "a"})
+
+        result = post("candidates/a/rotate", {"target": table, "angle": -90})
+        if result["exec_result"]["applied"]:
+            self.assertEqual(result["move_texts"], ["90° 돌렸어요."])
+            before, after = items[table], self._first(store_id)[1][table]
+            self.assertEqual((before.get("rot_z", 0) - after["rot_z"]) % 360, 90)
+        else:
+            self.assertTrue(result["exec_result"]["failed"][0]["message"])
+        count = len(self._first(store_id)[1])
+        result = post("candidates/a/edit", {"op": "add", "type": kind, "near": table})
+        new = result["exec_result"]["applied"][0]["new_ids"]
+        self.assertEqual(len(self._first(store_id)[1]), count + len(new))
+
+        result = say("이거 없애 줘", new[0])
+        self.assertEqual((result["ax"], result["exec_result"]["applied"][0]["target"]), ("direct", new[0]))
+        self.assertNotIn(new[0], self._first(store_id)[1])
+        self.assertTrue(say("되돌려 줘")["undone"])
+        self.assertIn(new[0], self._first(store_id)[1])
+        count = len(self._first(store_id)[1])
+        for words in ("이거 없애지 마", "화분 추가하지 말아 줘", "돌리지 마세요", "전체 배치 바꾸지 마"):
+            self.assertIn("그대로 뒀어요", say(words, new[0])["question"], words)
+        self.assertEqual(len(self._first(store_id)[1]), count)
+        self.assertTrue(say("가구 추가해 줘")["options"])
+        self.assertIn("어느 쪽", say("이거 옮겨 줘", new[0])["question"])
+        self.assertEqual(say("왼쪽", new[0])["intent"], "modify")
+
+        result = post("candidates/a/edit", {"op": "relayout"})
+        self.assertTrue(result["exec_result"]["applied"] or result["exec_result"]["failed"][0]["message"])
+
+    def test_drawings_zip(self) -> None:
+        import io
+        import zipfile
+        store_id = self._ready()
+        res = self.client.get(f"/stores/{store_id}/candidates/a/drawings")
+        self.assertEqual((res.status_code, res.headers["content-type"]), (200, "application/zip"))
+        kinds = {n.rsplit(".", 1)[-1] for n in zipfile.ZipFile(io.BytesIO(res.content)).namelist()}
+        self.assertLessEqual({"pdf", "png", "svg", "dxf"}, kinds)
+
     def test_wall_snap_goes_to_the_wall(self) -> None:
         store_id = self._ready()
         cur, items = self._first(store_id)
@@ -983,7 +1109,7 @@ class MoveTest(PrecomputedData):
                 "revision": cur["revision"], "base_version": cur["base_version"]}
         done = self._wait_long(self.client.post(f"/stores/{store_id}/chat", json=body).json()["job_id"])
         self.assertEqual(done["status"], "done", done["error"])
-        self.assertNotIn("위 벽", fake.calls[0][2])  # 도면 기준 방향말로 바꿔 넘김
+        self.assertEqual(fake.calls, [])  # 고른 가구를 벽에 붙이는 말은 A.X 없이
         applied = done["result"]["exec_result"]["applied"][0]
         self.assertAlmostEqual(abs(applied["dx"]) + abs(applied["dy"]), want["distance"], places=2)
         self.assertIn(app_module.moves.NAME[key], done["result"]["move_texts"][0])
@@ -1070,9 +1196,9 @@ class AxFlowTest(PrecomputedData):
         self.assertTrue(any("분위기" in n for n in result["exec_result"]["notices"]))
         self.assertEqual(result["candidate"]["mods"], ["cozier"])
 
-        say("옮겨 줘", "table_2_0")  # 새로 고름 → 앞 이야기를 지움
+        say("더 좋은 걸로 바꿔 줘", "table_2_0")  # 새로 고름 → 앞 이야기를 지움
         self.assertEqual(fake.calls[6][1], [])
-        say("왼쪽", "table_2_1")  # 되묻는 중의 답은 이어 감
+        say("원목", "table_2_1")  # 되묻는 중의 답은 이어 감
         self.assertEqual(len(fake.calls[7][1]), 2)
         say("더", "table_2_0")  # 되묻기가 아닌 뒤에 다른 가구 → 다시 새로
         self.assertEqual(fake.calls[8][1], [])

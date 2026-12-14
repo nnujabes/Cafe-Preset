@@ -9,7 +9,7 @@ pip install fastapi uvicorn httpx python-multipart
 ```bash
 python -m uvicorn app:app --app-dir members/haechan/app --port 8000
 ```
-`http://localhost:8000/`(첫 화면) → 주소(`/address`) → 영상(`/upload`) → 추천(`/plan`).
+`http://localhost:8000/`(첫 화면) → 매장 정보(`/address` 주소+영상, `/upload` 영상만) → 추천(`/plan`).
 
 - 건축물대장: 환경변수 `JUSO_API_KEY`·`BLD_API_KEY`가 둘 다 있으면 실제 조회, 없으면 가짜 조회. `CAFEPRESET_LOOKUP=real|mock`으로 강제 (`real`인데 환경변수가 없으면 `building.py`가 저장소 루트 `.env`를 읽음)
 - 영상 분석은 아직 가짜: `quality → recon → detect → vl → merge` 단계를 지나고 결과는 `docs/schemas/space/examples/space_S03.json` 복사본. 파일 이름에 "오류"가 있으면 `recon`에서 멈춤
@@ -81,8 +81,9 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 - 화면에 들어오면 `POST /stores/{s}/recommend` 로 묻지 않고 바로 3안을 만듦 (좌석·손님은 C1 기본값). 실패하면 대화로 만들 수 있음
 - 도면에서 가구를 누르거나 목록에서 고르면 `selected_object` 로 보냄. 이름·위치 말은 `GET /stores/{s}/candidates/{c}/objects` (A.X 물체 목록 = 혁준 `c1/ax_context.py` 의 이름·위치 말에 번호를 붙임. 러그·펜던트·스피커는 목록에 없음. 2·4인 테이블은 "테이블 세트", 같이 움직이는 묶음은 C1 기준). 다른 가구를 새로 고르면 그 스타일의 A.X 대화 기록을 새로 시작함(되묻는 중은 유지)
 - 가구 옮기기 (미리 복원해 둔 매장, `moves.py`): 방향 기준은 입구에서 안을 본 방향(도면 위 = 안쪽)이고 도면에 표시함
-  - "벽에 붙여": 고른 가구(묶음)를 말한 방향의 벽까지, 방향이 없으면 가장 가까운 벽까지. 틈 5cm, C1 규칙 검사를 통과하는 가장 먼 곳
+  - "벽에 붙여": 고른 가구(묶음)를 말한 방향의 벽까지, 방향이 없으면 가장 가까운 벽까지. 틈 5cm, 실제로 겹치지 않는 가장 먼 곳 (통로가 좁아지면 알림)
   - 말에 방향이 분명하면 A.X 의 방향 대신 그 방향을 씀(거리는 A.X 값). "북쪽·위" = 안쪽, "남쪽·아래·입구 쪽" = 앞
+  - 3D 에서 가구를 고르면 위에 단추(↻ 90도·＋ 하나 더·없애기)가 뜸. viewer 가 `window.__toolOp(op)` 로 앱에 넘기고, 앱은 왼쪽 단추와 같은 `/rotate`·`/edit` 을 부름 (`plan.html` 의 `toolIn3d`)
   - 화살표 버튼(10cm·30cm·1m)은 A.X 없이 `POST /stores/{s}/candidates/{c}/move` `{target, dx, dy, revision, base_version}`
   - 옮긴 결과는 `move_texts` 문장으로 보이고, 옮기기 전 자리를 점선으로 8초 남김
 - 음향은 추천 뒤 후보에만 보임 (`GET /stores/{s}/empty/acoustic` 은 남아 있지만 화면에서 안 씀)
@@ -90,6 +91,12 @@ llama-server 가 http://127.0.0.1:8080 에 켜져 있으면 말 알아듣기를 
 ## 범위 밖 말 (`guide.py`)
 
 A.X 의 ops 형식은 그대로 두고, 실행하기 전에 앱이 거름. 못 하는 것은 "지금은 준비된 것이 아니에요. (가능: …)" 과 눌러 말하는 예시로 답하고, 그 말은 A.X 대화 기록에서 지움.
+
+가구 옮기기·돌리기·추가·없애기·전체 배치·되돌리기처럼 뜻이 분명한 말은 A.X 를 거치지 않고 바로 실행 (`pipeline.furniture_words` → 혁준 `c1/say.py`, 응답의 `ax` 는 `"direct"`). A.X 가 꺼져 있어도 이 말들은 됨.
+
+- 직접 고친 것은 통로가 좁아져도 반영하고 알림만, 실제로 겹치면 거절
+- "전체 배치를 바꿔 줘"와 "다른 배치 보기"는 통로·문 앞 규칙을 지키는 다른 안만 (`c1/relayout.py`). 없으면 그대로 둠
+- "도면 내려받기": `GET /stores/{s}/candidates/{c}/drawings` → A3 평면도 묶음(PDF·PNG·SVG·DXF). `matplotlib` 필요
 
 되는 것의 목록은 혁준 `members/hyukjun/c1/capabilities_1210.json`.
 
