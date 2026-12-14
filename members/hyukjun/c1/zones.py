@@ -1,4 +1,6 @@
 """위치 구역 계산 (공간 스키마 2장 "위치 구역 계산 기준"). 방이 ㄱ자여도 되게 다각형으로 처리."""
+import copy
+import functools
 import math
 
 import shapely
@@ -21,6 +23,29 @@ def wall_axes(wall):
     return u, (-u[1], u[0]), L
 
 
+def face_walls_inward(space):
+    """벽 p1→p2 의 왼쪽이 방 안쪽이 되게 맞춘 복사본 (영상 인식 결과는 방향이 섞여 있음, 12.14).
+
+    p1·p2 를 바꾸면 그 벽의 문·창 offset 도 반대쪽에서 다시 잼. 방 안 벽(inner)은 양쪽이 방 안이라 그대로."""
+    space = copy.deepcopy(space)
+    room = room_poly(space)
+    flipped = {}
+    for w in space["walls"]:
+        (x1, y1), (x2, y2) = w["p1"], w["p2"]
+        L = math.hypot(x2 - x1, y2 - y1)
+        if w.get("neighbor") == "inner" or L < 1e-6:
+            continue
+        nx, ny = -(y2 - y1) / L * 0.05, (x2 - x1) / L * 0.05
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        if room.covers(Point(mx - nx, my - ny)) and not room.covers(Point(mx + nx, my + ny)):
+            w["p1"], w["p2"] = w["p2"], w["p1"]
+            flipped[w["id"]] = L
+    for o in space["openings"]:
+        if o["wall"] in flipped:
+            o["offset"] = round(flipped[o["wall"]] - o["offset"], 4)
+    return space
+
+
 def wall_band(wall, depth, s0=None, s1=None):
     """벽 p1 에서 s0~s1 (m) 구간을 안쪽으로 depth 만큼 민 사각형."""
     u, n, L = wall_axes(wall)
@@ -34,9 +59,13 @@ def wall_band(wall, depth, s0=None, s1=None):
 
 def obj_poly(o):
     """가구·고정 물체 바닥 사각형 (center, size, rot_z 도, 시계 반대 +)."""
-    x, y = o["center"][0], o["center"][1]
-    w, d = o["size"][0], o["size"][1]
-    return rotate(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2), o.get("rot_z") or 0, origin=(x, y))
+    return _rect_poly(o["center"][0], o["center"][1], o["size"][0], o["size"][1], o.get("rot_z") or 0)
+
+
+@functools.lru_cache(maxsize=20000)
+def _rect_poly(x, y, w, d, rot):
+    """같은 사각형을 배치 탐색에서 수십만 번 만들던 것을 다시 씀 (도형은 바뀌지 않는 값)."""
+    return rotate(box(x - w / 2, y - d / 2, x + w / 2, y + d / 2), rot, origin=(x, y))
 
 
 def column_poly(c):

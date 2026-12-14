@@ -1,7 +1,8 @@
 """C1 후보의 실제 통로·입구·회전 공간 값. 점검(audit)의 도형 계산과 별개."""
+import math
 import numpy as np
 from scipy import ndimage
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, LineString
 
 import layout
 import equipment as EQ
@@ -10,7 +11,7 @@ import rules as R
 import zones as Z
 
 
-def staff_access(space, cand):
+def staff_access(space, cand, equipment_override=None):
     """작업 구역 예약과 별개로 실제 물체·장비만 놓고 직원 진입 여부를 잼.
 
     좌석 REACH 완화를 쓰지 않음: 직원은 카운터 뒤 통로 중심까지 실제로 들어가야 함.
@@ -18,10 +19,15 @@ def staff_access(space, cand):
     cnt = next((o for o in space['objects'] if o['type'] == 'counter'), None)
     if not cnt:
         return None
-    g = layout.Grid(space, Z.zone_geoms(space), PT.inner_walls(space))
+    walls = list(PT.inner_walls(space))
+    for wall in (space.get('kitchen') or {}).get('screens', []):
+        walls.append(LineString([wall['p1'], wall['p2']]).buffer(wall['thickness']/2, cap_style=2))
+    g = layout.Grid(space, Z.zone_geoms(space), walls)
     bodies = [Z.obj_poly(f) for f in cand['furniture']
               if f['type'] not in ('counter', 'showcase', 'rug', 'pendant_light', 'pet_gate')]
-    equipment, _ = EQ.place(space, cand)
+    equipment = equipment_override
+    if equipment is None:
+        equipment, _ = EQ.place(space, cand)
     bodies += [Z.obj_poly(e) for e in equipment if e['region'] not in ('on_counter', 'under_counter')
                and e['kind'] != 'wall_shelf']
     free = g.inside & ~g.solid & ~g.raster(bodies)
@@ -30,6 +36,22 @@ def staff_access(space, cand):
     labels, _ = ndimage.label(walk)
     start = np.unique(labels[g.entrance & walk])
     connected = np.isin(labels, start[start > 0])
+    if space.get('kitchen'):
+        for item in equipment:
+            if item['kind'] in ('water_station', 'waste_bin'):
+                continue
+            angle = math.radians(item['rot_z'])
+            off = max(item['size'][1], cnt['size'][1]) / 2 + R.STAFF_ENTRY / 2
+            y, x = g.ij(item['center'][0] - math.sin(angle)*off,
+                        item['center'][1] + math.cos(angle)*off)
+            if not (0 <= y < g.ny and 0 <= x < g.nx) or not connected[max(0,y-1):y+2,max(0,x-1):x+2].any():
+                return False
+        serving_front=PT.counter_frame(cnt,Z.room_poly(space))[2]
+        for show in (o for o in space['objects'] if o['type']=='showcase'):
+            off=show['size'][1]/2+R.STAFF_ENTRY/2
+            j,i=g.ij(show['center'][0]-serving_front[0]*off,show['center'][1]-serving_front[1]*off)
+            if not (0<=j<g.ny and 0<=i<g.nx) or not connected[max(0,j-1):j+2,max(0,i-1):i+2].any():
+                return False
     center, _, front, _, depth = PT.counter_frame(cnt, Z.room_poly(space))
     off = depth / 2 + R.BARISTA_AISLE / 2
     j, i = g.ij(center[0] - front[0] * off, center[1] - front[1] * off)

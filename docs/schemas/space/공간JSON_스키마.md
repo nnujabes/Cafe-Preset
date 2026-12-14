@@ -1,6 +1,49 @@
 # 공간 JSON 스키마
 
-- 현재 버전: **v1.12** (`space_json_v1.12 (12.11)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+- 현재 버전: **v1.17** (`space_json_v1.17 (12.14)`) · 버전은 아래 변경 기록과 `meta.schema`에만 적음
+
+### v1.17 벽 방향 (문장만, 형식 그대로)
+
+바깥 벽 `walls[]`은 `p1` → `p2`로 갈 때 **왼쪽이 방 안쪽**이다 (`room.polygon`과 같은 시계 반대 방향).
+`openings[].offset`은 그 `p1`에서 잰다. 방 안 벽(`inner`)은 방향 규칙이 없다.
+방향이 섞인 예전 영상 결과도 읽을 수 있게 C1이 복사본에서 방향·`offset`을 맞추고 `zones`를 다시 계산한다. 원본 JSON은 바꾸지 않는다.
+
+영상 매장(`meta.source` = `video`)은 빈 공실로 보고 추천한다. C1이 현장 카운터·쇼케이스·가구를 빼고 새로 놓으며,
+벽·문·창·기둥·`fixtures`와 사용자가 남긴 물체(`source` 또는 `placement_source` = `user`)는 그대로 둔다.
+
+### v1.16 자동 제안 물체 구분
+
+`objects[].placement_source`는 선택 필드다. `generated`는 배치 엔진이 새로 제안한 물체,
+`observed`는 현장 물체, `user`는 사용자 지정 물체다. 필드가 없는 기존 물체도 현장 물체처럼 보존한다.
+소형 매장에서 자동 쇼케이스가 모든 착석 공간을 막으면 양끝 위치를 비교한 뒤 새 제안에서 제외하고 이유를 남긴다.
+현장·사용자 쇼케이스를 같은 이유로 지우지 않는다. 원본과 기존 스타일별 저장 상태는 자동 변경하지 않는다.
+
+### v1.15 좌석 복원 후보 이력
+
+배치 후보의 선택 필드 `seat_reserve`는 좌석 감소로 뺀 가구를 최대 30개 보관한다.
+각 항목은 기존 `furniture` 항목과 같은 형식이다. 좌석 증가 때 복원을 먼저 시도하되,
+현재 장애물·통로·주방 작업 접근을 다시 검사한다. 예전 좌표에 강제로 놓지 않는다.
+복원 시 새 ID를 부여하고, 사용자가 직접 고른 모델은 보존한다.
+이 필드가 없는 기존 후보도 그대로 통과한다. A.X 명령과 공용 ID는 바꾸지 않는다.
+
+### v1.14 좁은 매장용 세로 카운터
+
+`kitchen.equipment_side`는 선택 필드다. `rear`(기본)는 후면 장비 줄,
+`counter`는 긴 카운터에 냉장·제빙·싱크·작업 수납을 통합하는 안이다.
+`entry_approach`(선택 다각형)는 직원 출입구 바깥 접근 공간으로 손님 가구를 놓지 않는다.
+필수 장비와 실제 직원 통로를 유지하며 카운터 방향·길이·위치를 새 제안에서 재계획한다.
+저장된 사용자 상태와 원본 공간을 자동으로 덮어쓰지 않는다. A.X op와 공용 ID는 바꾸지 않는다.
+
+### v1.13 별도 주방 (선택 필드)
+
+공간의 `kitchen`은 카운터 뒤 직원 전용 구역이다. `counter_id`는 기준 고정 카운터,
+`polygon`은 손님 가구를 놓지 않는 주방 경계, `entry`는 실제로 열린 출입구 양 끝점이다.
+`screens`는 후보 `partitions`와 같은 형태의 낮은 가벽 목록이다. 출입구에 닫힌 문을 그리지 않는다.
+`profile=coffee_basic`, `staff_count=1`은 현재 커피 중심 1인 운영 기본형이다.
+`service_span`은 카운터 길이 축의 작업대 구간이다. 기본 장비는 하부 냉장·제빙·세척 싱크·
+별도 손 씻기·작업대/수납·정수/온수·뚜껑 폐기물 용기. 대형 조리 장비는 기본 제외한다.
+새 생성에서 예약하고, 기존 저장 장면에는 이 필드를 강제로 추가하지 않는다.
+통로·가벽 수치는 프로젝트 설계 목표이며 시설기준 충족을 보증하지 않는다.
 
 - 작성: 조혁준 (공간) · 2026.11.30 확정 · 참조 이름 `space_json_v1 (11.30)`
 - **구조·기본값·범위는 이 문서가 기준.** 이름(ID·값 목록), A.X 입출력 값, 사장님께 보이는 문구(실패·경고·확인 질문)는 **통합 ID 명세가 기준** (`docs/id_spec/cafepreset_id_spec.md`, 프로그램은 같은 폴더 json. v1.9부터 xlsx는 v1.7 참고본, 이슈 #55. 지금 버전은 `docs/interface.md`, 팀 기준 문서 7종 1번)
@@ -100,6 +143,7 @@ docs/schemas/space/
 - `scale_method`가 `furniture`면 (v1.9, 기본) 크기는 인식한 가구(테이블 높이·의자 등) 크기로 맞추고, 전용면적은 확인만: `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 전용면적이 없으면 `area_check_ratio` `null`
 - `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2` × `meta.scale_k` (v1.7. 전용면적은 벽 중심선 기준이라 실제 바닥보다 큼 → `scale_k`는 실사 라이다 면적 ÷ 전용면적으로 정함, 처음 0.9)
 - 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`, `quality.warnings`에 `area_unknown` (v1.7): 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
+- `none`이어도 전용면적을 찾았으면 **확인은 함** (12.14): 크기는 그대로 두고 `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 넣는 코드는 `members/hyukjun/recon/area_check.py`
 
 **인식 결과 → 종류 ID 변환** (값은 샘플로 확인 예정)
 | 인식 | 종류 | 규칙 |
@@ -225,7 +269,7 @@ docs/schemas/space/
 | 물체 | ID가 종류로 시작, 중복 없음, z = 상자 중심, 방 안 |
 | 부착물 | 천장 이하, `views` ≤ `visible`, `conf` = `views` ÷ `visible` (`source: user`로 위치를 모르면 건너뜀, `conf`는 `null`) |
 | 구역 | 방 안, 기둥 유무와 `column_side` 일치 |
-| 품질 | `scale_method` furniture면 `area_check_ratio` = `area_m2` ÷ (전용면적 × `scale_k`), area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적·`area_check_ratio` 없음, `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
+| 품질 | `scale_method` furniture면 `area_check_ratio` = `area_m2` ÷ (전용면적 × `scale_k`), area면 전용면적 있음·`area_m2` = 전용면적 × `scale_k`, none이면 전용면적이 있을 때만 `area_check_ratio`(furniture와 같은 식), `area_check_ratio`와 `area_mismatch` 일치, `area_unknown`이면 `none` |
 | 배치 후보 | 버전·매장 일치, 실행 결과 `new_revision` = 후보 `revision`, 가구가 방 안·기둥·서로 겹치지 않음, 좌석 수 규칙, 좌석이 가구 박스 안, 펜던트 높이, 러그·펜던트는 겹침 검사 제외, `zone` 우선순위, 기존 물체가 `furniture`나 `removed_objects`에 있음, 스피커 높이·모델 규칙, 새 벽(`partitions`)이 방 안·천장 이하·문이 벽 안·가구와 안 겹침 |
 
 ## 8. 확정 뒤 더해질 수 있는 것 (v1.x, 기존 JSON은 그대로 통과)

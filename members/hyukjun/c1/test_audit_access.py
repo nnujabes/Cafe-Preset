@@ -104,8 +104,11 @@ class AccessTests(unittest.TestCase):
                 candidate = {'furniture': space['objects']}
                 self.assertIs(metrics.staff_access(space, candidate), expected)
 
-    def test_infeasible_fixed_counter_is_not_returned_as_recommendation(self):
-        space = synth_to_space.convert(TS.spaces()['T1'])
+    def test_impossible_width_is_not_returned_as_recommendation(self):
+        # 12.14: 최소 면적(27㎡)보다 넓지만 폭이 좁아 직원 출입이 안 되는 매장
+        sp = TS.spec('impossible', 0, [[0,0],[2.5,0],[2.5,12],[0,12]],
+                      [TS.door('wall_0',1.25,1.0)], [TS.counter(1.25,10.6,180,2.2)])
+        space = synth_to_space.convert(sp)
         with self.assertRaisesRegex(layout.LayoutInfeasible, '직원 출입'):
             layout.make_candidates(space, {'style': 'recommend', 'purpose': {}})
 

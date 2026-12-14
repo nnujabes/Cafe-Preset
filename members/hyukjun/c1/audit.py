@@ -51,7 +51,7 @@ from collections import deque
 from contextlib import nullcontext
 from multiprocessing import Pool
 
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Point, Polygon, LineString, box
 from shapely import affinity
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -78,7 +78,7 @@ SEAT_FURN = ("table_2", "table_4", "sofa", "armchair", "seat_single", "bar_table
 STYLE_NAME = {"a": "화이트", "b": "빈티지", "c": "모던"}
 MUST_CHECKS = frozenset(('배치 불가', '멈춤', '형식', '값 어긋남', '주 통로', '좌석 통로', '주문 중 통로',
     '직원 출입', '의자 빼기', '입구 앞', '다른 문 앞', '주문 줄', '카운터 안쪽',
-    '카운터 문 가림', '테이블 없는 자리', '휠체어·유모차', '의자 방향', '객석 칸막이'))
+    '카운터 문 가림', '테이블 없는 자리', '좌석 없음', '휠체어·유모차', '의자 방향', '객석 칸막이', '홀 접근', '주방 장비 앞', '주방 필수 장비', '주방 장비 배치', '주방 공간'))
 
 
 # ---------- 공간 ----------
@@ -191,7 +191,8 @@ def counter_rects(cnt):
     def rect(off0, off1, ww):
         a = [(x + fx * off0 + tx * s * ww / 2, y + fy * off0 + ty * s * ww / 2) for s in (-1, 1)]
         return Polygon(a + [(px + fx * (off1 - off0), py + fy * (off1 - off0)) for px, py in a[::-1]])
-    return rect(d / 2 + 0.05, d / 2 + R.QUEUE_DEPTH, max(w - 0.6, 1.0)), rect(-d / 2 - 0.05, -d / 2 - 0.9, w)  # 주문 줄 = 카운터 가운데 (양끝 0.3 m 뺌)
+    # 배치기의 주문·픽업 예약과 같은 범위. 도형은 이곳에서 따로 다시 만든다.
+    return rect(d / 2, d / 2 + R.QUEUE_DEPTH, w + 2 * R.PICKUP_SIDE), rect(-d / 2 - 0.05, -d / 2 - 0.9, w)
 
 
 def work_rect(cnt, shows):
@@ -307,6 +308,8 @@ def measure(space, cand):
     fixed = [Z.column_poly(c) for c in space["columns"]]
     fixed += [foot_poly(o) for o in space["objects"] if o["type"] in layout.FIXED]
     equipment, _ = EQ.place(space, cand)
+    fixed += [LineString([w['p1'], w['p2']]).buffer(w['thickness']/2, cap_style=2)
+              for w in (space.get('kitchen') or {}).get('screens', [])]
     fixed += [Z.obj_poly(e) for e in equipment
               if e["region"] not in ("on_counter", "under_counter") and e["kind"] != "wall_shelf"]
     out["chair_pull"], pulls = chair_clearance(cand, room, fixed)
@@ -315,6 +318,8 @@ def measure(space, cand):
     queue = g.raster([counter_rects(cnt)[0]]) if cnt else np.zeros_like(g.inside)
     customer = connected_walk(g, occupied | queue, R.AISLE)
     approach_dist = ndimage.distance_transform_edt(~customer) * layout.CELL if customer.any() else np.full(g.inside.shape, np.inf)
+    hall = g.inside & ~g.hard & ~occupied & ~queue
+    out['hall_access_ratio'] = float(np.count_nonzero(hall & (approach_dist <= layout.REACH)) / np.count_nonzero(hall)) if hall.any() else 1.0
     out["queue_ok"] = all(
         0 <= (ij := g.ij(*q["pos"]))[0] < g.ny and 0 <= ij[1] < g.nx
         and approach_dist[ij] <= layout.REACH
@@ -353,12 +358,60 @@ def measure(space, cand):
         j, i = g.ij(x + math.sin(r) * off, y - math.cos(r) * off)
         out["staff_ok"] = bool(0 <= j < g.ny and 0 <= i < g.nx and
                                staff_walk[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any())
+        if space.get('kitchen'):
+            for item in equipment:
+                if item['kind'] in ('water_station', 'waste_bin'):
+                    continue
+                angle = math.radians(item['rot_z'])
+                distance = max(item['size'][1], cnt['size'][1])/2 + R.STAFF_ENTRY/2
+                j, i = g.ij(item['center'][0]-math.sin(angle)*distance,
+                            item['center'][1]+math.cos(angle)*distance)
+                out['staff_ok'] &= bool(0 <= j < g.ny and 0 <= i < g.nx and
+                                       staff_walk[max(0,j-1):j+2,max(0,i-1):i+2].any())
+            for show in (o for o in space['objects'] if o['type']=='showcase'):
+                distance=show['size'][1]/2+R.STAFF_ENTRY/2
+                j,i=g.ij(show['center'][0]+math.sin(r)*distance,show['center'][1]-math.cos(r)*distance)
+                out['staff_ok'] &= bool(0<=j<g.ny and 0<=i<g.nx and
+                    staff_walk[max(0,j-1):j+2,max(0,i-1):i+2].any())
     return out
+
+
+def kitchen_position_errors(space):
+    """생성기의 주방 위치 판정을 재사용하지 않고 완성 JSON으로 다시 잰다."""
+    k=space.get('kitchen')
+    if not k:return []
+    room=Polygon(space['room']['polygon']);zone=Polygon(k['polygon']);errors=[]
+    counter=next((o for o in space['objects'] if o['id']==k['counter_id']),None)
+    if counter is None:return ['주방 기준 카운터 없음']
+    if not room.buffer(.005).covers(zone):errors.append('주방 경계가 매장 밖')
+    if not zone.buffer(.005).covers(foot_poly(counter)):errors.append('주방 경계와 카운터가 맞지 않음')
+    if zone.boundary.intersection(room.exterior.buffer(.08)).length<.5:
+        errors.append('주방이 벽에 연결되지 않음')
+    angle=math.radians(counter['rot_z']);nx,ny=-math.sin(angle),math.cos(angle)
+    cx,cy=counter['center'][:2]
+    values=[(x-cx)*nx+(y-cy)*ny for x,y in k['polygon']]
+    sign=1 if (zone.centroid.x-cx)*nx+(zone.centroid.y-cy)*ny>0 else -1
+    rear=max(values) if sign>0 else min(values)
+    origin=Point(cx+nx*(rear-sign*.002),cy+ny*(rear-sign*.002))
+    ray=LineString([(origin.x,origin.y),(origin.x+nx*sign*100,origin.y+ny*sign*100)])
+    hits=ray.intersection(room.exterior)
+    gap=min((origin.distance(g) for g in getattr(hits,'geoms',[hits]) if not g.is_empty),default=0)
+    if gap>.20:errors.append(f'주방 뒤 사용하지 못하는 틈 {gap:.2f} m')
+    for op in space['openings']:
+        if op['type']=='glass_front' and zone.intersection(front_rect(space,op,1.0,0)).area>.02:
+            errors.append('주방이 유리 전면 1 m 구역을 차지함')
+    for obj in space['objects']:
+        if obj['type']=='showcase' and (foot_poly(obj).distance(foot_poly(counter))>.08
+                or abs(math.sin(math.radians(obj['rot_z']-counter['rot_z'])))>.01):
+            errors.append(obj['id']+': 쇼케이스가 카운터 줄에서 떨어짐')
+    return errors
 
 
 def audit_cand(sp, space, cand, tg, glazing):
     """후보 하나 검사 → [(검사, 내용)]. 배치기 값 없이 후보·공간 JSON만 씀."""
     bad = []
+    if not cand.get('seats'):
+        bad.append(('좌석 없음','착석 자리를 확보하지 못함. 포장형 여부와 공간 조건 별도 검토'))
     room = Polygon(space["room"]["polygon"])
     area = space["room"]["area_m2"]
     VS.errs.clear()
@@ -366,7 +419,41 @@ def audit_cand(sp, space, cand, tg, glazing):
     bad += [("형식", e) for e in VS.errs[:3]]
     movable = [f for f in cand["furniture"] if f["type"] not in ("counter", "showcase")]
     seatf = [f for f in movable if f.get("seats", 0) > 0 or f["type"] in SEAT_FURN]
+    if space.get('kitchen'):
+        bad.extend(('주방 공간',message) for message in kitchen_position_errors(space))
+        kitchen = Polygon(space['kitchen']['polygon'])
+        reserved = kitchen
+        if space['kitchen'].get('entry_approach'):
+            reserved = reserved.union(Polygon(space['kitchen']['entry_approach']))
+        if not room.buffer(.005).covers(kitchen):
+            bad.append(('주방 공간', '주방이 매장 밖으로 나감'))
+        for furniture in movable:
+            if foot_poly(furniture).intersection(reserved).area > .01:
+                bad.append(('주방 공간', furniture['id'] + ': 직원 전용 주방·출입 앞에 손님 가구'))
+    # Reconstruct the equipment frontage independently; do not trust its aisle polygon.
+    import equipment as EQ
+    equipment, _ = EQ.place(space, cand)
+    if space.get('kitchen'):
+        must = {'table_fridge', 'ice_maker', 'bar_sink', 'hand_sink', 'prep_table', 'water_station', 'waste_bin'}
+        missing = must - {e['kind'] for e in equipment}
+        bad.extend(('주방 필수 장비', kind + ' 누락') for kind in sorted(missing))
+        import equipment_check
+        bad.extend(('주방 장비 배치',text) for text in equipment_check.validate(space,equipment,cand))
+    for e in equipment:
+        if e['region'] != 'open_kitchen':
+            continue
+        angle = math.radians(e['rot_z'])
+        off = (e['size'][1] + R.STAFF_ENTRY) / 2
+        center = [e['center'][0] - math.sin(angle) * off,
+                  e['center'][1] + math.cos(angle) * off, 0]
+        front = foot_poly({'center': center, 'size': [e['size'][0], R.STAFF_ENTRY, 1], 'rot_z': e['rot_z']})
+        hit = [f['id'] for f in movable if f['type'] not in ('rug', 'pendant_light')
+               and foot_poly(f).intersection(front).area > R.OVERLAP_MIN]
+        if hit:
+            bad.append(('주방 장비 앞', e['kind'] + ': ' + ', '.join(hit[:3])))
     m = measure(space, cand)
+    if m['hall_access_ratio'] < R.HALL_REACH_MIN:
+        bad.append(('홀 접근', f"빈 홀 접근 {m['hall_access_ratio']:.0%}: 칸막이 유무와 무관하게 동선 재검토"))
     if not m["queue_ok"]:
         bad.append(("주문 중 통로", "줄 선 상태에서 입구→좌석 0.9 m 길 끊김"))
     if m["staff_ok"] is False:
@@ -465,6 +552,8 @@ def audit_cand(sp, space, cand, tg, glazing):
         bad.append(("테이블 없는 자리", ", ".join(lone[:3])))
     # 12.10 법령: 객석 칸막이 1.5 m 미만, 한 자리를 두 면 이상 막지 않음 (식품위생법 시행규칙 별표14 8.나.1)나))
     parts = [f for f in cand["furniture"] if f["type"] == "partition"]  # 객석 칸막이만 (주방 벽 partitions 는 따로)
+    if parts and m['hall_access_ratio'] < R.HALL_REACH_MIN:
+        bad.append(('객석 칸막이', f"빈 홀 접근 {m['hall_access_ratio']:.0%}: 칸막이 길이·출입 틈 검토"))
     tall = [f.get("id", "?") for f in parts if (f.get("size") or [0, 0, 0])[2] >= R.PARTITION_MAX_H - 1e-6]
     if tall:
         bad.append(("객석 칸막이", f"높이 {R.PARTITION_MAX_H} m 이상 {tall[:3]}"))

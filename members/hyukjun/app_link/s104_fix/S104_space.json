@@ -1,0 +1,926 @@
+{
+ "meta": {
+  "store_id": "S104",
+  "version": 1,
+  "source": "video",
+  "recon": "mast3r_slam+spatiallm",
+  "scale_method": "none",
+  "created": "2026-12-09",
+  "id_spec": "v2.1",
+  "schema": "space_json_v1.9 (12.08)"
+ },
+ "room": {
+  "polygon": [
+   [
+    10.6,
+    0.0
+   ],
+   [
+    10.6,
+    7.55
+   ],
+   [
+    0.0,
+    7.55
+   ],
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "area_m2": 80.03,
+  "ceiling_h": 2.7,
+  "ceiling_h_conf": 0.5,
+  "volume_m3": 216.1,
+  "surfaces_area": {
+   "floor": 80.03,
+   "ceiling": 80.03,
+   "wall": 122.0,
+   "glass": 0
+  },
+  "above": "unknown"
+ },
+ "walls": [
+  {
+   "id": "wall_0",
+   "p1": [
+    0.0,
+    7.475
+   ],
+   "p2": [
+    0.0,
+    0.0
+   ],
+   "h": 2.72,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "unit",
+   "conf": 0.5
+  },
+  {
+   "id": "wall_1",
+   "p1": [
+    10.6,
+    7.55
+   ],
+   "p2": [
+    3.238,
+    7.55
+   ],
+   "h": 2.66,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "unit",
+   "conf": 0.5
+  },
+  {
+   "id": "wall_2",
+   "p1": [
+    10.6,
+    -0.0
+   ],
+   "p2": [
+    10.6,
+    7.55
+   ],
+   "h": 2.68,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "unit",
+   "conf": 0.5
+  },
+  {
+   "id": "wall_3",
+   "p1": [
+    10.6,
+    7.525
+   ],
+   "p2": [
+    3.763,
+    7.525
+   ],
+   "h": 2.66,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "unit",
+   "conf": 0.5
+  },
+  {
+   "id": "wall_4",
+   "p1": [
+    10.6,
+    7.537
+   ],
+   "p2": [
+    3.113,
+    7.537
+   ],
+   "h": 2.7,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "unit",
+   "conf": 0.5
+  },
+  {
+   "id": "wall_6",
+   "p1": [
+    0.0,
+    0.0
+   ],
+   "p2": [
+    10.6,
+    0.0
+   ],
+   "h": 2.7,
+   "thickness": 0.1,
+   "material": null,
+   "neighbor": "street",
+   "conf": 0.5
+  }
+ ],
+ "openings": [
+  {
+   "id": "door_0",
+   "type": "door",
+   "wall": "wall_6",
+   "offset": 9.713,
+   "w": 1.02,
+   "h": 2.7,
+   "sill": 0.0,
+   "conf": 0.5,
+   "is_entrance": true,
+   "glazed": false
+  },
+  {
+   "id": "door_1",
+   "type": "door",
+   "wall": "wall_6",
+   "offset": 0.663,
+   "w": 1.0,
+   "h": 2.44,
+   "sill": 0.0,
+   "conf": 0.5,
+   "is_entrance": false,
+   "glazed": false
+  }
+ ],
+ "columns": [],
+ "objects": [
+  {
+   "id": "table_4_0",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    9.812,
+    6.325,
+    0.391
+   ],
+   "size": [
+    1.359,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_0",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    9.763,
+    6.05,
+    0.438
+   ],
+   "size": [
+    0.484,
+    0.469,
+    0.875
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_1",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    9.763,
+    6.875,
+    0.477
+   ],
+   "size": [
+    0.578,
+    0.531,
+    0.953
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_1",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    8.863,
+    6.475,
+    0.391
+   ],
+   "size": [
+    1.359,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_2",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    8.863,
+    6.35,
+    0.523
+   ],
+   "size": [
+    0.562,
+    0.547,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_2",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    8.638,
+    0.85,
+    0.391
+   ],
+   "size": [
+    1.609,
+    0.5,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_3",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    8.613,
+    7.025,
+    0.508
+   ],
+   "size": [
+    0.562,
+    0.531,
+    1.016
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_4",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    8.213,
+    1.1,
+    0.523
+   ],
+   "size": [
+    0.594,
+    0.516,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_5",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    7.738,
+    0.4,
+    0.492
+   ],
+   "size": [
+    0.578,
+    0.531,
+    0.984
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_6",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    7.738,
+    6.75,
+    0.516
+   ],
+   "size": [
+    0.578,
+    0.531,
+    1.031
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_7",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    7.738,
+    6.05,
+    0.523
+   ],
+   "size": [
+    0.578,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_3",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    7.463,
+    6.45,
+    0.391
+   ],
+   "size": [
+    1.359,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_8",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    7.013,
+    1.15,
+    0.555
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.109
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_9",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    7.013,
+    0.4,
+    0.492
+   ],
+   "size": [
+    0.578,
+    0.516,
+    0.984
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_4",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    6.638,
+    0.85,
+    0.391
+   ],
+   "size": [
+    1.594,
+    0.5,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_10",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    6.613,
+    6.25,
+    0.5
+   ],
+   "size": [
+    0.594,
+    0.516,
+    1.0
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_11",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    6.588,
+    6.95,
+    0.516
+   ],
+   "size": [
+    0.578,
+    0.516,
+    1.031
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_12",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    6.563,
+    6.025,
+    0.516
+   ],
+   "size": [
+    0.578,
+    0.516,
+    1.031
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_13",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    5.688,
+    1.325,
+    0.531
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.062
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_14",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    5.613,
+    0.5,
+    0.531
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.062
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_15",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    5.038,
+    6.975,
+    0.531
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.062
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_16",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    5.038,
+    6.125,
+    0.531
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.062
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_5",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    4.988,
+    0.85,
+    0.391
+   ],
+   "size": [
+    1.609,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_6",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    4.563,
+    6.425,
+    0.391
+   ],
+   "size": [
+    1.359,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_17",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    4.463,
+    1.125,
+    0.523
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_18",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    4.388,
+    0.5,
+    0.523
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_7",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    4.038,
+    0.85,
+    0.391
+   ],
+   "size": [
+    1.594,
+    0.594,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_19",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    3.788,
+    6.925,
+    0.523
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_20",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    3.763,
+    6.125,
+    0.523
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_21",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    3.163,
+    6.125,
+    0.477
+   ],
+   "size": [
+    0.484,
+    0.469,
+    0.953
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_22",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    3.163,
+    3.375,
+    0.477
+   ],
+   "size": [
+    0.609,
+    0.531,
+    0.953
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_23",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    3.163,
+    1.45,
+    0.523
+   ],
+   "size": [
+    0.609,
+    0.531,
+    1.047
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_8",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    2.188,
+    6.425,
+    0.391
+   ],
+   "size": [
+    1.359,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "table_4_9",
+   "type": "table_4",
+   "model": null,
+   "center": [
+    2.163,
+    3.7,
+    0.391
+   ],
+   "size": [
+    1.609,
+    0.609,
+    0.781
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "bar_table_0",
+   "type": "bar_table",
+   "model": null,
+   "center": [
+    1.738,
+    1.175,
+    0.523
+   ],
+   "size": [
+    0.734,
+    0.609,
+    1.047
+   ],
+   "rot_z": 0,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_24",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    1.713,
+    3.925,
+    0.477
+   ],
+   "size": [
+    0.484,
+    0.469,
+    0.953
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "seat_single_25",
+   "type": "seat_single",
+   "model": null,
+   "center": [
+    1.688,
+    3.175,
+    0.5
+   ],
+   "size": [
+    0.594,
+    0.531,
+    1.0
+   ],
+   "rot_z": 270,
+   "color": null,
+   "conf": 0.5
+  },
+  {
+   "id": "shelf_0",
+   "type": "shelf",
+   "model": null,
+   "center": [
+    0.413,
+    7.2,
+    0.477
+   ],
+   "size": [
+    0.781,
+    0.422,
+    0.953
+   ],
+   "rot_z": 0,
+   "color": null,
+   "conf": 0.5
+  }
+ ],
+ "surfaces": {
+  "floor": null,
+  "ceiling": null,
+  "floor_conf": null,
+  "ceiling_conf": null,
+  "floor_color": null,
+  "wall_color": null,
+  "ceiling_color": null
+ },
+ "lighting": {
+  "brightness": 0,
+  "warmth": 0
+ },
+ "fixtures": [],
+ "zones": [
+  {
+   "id": "entrance",
+   "polygon": [
+    [
+     8.903,
+     0.0
+    ],
+    [
+     10.523,
+     0.0
+    ],
+    [
+     10.523,
+     1.5
+    ],
+    [
+     8.903,
+     1.5
+    ]
+   ]
+  },
+  {
+   "id": "inner",
+   "polygon": [
+    [
+     10.6,
+     0.0
+    ],
+    [
+     10.6,
+     7.55
+    ],
+    [
+     0.0,
+     7.55
+    ],
+    [
+     0.0,
+     0.0
+    ]
+   ]
+  }
+ ],
+ "building": {
+  "use": null,
+  "floor": null,
+  "area_registered_m2": null,
+  "violation": null
+ },
+ "quality": {
+  "area_check_ratio": null,
+  "warnings": [
+   "area_unknown",
+   "entrance_uncertain",
+   "occluded_wall"
+  ]
+ }
+}

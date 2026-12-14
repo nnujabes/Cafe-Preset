@@ -10,7 +10,7 @@ import modify
 
 IDS = json.loads((pathlib.Path(__file__).resolve().parents[3] / 'docs/id_spec/cafepreset_id_spec.json').read_text(encoding='utf-8'))
 REQ_KEYS = ('purpose', 'style', 'mods', 'seats', 'roasting', 'area_types', 'music_importance', 'budget_krw', 'missing')
-OP_FIELDS = {'move': ('target', 'dx', 'dy'), 'add': ('type', 'count', 'near'),
+OP_FIELDS = {'move': ('target', 'dx', 'dy'), 'add': ('type', 'count'),
              'remove': ('target',), 'resize': ('target', 'scale'), 'replace': ('target', 'with'),
              'set_seats': ('delta',), 'set_color': ('target', 'value'),
              'set_material': ('target', 'value'), 'set_light': ('level',),
@@ -55,21 +55,244 @@ def normalize(output):
         return {'intent': intent, **req}
     if intent != 'modify' or not isinstance(value.get('ops'), list) or not value['ops']:
         raise ValueError('A.X intent 또는 ops 오류')
-    for op in value['ops']:
-        if not isinstance(op, dict) or op.get('op') not in IDS['ops']:
-            raise ValueError('명세 밖 수정 명령')
-        kind = op['op']
-        required = OP_FIELDS.get(kind, ())
-        if any(k not in op for k in required):
-            raise ValueError(f'{kind} 필드 누락: {required}')
-        if kind == 'set_style' and not (op.get('value') or op.get('mods')):
-            raise ValueError('set_style에는 value 또는 mods 필요')
-        if kind == 'set_seats' and not (type(op['delta']) is int or op['delta'] in ('+', '-')):
-            raise ValueError('set_seats.delta 오류')
-        for k in ('dx', 'dy', 'scale'):
-            if k in op and (type(op[k]) not in (int, float) or not math.isfinite(op[k])):
-                raise ValueError(f'{kind}.{k} 숫자 오류')
+    # 12.11: 명령 하나가 틀려도 전체를 버리지 않음. 명령별 판단은 split_ops (되는 것만 반영, 안 되는 것은 이유와 함께 뺌)
     return value
+
+
+OP_EXTRA = {'set_style': ('value', 'mods'), 'add': ('near',)}
+LEVELS = {'set_light': ('brighter', 'dimmer', 'warmer', 'cooler'), 'set_zone_target': ('quieter', 'louder')}
+
+
+def _num(v):
+    return type(v) in (int, float) and math.isfinite(v)
+
+
+def check_op(op, cand=None):
+    """명령 하나 → (반영할 명령 또는 None, 뺀 이유 문장 또는 None, 알림 목록). 명세·가진 에셋 범위 안만 통과."""
+    import capabilities
+    cat = capabilities.catalog()
+    if not isinstance(op, dict) or op.get('op') not in IDS['ops']:
+        return None, '이 요청은 아직 지원하지 않아요.', []
+    kind = op['op']
+    notes=[]
+    if kind=='add' and 'count' not in op:
+        op={**op,'count':1}
+        notes.append('추가 개수가 없어 기본 1개로 반영했어요.')
+    if kind=='add' and 'near' not in op:
+        notes.append('위치는 C1이 통로를 지키는 빈자리에서 찾았어요.')
+    required = OP_FIELDS.get(kind, ())
+    if any(k not in op for k in required):
+        return None, '무엇을 어떻게 바꿀지 정보가 부족해서 하지 않았어요.', []
+    keep = {'op': kind, **{k: op[k] for k in (*required, *OP_EXTRA.get(kind, ())) if k in op}}
+    if kind == 'add' and 'near' not in op:
+        keep.pop('near', None)
+    extra = [k for k in op if k not in keep and k != 'op']
+    if extra:  # 예: resize의 shape (명세에 없는 필드) → 빼고 나머지만 반영
+        notes.append(f"'{', '.join(extra)}'는 바꿀 수 없는 항목이라 빼고 반영했어요.")
+    if kind == 'add' and keep.get('near') is None:
+        keep.pop('near', None)
+    names = cat['color_names']
+    ids = {x['id'] for x in (cand or {}).get('furniture', [])}
+    tg = keep.get('target')
+    if cand and 'furniture' in cand and kind in ('move', 'remove', 'resize', 'replace') and tg not in ids:
+        return None, '말씀하신 가구를 찾지 못했어요. 3D에서 가구를 눌러 고른 뒤 말씀해 주세요.', notes
+    if cand and 'furniture' in cand and kind == 'set_color' and tg not in ('floor', 'wall', 'ceiling') and tg not in ids:
+        return None, '말씀하신 가구를 찾지 못했어요. 3D에서 가구를 눌러 고른 뒤 말씀해 주세요.', notes
+    if kind == 'set_style':
+        if keep.get('value') and keep['value'] not in IDS['styles']:
+            keep.pop('value')
+            notes.append('없는 스타일 이름이라 스타일은 그대로 두었어요.')
+        mods = keep.get('mods')
+        if mods is not None:
+            if not isinstance(mods, list):
+                mods = []
+            light = [m for m in mods if m in LEVELS['set_light']]
+            bad = [m for m in mods if m not in IDS['mods'] and m not in light]
+            keep['mods'] = [m for m in mods if m in IDS['mods']]
+            if bad:
+                notes.append(f"지원하지 않는 분위기({', '.join(map(str, bad))})는 뺐어요.")
+            if light:  # 예: mods:["warmer"] → 조명 단계 명령 (A.X 실제 출력 12.11)
+                keep['_light'] = light
+            if not keep['mods'] and 'value' in keep:
+                keep.pop('mods')
+        if not keep.get('value') and not keep.get('mods') and not keep.get('_light'):
+            return None, '바꿀 스타일이나 분위기를 알아듣지 못했어요.', notes
+    elif kind == 'set_seats':
+        d = keep['delta']
+        if not (type(d) is int and d != 0 or d in ('+', '-')):
+            return None, '좌석을 몇 개 바꿀지 알아듣지 못했어요.', notes
+    elif kind == 'move':
+        if not (_num(keep['dx']) and _num(keep['dy'])):
+            return None, '옮길 거리를 알아듣지 못했어요.', notes
+    elif kind == 'resize':
+        if not _num(keep['scale']):
+            return None, '크기를 얼마나 바꿀지 알아듣지 못했어요.', notes
+    elif kind in ('set_light', 'set_zone_target'):
+        if keep['level'] not in LEVELS[kind]:
+            return None, '조명·음악을 어떻게 바꿀지 알아듣지 못했어요.', notes
+        if kind == 'set_zone_target' and keep['zone'] not in IDS['area_types']:
+            return None, '말씀하신 구역을 찾지 못했어요.', notes
+    elif kind == 'set_color':
+        if keep['value'] not in names:
+            return None, f"가진 색 목록에 없는 색이에요. 고를 수 있는 색: {', '.join(names.values())}", notes
+    elif kind == 'set_material':
+        tg, v = keep['target'], keep['value']
+        if tg not in IDS['surface_materials']:
+            # 12.11: A.X는 "이 테이블 원목으로"를 set_material(target=가구, value=재질)로 냄.
+            # 가구 재질은 ID 명세에서 재질별 모델이라 replace(같은 종류·그 재질 모델)로 바꿔 반영
+            furn = [x for x in (cand or {}).get('furniture', []) if x['id'] == tg] or \
+                   [x for x in (cand or {}).get('furniture', []) if x['type'] == tg]
+            if len(furn) != 1:
+                if furn:
+                    return None, '어느 가구인지 3D에서 눌러 고른 뒤 말씀해 주세요.', notes
+                if tg in IDS['furniture_types']:
+                    return None, '지금 배치에 그 가구가 없어요.', notes
+                return None, '바닥·벽·천장 재질만 바꿀 수 있어요.', notes
+            f = furn[0]
+            if f['type'] not in cat['replace_types']:
+                return None, '그 가구는 재질을 바꿀 수 없어요.', notes
+            mat = str(v).split('_')[-1] if str(v).startswith(f['type']) else str(v)
+            got = resolve_model(f"{f['type']}_{mat}_x", f['type'], (cand or {}).get('style'))
+            if not got[0]:
+                return None, got[1], notes
+            notes.append(got[1])
+            return check_op({'op': 'replace', 'target': f['id'], 'with': got[0]}, cand)[0], None, notes
+        ok = {x['id'] for x in cat['materials'].get(tg, [])}
+        if v not in ok and not (tg == 'wall' and v == 'wall_glass'):  # 벽 유리는 C1 문장으로 안내
+            names_ = '·'.join(x['name'] for x in cat['materials'].get(tg, []))
+            return None, f'가진 재질 목록에 없어요. 고를 수 있는 재질: {names_}', notes
+    elif kind == 'add':
+        if keep['type'] not in cat['add_types']:
+            return None, '그 가구는 지금 추가할 수 있는 목록에 없어요.', notes
+        if keep.get('near') is not None and keep['near'] not in IDS['near']:
+            keep.pop('near')
+            notes.append('말씀하신 위치를 몰라서 빈자리에 놓았어요.')
+        c = keep.get('count', 1)
+        if type(c) is not int or c < 1:
+            return None, '추가 개수는 1 이상의 정수로 말씀해 주세요.', notes
+    elif kind == 'replace':
+        w = LEGACY_MODELS.get(keep['with'], keep['with'])
+        f = next((x for x in (cand or {}).get('furniture', []) if x['id'] == keep['target']), None)
+        if not isinstance(w, str):
+            return None, '바꿀 모델을 알아듣지 못했어요.', notes
+        if w not in cat['replace_models']:
+            # 12.11: A.X가 "종류_재질_스타일" 규칙으로 없는 ID를 만든 경우 (예: 화이트에 없는 가죽 소파)
+            # → 같은 종류·같은 재질의 다른 스타일 모델로 맞춤. ID 명세 models 안에서만 고름
+            got = resolve_model(w, f['type'] if f else None, (cand or {}).get('style'))
+            if not got[0]:
+                return None, got[1], notes
+            w = got[0]
+            notes.append(got[1])
+        keep['with'] = w
+        if f and not w.startswith(f['type'] + '_'):
+            return None, '고른 가구와 같은 종류의 모델로만 바꿀 수 있어요.', notes
+        if f and f['type'] == 'sofa' and f['size'][1] <= .6:
+            return None, '벽 벤치는 모델을 바꿀 수 없어요.', notes
+    return keep, None, notes
+
+
+MAT_KO = IDS.get('material_ko', {})
+STYLE_LETTER = {v: k for k, v in IDS.get('style_letter', {}).items()}  # 명세는 글자 → 스타일
+SAME_MAT = {'steel': 'metal', 'metal': 'steel'}  # 둘 다 '철제'. 다른 재질로 바꿀 때는 알림
+
+
+def resolve_model(want, ftype=None, style=None):
+    """없는 모델 ID → (가진 모델 ID 또는 None, 안내 문장)."""
+    import capabilities
+    have = capabilities.catalog()['replace_models']
+    ftype = ftype or next((t for t in sorted(capabilities.catalog()['replace_types'], key=len, reverse=True)
+                           if want.startswith(t + '_')), None)
+    if not ftype:
+        return None, '고른 가구와 같은 종류의 모델로만 바꿀 수 있어요.'
+    # 종류 이름이 틀려도(예: table_glass_w) 재질 = 끝에서 두 번째 조각
+    mat = want[len(ftype) + 1:].rsplit('_', 1)[0] if want.startswith(ftype + '_') else (want.split('_')[-2] if want.count('_') >= 2 else '')
+    same_type = [m for m in have if m.startswith(ftype + '_')]
+    used = mat
+    hits = [m for m in same_type if m[len(ftype) + 1:].rsplit('_', 1)[0] == mat]
+    if not hits and mat in SAME_MAT:
+        used = SAME_MAT[mat]
+        hits = [m for m in same_type if m[len(ftype) + 1:].rsplit('_', 1)[0] == used]
+    if hits:
+        letter = STYLE_LETTER.get(style)
+        pick = next((m for m in hits if m.endswith('_' + str(letter))), hits[0])
+        msg = f"{MAT_KO.get(used, used)} 모델로 바꿨어요" + (" (같은 철제)" if used != mat else "")
+        return pick, msg + ('.' if pick.endswith('_' + str(letter)) else ' — 다른 스타일의 모델을 가져왔어요.')
+    mats = sorted({MAT_KO.get(m[len(ftype) + 1:].rsplit('_', 1)[0], m) for m in same_type})
+    return None, f"그 재질 모델이 없어요. 고를 수 있는 재질: {', '.join(mats)}"
+
+
+LEGACY_MODELS = (IDS.get('legacy_ids') or {}).get('models', {}) if isinstance(IDS.get('legacy_ids'), dict) else {}
+
+
+def _failed(op, reason, message):
+    """modify._fail 과 같은 모양: 명령 필드 + op + reason + message."""
+    op = op if isinstance(op, dict) else {'op': str(op)}
+    return {**{k: v for k, v in op.items() if k != 'op'}, 'op': str(op.get('op')), 'reason': reason, 'message': message}
+
+
+def split_ops(ops, cand=None):
+    kept, dropped, notes = [], [], []
+    for op in ops:
+        k, why, n = check_op(op, cand)
+        notes += n
+        if k is None:
+            dropped.append(_failed(op, 'unsupported', why))
+            continue
+        light = k.pop('_light', None)
+        if k['op'] != 'set_style' or k.get('value') or k.get('mods'):
+            kept.append(k)
+        for lv in light or []:
+            kept.append({'op': 'set_light', 'level': lv})
+            notes.append('분위기 대신 조명 색·밝기로 반영했어요.')
+    return kept, dropped, notes
+
+
+LAYOUT_OPS = ('move', 'add', 'remove', 'resize', 'set_seats', 'replace')
+
+
+def apply_checked(space, cand, ops):
+    """명령을 하나씩 반영하고, 그때마다 실제 가구로 손님 동선·의자 여유를 다시 잼 (safety.Inspector).
+    전보다 나빠지면 그 명령만 되돌림. 분위기(mods)는 모양은 남기고 더한 가구만 뺌."""
+    import safety
+    import equipment
+    import equipment_check
+    insp = safety.Inspector(space, cand)
+    pen = insp.measure(cand)['penalty']
+    geometry = set(equipment_check.validate(space,equipment.place(space,cand)[0],cand))
+    v0, r0 = space['meta']['version'], cand.get('revision', 1)
+    seats0, aisle0 = cand['metrics']['seats'], cand['metrics']['min_aisle_m']
+    total = {'status': 'ok', 'candidate_id': cand['candidate_id'], 'base_version': cand['base_version'],
+             'applied': [], 'failed': [], 'alternatives': [], 'notices': []}
+    cur_s, cur_c = space, cand
+    for op in ops:
+        s2, c2, r = modify.apply(cur_s, cur_c, [op])
+        if r['applied'] and (op['op'] in LAYOUT_OPS or (op['op'] == 'set_style' and op.get('mods'))):
+            p2 = insp.measure(c2)['penalty']
+            g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
+            if (p2 > pen or g2-geometry) and op['op'] == 'set_style':
+                s2, c2, r = modify.apply(cur_s, cur_c, [op], mods_furniture=False)
+                p2 = insp.measure(c2)['penalty']
+                g2 = set(equipment_check.validate(s2,equipment.place(s2,c2)[0],c2))
+                r['notices'].append('분위기는 바꿨지만, 통로가 좁아져서 가구는 더하지 않았어요.')
+            if p2 > pen or g2-geometry:
+                total['failed'].append(_failed(op, 'aisle_too_narrow', modify._msg('aisle_too_narrow')))
+                continue
+            pen = p2
+            geometry = g2
+        for k in ('applied', 'failed', 'alternatives', 'notices'):
+            total[k] += r[k]
+        cur_s, cur_c = s2, c2
+    changed = bool(total['applied'])
+    if changed:
+        cur_c['revision'] = r0 + 1
+        if cur_s['meta']['version'] != v0:
+            cur_s['meta']['version'] = v0 + 1
+            cur_c['base_version'] = v0 + 1
+    total['new_version'] = cur_s['meta']['version']
+    total['new_revision'] = cur_c.get('revision', 1)
+    total['changed'] = {'seats': [seats0, cur_c['metrics']['seats']], 'min_aisle_m': [aisle0, cur_c['metrics']['min_aisle_m']]}
+    total['status'] = 'failed' if not changed else ('partial' if total['failed'] else 'ok')
+    return cur_s, cur_c, total
 
 
 def context(space, cand, selected=None):
@@ -113,7 +336,14 @@ def apply(space, cand, output):
                 'notes': notes, 'pending_fields': pending(value), 'changed': True}
     if cand is None:
         raise ValueError('수정할 후보 없음')
-    new_space, candidate, result = modify.apply(space, cand, value['ops'])
+    kept, dropped, notes = split_ops(value['ops'], cand)
+    if kept:
+        new_space, candidate, result = apply_checked(space, cand, kept)
+    else:
+        new_space, candidate = space, cand
+        result = {'status': 'failed', 'candidate_id': cand.get('candidate_id'), 'applied': [], 'failed': [],
+                  'alternatives': [], 'notices': [], 'changed': {}}
+    result['notices'] = notes + result['notices']  # 뺀 명령은 실행 결과(failed, 명세 사유만)가 아니라 dropped 로 따로
     return {'intent': intent, 'space': new_space, 'candidate': candidate,
-            'exec_result': result, 'context': context(new_space, candidate),
+            'exec_result': result, 'dropped': dropped, 'context': context(new_space, candidate),
             'changed': bool(result['applied'])}

@@ -1,0 +1,1489 @@
+{
+ "spec": {
+  "store_id": "review3",
+  "seed": 90103,
+  "room": {
+   "w": 12,
+   "d": 12,
+   "h": 3.1,
+   "polygon": [
+    [
+     0,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     12,
+     7
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     12
+    ],
+    [
+     0,
+     12
+    ]
+   ]
+  },
+  "walls": [
+   {
+    "id": "wall_0",
+    "p1": [
+     0,
+     0
+    ],
+    "p2": [
+     12,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "street"
+   },
+   {
+    "id": "wall_1",
+    "p1": [
+     12,
+     0
+    ],
+    "p2": [
+     12,
+     7
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_2",
+    "p1": [
+     12,
+     7
+    ],
+    "p2": [
+     6,
+     7
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_3",
+    "p1": [
+     6,
+     7
+    ],
+    "p2": [
+     6,
+     12
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_4",
+    "p1": [
+     6,
+     12
+    ],
+    "p2": [
+     0,
+     12
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   },
+   {
+    "id": "wall_5",
+    "p1": [
+     0,
+     12
+    ],
+    "p2": [
+     0,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit"
+   }
+  ],
+  "openings": [
+   {
+    "id": "glass_front_0",
+    "type": "glass_front",
+    "wall": "wall_0",
+    "offset": 6,
+    "w": 10,
+    "h": 2.7,
+    "sill": 0.05
+   },
+   {
+    "id": "door_0",
+    "type": "door",
+    "wall": "wall_0",
+    "offset": 1.5,
+    "w": 1.2,
+    "h": 2.2,
+    "sill": 0.0,
+    "is_entrance": true,
+    "glazed": true
+   }
+  ],
+  "columns": [],
+  "objects": [
+   {
+    "id": "counter_0",
+    "type": "counter",
+    "model": null,
+    "center": [
+     3,
+     8.85,
+     0.5
+    ],
+    "size": [
+     2.6,
+     0.7,
+     1.0
+    ],
+    "rot_z": 180
+   }
+  ],
+  "fixtures": [],
+  "materials": {
+   "floor": "floor_concrete",
+   "wall": "wall_paint",
+   "ceiling": "ceiling_gypsum"
+  }
+ },
+ "space": {
+  "meta": {
+   "store_id": "S9901030",
+   "version": 1,
+   "source": "synthetic",
+   "recon": "synthetic",
+   "scale_method": "synthetic",
+   "created": "2026-12-03",
+   "id_spec": "v1.7",
+   "schema": "space_json_v1.15 (12.14)"
+  },
+  "room": {
+   "polygon": [
+    [
+     0,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     12,
+     7
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     12
+    ],
+    [
+     0,
+     12
+    ]
+   ],
+   "area_m2": 114.0,
+   "ceiling_h": 3.1,
+   "ceiling_h_conf": 1.0,
+   "volume_m3": 353.4,
+   "surfaces_area": {
+    "floor": 114.0,
+    "ceiling": 114.0,
+    "wall": 121.8,
+    "glass": 27.0
+   },
+   "above": "unknown"
+  },
+  "walls": [
+   {
+    "id": "wall_0",
+    "p1": [
+     0,
+     0
+    ],
+    "p2": [
+     12,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "street",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_1",
+    "p1": [
+     12,
+     0
+    ],
+    "p2": [
+     12,
+     7
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_2",
+    "p1": [
+     12,
+     7
+    ],
+    "p2": [
+     6,
+     7
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_3",
+    "p1": [
+     6,
+     7
+    ],
+    "p2": [
+     6,
+     12
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_4",
+    "p1": [
+     6,
+     12
+    ],
+    "p2": [
+     0,
+     12
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   },
+   {
+    "id": "wall_5",
+    "p1": [
+     0,
+     12
+    ],
+    "p2": [
+     0,
+     0
+    ],
+    "h": 3.1,
+    "thickness": 0.2,
+    "neighbor": "unit",
+    "material": "wall_paint",
+    "conf": 0.9
+   }
+  ],
+  "openings": [
+   {
+    "id": "glass_front_0",
+    "type": "glass_front",
+    "wall": "wall_0",
+    "offset": 6,
+    "w": 10,
+    "h": 2.7,
+    "sill": 0.05,
+    "conf": 0.9
+   },
+   {
+    "id": "door_0",
+    "type": "door",
+    "wall": "wall_0",
+    "offset": 1.5,
+    "w": 1.2,
+    "h": 2.2,
+    "sill": 0.0,
+    "conf": 0.9,
+    "is_entrance": true,
+    "glazed": true
+   }
+  ],
+  "columns": [],
+  "objects": [
+   {
+    "id": "counter_0",
+    "type": "counter",
+    "model": null,
+    "center": [
+     3.4000000000000004,
+     9.65,
+     0.5
+    ],
+    "size": [
+     2.6,
+     0.7,
+     1.0
+    ],
+    "rot_z": 180,
+    "color": null,
+    "conf": 0.9
+   }
+  ],
+  "surfaces": {
+   "floor": "floor_concrete",
+   "ceiling": "ceiling_gypsum",
+   "floor_conf": 1.0,
+   "ceiling_conf": 1.0,
+   "floor_color": null,
+   "wall_color": null,
+   "ceiling_color": null
+  },
+  "lighting": {
+   "brightness": 0,
+   "warmth": 0
+  },
+  "fixtures": [],
+  "zones": [
+   {
+    "id": "entrance",
+    "polygon": [
+     [
+      0.6,
+      0.0
+     ],
+     [
+      2.4,
+      0.0
+     ],
+     [
+      2.4,
+      1.5
+     ],
+     [
+      0.6,
+      1.5
+     ]
+    ]
+   },
+   {
+    "id": "counter",
+    "polygon": [
+     [
+      4.7,
+      9.3
+     ],
+     [
+      2.1,
+      9.3
+     ],
+     [
+      2.1,
+      8.3
+     ],
+     [
+      4.7,
+      8.3
+     ]
+    ]
+   },
+   {
+    "id": "window",
+    "polygon": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      12.0,
+      0.0
+     ],
+     [
+      12.0,
+      1.8
+     ],
+     [
+      0.0,
+      1.8
+     ]
+    ]
+   },
+   {
+    "id": "inner",
+    "polygon": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      12.0,
+      0.0
+     ],
+     [
+      12.0,
+      7.0
+     ],
+     [
+      6.0,
+      7.0
+     ],
+     [
+      6.0,
+      12.0
+     ],
+     [
+      0.0,
+      12.0
+     ]
+    ]
+   }
+  ],
+  "building": {
+   "use": null,
+   "floor": 1,
+   "area_registered_m2": null,
+   "violation": null
+  },
+  "quality": {
+   "area_check_ratio": null,
+   "warnings": []
+  },
+  "kitchen": {
+   "counter_id": "counter_0",
+   "polygon": [
+    [
+     5.85,
+     9.26
+    ],
+    [
+     1.0,
+     9.26
+    ],
+    [
+     1.0000000000000002,
+     11.999
+    ],
+    [
+     5.85,
+     11.999
+    ]
+   ],
+   "entry": [
+    [
+     1.0000000000000002,
+     11.299000000000001
+    ],
+    [
+     1.0,
+     10.199
+    ]
+   ],
+   "profile": "coffee_basic",
+   "staff_count": 1,
+   "service_span": [
+    -2.1499999999999995,
+    1.3
+   ],
+   "screens": [
+    {
+     "id": "new_wall_0",
+     "kind": "kitchen",
+     "p1": [
+      5.85,
+      9.26
+     ],
+     "p2": [
+      4.7,
+      9.26
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_1",
+     "kind": "kitchen",
+     "p1": [
+      2.1000000000000005,
+      9.26
+     ],
+     "p2": [
+      1.0,
+      9.26
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_2",
+     "kind": "kitchen",
+     "p1": [
+      5.85,
+      9.26
+     ],
+     "p2": [
+      5.85,
+      11.999
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_3",
+     "kind": "kitchen",
+     "p1": [
+      1.0,
+      9.26
+     ],
+     "p2": [
+      1.0,
+      10.199
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    },
+    {
+     "id": "new_wall_4",
+     "kind": "kitchen",
+     "p1": [
+      1.0000000000000002,
+      11.999
+     ],
+     "p2": [
+      1.0000000000000002,
+      11.299000000000001
+     ],
+     "h": 1.3,
+     "thickness": 0.08,
+     "material": "wall_gypsum",
+     "door": null
+    }
+   ],
+   "equipment_side": "rear",
+   "entry_approach": [
+    [
+     1.0000000000000002,
+     11.299000000000001
+    ],
+    [
+     1.0,
+     10.199
+    ],
+    [
+     6.723310927318971e-17,
+     10.199
+    ],
+    [
+     2.0194425717939858e-16,
+     11.299000000000001
+    ]
+   ]
+  }
+ },
+ "cand": {
+  "candidate_id": "a",
+  "store_id": "S9901030",
+  "base_version": 1,
+  "revision": 1,
+  "style": "vintage_industrial",
+  "furniture": [
+   {
+    "id": "counter_0",
+    "type": "counter",
+    "model": null,
+    "center": [
+     3.4000000000000004,
+     9.65,
+     0.5
+    ],
+    "size": [
+     2.6,
+     0.7,
+     1.0
+    ],
+    "rot_z": 180,
+    "seats": 0,
+    "color": null
+   },
+   {
+    "id": "partition_0",
+    "type": "partition",
+    "model": null,
+    "center": [
+     1.375,
+     5.05,
+     0.7
+    ],
+    "size": [
+     2.65,
+     0.1,
+     1.4
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null
+   },
+   {
+    "id": "partition_1",
+    "type": "partition",
+    "model": null,
+    "center": [
+     8.025,
+     5.05,
+     0.7
+    ],
+    "size": [
+     7.85,
+     0.1,
+     1.4
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null
+   },
+   {
+    "id": "bar_table_0",
+    "type": "bar_table",
+    "model": "bar_table_wood_i",
+    "center": [
+     3.025,
+     0.3,
+     0.525
+    ],
+    "size": [
+     1.2,
+     0.5,
+     1.05
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.5
+    ],
+    "top_h": 1.05
+   },
+   {
+    "id": "bar_stool_0",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     2.725,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_stool_1",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     3.325,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_1",
+    "type": "bar_table",
+    "model": "bar_table_wood_i",
+    "center": [
+     5.175,
+     0.3,
+     0.525
+    ],
+    "size": [
+     1.2,
+     0.5,
+     1.05
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.5
+    ],
+    "top_h": 1.05
+   },
+   {
+    "id": "bar_stool_2",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     4.875,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_stool_3",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     5.475,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_2",
+    "type": "bar_table",
+    "model": "bar_table_wood_i",
+    "center": [
+     7.325,
+     0.3,
+     0.525
+    ],
+    "size": [
+     1.2,
+     0.5,
+     1.05
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.5
+    ],
+    "top_h": 1.05
+   },
+   {
+    "id": "bar_stool_4",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     7.025,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_stool_5",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     7.625,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_table_3",
+    "type": "bar_table",
+    "model": "bar_table_wood_i",
+    "center": [
+     9.475,
+     0.3,
+     0.525
+    ],
+    "size": [
+     1.2,
+     0.5,
+     1.05
+    ],
+    "rot_z": 0,
+    "seats": 0,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.5
+    ],
+    "top_h": 1.05
+   },
+   {
+    "id": "bar_stool_6",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     9.175,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "bar_stool_7",
+    "type": "bar_stool",
+    "model": "bar_stool_metal_i",
+    "center": [
+     9.775,
+     0.78,
+     0.375
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ],
+    "rot_z": 0,
+    "seats": 1,
+    "color": null
+   },
+   {
+    "id": "table_4_0",
+    "type": "table_4",
+    "model": "table_4_wood_i",
+    "center": [
+     7.725,
+     3.125,
+     0.4
+    ],
+    "size": [
+     1.2,
+     1.8,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 4,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.8
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_4_1",
+    "type": "table_4",
+    "model": "table_4_wood_i",
+    "center": [
+     10.425,
+     3.125,
+     0.4
+    ],
+    "size": [
+     1.2,
+     1.8,
+     0.8
+    ],
+    "rot_z": 90,
+    "seats": 4,
+    "color": null,
+    "top_size": [
+     1.2,
+     0.8
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_2_0",
+    "type": "table_2",
+    "model": "table_2_wood_i",
+    "center": [
+     1.125,
+     5.8,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 0,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_2_1",
+    "type": "table_2",
+    "model": "table_2_wood_i",
+    "center": [
+     3.625,
+     2.75,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 0,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_2_2",
+    "type": "table_2",
+    "model": "table_2_wood_i",
+    "center": [
+     6.125,
+     6.483,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 0,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   },
+   {
+    "id": "table_2_3",
+    "type": "table_2",
+    "model": "table_2_wood_i",
+    "center": [
+     8.625,
+     6.483,
+     0.4
+    ],
+    "size": [
+     1.6,
+     0.7,
+     0.8
+    ],
+    "rot_z": 0,
+    "seats": 2,
+    "color": null,
+    "top_size": [
+     0.7,
+     0.7
+    ],
+    "top_h": 0.72
+   }
+  ],
+  "seats": [
+   {
+    "id": "s_01",
+    "pos": [
+     2.725,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_0",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_02",
+    "pos": [
+     3.325,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_1",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_03",
+    "pos": [
+     4.875,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_2",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_04",
+    "pos": [
+     5.475,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_3",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_05",
+    "pos": [
+     7.025,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_4",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_06",
+    "pos": [
+     7.625,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_5",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_07",
+    "pos": [
+     9.175,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_6",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_08",
+    "pos": [
+     9.775,
+     0.78
+    ],
+    "zone": "window",
+    "area_type": "window_area",
+    "furniture": "bar_stool_7",
+    "seat_type": "bar_stool"
+   },
+   {
+    "id": "s_09",
+    "pos": [
+     8.375,
+     2.825
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_0",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_10",
+    "pos": [
+     8.375,
+     3.425
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_0",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_11",
+    "pos": [
+     7.075,
+     2.825
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_0",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_12",
+    "pos": [
+     7.075,
+     3.425
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_0",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_13",
+    "pos": [
+     11.075,
+     2.825
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_1",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_14",
+    "pos": [
+     11.075,
+     3.425
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_1",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_15",
+    "pos": [
+     9.775,
+     2.825
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_1",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_16",
+    "pos": [
+     9.775,
+     3.425
+    ],
+    "zone": "inner",
+    "area_type": "group",
+    "furniture": "table_4_1",
+    "seat_type": "table_4"
+   },
+   {
+    "id": "s_17",
+    "pos": [
+     0.575,
+     5.8
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_0",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_18",
+    "pos": [
+     1.675,
+     5.8
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_0",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_19",
+    "pos": [
+     3.075,
+     2.75
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_1",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_20",
+    "pos": [
+     4.175,
+     2.75
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_1",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_21",
+    "pos": [
+     5.575,
+     6.483
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_2",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_22",
+    "pos": [
+     6.675,
+     6.483
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_2",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_23",
+    "pos": [
+     8.075,
+     6.483
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_3",
+    "seat_type": "table_2"
+   },
+   {
+    "id": "s_24",
+    "pos": [
+     9.175,
+     6.483
+    ],
+    "zone": "inner",
+    "area_type": "work",
+    "furniture": "table_2_3",
+    "seat_type": "table_2"
+   }
+  ],
+  "speakers": [
+   {
+    "id": "speaker_0",
+    "model": "dm5c",
+    "mount": "ceiling",
+    "pos": [
+     3.0,
+     3.0,
+     3.1
+    ],
+    "power_w": 0.001,
+    "gain_db": 0
+   },
+   {
+    "id": "speaker_1",
+    "model": "dm5c",
+    "mount": "ceiling",
+    "pos": [
+     9.0,
+     3.0,
+     3.1
+    ],
+    "power_w": 0.001,
+    "gain_db": 0
+   },
+   {
+    "id": "speaker_2",
+    "model": "dm5c",
+    "mount": "ceiling",
+    "pos": [
+     3.0,
+     9.0,
+     3.1
+    ],
+    "power_w": 0.001,
+    "gain_db": 0
+   }
+  ],
+  "changed_objects": [
+   "partition_0",
+   "partition_1",
+   "bar_table_0",
+   "bar_stool_0",
+   "bar_stool_1",
+   "bar_table_1",
+   "bar_stool_2",
+   "bar_stool_3",
+   "bar_table_2",
+   "bar_stool_4",
+   "bar_stool_5",
+   "bar_table_3",
+   "bar_stool_6",
+   "bar_stool_7",
+   "table_4_0",
+   "table_4_1",
+   "table_2_0",
+   "table_2_1",
+   "table_2_2",
+   "table_2_3",
+   "speaker_0",
+   "speaker_1",
+   "speaker_2"
+  ],
+  "removed_objects": [],
+  "metrics": {
+   "seats": 24,
+   "min_aisle_m": 0.95,
+   "main_aisle_m": 1.35,
+   "entrance_clear_m": 3.0,
+   "wheelchair_turn": true
+  },
+  "partitions": [
+   {
+    "id": "new_wall_0",
+    "kind": "kitchen",
+    "p1": [
+     5.85,
+     9.26
+    ],
+    "p2": [
+     4.7,
+     9.26
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_1",
+    "kind": "kitchen",
+    "p1": [
+     2.1000000000000005,
+     9.26
+    ],
+    "p2": [
+     1.0,
+     9.26
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_2",
+    "kind": "kitchen",
+    "p1": [
+     5.85,
+     9.26
+    ],
+    "p2": [
+     5.85,
+     11.999
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_3",
+    "kind": "kitchen",
+    "p1": [
+     1.0,
+     9.26
+    ],
+    "p2": [
+     1.0,
+     10.199
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   },
+   {
+    "id": "new_wall_4",
+    "kind": "kitchen",
+    "p1": [
+     1.0000000000000002,
+     11.999
+    ],
+    "p2": [
+     1.0000000000000002,
+     11.299000000000001
+    ],
+    "h": 1.3,
+    "thickness": 0.08,
+    "material": "wall_gypsum",
+    "door": null
+   }
+  ]
+ },
+ "result": {
+  "number": "03",
+  "title": "ㄱ자 매장",
+  "style": "vintage_industrial",
+  "status": "C1 필수 검사 통과",
+  "reason": "주방 우선 확보: 카운터 앞뒤 -0.8 m·좌우 -0.4 m·회전 0° 재계획, 뒤 작업 통로 목표 1.2 m",
+  "mandatory": [],
+  "advisory": [],
+  "notes": [],
+  "seats": 24,
+  "tables": 10,
+  "kitchen_m2": 13.3
+ }
+}

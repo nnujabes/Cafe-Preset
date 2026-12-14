@@ -21,8 +21,7 @@ class Inspector:
         geoms = Z.zone_geoms(space)
         _, blocked, _ = PT.plan(space)
         equipment, _ = EQ.place(space, cand)
-        bodies = [Z.obj_poly(e) for e in equipment if e['region'] not in ('on_counter', 'under_counter')
-                  and e['kind'] != 'wall_shelf']
+        bodies = EQ.bodies(equipment)  # 12.11: 열린 장비 줄 앞 직원 통로도 가구 금지
         self.p = layout.Planner(space, geoms, 'w', blocked + PT.inner_walls(space) + bodies)
         self.target = geoms['counter'][0].centroid if geoms.get('counter') else None
 

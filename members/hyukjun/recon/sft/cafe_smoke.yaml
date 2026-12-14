@@ -1,0 +1,52 @@
+### 카페 시험: 100단계만 (속도·메모리·형식 확인), max_steps 로 끊음
+### 공식 configs/spatiallm_sft.yaml 바탕. 바꾼 곳은 # [카페] 표시
+model_name_or_path: manycore-research/SpatialLM1.1-Qwen-0.5B
+trust_remote_code: true
+
+### method (공식과 같음: 전체 파인튜닝, 약 60GB → A100 80GB)
+do_train: true
+freeze_language_tower: false
+freeze_point_tower: false
+train_proj_only: false
+
+### dataset
+dataset: cafe_train                 # [카페] pack_train.py 가 만든 이름
+dataset_dir: /workspace/cafe_pack   # [카페] 서버에서 묶음 푼 곳 (pcd/ layout/ cafe_*.json dataset_info.json)
+template: spatiallm_qwen
+num_bins: 1280
+do_augmentation: false
+random_rotation: false              # [카페] 서비스 4단계가 벽을 x·y축에 맞춰 넣으므로 0·90·180·270°만 돌림 (공식 예는 아무 방향)
+cutoff_len: 8192                    # 정답 줄은 가장 긴 것도 약 3천 토큰 (12.07 잼)
+overwrite_cache: true
+preprocessing_num_workers: 8
+dataloader_num_workers: 8
+save_dir: /workspace/saves/cafe_data
+
+### output
+output_dir: /workspace/saves/cafe_smoke
+logging_steps: 10
+save_steps: 100000
+overwrite_output_dir: false
+save_total_limit: 3                 # [카페] 디스크 아끼기 (체크포인트 1개 약 1~2GB + 옵티마이저)
+
+### train (공식 값 그대로, 100단계 속도 재고 에폭만 조절)
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-5
+num_train_epochs: 1
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+pure_bf16: false
+bf16: false
+fp16: false
+tf32: true
+ddp_timeout: 180000000
+report_to: none                     # [카페] wandb 계정 없음
+max_new_tokens: 4096
+
+### eval
+val_size: 0.0001
+per_device_eval_batch_size: 1
+eval_strategy: "no"
+eval_steps: 500
+max_steps: 100

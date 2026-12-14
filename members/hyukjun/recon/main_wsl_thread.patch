@@ -1,0 +1,14 @@
+diff --git a/main.py b/main.py
+index 20cfbbc..ae1c1dc 100644
+--- a/main.py
++++ b/main.py
+@@ -222,7 +222,8 @@ if __name__ == "__main__":
+     tracker = FrameTracker(model, keyframes, device)
+     last_msg = WindowMsg()
+ 
+-    backend = mp.Process(target=run_backend, args=(config, model, states, keyframes, K))
++    import threading  # WSL: CUDA IPC 없음 → 백엔드를 같은 프로세스의 스레드로
++    backend = threading.Thread(target=run_backend, args=(config, model, states, keyframes, K), daemon=True)
+     backend.start()
+ 
+     i = 0

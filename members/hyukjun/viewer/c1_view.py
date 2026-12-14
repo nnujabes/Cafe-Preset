@@ -26,6 +26,7 @@ from shapely.geometry import LineString, Point  # noqa: E402
 SPEC_DIR = pathlib.Path("D:/cafe-preset/final/render/v2/spec")
 OUT = pathlib.Path("D:/cafe-preset/assets/c1view")
 CHAIR = (0.45, 0.5, 0.8)
+KITCHEN_MODELS = json.loads((HERE.parent / 'assets/kitchen_models.json').read_text(encoding='utf-8'))['equipment']
 STOOL = (0.4, 0.4, 0.75)
 
 
@@ -229,7 +230,14 @@ def view_of(spec, sid, space2, c, notes):
     v["c1_mods"] = copy.deepcopy(c.get("mods", []))
     v["finish_overrides"] = overrides
     v["c1_lighting"] = copy.deepcopy(space2.get("lighting") or {})
+    if space2.get('kitchen'):
+        v['kitchen'] = copy.deepcopy(space2['kitchen'])
     v["equipment"], eq_notes = EQ.place(space2, c)  # 바·주방 장비 (3D 보기용)
+    for item in v['equipment']:
+        model = KITCHEN_MODELS.get(item['kind'])
+        if model:
+            item['asset_model'] = model['file']
+            item['asset_body_size'] = model.get('body_size')
     v["c1"] = {"candidate": c["candidate_id"], "style": c["style"], "seats": c["metrics"]["seats"],
                "min_aisle_m": c["metrics"]["min_aisle_m"], "notes": notes, "revision": c.get("revision", 1)}
     return v, eq_notes

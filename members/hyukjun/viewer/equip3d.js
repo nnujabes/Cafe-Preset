@@ -52,6 +52,13 @@ function top(g, w, d, h) {
 }
 
 const BUILD = {
+  prep_table(g, w, d, h) {
+    const m = mats(); legs(g, w, d);
+    g.add(bx(w, d, 0.12, h - 0.04, m.ssDark));
+    g.add(bx(w, d, h - 0.04, h, m.ss));
+    for (const sx of [-1, 1]) g.add(bx(w / 2 - 0.015, 0.02, 0.15, h - 0.07, m.ss,
+      sx * w / 4, d / 2));
+  },
   table_fridge(g, w, d, h) { const m = mats(); g.add(bx(w, d - 0.02, 0.1, h - 0.03, m.ss, 0, -0.01)); top(g, w, d, h); legs(g, w, d); doors(g, w, d, h, Math.max(2, Math.round(w / 0.6))); },
   ice_maker(g, w, d, h) {
     const m = mats(); g.add(bx(w, d - 0.02, 0.1, h, m.ss, 0, -0.01)); legs(g, w, d);
@@ -103,6 +110,22 @@ const BUILD = {
     g.add(bx(w, 0.02, h - 0.1, h - 0.02, m.black, 0, d / 2)); g.add(bx(0.12, 0.01, h - 0.08, h - 0.04, m.led, 0, d / 2 + 0.012));
   },
   freezer(g, w, d, h) { BUILD.fridge_4door(g, w, d, h); },
+  // 12.11: 음료 냉장고 (유리문 1도어, 병 진열) — 모양이 없어 3D에 안 보이던 것
+  drink_fridge(g, w, d, h) {
+    const m = mats(); legs(g, w, d);
+    g.add(bx(w, d - 0.02, 0.1, 0.16, m.black, 0, -0.01)); g.add(bx(w, d - 0.02, h - 0.14, h, m.black, 0, -0.01));
+    for (const sx of [-1, 1]) g.add(bx(0.03, d - 0.02, 0.1, h, m.black, sx * (w / 2 - 0.015), -0.01));
+    g.add(bx(w - 0.06, 0.02, 0.16, h - 0.14, m.white, 0, -d / 2 + 0.03)); // 안쪽 뒷면
+    const colors = [0x6b8f3a, 0xc9a227, 0xa8392b, 0xe8e2d0];
+    for (let z = 0.3; z < h - 0.3; z += 0.36) {
+      g.add(bx(w - 0.08, d - 0.12, z - 0.012, z, m.ssDark, 0, -0.02));  // 선반
+      for (let i = 0, x = -w / 2 + 0.09; x < w / 2 - 0.06; x += 0.085, i++)
+        g.add(cyl(0.032, 0.22, z, new THREE.MeshStandardMaterial({ color: colors[i % 4], roughness: 0.3 }), x, 0.02, 10));
+    }
+    g.add(bx(w - 0.06, 0.015, 0.16, h - 0.14, m.glass, 0, d / 2 - 0.01)); // 유리문
+    g.add(bx(0.025, 0.03, 0.6, h - 0.5, m.handle, w / 2 - 0.08, d / 2 + 0.015));
+    g.add(bx(w - 0.2, 0.01, h - 0.11, h - 0.04, m.led, 0, d / 2 + 0.003));
+  },
   sink_2(g, w, d, h) {
     const m = mats(); legs(g, w, d);
     g.add(bx(w, d, h - 0.03, h, m.ss)); g.add(bx(w, 0.03, h, h + 0.15, m.ss, 0, -d / 2 + 0.015)); // 뒷막이
@@ -158,16 +181,33 @@ const BUILD = {
   },
 };
 
-export function buildEquipment(e) {
+// 카운터에 넣은 개수대: 상판에 볼·수전, 앞판은 문짝만 (정면 = 바리스타 쪽)
+function counterSink(g, w, d, top, hand) {
+  const m = mats(), bw = w * (hand ? 0.6 : 0.75), bd = d * (hand ? 0.4 : 0.5), ly = d * 0.1, back = ly - bd / 2 - 0.05;
+  g.add(bx(bw + 0.04, bd + 0.04, top, top + 0.004, m.ss, 0, ly));
+  g.add(bx(bw, bd, top + 0.004, top + 0.007, m.black, 0, ly));
+  g.add(cyl(0.012, 0.26, top, m.handle, 0, back, 10)); g.add(bx(0.022, 0.18, top + 0.24, top + 0.26, m.handle, 0, back + 0.08));
+  if (hand) g.add(bx(0.06, 0.06, top, top + 0.15, m.white, bw / 2, back));  // 비누
+}
+
+export function buildEquipment(e, parentDepth = null, parentTop = null, fullBody = false) {
   const f = BUILD[e.kind];
   if (!f) return null;
   const g = new THREE.Group();
   const [w, d, h] = e.size;
-  if (e.region === 'under_counter') {
+  if (e.region === 'under_counter' && fullBody) {
+    const height=parentTop!==null && ['bar_sink','hand_sink'].includes(e.kind) ? parentTop : h;
+    f(g,w,d,height);
+  } else if (e.region === 'under_counter') {
     // 카운터 몸통 안: 바리스타 쪽(정면) 앞판만 살짝 보이게
     const inner = new THREE.Group();
-    f(inner, w, 0.04, h);
-    inner.position.set(0, 0, -(d / 2 - 0.0));
+    const sink = parentTop !== null && ['bar_sink', 'hand_sink'].includes(e.kind);
+    if (sink) {
+      const m = mats(); inner.add(bx(w, 0.02, 0.1, h - 0.03, m.ss, 0, -0.01)); legs(inner, w, 0.04); doors(inner, w, 0.04, h, 1);
+      counterSink(g, w, parentDepth ?? d, parentTop, e.kind === 'hand_sink');
+    } else f(inner, w, 0.04, h);
+    // 장비 깊이가 아니라 실제 카운터/작업대의 바깥 면보다 1 cm 앞으로.
+    inner.position.set(0, 0, -(Math.max(d, parentDepth ?? d) / 2 + 0.01));
     g.add(inner);
   } else f(g, w, d, h);
   const zBase = e.kind === 'wall_shelf' ? e.center[2] : e.region === 'on_counter' ? e.center[2] - h / 2 : 0;

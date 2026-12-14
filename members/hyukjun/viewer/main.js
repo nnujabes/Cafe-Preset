@@ -14,10 +14,16 @@ import { buildEquipment } from './equip3d.js';
 import { placeKit } from './decor.js';
 import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 import { applyFinishOverrides, mergeFinish, applyLightingSteps } from './finish-overrides.mjs';
+import { shapeName, ductRuns, showCeilingDucts } from './plan-shape.mjs';
+import { integratedUnits, isSinkUpperPart } from './integrated-kitchen.mjs';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
 const SCENES = [
+  ...[['a', '화이트'], ['b', '빈티지'], ['c', '모던']].map(([c, name]) =>
+    ({id: `c1:T2_coffee_kitchen1211_${c}`, name: `별도 주방 · ${name}`})),
+  ...[['a', '화이트 20석'], ['b', '빈티지 20석'], ['c', '모던 22석']].map(([c, name]) =>
+    ({id: `c1:T2_kitchen1211_${c}`, name: `주방 보완 · ${name}`})),
   { id: 'synth_01096', name: '유리 전면 · 카운터 (synth_01096)' },
   { id: 'synth_01111', name: '직사각형 · 카운터 없음 (synth_01111)' },
   { id: 'synth_01069', name: 'ㄱ자 (synth_01069)' },
@@ -282,17 +288,19 @@ function buildShell(spec, mats, group) {
     group.add(m);
   }
   // 노출 천장: 덕트 2줄
-  if (mats.exposed) {
-    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (showCeilingDucts(spec,mats.exposed)) {
+    const xs = poly.map((p) => p[0]);
+    const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
     const duct = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.9, roughness: 0.35 });
     for (const k of [0.3, 0.7]) {
-      const len = y1 - y0 - 0.4;
-      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, len, 20), duct);
-      d.rotation.x = Math.PI / 2;
-      d.position.copy(P(x0 + (x1 - x0) * k, (y0 + y1) / 2, H - 0.35));
-      d.castShadow = true;
-      group.add(d);
+      const x = x0 + (x1 - x0) * k;
+      for (const [a, b] of ductRuns(poly, x)) {  // 12.14: 꺾인 매장에서 밖으로 안 나가게 안쪽 구간만
+        const d = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, b - a, 20), duct);
+        d.rotation.x = Math.PI / 2;
+        d.position.copy(P(x, (a + b) / 2, H - 0.35));
+        d.castShadow = true;
+        group.add(d);
+      }
     }
   }
   // 바깥 길바닥
@@ -409,11 +417,69 @@ async function build(spec, styleKey, mods = []) {
   };
   const bh = await buildBackOfHouse(spec, group, bohMats, box, kit, placeBH, inside);
   for (const e of spec.equipment || []) {  // 바·주방 장비 (c1/equipment.py)
-    if (e.kind === 'drink_fridge') {  // 12.09: 음료 냉장고도 C1 자리 (문 검사 받음), 모양은 키트
-      if (kit?.equipment.fridge) await placeBH(kit.equipment.fridge, e.center[0], e.center[1], 0, e.rot_z, bh?.decor || group);
-      continue;
+    const hostCounter=e.region==='under_counter' ? spec.objects.find(o=>o.type==='counter' &&
+      integratedUnits(o,[e]).length) : null;
+    if (e.asset_model) {
+      const parent = bh?.decor || group;
+      try {
+        if(e.region==='under_counter') {
+          const {root}=await loadModel(e.asset_model);
+          const appliance=root.clone(true);
+          const native=e.asset_body_size || e.size;
+          if(hostCounter && ['bar_sink','hand_sink'].includes(e.kind)) {
+            const top=hostCounter.center[2]+hostCounter.size[2]/2;
+            const lift=(top-e.size[2])/(e.size[2]/native[2]);
+            appliance.traverse(mesh=>{
+              if(mesh.isMesh && isSinkUpperPart(mesh.name))mesh.position.y+=lift;
+            });
+          }
+          appliance.scale.set(e.size[0]/native[0],e.size[2]/native[2],e.size[1]/native[1]);
+          appliance.rotation.y=THREE.MathUtils.degToRad(e.rot_z)+Math.PI;
+          appliance.position.copy(P(e.center[0],e.center[1],e.center[2]-e.size[2]/2));
+          appliance.userData.equipment={kind:e.kind,assetModel:e.asset_model,fullModel:true};
+          parent.add(appliance);
+        } else if (e.region === 'on_counter') {
+          // These library files include a work cabinet. Keep only the appliance
+          // when C1 places it on the existing counter.
+          const { root } = await loadModel(e.asset_model);
+          const appliance = root.clone(true);
+          const keep = e.kind === 'water_station' ? /^(water_dispenser|hot_water_tank|spout)/ : /^(blender_motor|blender_jar|jar_lid)/;
+          const drop = [];
+          appliance.traverse(o => { if (o.isMesh && !keep.test(o.name)) drop.push(o); });
+          drop.forEach(o => o.removeFromParent());
+          const bounds = new THREE.Box3().setFromObject(appliance);
+          const dims = bounds.getSize(new THREE.Vector3());
+          if (bounds.isEmpty() || Math.min(dims.x, dims.y, dims.z) <= 0) throw new Error('appliance bounds');
+          const wrapper = new THREE.Group();
+          appliance.position.sub(new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, bounds.min.y, (bounds.min.z + bounds.max.z) / 2));
+          wrapper.add(appliance);
+          wrapper.scale.set(e.size[0] / dims.x, e.size[2] / dims.y, e.size[1] / dims.z);
+          wrapper.rotation.y = THREE.MathUtils.degToRad(e.rot_z) + Math.PI;
+          wrapper.position.copy(P(e.center[0], e.center[1], e.center[2] - e.size[2] / 2));
+          parent.add(wrapper);
+        } else if (e.asset_body_size) {
+          const [w, d, h] = e.asset_body_size;
+          await placeNative(e.asset_model, e.center[0], e.center[1], e.kind === 'wall_shelf' ? e.center[2] : 0,
+            e.rot_z, parent, e.size[0] / w, e.size[2] / h, e.size[1] / d);
+        } else {
+          await placeModel(e.asset_model, e.center, e.size, e.rot_z, null, parent);
+        }
+        continue;
+      } catch (error) {
+        console.warn('Equipment GLB fallback:', e.kind, error);
+      }
     }
-    const m = buildEquipment(e);
+    if (e.kind === 'drink_fridge') {  // 12.09: 음료 냉장고도 C1 자리 (문 검사 받음), 모양은 키트
+      if (kit?.equipment.fridge) { await placeBH(kit.equipment.fridge, e.center[0], e.center[1], 0, e.rot_z, bh?.decor || group); continue; }
+    }
+    const parentDepth = e.region === 'under_counter'
+      ? ((spec.equipment || []).find(q => q.kind === 'prep_table' && q !== e &&
+          Math.hypot(q.center[0] - e.center[0], q.center[1] - e.center[1]) < 0.05)?.size[1]
+          ?? spec.objects.find(q => q.type === 'counter')?.size[1] ?? e.size[1])
+      : null;
+    const sinkTop = e.region === 'under_counter' && ['bar_sink', 'hand_sink'].includes(e.kind)
+      ? spec.objects.filter(q => q.type === 'counter').map(q => q.center[2] + q.size[2] / 2)[0] ?? null : null;
+    const m = buildEquipment(e, parentDepth, sinkTop, true);
     if (m) (bh?.decor || group).add(m);
   }
   const extras = bh.extras;
@@ -478,7 +544,7 @@ async function build(spec, styleKey, mods = []) {
       return;
     }
     if (kind === 'counter' && preset) {
-      const c = await buildCounter(o, styleKey, s3);
+      const c = await buildCounter(o, styleKey, {...s3,integrated:integratedUnits(o,spec.equipment || [])});
       if (c) { group.add(c); n++; return; }
     }
     // 12.09: 상판 모양(c1_view TOP_MODEL, spec.SHAPE)과 낮은 탁자는 키트의 해당 모델로
@@ -770,6 +836,13 @@ function viewsOf(spec) {
       const [px, py] = clearSpot(spec, cnt.center, [fx, fy]) || [x, y];
       goTo(px, py, Math.atan2(cnt.center[1] - py, cnt.center[0] - px));
     } });
+    const units=integratedUnits(cnt,spec.equipment||[]);
+    if(units.length && spec.kitchen?.polygon) {
+      const angle=(units[0].rot_z||0)*Math.PI/180;
+      const x=cnt.center[0]-Math.sin(angle)*.95,y=cnt.center[1]+Math.cos(angle)*.95;
+      if(inside(spec.kitchen.polygon,x,y))v.push({name:'주방 직원 쪽',go:()=>
+        goTo(x,y,Math.atan2(cnt.center[1]-y,cnt.center[0]-x))});
+    }
   }
   const { ctr } = world;
   if (inside(spec.room.polygon, ctr[0], ctr[1])) v.push({ name: '가운데에서 안쪽', go: () => goTo(ctr[0], ctr[1], Math.PI / 2) });
@@ -874,7 +947,7 @@ function renderInfo(spec, b) {
   const room = spec.room;
   const area = Math.abs(signedArea(room.polygon));
   const rows = [
-    ['평면', spec.plan === 'L' ? 'ㄱ자' : '직사각형'],
+    ['평면', shapeName(room.polygon)],
     ['크기', `${room.w} × ${room.d} m, 천장 ${room.h} m`],
     ['면적', `${area.toFixed(1)} ㎡`],
     ['바닥 · 벽 · 천장', `${b.finish.floor.material.replace('floor_', '')} · ${b.finish.wall.material.replace('wall_', '')} · ${b.finish.ceiling.material.replace('ceiling_', '')}`],
@@ -882,12 +955,22 @@ function renderInfo(spec, b) {
     ['조명', `${b.lightCfg.kelvin}K · 환경 ${b.lightCfg.ambient.toFixed(2)} · 펜던트 ${b.lightCfg.pendant.toFixed(2)}`],
   ];
   $('info').innerHTML = '<div class="label">현장 정보</div>' + rows.map(([a, v]) => `<div class="row"><span>${a}</span><span>${v}</span></div>`).join('');
+  const omissions = (spec.c1?.notes || []).flatMap(note => String(note).split(' · '))
+    .filter(note => note.includes('쇼케이스') && note.includes('제외'));
+  for (const note of [...new Set(omissions)]) {
+    const message = document.createElement('div');
+    message.className = 'sub';
+    message.textContent = '배치 안내: ' + note;
+    $('info').appendChild(message);
+  }
 }
 
 async function load(id, styleKey, mods = current.mods || []) {
   status('불러오는 중…');
   const t0 = performance.now();
-  const sceneURL = id.startsWith('c1:') ? `${A}/c1view/${id.slice(3)}.json` : `${SPEC_DIR}/${id}.json`;
+  // 12.11: C1 장면은 스타일마다 따로 저장된 상태 (서버 c1_store). 합성 정답 보기만 원본 파일
+  const sceneURL = id.startsWith('c1:') ? (STYLE_KEYS.includes(styleKey) && styleKey !== 'spec'
+    ? `/api/c1/view?scene=${encodeURIComponent(id.slice(3))}&style=${styleKey}` : `${A}/c1view/${id.slice(3)}.json`) : `${SPEC_DIR}/${id}.json`;
   const response = await fetch(sceneURL, { cache: 'no-store' });
   if (!response.ok) throw new Error(sceneURL);
   const spec = await response.json();
@@ -917,6 +1000,8 @@ async function load(id, styleKey, mods = current.mods || []) {
   let tris = 0;
   b.group.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   window.__ready = true;
+  if (typeof chatRender === 'function') { chatRender(); renderUndo(spec.c1 || {}); }
+  lastTarget = null;
   window.__redrawFor?.(90);  // 질감이 늦게 들어와도 보이게 잠깐 계속 그림
   document.title = 'READY';
   status(`${STYLE_NAME[styleKey]}${b.mods.length ? ' + ' + b.mods.join(', ') : ''} · ${b.lightCfg.kelvin}K · 가구 ${b.n}개 · 삼각형 ${Math.round(tris / 1000)}k · ${((performance.now() - t0) / 1000).toFixed(1)}초`);
@@ -984,7 +1069,6 @@ let dirty = 3;  // 다시 그릴 프레임 수 (가벼운 보기: 움직일 때�
 window.__redraw = () => { dirty = Math.max(dirty, 2); };
 window.__redrawFor = (n) => { dirty = Math.max(dirty, n); };
 controls.addEventListener('change', window.__redraw);
-canvas.addEventListener('pointermove', () => { if (drag) window.__redraw(); });
 renderer.setAnimationLoop(() => {
   const moved = controls.update();
   if (LITE && !moved && dirty <= 0) return;
@@ -1002,13 +1086,12 @@ window.__viewer = { THREE, scene, camera, controls, goTo, overview, load, render
 
 
 // ---------------------------------------------------------------- 12.10 3D에서 골라 옮기기 (C1 수정 시제품)
-// 흐름: 가구를 눌러 고름 → 끌어서 놓거나 버튼(입구 기준 앞·뒤·왼·오 0.3 m) → POST /api/c1/move → C1이 검사
-// 되면 장면 다시 불러옴(알림 표시), 막히면 제자리로 + 이유·대안 버튼. 좌표 = 공간 JSON (x 오른쪽, y 안쪽)
+// 가구 클릭은 선택만 한다. 이동은 방향 버튼이나 채팅으로만 요청한다.
+// 화면 끌기는 OrbitControls의 둘러보기이며 가구 좌표를 수정하지 않는다.
 const pickRay = new THREE.Raycaster();
 const pickNdc = new THREE.Vector2();
-const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let sel = null;      // {id, groups, box}
-let drag = null;     // {start: Vector3, orig: [Vector3...]}
+let pickStart = null;
 const NAME_KO = { table_2: '2인 테이블', table_4: '4인 테이블', sofa: '소파·벤치', armchair: '암체어', bar_table: '바 테이블', bar_stool: '바 스툴',
   seat_single: '의자', plant: '화분', shelf: '선반', counter: '카운터', showcase: '쇼케이스', rug: '러그', curtain: '커튼', partition: '칸막이' };
 const sceneId = () => ($('scene').value || '').replace(/^c1:/, '');
@@ -1043,80 +1126,97 @@ function select(id) {
   window.__redraw?.();
   renderSel();
 }
-function refreshBox() {
-  window.__redraw?.();
-  if (!sel) return;
-  sel.box.box.makeEmpty();
-  sel.groups.forEach((g) => sel.box.box.expandByObject(g));
-}
 function renderSel(msg = '', alts = []) {
   const el = $('sel');
   if (!el) return;
-  if (!sel) { el.innerHTML = '<div class="sub">3D에서 가구를 누르면 여기서 옮길 수 있어요. 누른 채 끌어도 돼요.</div>' + (msg ? `<div class="msg">${msg}</div>` : ''); return; }
+  const isC1 = String($('scene').value).startsWith('c1:');
+  const addRow = isC1 ? `<div class="addrow"><select id="add-type" aria-label="추가할 가구">${Object.entries(ADD_KO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button id="add-go">추가하기</button></div>` : '';
+  if (!sel) {
+    el.innerHTML = '<div class="sub">3D에서 가구를 고르면 옮기거나 없앨 수 있어요.</div>' + addRow + (msg ? `<div class="msg">${msg}</div>` : '');
+    bindAdd();
+    return;
+  }
   const kind = sel.id.replace(/_\d+$/, '');
   el.innerHTML = `<div class="row"><span>고른 가구</span><span><b>${NAME_KO[kind] || kind}</b> · ${sel.id}</span></div>
-    <div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
+    ${FIXED_KIND.has(kind) ? '<div class="sub">카운터·쇼케이스는 주방과 이어져 있어 옮기거나 없앨 수 없어요.</div>' : `<div class="pad"><button data-d="0,0.3">↑ 안쪽</button><button data-d="-0.3,0">← 왼쪽</button><button data-d="0.3,0">오른쪽 →</button><button data-d="0,-0.3">↓ 입구 쪽</button></div>
     <div class="sub">입구에서 본 방향, 한 번에 0.3 m ("조금")</div>
+    <button id="remove-go" class="del">이 가구 없애기</button>`}
+    ${addRow}
     ${msg ? `<div class="msg">${msg}</div>` : ''}
     ${alts.map((a, i) => `<button class="alt" data-alt="${i}">대안: ${a.ops[0].dx >= 0 ? '오른쪽' : '왼쪽'} ${Math.abs(a.ops[0].dx).toFixed(1)} m · ${a.ops[0].dy >= 0 ? '안쪽' : '입구 쪽'} ${Math.abs(a.ops[0].dy).toFixed(1)} m</button>`).join('')}`;
   el.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { const [dx, dy] = b.dataset.d.split(',').map(Number); sendMove(sel.id, dx, dy); }));
+  if ($('remove-go')) $('remove-go').onclick = () => sendEdit({ op: 'remove', target: sel.id }, `${NAME_KO[kind] || kind} 없애기`);
+  bindAdd();
   el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => { const o = alts[+b.dataset.alt].ops[0]; sendMove(o.target, o.dx, o.dy); }));
+}
+// 12.14 고른 가구 없애기 · 가구 추가하기. 채팅과 같은 C1 검사·되돌리기 이력을 씀
+const FIXED_KIND = new Set(['counter', 'showcase']);
+const ADD_KO = { table_2: '2인 테이블 (의자 포함)', table_4: '4인 테이블 (의자 포함)', sofa: '소파', plant: '화분', shelf: '선반' };
+let editBusy = false;
+let addType = 'table_2';
+function bindAdd() {
+  if (!$('add-go')) return;
+  $('add-type').value = addType;
+  $('add-type').onchange = () => { addType = $('add-type').value; };
+  $('add-go').onclick = () => sendEdit({ op: 'add', type: addType, count: 1 }, `${ADD_KO[addType]} 추가`);
+}
+async function sendEdit(op, label) {
+  if (editBusy) return;
+  if (!STYLE_KEYS.includes(current.style) || current.style === 'spec') { renderSel('세 스타일 중 하나를 먼저 골라 주세요.'); return; }
+  editBusy = true;
+  status('C1 검사 중…');
+  const busy = [...document.querySelectorAll('#sel button')];
+  busy.forEach((b) => (b.disabled = true));
+  let d;
+  try {
+    d = await postC1('/api/c1/apply', { scene: sceneId(), style: current.style, label, ax_output: { intent: 'modify', ops: [op] } });
+  } catch (e) { d = { error: String(e) }; }
+  editBusy = false;
+  const why = [d.error, ...(d.dropped || []).map((x) => x.message), ...(d.result?.failed || []).map((x) => x.message)].filter(Boolean).join(' ');
+  if (!d.changed) { renderSel(esc(why || '바꿀 수 없어요. 배치는 그대로예요.')); status(''); return; }
+  const added = (d.result?.applied || []).flatMap((a) => a.new_ids || []).pop();
+  const seats = d.seats[0] === d.seats[1] ? `좌석 ${d.seats[1]}` : `좌석 ${d.seats[0]} → ${d.seats[1]}`;
+  if (op.op === 'remove') lastTarget = null;
+  await load('c1:' + sceneId(), current.style, current.mods);
+  select(added || null);
+  if (added) lastTarget = added;
+  renderSel(`${op.op === 'remove' ? '없앴어요.' : '추가했어요.'} ${seats}. 채팅창의 되돌리기로 취소할 수 있어요.`);
+  chatAdd('sys', `${esc(label)} (${seats})`);
+  renderUndo(d);
 }
 async function sendMove(id, dx, dy) {
   status('C1 검사 중…');
   let res;
   try {
     res = await fetch('/api/c1/move', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
+      body: JSON.stringify({ scene: sceneId(), style: current.style, target: id, dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100 }) }).then((r) => r.json());
   } catch (e) { res = { error: String(e) }; }
-  if (res.error) { status('C1 오류: ' + res.error); revert(); renderSel('C1 오류: ' + res.error); return; }
+  if (res.error) { status('C1 오류: ' + res.error); renderSel('C1 오류: ' + res.error); return; }
   const ok = res.applied && res.applied.length;
   const msg = ok ? ['옮겼어요.', ...(res.notices || [])].join(' ') : (res.failed?.[0]?.message || '옮길 수 없어요.');
   if (ok) {
     await load('c1:' + sceneId(), current.style, current.mods);
     select(id);
-    renderSel(msg + ` (좌석 ${res.seats})`);
+    lastTarget = id;
+    renderSel(msg + ` (좌석 ${res.seats[1]})`);
+    chatAdd('sys', `방향 버튼으로 옮김: ${(res.applied_text || []).join(', ')}`);
+    renderUndo(res);
   } else {
-    revert();
     renderSel(msg, res.alternatives || []);
     status('C1: ' + msg);
   }
 }
-function revert() {
-  if (drag?.orig && sel) sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]));
-  drag = null;
-  refreshBox();
-}
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !String($('scene').value).startsWith('c1:')) return;
-  const h = hitSet(e);
-  if (!h) return;
-  if (!sel || sel.id !== h.id) select(h.id);
-  const p = new THREE.Vector3();
-  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
-  drag = { start: p, orig: sel.groups.map((g) => g.position.clone()), moved: false };
-  controls.enabled = false;
-  canvas.setPointerCapture(e.pointerId);
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  hitSet(e);  // pickRay 갱신
-  const p = new THREE.Vector3();
-  if (!pickRay.pickRay.intersectPlane(pickPlane, p)) return;
-  const d = p.clone().sub(drag.start);
-  d.y = 0;
-  if (d.length() > 0.03) drag.moved = true;
-  sel.groups.forEach((g, i) => g.position.copy(drag.orig[i]).add(d));
-  refreshBox();
-  status(`옮기는 중: 오른쪽 ${d.x.toFixed(2)} m, 안쪽 ${(-d.z).toFixed(2)} m`);
+  pickStart = e.button === 0 && String($('scene').value).startsWith('c1:')
+    ? {x:e.clientX,y:e.clientY,pointer:e.pointerId,id:hitSet(e)?.id} : null;
 });
 canvas.addEventListener('pointerup', (e) => {
-  controls.enabled = true;
-  if (!drag) return;
-  const d = sel.groups[0].position.clone().sub(drag.orig[0]);
-  if (!drag.moved) { drag = null; return; }
-  sendMove(sel.id, d.x, -d.z);  // 화면 x = 공간 x, 화면 -z = 공간 y
+  const start=pickStart;pickStart=null;
+  if (!start || start.pointer!==e.pointerId || Math.hypot(e.clientX-start.x,e.clientY-start.y)>5) return;
+  const hit=hitSet(e);
+  if(start.id && hit?.id===start.id)select(hit.id);
 });
+canvas.addEventListener('pointercancel', () => {pickStart=null;});
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
 
 // 법령 검색 칸 (시제품: 조문 조각 낱말 검색, 병수 M5 API 연결 전)
@@ -1129,29 +1229,97 @@ async function lawSearch() {
 if ($('lawgo')) { $('lawgo').onclick = lawSearch; $('lawq').onkeydown = (e) => { if (e.key === 'Enter') lawSearch(); }; }
 renderSel();
 
-// 혁준 뷰어의 연결 시제품. A.X 응답 없이 성공 문장을 만들지 않음.
-if ($('request-form')) $('request-form').onsubmit = async e => {
+// 12.11 채팅창: 요청·응답을 대화로 계속 보여 줌. 실제로 바뀐 것이 있을 때만 "바꿨어요".
+// 대화는 (장면, 스타일)마다 따로, 새로고침해도 남게 브라우저에 저장. A.X 맥락은 서버가 스타일 상태와 같이 저장
+let lastTarget = null;  // 직전에 바꾼 가구 (선택이 없을 때 이어 받음)
+const chatKey = () => `c1chat:${sceneId()}:${current.style}`;
+function chatLog() { try { return JSON.parse(localStorage.getItem(chatKey()) || '[]'); } catch { return []; } }
+function chatRender() {
+  const box = $('chat-log');
+  if (!box) return;
+  box.innerHTML = chatLog().map((m) => `<div class="msg-${m.who}">${m.html}</div>`).join('') ||
+    '<div class="msg-sys">예: "바닥을 원목으로", "분위기 따뜻하게", "좌석 4개 늘려 줘", (가구를 고른 뒤) "이거 오른쪽으로 조금"</div>';
+  box.scrollTop = box.scrollHeight;
+  box.querySelectorAll('[data-opt]').forEach((b) => (b.onclick = () => { $('chat-text').value = b.dataset.opt; $('chat-form').requestSubmit(); }));
+}
+function chatAdd(who, html) {
+  const log = chatLog();
+  log.push({ who, html });
+  localStorage.setItem(chatKey(), JSON.stringify(log.slice(-80)));
+  chatRender();
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderUndo(d) {
+  if (!$('chat-undo')) return;
+  $('chat-undo').disabled = !d?.undo; $('chat-redo').disabled = !d?.redo;
+  $('chat-undo').title = d?.undo_label ? `되돌리기: ${d.undo_label}` : '';
+  $('chat-redo').title = d?.redo_label ? `다시 실행: ${d.redo_label}` : '';
+}
+function replyHtml(d) {
+  const parts = [];
+  if (d.error) parts.push(`<b>못 바꿨어요.</b> ${esc(d.error)}`);
+  else if (d.response) {  // 되묻기·안내·거절: 배치 그대로
+    const q = d.response.question || d.response.reason || d.response.text || '';
+    parts.push(esc(q));
+    (d.response.options || []).slice(0, 8).forEach((o) => parts.push(`<button class="opt" data-opt="${esc(String(o).replace(/\(.*\)$/, ''))}">${esc(o)}</button>`));
+  } else if (d.changed) {
+    parts.push('<b>바꿨어요.</b>');
+    (d.applied_text || []).forEach((t) => parts.push('· ' + esc(t)));
+    const [a, b] = d.seats || [0, 0];
+    parts.push(`좌석 ${a} → ${b}` + (b !== a ? ` (${b > a ? '+' : ''}${b - a})` : ''));
+  } else if (d.switch_style) parts.push(`<b>${esc(STYLE_NAME[d.switch_style])}</b>로 넘어왔어요. 이 스타일에서 수정한 상태가 그대로 나와요.`);
+  else parts.push('<b>배치는 그대로예요.</b>');
+  (d.dropped || []).forEach((x) => parts.push(`<span class="bad">못 한 것: ${esc(x.message)}</span>`));
+  (d.result?.failed || []).forEach((x) => parts.push(`<span class="bad">${esc(x.message)}</span>`));
+  (d.result?.notices || []).forEach((x) => parts.push(`<span class="note">${esc(x)}</span>`));
+  return parts.join('<br>');
+}
+function setStyleButton(style) {
+  [...$('styles').children].forEach((b) => b.classList.toggle('on', b.dataset.k === style));
+  const url = new URL(location.href); url.searchParams.set('style', style); history.replaceState(null, '', url);
+}
+async function postC1(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json();
+}
+if ($('chat-form')) $('chat-form').onsubmit = async (e) => {
   e.preventDefault();
-  const input = $('request-text'), button = $('request-send'), result = $('request-result');
-  if (!input.value.trim()) return;
-  if (!current.id?.startsWith('c1:')) { result.textContent = 'C1 배치 장면을 먼저 골라 주세요.'; return; }
-  const selected = sel?.id;
-  button.disabled = true; result.textContent = '요청을 처리하고 있어요…';
-  try {
-    const response = await fetch('/api/c1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scene: sceneId(), style: current.style, selected, text: input.value.trim() }) });
-    const data = await response.json();
-    if (data.error) throw new Error(data.error);
-    if (data.changed) {
-      const style = data.context?.style || current.style;
-      await load(current.id, style, current.mods);
-      const url = new URL(location.href); url.searchParams.set('style', style); history.replaceState(null, '', url);
-      [...$('styles').children].forEach(b => b.classList.toggle('on', b.dataset.k === style));
-      if (selected && (current.spec.objects || []).some(o => (o.of || o.id) === selected)) select(selected);
-    }
-    const messages = [...(data.result?.failed || []).map(x => x.message), ...(data.result?.notices || [])];
-    result.textContent = data.response?.question || data.response?.reason || data.response?.text ||
-      (data.changed ? ['변경했어요.', ...messages].join(' ') : messages.join(' ') || '배치는 그대로예요.');
-  } catch (error) { result.textContent = error.message; }
-  finally { button.disabled = false; }
+  const input = $('chat-text'), button = $('chat-send');
+  const text = input.value.trim();
+  if (!text) return;
+  if (!current.id?.startsWith('c1:') || !STYLE_KEYS.includes(current.style) || current.style === 'spec') {
+    chatAdd('sys', 'C1 배치 장면과 세 스타일 중 하나를 먼저 골라 주세요.'); return;
+  }
+  const selected = sel?.id || lastTarget;
+  chatAdd('user', esc(text) + (selected ? ` <span class="sub">[${esc(selected)}]</span>` : ''));
+  input.value = ''; button.disabled = true;
+  $('chat-busy').hidden = false;
+  let d;
+  try { d = await postC1('/api/c1/chat', { scene: sceneId(), style: current.style, selected, text }); }
+  catch (err) { d = { error: String(err) }; }
+  $('chat-busy').hidden = true; button.disabled = false;
+  const fromStyle = current.style;
+  if (d.style && d.style !== fromStyle) {  // 스타일 이름을 말한 경우: 그 스타일 상태로 넘어감 (다른 스타일은 그대로)
+    setStyleButton(d.style);
+    await load(current.id, d.style, current.mods);
+  } else if (d.changed) {
+    await load(current.id, current.style, current.mods);
+  }
+  if (d.changed) {
+    const t = (d.result?.applied || []).map((a) => a.target).filter((x) => x && !['floor', 'wall', 'ceiling'].includes(x)).pop();
+    if (t) lastTarget = t;
+    if (selected && (current.spec.objects || []).some((o) => (o.of || o.id) === selected)) select(selected);
+  }
+  chatAdd('ax', replyHtml(d) + (d.ax_ms ? ` <span class="sub">${(d.ax_ms / 1000).toFixed(1)}초</span>` : ''));
+  renderUndo(d);
 };
+async function undoRedo(redo) {
+  const d = await postC1(redo ? '/api/c1/redo' : '/api/c1/undo', { scene: sceneId(), style: current.style });
+  if (d.changed) {
+    await load(current.id, current.style, current.mods);
+    chatAdd('sys', `${redo ? '다시 실행' : '되돌림'}: ${esc(d.label || '')} (좌석 ${d.seats})`);
+  }
+  renderUndo(d);
+}
+if ($('chat-undo')) { $('chat-undo').onclick = () => undoRedo(false); $('chat-redo').onclick = () => undoRedo(true); }
+if ($('chat-toggle')) $('chat-toggle').onclick = () => $('chat').classList.toggle('closed');
