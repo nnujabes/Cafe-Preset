@@ -1,0 +1,231 @@
+diff --git a/members/haechan/app/app.py b/members/haechan/app/app.py
+index 470a548..f6348da 100644
+--- a/members/haechan/app/app.py
++++ b/members/haechan/app/app.py
+@@ -14,7 +14,7 @@ import sys
+ import threading
+ import time
+ from contextlib import asynccontextmanager
+-from typing import Any, AsyncIterator, Callable
++from typing import Any, AsyncIterator, Callable, Literal
+ 
+ from fastapi import FastAPI, File, Request, UploadFile
+ from fastapi.exceptions import RequestValidationError
+@@ -176,6 +176,16 @@ class MoveRequest(BaseModel):
+     base_version: int
+ 
+ 
++class EditRequest(BaseModel):
++    """버튼 하나 = 명령 하나. A.X 를 거치지 않음."""
++    op: Literal["set_seats", "add", "remove"]
++    target: str | None = None  # remove
++    type: Literal["table_2", "table_4", "sofa", "plant", "shelf"] | None = None  # add
++    delta: int | None = Field(None, ge=-10, le=10)  # set_seats
++    revision: int
++    base_version: int
++
++
+ class RotateRequest(BaseModel):
+     target: str
+     angle: int = Field(90, ge=-270, le=270)
+@@ -244,7 +254,7 @@ def _get_store(store_id: str) -> dict[str, Any]:
+ def _new_job(step: str) -> str:
+     _seq["job"] += 1
+     job_id = f"j{_seq['job']}"
+-    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None}
++    _jobs[job_id] = {"status": "queued", "step": step, "result": None, "error": None, "user_message": None}
+     return job_id
+ 
+ 
+@@ -967,6 +977,8 @@ def _make_layout(store_id: str, intent: dict[str, Any], step: Callable[[str], No
+         store = _stores[store_id]
+         real = store["precomputed"] is not None
+         demo_id = store["precomputed"]
++        if real:  # 전용면적 → C1 의 27㎡ 판단, 면적 차이 경고
++            store["space"] = pipeline.with_building(store["space"], store["building"])
+         space = copy.deepcopy(store["space"])
+     ready = pipeline.demo_candidates(demo_id) if real and not intent else None
+     if ready:
+@@ -1143,6 +1155,33 @@ def post_move(store_id: str, cid: str, payload: MoveRequest) -> dict[str, str]:
+     return {"job_id": job_id}
+ 
+ 
++@app.post("/stores/{store_id}/candidates/{cid}/edit")
++def post_edit(store_id: str, cid: str, payload: EditRequest) -> dict[str, str]:
++    """좌석 늘리기·줄이기, 가구 추가·없애기 버튼. 실행과 응답은 /move 와 같음."""
++    op: dict[str, Any] = {"op": payload.op}
++    if payload.op == "set_seats" and payload.delta:
++        op["delta"] = payload.delta
++    elif payload.op == "remove" and payload.target:
++        op["target"] = payload.target
++    elif payload.op == "add" and payload.type:
++        op.update(type=payload.type, count=1)
++    else:
++        raise ApiError(422, "bad_input", "바꿀 내용이 비어 있어요")
++    with _lock:
++        store = _plan_store(store_id)
++        cur = _candidate(store, cid)
++        if store["precomputed"] is None:
++            raise ApiError(409, "read_only", "예시 매장은 버튼으로 바꿀 수 없어요")
++        if store["chat_job_id"] is not None:
++            raise ApiError(409, "busy", "앞의 작업을 아직 처리하고 있어요")
++        if (payload.revision, payload.base_version) != (cur["revision"], cur["base_version"]):
++            raise ApiError(409, "stale", f"후보 {cid} 가 이미 바뀌었어요 (지금 revision {cur['revision']})")
++        job_id = _new_job("layout")
++        store["chat_job_id"] = job_id
++    _start(_run_move_job, job_id, store_id, cid, op, float(app.state.chat_delay))
++    return {"job_id": job_id}
++
++
+ @app.post("/stores/{store_id}/candidates/{cid}/rotate")
+ def post_rotate(store_id: str, cid: str, payload: RotateRequest) -> dict[str, str]:
+     """90도 회전 버튼: C1 규칙(벽·기둥·다른 가구 충돌) 검사 후 회전."""
+@@ -1272,7 +1311,7 @@ def _run_recommend_job(job_id: str, store_id: str, delay: float) -> None:
+             _jobs[job_id].update(status="done", result=result)
+     except Exception as exc:  # noqa: BLE001
+         with _lock:
+-            _jobs[job_id].update(status="failed", error=f"recommend: {exc}")
++            _jobs[job_id].update(status="failed", error=f"recommend: {exc}", user_message=pipeline.infeasible_text(exc))
+     finally:
+         with _lock:
+             _stores[store_id]["chat_job_id"] = None
+@@ -1415,4 +1454,4 @@ def get_job(job_id: str) -> dict[str, Any]:
+         job = _jobs.get(job_id)
+         if job is None:
+             raise ApiError(404, "not_found", "작업을 찾을 수 없어요")
+-        return {k: job[k] for k in ("status", "step", "result", "error")}
++        return {k: job[k] for k in ("status", "step", "result", "error", "user_message")}
+diff --git a/members/haechan/app/pipeline.py b/members/haechan/app/pipeline.py
+index 393aaf8..703b6c7 100644
+--- a/members/haechan/app/pipeline.py
++++ b/members/haechan/app/pipeline.py
+@@ -106,6 +106,17 @@ def build_space(demo_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+     return space, info
+ 
+ 
++def with_building(space: dict[str, Any], building: dict[str, Any] | None) -> dict[str, Any]:
++    """건축물대장 값을 공간 JSON 에 넣고 영상 넓이와 비교 (혁준 recon/area_check). 크기는 안 바뀜."""
++    return _plain(_module("members/hyukjun/recon", "area_check").apply(space, building))
++
++
++def infeasible_text(exc: Exception) -> str | None:
++    """C1 이 배치를 추천하지 않는 이유 (27㎡ 미만 등). 다른 오류면 None."""
++    layout = _module("members/hyukjun/c1", "layout")
++    return str(exc) if isinstance(exc, layout.LayoutInfeasible) else None
++
++
+ def make_candidates(space: dict[str, Any], seats: int | None, style: str = "recommend",
+                     purpose: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, dict[str, Any]], list[str]]:
+     """C1 추천 3안(혁준) + 천장 스피커 자동 배치(음향). 반환: (구역을 채운 공간 JSON, {a,b,c}, C1 메모)."""
+@@ -212,6 +223,7 @@ def modify(space: dict[str, Any], candidate: dict[str, Any], ops: list[dict[str,
+     try:
+         done = bridge.apply(space, candidate, {"intent": "modify", "ops": ops})
+         new_space, new_candidate, result = done["space"], done["candidate"], done["exec_result"]
++        result["failed"] = [*result["failed"], *done.get("dropped", [])]  # 시작 전에 거절한 명령의 이유도 보여 줌
+     except ValueError:  # 명세 밖 명령은 C1 이 실패 이유를 하나씩 알려 줌
+         new_space, new_candidate, result = c1.apply(space, candidate, ops)
+     if any(op.get("op") == "move" for op in result.get("applied") or []) and _has_new_overlap(new_space, candidate, new_candidate):
+diff --git a/members/haechan/app/static/plan.html b/members/haechan/app/static/plan.html
+index b763fba..1cff161 100644
+--- a/members/haechan/app/static/plan.html
++++ b/members/haechan/app/static/plan.html
+@@ -750,9 +750,23 @@
+           <div class="seg" role="group" aria-label="옮기는 거리" id="step-seg"></div>
+           <button type="button" class="option-btn" id="rotate-btn">90° 회전</button>
+           <button type="button" class="option-btn" id="flip-btn">180° 뒤집기</button>
++          <button type="button" class="option-btn" id="remove-btn">이 가구 없애기</button>
+         </div>
+         <p class="small" id="move-result" role="status"></p>
+       </div>
++      <div id="edit-box" class="move-pad">
++        <button type="button" class="option-btn" id="seats-down">좌석 줄이기</button>
++        <button type="button" class="option-btn" id="seats-up">좌석 늘리기</button>
++        <select id="add-type" aria-label="추가할 가구">
++          <option value="table_2">2인 테이블</option>
++          <option value="table_4">4인 테이블</option>
++          <option value="sofa">소파</option>
++          <option value="plant">화분</option>
++          <option value="shelf">선반</option>
++        </select>
++        <button type="button" class="option-btn" id="add-btn">추가하기</button>
++      </div>
++      <p class="small" id="edit-result" role="status"></p>
+       <div class="legend" id="legend" hidden><span id="legend-min">-</span><span class="legend-bar" aria-hidden="true"></span><span id="legend-max">-</span></div>
+       <p class="caption" id="plan-caption"></p>
+       <p class="small" id="entrance-note" hidden>입구 위치는 확실하지 않아요.</p>
+@@ -1334,6 +1348,41 @@
+       }
+     }
+ 
++    // ---------- 좌석·추가·없애기 버튼 (A.X 없이 바로 C1) ----------
++    async function editBy(op) {
++      const cur = candidates.find((c) => c.candidate_id === view);
++      if (busy) return;
++      if (!cur) {
++        $("edit-result").textContent = "A·B·C 중 하나를 먼저 골라 주세요.";
++        return;
++      }
++      busy = true;
++      $("cards").inert = true;
++      $("edit-result").textContent = "바꾸고 있어요.";
++      const seats = cur.seats;
++      try {
++        const { ok, data } = await api(`${base}/candidates/${view}/edit`, {
++          method: "POST",
++          headers: { "Content-Type": "application/json" },
++          body: JSON.stringify({ ...op, revision: cur.revision, base_version: cur.base_version }),
++        });
++        if (!ok) throw new Error(CafeMessages.errorText(data, "바꾸지 못했어요."));
++        const result = await waitJob(data.job_id);
++        const ex = result.exec_result;
++        if (op.op === "remove" && ex.applied.length) pick(null);
++        await loadCandidates();
++        const lines = [...ex.failed.map((f) => f.message), ...ex.notices];
++        if (ex.applied.length) lines.unshift(`바꿨어요. 좌석 ${seats} → ${result.candidate.seats}석`);
++        $("edit-result").textContent = lines.join(" ") || "바꿀 수 없어요. 배치는 그대로예요.";
++      } catch (err) {
++        $("edit-result").textContent = err.message || "바꾸지 못했어요.";
++      } finally {
++        showProgress("");
++        busy = false;
++        $("cards").inert = false;
++      }
++    }
++
+     async function rotateBy(angle) {
+       const cur = candidates.find((c) => c.candidate_id === view);
+       if (!cur || !picked || busy) return;
+@@ -1363,6 +1412,10 @@
+       }
+     }
+     $("rotate-btn").addEventListener("click", () => rotateBy(90));
++    $("seats-up").addEventListener("click", () => editBy({ op: "set_seats", delta: 2 }));
++    $("seats-down").addEventListener("click", () => editBy({ op: "set_seats", delta: -2 }));
++    $("add-btn").addEventListener("click", () => editBy({ op: "add", type: $("add-type").value }));
++    $("remove-btn").addEventListener("click", () => picked && editBy({ op: "remove", target: picked }));
+     $("flip-btn").addEventListener("click", () => rotateBy(180));
+     let ghosts = [];
+     let ghostTimer = null;
+@@ -1685,7 +1738,7 @@
+         const { ok, data } = await api(`/jobs/${encodeURIComponent(jobId)}`);
+         if (!ok) throw new Error(CafeMessages.errorText(data, "진행 상태를 확인하지 못했어요."));
+         if (data.status === "done") return data.result;
+-        if (data.status === "failed") throw new Error(CafeMessages.JOB_FAILED_TEXT);
++        if (data.status === "failed") throw new Error(data.user_message || CafeMessages.JOB_FAILED_TEXT);
+         showProgress(CafeMessages.stepText(data.step));
+         await new Promise((r) => setTimeout(r, 150));
+       }
+diff --git a/members/haechan/app/viewer3d.py b/members/haechan/app/viewer3d.py
+index c223123..e7b68bf 100644
+--- a/members/haechan/app/viewer3d.py
++++ b/members/haechan/app/viewer3d.py
+@@ -84,7 +84,8 @@ def scene(space: dict[str, Any], candidate: dict[str, Any] | None, scene_id: str
+         return default if value in (None, "other") else value
+ 
+     if candidate is None:  # 빈 공실: 고정 물체만
+-        furniture = [{**o, "seats": 0} for o in space.get("objects", []) if o["type"] in FIXED_TYPES]
++        video = (space.get("meta") or {}).get("source") == "video"  # 영상 매장은 있던 가구를 모두 비움
++        furniture = [] if video else [{**o, "seats": 0} for o in space.get("objects", []) if o["type"] in FIXED_TYPES]
+         shown = {"candidate_id": "empty", "style": "white_minimal", "furniture": furniture,
+                  "metrics": {"seats": 0, "min_aisle_m": 0}}
+     else:
