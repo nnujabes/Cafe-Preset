@@ -86,6 +86,9 @@ for r in tables(s24)[0][1:]:
 J["purpose_clarify"]["fields"]["seats"]["question_retry"] = line(s24, "`seats` 다시 묻기 (`question_retry`)")
 J["purpose_clarify"]["fields"]["seats"]["rules"] = line(s24, "`seats` 답 규칙")
 J["purpose_clarify"]["rules"] = line(s24, "되묻기 규칙")
+if len(tables(s24)) > 1:  # v2.3: 스타일 되묻기 (order 밖)
+    r = tables(s24)[1][1]
+    J["purpose_clarify"]["fields"][code(r[0])[0]] = {"question": r[1], "options": [x.strip() for x in r[2].split(",")], "rules": line(s24, "`style` 되묻기 규칙")}
 s23 = section("2.3 ")
 mv = re.search(r'"조금" ([\d.]+), "많이" ([\d.]+)', s23)
 J["move_offsets_m"] = {"조금": float(mv.group(1)), "많이": float(mv.group(2))}
@@ -102,6 +105,12 @@ s26 = section("2.6 "); t26 = tables(s26)
 J["answer_topics"] = {"_rule": line(s26, "답 규칙")}
 J["answer_topics"].update({code(r[0])[0]: r[1] for r in t26[0][1:]})
 J["missing_ko"] = {code(r[0])[0]: r[1] for r in t26[1][1:]}
+if re.search(r"^### 2\.8 ", md, re.M):  # v2.3: 붐비는 때·목표 좌석·되돌리기
+    J["peak_rules"] = {code(r[0])[0]: r[1] for r in tables(section("2.8 "))[0][1:]}
+    s29 = section("2.9 ")
+    J["seats_target"] = {"rule": line(s29, "목표 좌석 규칙"), "computed_by": "postcheck",
+                         "example": {"현재": 19, "말": "좌석 24석으로 해 줘", "ops": [{"op": "set_seats", "delta": 5}]}}
+    J["revert_rules"] = {code(r[0])[0]: r[1] for r in tables(section("2.10 "))[0][1:]}
 s31 = section("3.1 "); J["forbidden"] = [x.strip() for x in s31.strip().splitlines()[0].split(":", 1)[1].split(",")]
 J["fixed_sentences"] = {r[0]: r[1] for r in tables(section("3.2 "))[0][1:]}
 s27 = section("2.7 "); t27 = tables(s27); fs = J["fixed_sentences"]
@@ -122,6 +131,9 @@ J["reject_sentences"] = rs
 if re.search(r"^### 3\.6 ", md, re.M):  # v2.2
     J["error_sentences"] = {code(r[0])[0]: r[2] for r in tables(section("3.6 "))[0][1:]}
     J["step_sentences"] = {code(r[0])[0]: r[1] for r in tables(section("3.7 "))[0][1:]}
+if re.search(r"^### 3\.8 ", md, re.M):  # v2.3
+    J["postcheck_clarify"] = {code(r[0])[0]: r[1] for r in tables(section("3.8 "))[0][1:]}
+    J["notice_sentences"] = {code(r[0])[0]: r[1] for r in tables(section("3.9 "))[0][1:]}
 s34 = section("3.4 ")
 J["confirm_question"] = {"format": re.search(r'"(\{위치\}[^"]+)"', s34).group(1), "conf_below": 0.5, "views_below": 3}
 assert len(J["models"]) == 54, len(J["models"])  # v2.0
