@@ -689,6 +689,11 @@
         return addressResult(false, facts, ...extra, ...mock);
       }
       const { units = [], dongs = [], addresses = [] } = result.candidates || {};
+      // 호별 대장이 없는 일반 건물은 층을 알아야 면적이 나옴. 동만 물으면 같은 질문이 되풀이됨
+      if (!units.length && notes.some((n) => n.includes("층을 몰라"))) {
+        const what = dongs.length > 1 ? "동과 층" : "층";
+        return addressResult(false, el("p", "", `${what}을 알아야 면적을 찾을 수 있어요. 주소 끝에 "${dongs.length > 1 ? "○○동 1층" : "1층"}"처럼 붙여서 다시 조회해 주세요.`), ...mock);
+      }
       if (units.length) {
         return addressResult(false, ...unitButtons("호실을 골라 주세요", units.map((u) => ({
           text: [u.dongNm, u.hoNm && (/\d$/.test(u.hoNm) ? `${u.hoNm}호` : u.hoNm)].filter(Boolean).join(" "),
