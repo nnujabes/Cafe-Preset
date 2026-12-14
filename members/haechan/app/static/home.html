@@ -8,24 +8,23 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
     main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; }
-    h1 { margin: 0; font-size: clamp(52px, 6vw, 88px); line-height: 1.15; font-weight: 800; letter-spacing: -0.045em; }
-    h1 em { font-style: normal; color: var(--blue); }
+    h1 { margin: 0; font-size: clamp(52px, 6vw, 88px); line-height: 1.15; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
     .lead { margin: 14px 0 44px; font-size: 21px; color: var(--muted); }
     .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; gap: 24px; width: 100%; }
     .choice {
       display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 270px; padding: 28px 20px;
       font: inherit; color: var(--ink); text-decoration: none; cursor: pointer;
-      background: #fff; border: 4px solid transparent; border-radius: 22px; box-shadow: var(--lift);
+      background: #fffdf9; border: 4px solid transparent; border-radius: 22px; box-shadow: var(--lift);
     }
     .choice:hover:not(:disabled) { background: var(--glow); box-shadow: var(--lift-on); }
     .choice:disabled { cursor: default; opacity: 0.6; }
-    .choice svg { width: 60px; height: 60px; margin-bottom: 20px; color: var(--blue); }
+    .choice svg { width: 60px; height: 60px; margin-bottom: 20px; color: var(--accent); }
     .choice b { font-size: 28px; line-height: 1.35; letter-spacing: -0.03em; }
     .choice span { margin-top: 6px; font-size: 17px; color: var(--muted); }
-    .status { min-height: 24px; margin: 14px 0 0; font-size: 15px; color: var(--blue); }
+    .status { min-height: 24px; margin: 14px 0 0; font-size: 15px; color: var(--accent); }
     .status.is-error { color: #991b1b; }
     .flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 34px; margin: 22px 0 0; padding: 0; list-style: none; font-size: 16px; color: var(--muted); }
-    .flow i { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 9px; border-radius: 50%; font-style: normal; font-weight: 700; color: var(--blue); background: #fff; box-shadow: var(--lift); }
+    .flow i { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 9px; border-radius: 50%; font-style: normal; font-weight: 700; color: #5f7052; background: #fffdf9; box-shadow: var(--lift); }
     footer { padding: 0 16px 22px; text-align: center; font-size: 14px; color: var(--muted); }
     @media (max-width: 620px) {
       main { padding: 24px 16px; }
@@ -42,7 +41,7 @@
 </head>
 <body>
   <main>
-    <h1>카페<em>프리셋</em></h1>
+    <h1 lang="en">CafePreset</h1>
     <p class="lead">빈 매장을 찍으면, 카페 배치 세 가지가 나와요</p>
     <div class="choices">
       <a class="choice" href="/address">

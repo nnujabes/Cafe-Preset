@@ -34,7 +34,7 @@
       color: #78716c;
     }
     .steps-nav li[aria-current="step"] {
-      color: #1e3a5f;
+      color: #b85c38;
       font-weight: 600;
     }
     .step-num {
@@ -75,7 +75,7 @@
       font-size: 15px;
     }
     .limits dt {
-      color: #5f666d;
+      color: #735641;
     }
     .limits dd {
       margin: 0;
@@ -84,14 +84,14 @@
     .limits small {
       font-size: 14px;
       font-weight: 400;
-      color: #5f666d;
+      color: #735641;
     }
     /* 찍는 법: 장면마다 svg 하나, 지금 장면만 보임 */
     .how {
       margin: 0 0 24px;
     }
     .how-stage {
-      background: #f1f4f6;
+      background: #f1e7d8;
       border-radius: 12px;
       overflow: hidden;
     }
@@ -119,7 +119,7 @@
       flex: 1;
       text-align: center;
       font-size: 14px;
-      color: #5f666d;
+      color: #735641;
       font-variant-numeric: tabular-nums;
     }
     .panel .how-nav button {
@@ -127,9 +127,9 @@
       min-height: 44px;
       padding: 8px 16px;
       font-size: 14px;
-      color: #2d2d2d;
-      background: #fff;
-      border: 2px solid #c3c8ce;
+      color: #2a1d16;
+      background: #fffdf9;
+      border: 2px solid #dccbb6;
     }
     .how-all {
       margin-top: 12px;
@@ -138,7 +138,7 @@
     .how-all summary {
       padding: 8px 0;
       cursor: pointer;
-      color: #2c5fd0;
+      color: #b85c38;
       font-weight: 600;
     }
     .how-all ol {
@@ -152,7 +152,7 @@
       display: block;
       padding: 32px 16px;
       text-align: center;
-      background: #ffffff;
+      background: #fffdf9;
       border: 1px dashed rgba(28, 25, 23, 0.32);
       border-radius: 12px;
       cursor: pointer;
@@ -160,8 +160,8 @@
     }
     .drop:hover,
     .drop.is-over {
-      border-color: #1e3a5f;
-      background: #eef2f7;
+      border-color: #b85c38;
+      background: #f8ebe0;
     }
     .file-input {
       position: absolute;
@@ -170,7 +170,7 @@
       height: 1px;
     }
     .file-input:focus-visible + .drop {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     .drop-main {
@@ -215,16 +215,16 @@
       font-weight: 600;
       border: 1px solid transparent;
       border-radius: 8px;
-      background: #1e3a5f;
+      background: #b85c38;
       color: #ffffff;
       cursor: pointer;
       transition: background-color 150ms ease-out;
     }
     button:hover:not(:disabled) {
-      background: #162c48;
+      background: #9c4a2a;
     }
     button:focus-visible {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     button:disabled {
@@ -288,20 +288,20 @@
       padding-top: 4px;
     }
     .stage.is-active .stage-mark {
-      border-color: #1e3a5f;
-      color: #1e3a5f;
-      box-shadow: inset 0 0 0 1px #1e3a5f;
+      border-color: #b85c38;
+      color: #b85c38;
+      box-shadow: inset 0 0 0 1px #b85c38;
     }
     .stage.is-active .stage-name,
     .stage.is-active .stage-state {
-      color: #1e3a5f;
+      color: #b85c38;
     }
     .stage.is-active .stage-desc {
       color: #57534e;
     }
     .stage.is-done .stage-mark {
-      background: #1e3a5f;
-      border-color: #1e3a5f;
+      background: #b85c38;
+      border-color: #b85c38;
       color: #ffffff;
     }
     .stage.is-done .stage-name {
@@ -328,7 +328,7 @@
     .bar-fill {
       height: 100%;
       width: 0;
-      background: #1e3a5f;
+      background: #b85c38;
       transition: width 150ms ease-out;
     }
     .result {
@@ -364,7 +364,7 @@
     .next-link {
       padding: 12px 16px;
       border-radius: 8px;
-      background: #1e3a5f;
+      background: #b85c38;
       color: #ffffff;
       font-size: 15px;
       font-weight: 600;
@@ -372,10 +372,10 @@
       transition: background-color 150ms ease-out;
     }
     .next-link:hover {
-      background: #162c48;
+      background: #9c4a2a;
     }
     .next-link:focus-visible {
-      outline: 2px solid #1e3a5f;
+      outline: 2px solid #b85c38;
       outline-offset: 2px;
     }
     @media (max-width: 420px) {
@@ -418,41 +418,41 @@
       <div class="how">
         <div class="how-stage" id="how-stage">
           <svg viewBox="0 0 560 260" aria-hidden="true">
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text>
-<path d="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" pathLength="100" fill="none" stroke="#4fa3f2" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;.85;1" dur="7s" repeatCount="indefinite"/></path>
-<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateMotion path="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text>
+<path d="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" pathLength="100" fill="none" stroke="#e0a458" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0;0" keyTimes="0;.85;1" dur="7s" repeatCount="indefinite"/></path>
+<g><path d="M0 0L62-30V30Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#2a1d16"/><animateMotion path="M280 200H200Q180 200 180 180V78Q180 58 200 58H360Q380 58 380 78V180Q380 200 360 200H281" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><g transform="translate(280 126)"><circle r="76" fill="none" stroke="#dde2e6" stroke-width="6"/>
-<circle r="76" fill="none" stroke="#4fa3f2" stroke-width="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="15s" repeatCount="indefinite"/></circle>
-<g><path d="M0 0L62-30V30Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#343a40"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="15s" repeatCount="indefinite"/></g></g>
-<text x="485" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="#2c5fd0">15초 이상</text><text x="485" y="144" text-anchor="middle" font-size="14" fill="#5f666d">실제 빠르기예요</text>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><g transform="translate(280 126)"><circle r="76" fill="none" stroke="#e8dccb" stroke-width="6"/>
+<circle r="76" fill="none" stroke="#e0a458" stroke-width="6" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="15s" repeatCount="indefinite"/></circle>
+<g><path d="M0 0L62-30V30Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><rect x="8" y="-5" width="5" height="10" rx="1.5" fill="#2a1d16"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="15s" repeatCount="indefinite"/></g></g>
+<text x="485" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="#b85c38">15초 이상</text><text x="485" y="144" text-anchor="middle" font-size="14" fill="#735641">실제 빠르기예요</text>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<path d="M30 36H380V214H30" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M250 36v22M238 58h24l-5 12h-14z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M300 170h52M326 170v42" stroke="#b5b9bd" stroke-width="7"/><circle cx="92" cy="102" r="13" fill="#2c5fd0"/><path d="M92 118v52M92 170l-13 42M92 170l13 42M92 130l28-6" stroke="#2c5fd0" stroke-width="9" stroke-linecap="round" fill="none"/>
-<g><animate attributeName="opacity" values="1;0" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L250 212H150Z" fill="#a3460f" opacity=".22"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40" transform="rotate(50 122 122)"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 120h74v80a5 5 0 0 1-5 5h-64a5 5 0 0 1-5-5z" fill="#d8dcdf"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#a3460f">✕ 바닥만 보임</text></g>
-<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L376 40V210Z" fill="#4fa3f2" opacity=".3"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#343a40"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M437 66h74l-18 26h-38z" fill="#e9edf0"/><path d="M474 80v12M466 92h16l-3 8h-10z" fill="#ffe08a" stroke="#343a40" stroke-width="1.5"/><path d="M455 168h38l18 30v7h-74v-7z" fill="#d8dcdf"/><path d="M462 150h24M474 150v26" stroke="#b5b9bd" stroke-width="5"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">✓ 천장과 바닥</text></g>
+<path d="M30 36H380V214H30" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M250 36v22M238 58h24l-5 12h-14z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M300 170h52M326 170v42" stroke="#b5b9bd" stroke-width="7"/><circle cx="92" cy="102" r="13" fill="#b85c38"/><path d="M92 118v52M92 170l-13 42M92 170l13 42M92 130l28-6" stroke="#b85c38" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g><animate attributeName="opacity" values="1;0" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L250 212H150Z" fill="#a3460f" opacity=".22"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#2a1d16" transform="rotate(50 122 122)"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M437 120h74v80a5 5 0 0 1-5 5h-64a5 5 0 0 1-5-5z" fill="#d8dcdf"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#a3460f">✕ 바닥만 보임</text></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.45" calcMode="discrete" dur="6s" repeatCount="indefinite"/><path d="M126 122L376 40V210Z" fill="#e0a458" opacity=".3"/><rect x="118" y="112" width="8" height="20" rx="2" fill="#2a1d16"/><rect x="430" y="50" width="88" height="160" rx="12" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M437 66h74l-18 26h-38z" fill="#f1e7d8"/><path d="M474 80v12M466 92h16l-3 8h-10z" fill="#ffe08a" stroke="#2a1d16" stroke-width="1.5"/><path d="M455 168h38l18 30v7h-74v-7z" fill="#d8dcdf"/><path d="M462 150h24M474 150v26" stroke="#b5b9bd" stroke-width="5"/><text x="474" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">✓ 천장과 바닥</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><rect x="160" y="44" width="34" height="104" rx="4" fill="#dcc6a4" stroke="#8a6a3c" stroke-width="2"/><text x="177" y="101" text-anchor="middle" font-size="11" fill="#343a40">카운터</text><text x="384" y="50" text-anchor="middle" font-size="13" fill="#5f666d">구석</text>
-<g><circle r="11" fill="#2c5fd0"/><animateMotion path="M280 188L240 100L365 74" keyPoints="0;0;.432;.432;1;1" keyTimes="0;.25;.4;.62;.78;1" calcMode="linear" dur="8s" repeatCount="indefinite"/></g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.001;.25" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="280" cy="188" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="280" y="158" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.4;.62" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="240" cy="100" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="240" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.78;.999" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="365" cy="74" r="22" fill="none" stroke="#4fa3f2" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="365" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">잠깐 멈춤</text></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text><rect x="160" y="44" width="34" height="104" rx="4" fill="#dcc6a4" stroke="#8a6a3c" stroke-width="2"/><text x="177" y="101" text-anchor="middle" font-size="11" fill="#2a1d16">카운터</text><text x="384" y="50" text-anchor="middle" font-size="13" fill="#735641">구석</text>
+<g><circle r="11" fill="#b85c38"/><animateMotion path="M280 188L240 100L365 74" keyPoints="0;0;.432;.432;1;1" keyTimes="0;.25;.4;.62;.78;1" calcMode="linear" dur="8s" repeatCount="indefinite"/></g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.001;.25" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="280" cy="188" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="280" y="158" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.4;.62" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="240" cy="100" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="240" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g><g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;.78;.999" calcMode="discrete" dur="8s" repeatCount="indefinite"/><circle cx="365" cy="74" r="22" fill="none" stroke="#e0a458" stroke-width="4"><animate attributeName="r" values="18;28;18" dur="1.2s" repeatCount="indefinite"/></circle><text x="365" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">잠깐 멈춤</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M256 224h48" stroke="#f1f4f6" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#5f666d">입구</text><path d="M410 46V206" stroke="#4fa3f2" stroke-width="9"/><text x="424" y="130" font-size="14" fill="#2c5fd0">유리창</text>
-<g><path d="M0 0L52-26V26Z" fill="#4fa3f2" opacity=".35"/><circle r="11" fill="#2c5fd0"/><animateMotion path="M335 192V62V192" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
-<g font-size="22" font-weight="700" fill="#2c5fd0" text-anchor="middle"><text x="235" y="126"><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>첫 번째</text><text x="235" y="126" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>한 번 더</text></g>
+<rect x="150" y="28" width="260" height="196" rx="4" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M256 224h48" stroke="#f1e7d8" stroke-width="7"/><path d="M256 224a48 48 0 0 1 48-48v48" fill="none" stroke="#b5b9bd" stroke-width="2"/><text x="280" y="248" text-anchor="middle" font-size="14" fill="#735641">입구</text><path d="M410 46V206" stroke="#e0a458" stroke-width="9"/><text x="424" y="130" font-size="14" fill="#b85c38">유리창</text>
+<g><path d="M0 0L52-26V26Z" fill="#e0a458" opacity=".35"/><circle r="11" fill="#b85c38"/><animateMotion path="M335 192V62V192" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" dur="7s" repeatCount="indefinite"/></g>
+<g font-size="22" font-weight="700" fill="#b85c38" text-anchor="middle"><text x="235" y="126"><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>첫 번째</text><text x="235" y="126" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="7s" repeatCount="indefinite"/>한 번 더</text></g>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="90" y="36" width="380" height="178" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M180 36v24M166 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M172 76L134 210h92L188 76Z" fill="#ffe08a" opacity=".45"/><path d="M280 36v24M266 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M272 76L234 210h92L288 76Z" fill="#ffe08a" opacity=".45"/><path d="M380 36v24M366 60h28l-6 14h-16z" stroke="#343a40" stroke-width="2" fill="#ffe08a"/><path d="M372 76L334 210h92L388 76Z" fill="#ffe08a" opacity=".45"/><path d="M150 170h60M180 170v42M350 170h60M380 170v42" stroke="#b5b9bd" stroke-width="7"/>
-<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;250 0;250 0" keyTimes="0;.12;.5;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.4;.5;1" dur="6s" repeatCount="indefinite"/><circle cx="250" cy="122" r="12" fill="#8b9299"/><path d="M250 137v42M250 179l-11 32M250 179l11 32" stroke="#8b9299" stroke-width="8" stroke-linecap="round"/><text x="250" y="102" text-anchor="middle" font-size="14" fill="#5f666d">손님</text></g>
-<rect x="92" y="38" width="376" height="174" fill="#1d2833" opacity=".62"><animate attributeName="opacity" values=".62;.62;0;0" keyTimes="0;.5;.62;1" dur="6s" repeatCount="indefinite"/></rect>
-<text x="280" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.62" calcMode="discrete" dur="6s" repeatCount="indefinite"/>✓ 이제 찍어요</text>
+<rect x="90" y="36" width="380" height="178" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M180 36v24M166 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M172 76L134 210h92L188 76Z" fill="#ffe08a" opacity=".45"/><path d="M280 36v24M266 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M272 76L234 210h92L288 76Z" fill="#ffe08a" opacity=".45"/><path d="M380 36v24M366 60h28l-6 14h-16z" stroke="#2a1d16" stroke-width="2" fill="#ffe08a"/><path d="M372 76L334 210h92L388 76Z" fill="#ffe08a" opacity=".45"/><path d="M150 170h60M180 170v42M350 170h60M380 170v42" stroke="#b5b9bd" stroke-width="7"/>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;250 0;250 0" keyTimes="0;.12;.5;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.4;.5;1" dur="6s" repeatCount="indefinite"/><circle cx="250" cy="122" r="12" fill="#8b9299"/><path d="M250 137v42M250 179l-11 32M250 179l11 32" stroke="#8b9299" stroke-width="8" stroke-linecap="round"/><text x="250" y="102" text-anchor="middle" font-size="14" fill="#735641">손님</text></g>
+<rect x="92" y="38" width="376" height="174" fill="#2a1d16" opacity=".62"><animate attributeName="opacity" values=".62;.62;0;0" keyTimes="0;.5;.62;1" dur="6s" repeatCount="indefinite"/></rect>
+<text x="280" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38" opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;.62" calcMode="discrete" dur="6s" repeatCount="indefinite"/>✓ 이제 찍어요</text>
           </svg>
           <svg viewBox="0 0 560 260" aria-hidden="true" hidden>
-<rect x="62" y="22" width="112" height="206" rx="16" fill="#fff" stroke="#343a40" stroke-width="5"/><path d="M72 60h92l-24 30H96zM96 150h44l24 40H72z" fill="#e9edf0"/><path d="M96 90h44v60H96z" fill="#f7f8f9" stroke="#dde2e6"/><circle cx="118" cy="208" r="10" fill="#c62f2f"><animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="118" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#c62f2f">찍는 중</text>
-<g transform="translate(262 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><circle cx="-4" cy="-4" r="12" fill="none" stroke="#343a40" stroke-width="4"/><path d="M5 5l11 11M-10-4H2M-4-10V2" stroke="#343a40" stroke-width="3"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">확대</text></g><g transform="translate(366 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="#343a40">0.5×</text><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">렌즈 바꾸기</text></g><g transform="translate(470 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><path d="M-9-12v24M9-12v24" stroke="#343a40" stroke-width="8"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#343a40">중간에 끊기</text></g>
-<rect x="226" y="196" width="284" height="12" rx="6" fill="#dde2e6"/><rect x="226" y="196" width="0" height="12" rx="6" fill="#4fa3f2"><animate attributeName="width" values="0;284;284" keyTimes="0;.85;1" dur="6s" repeatCount="indefinite"/></rect><text x="368" y="234" text-anchor="middle" font-size="15" font-weight="700" fill="#2c5fd0">처음부터 끝까지 한 번에</text>
+<rect x="62" y="22" width="112" height="206" rx="16" fill="#fff" stroke="#2a1d16" stroke-width="5"/><path d="M72 60h92l-24 30H96zM96 150h44l24 40H72z" fill="#f1e7d8"/><path d="M96 90h44v60H96z" fill="#f7f8f9" stroke="#e8dccb"/><circle cx="118" cy="208" r="10" fill="#c62f2f"><animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/></circle><text x="118" y="48" text-anchor="middle" font-size="14" font-weight="700" fill="#c62f2f">찍는 중</text>
+<g transform="translate(262 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><circle cx="-4" cy="-4" r="12" fill="none" stroke="#2a1d16" stroke-width="4"/><path d="M5 5l11 11M-10-4H2M-4-10V2" stroke="#2a1d16" stroke-width="3"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">확대</text></g><g transform="translate(366 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><text y="6" text-anchor="middle" font-size="17" font-weight="700" fill="#2a1d16">0.5×</text><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">렌즈 바꾸기</text></g><g transform="translate(470 96)"><circle r="34" fill="#fff" stroke="#b5b9bd" stroke-width="3"/><path d="M-9-12v24M9-12v24" stroke="#2a1d16" stroke-width="8"/><path d="M-24 24L24-24" stroke="#a3460f" stroke-width="6" stroke-linecap="round"/><text y="60" text-anchor="middle" font-size="15" fill="#2a1d16">중간에 끊기</text></g>
+<rect x="226" y="196" width="284" height="12" rx="6" fill="#e8dccb"/><rect x="226" y="196" width="0" height="12" rx="6" fill="#e0a458"><animate attributeName="width" values="0;284;284" keyTimes="0;.85;1" dur="6s" repeatCount="indefinite"/></rect><text x="368" y="234" text-anchor="middle" font-size="15" font-weight="700" fill="#b85c38">처음부터 끝까지 한 번에</text>
           </svg>
         </div>
         <p class="how-text" id="how-text">휴대폰을 세로로 들고, 입구에서 시작해 한 바퀴 돌아 처음 자리로 돌아와 주세요.</p>
