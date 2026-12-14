@@ -6,6 +6,7 @@
 환경변수: CAFEPRESET_DATA(필수), CAFEPRESET_WSL(배포판, 기본 Ubuntu-24.04),
 CAFEPRESET_VL_PYTHON, CAFEPRESET_VL_ADAPTER
 """
+import json
 import os
 import re
 import shutil
@@ -91,8 +92,13 @@ def _space_script(work: Path) -> Path:
     return out
 
 
-def run(video: Path, store_id: str, on_step: Callable[[str], None]) -> None:
-    """영상 → <keyframes>/<store_id>/. 실패하면 RuntimeError (작업 폴더의 로그는 남김)."""
+def run(video: Path, store_id: str, on_step: Callable[[str], None],
+        on_progress: Callable[[int], None] = lambda pct: None,
+        on_space: Callable[[dict], None] = lambda space: None) -> None:
+    """영상 → <keyframes>/<store_id>/. 실패하면 RuntimeError (작업 폴더의 로그는 남김).
+
+    on_progress: 지금 단계의 %(잴 수 있는 VL 만). on_space: 재질을 찾기 전 공간 JSON (3D 를 미리 보여 주려고).
+    """
     data = Path(os.environ["CAFEPRESET_DATA"])
     keyframes = pipeline.keyframes_root()
     work = work_root() / store_id
@@ -124,9 +130,16 @@ def run(video: Path, store_id: str, on_step: Callable[[str], None]) -> None:
             raise RuntimeError("공간 정리에 실패했어요 (run.log)")
 
         on_step("vl")
+        on_space(json.loads((built / f"{store_id}_space.json").read_text(encoding="utf-8")))
+
+        def answers(line: str) -> None:  # "7/22 S907_0003_m (31초)". 앞 20%는 모델 올리는 시간
+            found = re.match(r"(\d+)/(\d+) S", line)
+            if found:
+                on_progress(20 + 80 * int(found[1]) // int(found[2]))
+
         _run([sys.executable, str(REPO_ROOT / "members" / "haechan" / "vl" / "스크립트" / "vl_to_space.py"),
               "requests", str(built), "--out", str(built / "requests.jsonl")], log)
-        _run([vl_python, str(HERE / "vl_job.py"), str(built), adapter], log)
+        _run([vl_python, str(HERE / "vl_job.py"), str(built), adapter], log, answers)
 
     keyframes.mkdir(parents=True, exist_ok=True)
     shutil.move(str(built), str(keyframes / store_id))

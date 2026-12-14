@@ -233,9 +233,34 @@ class VideoAnalyzeTest(AppTestBase):
         job = self._wait_for_job(job_id)
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["step"], "merge")
+        self.assertIsNone(job["progress"])  # 가짜 분석은 잰 값이 없음: 화면이 걸린 시간(step_sec)으로 %를 냄
+        self.assertGreaterEqual(job["step_sec"], 0)
         self.assertEqual(job["result"]["example"], "space_S03.json")
         self.assertEqual(self.client.get(f"/stores/{store_id}").json()["state"], "space_ready")
         self.assertIn("room", self.client.get(f"/stores/{store_id}/space").json())
+
+    def test_real_video_reports_progress_and_early_model(self) -> None:
+        """재질 찾기의 %와, 재질을 찾기 전에 미리 보여 주는 빈 매장 3D."""
+        space = json.loads(app_module.EXAMPLE_SPACE_PATH.read_text(encoding="utf-8"))
+        seen = {}
+
+        def run(_video, _sid, on_step, on_progress, on_space) -> None:
+            on_step("vl")
+            on_space(space)
+            on_progress(60)
+            job = self.client.get(f"/jobs/{app_module._stores[store_id]['analyze_job_id']}").json()
+            seen.update(job, scene=self.client.get(f"/assets/c1view/app_{store_id}_empty_early.json").status_code)
+            raise RuntimeError("여기까지")
+
+        store_id = self._create_store()
+        pipe = app_module.video_pipeline
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(pipe, "work_root", lambda: Path(tmp)), \
+                unittest.mock.patch.object(pipe, "enabled", lambda: True), unittest.mock.patch.object(pipe, "run", run), \
+                unittest.mock.patch.object(pipe, "new_store_id", lambda: "S999"):
+            self._upload(store_id)
+            job = self._wait_for_job(self.client.post(f"/stores/{store_id}/analyze").json()["job_id"])
+        self.assertIn("여기까지", job["error"])
+        self.assertEqual((seen["step"], seen["progress"], seen["preview"], seen["scene"]), ("vl", 60, True, 200))
 
     def test_analyze_failure_stops_at_recon(self) -> None:
         store_id = self._create_store()
