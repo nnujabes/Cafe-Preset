@@ -384,12 +384,6 @@ def theme_css() -> FileResponse:
     return FileResponse(STATIC_DIR / "theme.css", media_type="text/css")
 
 
-@app.get("/static/home/{name}.webp", include_in_schema=False)
-def home_image(name: Literal["empty", "a", "b", "c"]) -> FileResponse:
-    """첫 화면 그림 (예시 매장을 3D 보기로 찍은 것)."""
-    return FileResponse(STATIC_DIR / "home" / f"{name}.webp", media_type="image/webp")
-
-
 def _page(name: str) -> Callable[[], FileResponse]:
     def handler() -> FileResponse:
         return FileResponse(STATIC_DIR / name)

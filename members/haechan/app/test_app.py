@@ -74,7 +74,7 @@ class AppTestBase(unittest.TestCase):
 class PagesTest(AppTestBase):
     def test_pages_serve_html_without_cdn(self) -> None:
         expect = {
-            "/": "내 매장으로 시작",
+            "/": "주소가 있어요",
             "/address": "매장 주소 입력",
             "/upload": "매장 영상 올리기",
             "/plan": "배치 후보",
@@ -85,14 +85,11 @@ class PagesTest(AppTestBase):
             self.assertIn(text, res.text, path)
             self.assertNotIn("cdn.jsdelivr", res.text, path)
 
-    def test_home_images(self) -> None:
+    def test_home_choices(self) -> None:
         html = self.client.get("/").text
         self.assertIn('href="/address"', html)
-        for name in ("empty", "a", "b", "c"):
-            path = f"/static/home/{name}.webp"
-            self.assertIn(path, html)
-            self.assertEqual(self.client.get(path).headers["content-type"], "image/webp", path)
-        self.assertNotEqual(self.client.get("/static/home/x.webp").status_code, 200)
+        self.assertIn("주소가 없어요", html)
+        self.assertIn("/upload?store=", html)
 
     def test_removed_pages(self) -> None:
         for path in ("/details", "/checkup", "/material"):
