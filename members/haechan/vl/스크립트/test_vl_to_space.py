@@ -368,6 +368,13 @@ class VLToSpaceOriginal(unittest.TestCase):
         part = V.to_keyframe([x0 * 0.5, y0, x0 + 50, y0 + 50], f)  # 반쯤 걸침 → 잘라 냄
         self.assertEqual(part[0], 0)
 
+    def test_fixture_just_outside_room(self):
+        room = [[0, 0], [4, 0], [4, 3], [0, 3]]
+        items = [{"type": "speaker", "pos": [2.0, -0.04, 2.5]}, {"type": "speaker", "pos": [1.0, 1.0, 2.5]},
+                 {"type": "speaker", "pos": [2.0, -0.9, 2.5]}]
+        got = V.into_room(items, room)  # 4cm 밖 → 벽 안쪽, 방 안 → 그대로, 90cm 밖 → 뺌
+        self.assertEqual([f["pos"] for f in got], [[2.0, 0.05, 2.5], [1.0, 1.0, 2.5]])
+
     def test_without_original_unchanged(self):
         f = {"orig": None, "points": np.zeros((H, W, 3))}
         self.assertEqual(V.to_keyframe([1, 2, 3, 4], f), [1, 2, 3, 4])
