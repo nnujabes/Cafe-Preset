@@ -6,7 +6,8 @@
 - 입구에서 먼 쪽 (들어와 좌석 사이를 지나 주문 → 앉음, 입구 앞이 막히지 않게)
 - 유리창 앞 1.8 m(창가 자리)는 되도록 손님 몫으로 남김
 - 벽에서 바리스타 통로 0.9 m + 열린 백바 0.65 m 띄움 (창고·주방 벽 없음, 12.09 혁준), 카운터 앞 주문 줄 1.5 m
-- 케이크 쇼케이스: 카운터의 열린 끝에 붙임 (앞 0.9 m 비움), 그 너머에 바리스타 출입 0.9 m가 남을 때만
+- 케이크 쇼케이스: 카운터의 열린 끝에 틈 없이 붙임 (앞뒤 폭 같음, 앞 0.9 m 비움), 그 너머에 바리스타 출입 0.9 m가 남을 때만.
+  여기서 자리가 없어도 주방을 정한 뒤 kitchen_space 가 다시 붙여 봄 (12.14)
 - 문 앞 0.9 m (어느 벽이든)·같은 벽의 창은 막지 않음, 기둥과 안 겹침
 - 한쪽 끝은 모서리에 붙여 손님 자리를 한 덩어리로, 다른 끝은 0.9 m 이상 열어 바리스타 출입
 - 폭: 10평 이하 1.8 m, 20평 이하 2.4 m, 그 위 3.0 m (세부 규칙표 평수 구간, strategy.py)
@@ -21,7 +22,8 @@ from spec import BACKBAR_D, BARISTA_AISLE, CELL
 
 DEPTH, HEIGHT = 0.7, 1.0
 BACK = BARISTA_AISLE + BACKBAR_D + 2 * CELL  # 격자 경계 오차까지 포함해 실제 통로 0.9 m 확보
-SHOW_W, SHOW_D, SHOW_H = 1.2, 0.6, 1.2  # 케이크 쇼케이스
+SHOW_W, SHOW_D, SHOW_H = 1.2, DEPTH, 1.2  # 케이크 쇼케이스. 앞뒤 폭은 카운터와 같게 (12.14 혁준: 일체형)
+SHOW_W_SMALL = 0.9  # 1.2 m 가 안 들어가는 소형 매장
 SHOW_FRONT = 0.9
 from rules import QUEUE_DEPTH as QUEUE  # 주문 줄 (rules.py)
 from rules import AISLE, STAFF_ENTRY
@@ -118,8 +120,8 @@ def propose(space):
             # 케이크 쇼케이스: 열린 끝 쪽에 붙이고, 그 너머 바리스타 출입 END_OPEN 이 남아야 함
             show = None
             sgn = 1 if gr >= gl else -1
-            if max(gl, gr) - (SHOW_W + 0.05) >= END_OPEN:
-                ts = t + sgn * (W / 2 + 0.05 + SHOW_W / 2)
+            if max(gl, gr) - SHOW_W >= END_OPEN:
+                ts = t + sgn * (W / 2 + SHOW_W / 2)
                 sx, sy = w["p1"][0] + ux * ts, w["p1"][1] + uy * ts
                 sdep = BACK + SHOW_D + SHOW_FRONT
                 sb = _rect(sx + nx * (sdep / 2 + 0.01), sy + ny * (sdep / 2 + 0.01), ux, uy, nx, ny, SHOW_W, sdep)

@@ -15,7 +15,7 @@ import { placeKit } from './decor.js';
 import { buildBench, buildCeilingLights, buildCounter, buildDivider, buildEnamelPendant, buildFridge } from './style3d.js';
 import { applyFinishOverrides, mergeFinish, applyLightingSteps } from './finish-overrides.mjs';
 import { shapeName, ductRuns, showCeilingDucts } from './plan-shape.mjs';
-import { counterScreens, integratedUnits, isSinkUpperPart } from './integrated-kitchen.mjs';
+import { counterScreens, joinedShowcases, integratedUnits, isSinkUpperPart } from './integrated-kitchen.mjs';
 
 const A = '/assets';
 const SPEC_DIR = '/final/render/v2/spec';
@@ -546,7 +546,7 @@ async function build(spec, styleKey, mods = []) {
     }
     if (kind === 'counter' && preset) {
       const c = await buildCounter(o, styleKey, {...s3,integrated:integratedUnits(o,spec.equipment || []),
-        screens:spec.kitchen?.counter_id===o.id ? counterScreens(o,spec.partitions || spec.kitchen.screens,spec.kitchen.polygon) : null});
+        screens:spec.kitchen?.counter_id===o.id ? counterScreens(o,spec.partitions || spec.kitchen.screens,spec.kitchen.polygon,joinedShowcases(o,spec.objects)) : null});
       if (c) { group.add(c); n++; return; }
     }
     // 12.09: 상판 모양(c1_view TOP_MODEL, spec.SHAPE)과 낮은 탁자는 키트의 해당 모델로
@@ -564,7 +564,11 @@ async function build(spec, styleKey, mods = []) {
         // 12.10 새 v3 가구(혁준 제공 65종): 소파·암체어가 C1 자리보다 깊음 → 소파는 길이 맞추고 깊이는 자리 +10%까지,
         // 나머지 앉는 것은 자리보다 15% 넘게 크면 같은 비율로 줄임
         const fw = o.size[0] / sz.w, fd = o.size[1] / sz.d;
-        if (kind === 'sofa' || kind === 'showcase') await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, fw, 1, Math.min(1, 1.1 * fd));
+        const owner = kind === 'showcase' && spec.kitchen && spec.objects.find((c) => c.id === spec.kitchen.counter_id);
+        if (owner && joinedShowcases(owner, [o]).length) {  // 카운터와 일체형: 유리 진열장만 쓰고 아래 몸통은 style3d가 카운터와 같은 앞판으로 그림
+          const obj = await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, fw, 1, fd);
+          obj.traverse((m) => { if (/^(base|grille|foot)/.test(m.name)) m.visible = false; });
+        } else if (kind === 'sofa' || kind === 'showcase') await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, fw, 1, Math.min(1, 1.1 * fd));
         else {
           const u = Math.min(1, 1.15 * fw, 1.15 * fd);
           await placeNative(kp, o.center[0], o.center[1], 0, o.rot_z, group, u, u, u);
@@ -988,6 +992,12 @@ async function load(id, styleKey, mods = current.mods || []) {
   scene.add(b.group);
   applyToggles();
   renderInfo(spec, b);
+  if ($('drawing')) {  // 지금 배치 그대로의 평면도 (C1 장면만, 서버 drawings.py)
+    const c1 = id.startsWith('c1:') && styleKey !== 'spec';
+    $('drawing').style.display = c1 ? 'flex' : 'none';
+    const url = (f) => `/api/c1/drawings?scene=${encodeURIComponent(id.slice(3))}&style=${styleKey}&format=${f}`;
+    if (c1) { $('drawing-pdf').href = url('pdf'); $('drawing-zip').href = url('zip'); }
+  }
   const views = viewsOf(spec);
   $('views').innerHTML = '';
   views.forEach((v, i) => {

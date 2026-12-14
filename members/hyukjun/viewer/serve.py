@@ -8,6 +8,7 @@
   GET  /api/c1/objects?scene=T1_a  → A.X용 공간 줄·창 줄·물체 목록 (c1/ax_context.py)
   12.11 스타일별 상태(c1_store.py): GET /api/c1/view?scene=&style= · POST /api/c1/chat {scene,style,selected,text}
         POST /api/c1/undo·redo {scene,style} · move 도 style 받음
+  GET  /api/c1/drawings?scene=&style=&format=pdf|png|svg|dxf|zip  → 지금 배치의 A3 평면도 (drawings.py, 12.14)
   GET  /api/law?q=칸막이  → 조문 조각(data/M5/chunks.jsonl) 낱말 검색 (법령 검색 칸 시제품, 병수 M5 API 오기 전)
 """
 import http.server
@@ -279,6 +280,21 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _drawing(self, scene, style, fmt):
+        types = {"pdf": "application/pdf", "png": "image/png", "svg": "image/svg+xml", "dxf": "image/vnd.dxf", "zip": "application/zip"}
+        if fmt not in types:
+            return self._json({"error": f"없는 도면 형식: {fmt}"}, 400)
+        import drawings
+        with LOCK:
+            name, data = drawings.of_scene(scene, _style_of(scene, style), fmt)
+        self.send_response(200)
+        self.send_header("Content-Type", types[fmt])
+        self.send_header("Content-Length", str(len(data)))
+        way = "inline" if fmt in ("pdf", "png", "svg") else "attachment"
+        self.send_header("Content-Disposition", f"{way}; filename*=UTF-8''{urllib.parse.quote(name)}")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_POST(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -325,6 +341,8 @@ class H(http.server.SimpleHTTPRequestHandler):
                     return self._json(api_objects(q["scene"][0], q.get("style", [None])[0]))
                 if u.path == "/api/c1/view":
                     return self._json(api_view(q["scene"][0], q.get("style", [None])[0]))
+                if u.path == "/api/c1/drawings":
+                    return self._drawing(q["scene"][0], q.get("style", [None])[0], q.get("format", ["pdf"])[0])
                 if u.path == "/api/c1/capabilities":
                     import capabilities
                     return self._json(capabilities.catalog())

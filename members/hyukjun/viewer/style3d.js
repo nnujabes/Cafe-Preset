@@ -92,10 +92,13 @@ export async function buildCounter(o, styleKey, { furn, wall, warm, integrated =
     g.add(slab(W, 0.02, H - 0.1, H - 0.06, iron, 0, bd / 2 - 0.02));  // 위 띠
     g.add(slab(TW, D + 0.06, H - 0.06, H, slabWood, 0, 0.02));     // 두꺼운 원목 상판 (앞으로 나옴)
     // 발 받침은 이어진 앞줄 전체 길이로 (손님 쪽이 -y 이면 로컬 x 가 뒤집힘)
-    const ends = [-L / 2, L / 2, ...(screens?.joined ? screens.panels : [])
-      .filter((p) => p.kind === 'front' && Math.min(Math.abs(p.a[0] - L / 2), Math.abs(p.b[0] + L / 2)) < 0.03)
-      .flatMap((p) => [p.a[0] * face, p.b[0] * face])];
-    const r0 = Math.min(...ends), r1 = Math.max(...ends);
+    let e0 = -L / 2, e1 = L / 2;
+    const row = (screens?.joined ? screens.panels : []).filter((p) => p.kind !== 'side').map((p) => [p.a[0], p.b[0]].sort((a, b) => a - b));
+    for (let i = 0; i < row.length; i++) for (const [a, b] of row) {  // 카운터 → 쇼케이스 → 가벽 순서로 이어진 만큼
+      if (Math.abs(a - e1) < 0.03) e1 = b;
+      if (Math.abs(b - e0) < 0.03) e0 = a;
+    }
+    const [r0, r1] = [e0 * face, e1 * face].sort((a, b) => a - b);
     const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, r1 - r0 - 0.2, 16), await furn('brass'));
     rail.rotation.z = Math.PI / 2;
     rail.position.set((r0 + r1) / 2, 0.2, -(D / 2 + 0.12));
@@ -136,7 +139,7 @@ async function buildScreenRun({ panels }, styleKey, L, H, { furn, wall, warm, in
     layers.frame = iron;
   } else return null;
   const g = new THREE.Group();
-  for (const { a, b, out, thickness: T, kind } of panels) {
+  for (const { a, b, out, thickness: T, kind, top = H } of panels) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), alongX = Math.abs(out[1]) > 0.5;
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const put = (e, depth, w, z0, z1, mat, t = 0) => {  // 바깥면에서 e 들어간 곳부터 depth 두께
@@ -148,13 +151,16 @@ async function buildScreenRun({ panels }, styleKey, L, H, { furn, wall, warm, in
       g.add(m);
     };
     // 앞판이 들어간 만큼 가벽 뒤쪽을 채워 직원 쪽에서도 얇은 판으로 보이지 않게
-    for (const [e, z0, z1, mat] of layers) put(e, Math.max(T - e, 0.03), len, z0, z1, mat);
+    for (const [e, z0, z1, mat] of layers) {  // 쇼케이스는 유리 아래(top)까지만, 카운터 상판·띠는 빼고
+      if (z0 >= top) continue;
+      put(e, Math.max(T - e, 0.03), len, z0, Math.min(z1, top), mat);
+    }
     if (layers.frame && len > 0.3) {
       const n = Math.max(1, Math.round(len / 0.9));
       for (let i = 0; i <= n; i++) {
         const t = -len / 2 + 0.03 + (i * (len - 0.06)) / n;
         if (kind === 'front' && Math.abs(mid[0] + ((b[0] - a[0]) / len) * t) < L / 2 + 0.08) continue;  // 카운터 끝 기둥과 겹침
-        put(0.04, 0.02, 0.05, 0.12, H - 0.06, layers.frame, t);
+        put(0.04, 0.02, 0.05, 0.12, Math.min(H - 0.06, top), layers.frame, t);
       }
     }
   }

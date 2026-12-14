@@ -166,10 +166,66 @@ def plan(space, equipment_side='rear'):
 
 
 def prepare(space):
-    """기본 주방을 정한 뒤, 20평 넘는 매장이면 큰 냉장고를 더한다."""
-    space, note = _prepare(space)
+    """기본 주방을 정한 뒤, 빠진 쇼케이스를 붙이고 20평 넘는 매장이면 큰 냉장고를 더한다."""
+    source = space
+    space, note = _prepare(source)
+    space, note, show = _add_showcase(source, space, note)
     space, more = _enlarge(space)
-    return space, note + more
+    return space, note + show + more
+
+
+def _add_showcase(source, space, note):
+    """쇼케이스가 빠졌으면 정해진 카운터 끝에 붙여 보고, 안 되면 0.9 m 폭으로 카운터 자리까지 다시 찾는다.
+
+    12.14 혁준: 카운터 옆 쇼케이스는 기본. 카운터를 처음 놓을 때 자리가 없었어도 주방을 정하며 옮겨진 뒤에는
+    들어가는 매장이 있고(h07), 카운터를 조금 옮겨야 들어가는 매장도 있다(S104)."""
+    import counter_place as CP
+    has = lambda s: any(o['type'] == 'showcase' for o in s['objects'])
+    if has(space) or any(o['type'] == 'showcase' for o in space.get('fixtures', [])):
+        return space, note, ''
+    show = {'id': 'showcase_0', 'type': 'showcase', 'model': None, 'color': None, 'conf': 1.0,
+            'center': [0, 0, CP.SHOW_H/2], 'size': [CP.SHOW_W, CP.SHOW_D, CP.SHOW_H], 'rot_z': 0,
+            'placement_source': 'generated'}
+    small_store = Z.room_poly(space).area <= 50
+    trial, _ = _attach_showcases(space, [show], small=True)
+    again = ''
+    if not has(trial) and any(o['type'] == 'counter' and o.get('placement_source') == 'generated' for o in source['objects']):
+        # 새로 제안한 카운터만 옮긴다. 현장·사용자 카운터는 쇼케이스 때문에 더 옮기지 않음
+        base = copy.deepcopy(source)
+        base['objects'] = [o for o in base['objects'] if o['type'] != 'showcase'] + [show]
+        trial, again = _prepare(base, small=True)
+    if not has(trial):
+        return space, note, '' if '쇼케이스' in note else ' · 쇼케이스 showcase_0는 출입·장비 여유가 없어 이번 새 제안에서 제외 (카운터 위 케이크)'
+    if small_store and not _styles_keep_seats(trial):
+        return space, note, ' · 쇼케이스 showcase_0는 앉을 자리가 없어져 이번 새 제안에서 제외 (카운터 위 케이크)'
+    return trial, again or _without_omission(note), ' · 케이크 쇼케이스를 카운터 옆에 붙임'
+
+
+def _without_omission(note):
+    """나중에 붙였으면 앞의 '쇼케이스 제외' 안내는 지운다."""
+    return ' · '.join(n for n in note.split(' · ') if not ('쇼케이스' in n and '제외' in n))
+
+
+def _styles_keep_seats(space):
+    """소형: 쇼케이스를 둔 채 세 스타일 배치를 실제로 만들어 모두 좌석이 남는지 본다."""
+    import equipment as EQ
+    import layout
+    import partition as PT
+    geoms = Z.zone_geoms(space)
+    space = {**space, 'zones': Z.zones_json(geoms)}
+    parts, blocked, _ = PT.plan(space)
+    obstacles = blocked + PT.inner_walls(space) + EQ.bodies(EQ.place(space, {'partitions': parts})[0])
+    for style, spec in layout.STYLE_LAYOUT.items():
+        goal = max(2, round(layout.seat_target(space['room']['area_m2'])*spec['density']))
+        cand, _ = layout.candidate(space, space['zones'], geoms, 'a', style, spec['pattern'], goal,
+                                   obstacles=obstacles, gap=spec['gap'], partitions=parts)
+        try:
+            cand, _ = layout.finalize_generated(space, cand, goal, obstacles=obstacles, partitions=parts)
+        except layout.LayoutInfeasible:
+            return False
+        if not cand['seats']:
+            return False
+    return True
 
 
 def _enlarge(space):
@@ -189,10 +245,10 @@ def _enlarge(space):
     return trial, ' · 유리문 냉장고를 주방 벽에 배치'
 
 
-def _prepare(space):
+def _prepare(space, small=False):
     """주방 우선: 원본은 보존하고, 요청에 따라 카운터를 홀 쪽으로 옮긴 새 제안."""
     if not any(o['type']=='counter' for o in space['objects']):
-        return _prepare_single_sided(space)
+        return _prepare_single_sided(space, small)
     import partition as PT
     original_counter=next(o for o in space['objects'] if o['type']=='counter')
     original_front=PT.counter_frame(original_counter,Z.room_poly(space))[2]
@@ -231,7 +287,7 @@ def _prepare(space):
                 if not metrics.staff_access(trial, {'furniture': trial['objects']}):
                     continue
                 try:
-                    trial,show_note=_attach_showcases(trial,showcases)
+                    trial,show_note=_attach_showcases(trial,showcases,small)
                 except ValueError:
                     continue
                 if not _proposal_clear(trial):
@@ -249,7 +305,7 @@ def _prepare(space):
     if showcase_fallback:return showcase_fallback
     fallback=copy.deepcopy(space)
     fallback['objects']+=showcases
-    return _prepare_single_sided(fallback)
+    return _prepare_single_sided(fallback, small)
 
 
 def _proposal_clear(space):
@@ -270,9 +326,10 @@ def _proposal_clear(space):
     return dividers._floor_access(p)>=R.HALL_REACH_MIN
 
 
-def _attach_showcases(space, showcases):
+def _attach_showcases(space, showcases, small=False):
     """쇼케이스를 옛 자리에 남기지 않고 새 카운터 끝으로 함께 옮긴다."""
     import metrics
+    import counter_place as CP
     counter,room,c,u,f,length,depth,at=frame(space)
     notes=[]
     # 소형에서는 쇼케이스 때문에 착석 가능 매장이 0석이 되지 않게 양끝을 비교한다.
@@ -283,10 +340,15 @@ def _attach_showcases(space, showcases):
     for source in showcases:
         placed=False
         blocked_seating=False
-        for sign in (1,-1):
+        # 새로 제안하는 쇼케이스는 카운터와 앞뒤 폭이 같다. small 이면 1.2 m 가 안 될 때 0.9 m 도 본다.
+        widths=[source['size'][0]]
+        if small and widths[0]>CP.SHOW_W_SMALL:widths.append(CP.SHOW_W_SMALL)
+        for width,sign in ((w,s) for w in widths for s in (1,-1)):
             show=copy.deepcopy(source)
+            show['size'][0]=width
+            if source['id'] in optional:show['size'][1]=depth
             show['rot_z']=counter['rot_z']
-            show['center'][:2]=at(sign*(length/2+show['size'][0]/2+.02),
+            show['center'][:2]=at(sign*(length/2+show['size'][0]/2),
                                   (depth-show['size'][1])/2)
             body=Z.obj_poly(show)
             if not room.buffer(.001).covers(body):continue
@@ -301,7 +363,7 @@ def _attach_showcases(space, showcases):
             import equipment_check
             if equipment_check.validate(trial,equipment(trial)[0],{'furniture':trial['objects']}):continue
             if not metrics.staff_access(trial,{'furniture':trial['objects']}):continue
-            if check_seating and not _proposal_clear(trial):continue
+            if source['id'] in optional and not _proposal_clear(trial):continue
             if source['id'] in optional and check_seating and not _guest_table_possible(trial):
                 blocked_seating=True
                 continue
@@ -354,7 +416,7 @@ def seating_review_note(space):
     return '주방·주문 대기·통로를 유지한 착석 자리를 찾지 못했어요. 고정 설비 위치를 검토해 주세요.'
 
 
-def _prepare_single_sided(space):
+def _prepare_single_sided(space, small=False):
     """좁은 매장: 카운터를 긴 벽과 나란히 두고 하부에 장비를 통합한다."""
     room = Z.room_poly(space)
     original = next((o for o in space['objects'] if o['type'] == 'counter'),None)
@@ -404,7 +466,7 @@ def _prepare_single_sided(space):
         if not metrics.staff_access(trial, {'furniture': trial['objects']}):
             continue
         try:
-            trial,show_note=_attach_showcases(trial,showcases)
+            trial,show_note=_attach_showcases(trial,showcases,small)
         except ValueError:
             continue
         if not _proposal_clear(trial):continue
