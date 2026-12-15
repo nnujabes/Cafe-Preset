@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon/favicon.ico" sizes="16x16 32x32" />
+  <link rel="icon" href="/static/icon/icon-small.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/static/icon/icon-180.png" />
   <title>배치 후보</title>
   <style>
     * {
@@ -589,7 +592,8 @@
 
     /* ---------- 테마: 크림 바탕에 흰 판 (카페 색, 12.14) ---------- */
     .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
-    .brand { font-size: 18px; color: var(--ink); text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink); text-decoration: none; }
+    .brand img { display: block; width: 26px; height: 26px; border-radius: 6px; } /* 앱 아이콘 */
     .back, .info-btn, .side-toggle, .compass, .picked { color: var(--accent); }
     .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
     .col-left, .col-right { background: none; border: none; }
@@ -806,7 +810,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" title="처음으로">CafePreset</a>
+    <a class="brand" href="/" title="처음으로"><img src="/static/icon/icon.svg" alt="" width="26" height="26" />CafePreset</a>
     <h1 class="sr-only">배치 후보</h1><!-- 화면에는 안 보임 (messages.js 가 h1 을 찾음) -->
     <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <span class="store-code" data-store-code></span>
@@ -1211,6 +1215,7 @@
         nameScene(want.scene);
         watch3dMoves(frame.contentWindow);
         frame.contentWindow.addEventListener("keydown", historyKeys);
+        frame.contentWindow.addEventListener("keydown", escKeys);
         sync3dSelect(frame.contentDocument);
         drag3d(frame.contentWindow);
         frame.contentWindow.__toolName = (id) => objectOf(id)?.label.replace(/ \(.*\)$/, "");
@@ -1483,6 +1488,31 @@
       };
       canvas.addEventListener("pointerup", () => drop(true));
       canvas.addEventListener("pointercancel", () => drop(false));
+
+      // 12.15: 3D 에서도 고른 것 풀기. 빈 곳을 누르거나 고른 가구를 한 번 더 누르면 풂 (2D 도면과 같게).
+      // viewer 는 가구를 눌렀을 때만 고르므로, 짧게 눌렀다 뗀 뒤에도 고른 것이 그대로면 풂
+      let tap = null;
+      canvas.addEventListener("pointerdown", (e) => {
+        tap = e.button === 0 ? { x: e.clientX, y: e.clientY, was: picked } : null;
+      }, true);
+      canvas.addEventListener("pointerup", (e) => {
+        const t = tap;
+        tap = null;
+        if (!t || !t.was || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 5) return; // 화면 돌리기는 그대로
+        setTimeout(() => { // viewer 가 다른 가구를 고른 것이 먼저 반영된 뒤에 봄
+          if (busy || reloading3d || picked !== t.was) return;
+          pick(null);
+          drawPlan();
+        }, 0);
+      });
+      canvas.addEventListener("pointercancel", () => { tap = null; });
+    }
+
+    // Esc 로 고른 것 풀기 (앱 화면·3D 칸 어디서나). 3D 를 다시 불러올 때 보내는 가짜 Esc 는 무시
+    function escKeys(e) {
+      if (e.key !== "Escape" || !e.isTrusted || reloading3d || !picked) return;
+      pick(null);
+      drawPlan();
     }
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
@@ -1786,6 +1816,7 @@
     });
     $("redo-btn").addEventListener("click", () => stepHistory("redo"));
     addEventListener("keydown", historyKeys);
+    addEventListener("keydown", escKeys);
 
     // ---------- 추가할 제품 고르기: 종류를 고르면 실제 제품이 세 스타일 모두 보임 ----------
     let products = {};

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- CafePreset 앱 아이콘 G2 작은 크기용(16·32px): 그림을 크게, 김 두 줄, 손잡이 굵게 -->
+  <rect width="64" height="64" rx="14" fill="#b85c38"/>
+  <g transform="translate(32 34) scale(1.13) translate(-32 -34)">
+    <path d="M17 37L32 44.5V58.5L17 51Z" fill="#f7f1e6"/>
+    <path d="M47 37L32 44.5V58.5L47 51Z" fill="#ead9c4"/>
+    <path d="M32 29.5L47 37L32 44.5L17 37Z" fill="#e0a458"/>
+    <path d="M21 21.5H43L41 30.5Q39 37 32 37Q25 37 23 30.5Z" fill="#2a1d16"/>
+    <path d="M42.4 23.5H44.5A4 4 0 0 1 44.5 31.5H40.6" fill="none" stroke="#2a1d16" stroke-width="3"/>
+    <path d="M29.5 17.5q-2.2-2.2 0-4.4t0-4.4M34.5 17.5q-2.2-2.2 0-4.4t0-4.4" fill="none" stroke="#f7f1e6" stroke-width="2.8" stroke-linecap="round"/>
+  </g>
+</svg>

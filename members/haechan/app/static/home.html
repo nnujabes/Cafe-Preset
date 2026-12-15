@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon/favicon.ico" sizes="16x16 32x32" />
+  <link rel="icon" href="/static/icon/icon-small.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/static/icon/icon-180.png" />
   <title>카페프리셋</title>
   <link rel="stylesheet" href="/static/theme.css" />
   <style>
@@ -14,6 +17,8 @@
     main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; align-items: center; gap: clamp(28px, 4vw, 64px); padding: 28px clamp(24px, 4.5vw, 72px) 50px; } /* 아래 50px: 예전 맨 아래 문구 자리만큼 (위아래 자리 그대로) */
     .copy { display: flex; flex-direction: column; margin-left: 4vw; } /* 글 묶음을 무대 쪽으로 조금 */
     h1 { margin: 0; font-size: clamp(50px, 5.4vw, 80px); line-height: 1.1; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
+    h1 { display: flex; align-items: center; gap: 0.16em; white-space: nowrap; font-size: clamp(50px, calc(4.9vw + 2px), 80px); } /* 아이콘 자리만큼 좁은 화면에서 글자를 조금 줄여 한 줄로 (넓은 화면은 80px 그대로) */
+    h1 svg { flex: none; width: 0.85em; height: 1.25em; margin: -0.15em 0; } /* 앱 아이콘 그림 (바탕판 없음), 제목 줄 높이는 그대로 */
     .lead { margin: 18px 0 32px; font-size: clamp(22px, 2vw, 29px); font-weight: 700; line-height: 1.45; letter-spacing: -0.02em; color: #5e4130; }
     /* 문구가 바뀌어도 아래 단추가 움직이지 않게 두 줄 높이 고정 */
     .lead { min-height: 2.9em; transition: opacity 0.3s; }
@@ -46,6 +51,7 @@
     @media (max-width: 860px) {
       main { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 22px; padding-top: 32px; text-align: center; }
       .copy { align-items: center; margin-left: 0; }
+      h1 { justify-content: center; }
       .start { align-self: center; }
       .lead { margin: 10px 0 22px; }
       .stage { height: 58vh; min-height: 320px; border-radius: 22px; }
@@ -59,7 +65,11 @@
 <body>
   <main>
     <section class="copy">
-      <h1 lang="en">CafePreset</h1>
+      <h1 lang="en"><svg viewBox="13 5 38 56" aria-hidden="true"><!-- 앱 아이콘 그림 (바탕판 없음) -->
+        <path d="M17 37L32 44.5V58.5L17 51Z" fill="#ecd3b4" /><path d="M47 37L32 44.5V58.5L47 51Z" fill="#d9b088" /><path d="M32 29.5L47 37L32 44.5L17 37Z" fill="#b85c38" />
+        <path d="M21 21.5H43L41 30.5Q39 37 32 37Q25 37 23 30.5Z" fill="#2a1d16" /><path d="M42.4 23.5H44.5A4 4 0 0 1 44.5 31.5H40.6" fill="none" stroke="#2a1d16" stroke-width="2.6" />
+        <path d="M27 17.5q-2.2-2.2 0-4.4t0-4.4M32 17.5q-2.2-2.2 0-4.4t0-4.4M37 17.5q-2.2-2.2 0-4.4t0-4.4" fill="none" stroke="#b85c38" stroke-width="2.4" stroke-linecap="round" />
+      </svg>CafePreset</h1>
       <p class="lead" id="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
       <a class="start" href="/upload">시작하기</a>
       <p class="sub">허가 판단이 아닌 사전 점검이에요</p>
