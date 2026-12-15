@@ -747,6 +747,15 @@
     /* 음향 탭에서는 가구 고치는 단추를 감춤 */
     .plan-box.is-sound :is(#edit-box, #swap-note, #products) { display: none; }
     .drawing-btn { margin-left: auto; white-space: nowrap; }
+    /* 12.15: 매장 번호·안내는 위 막대 오른쪽 끝, 되돌리기는 3D 오른쪽 위, 보는 자리는 접어 둠 */
+    .topbar .store-code { margin-left: 0; margin-right: -8px; }
+    .topbar h1.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .topbar .info-pop { left: auto; right: 0; }
+    .stage .history { position: absolute; top: 8px; right: 8px; z-index: 3; }
+    .stage .history button:disabled { color: #cdbba5; background: rgba(255, 253, 249, 0.85); }
+    #spot-seg:not(.is-open) button[aria-pressed="false"] { display: none; }
+    #spot-seg:not(.is-open) button[aria-pressed="true"]::after { content: " ▸"; font-size: 0.85em; }
+    #spot-seg.is-open { max-width: calc(100% - 96px); }
     /* 추가할 제품 고르기: 고른 종류의 실제 제품을 스타일별로 */
     #products { max-height: 420px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
     @media (min-width: 900px) {  /* 왼쪽 칸은 화면 높이에 맞추고 제품 목록·음향만 스크롤, 재질은 아래에 고정 */
@@ -790,7 +799,8 @@
 <body>
   <header class="topbar">
     <span class="brand">CafePreset</span>
-    <h1>배치 후보</h1>
+    <h1 class="sr-only">배치 후보</h1><!-- 화면에는 안 보임 (messages.js 가 h1 을 찾음) -->
+    <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <span class="store-code" data-store-code></span>
     <span class="info">
       <button type="button" class="info-btn" aria-label="안내" aria-describedby="info-pop">i</button>
@@ -798,15 +808,6 @@
         허가 판단이 아닌 사전 점검이에요.
       </span>
     </span>
-    <span class="history" role="group" aria-label="되돌리기">
-      <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
-      <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
-    </span>
-    <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
-    <ol class="steps-nav">
-      <li><span class="step-num">1</span>매장 정보</li>
-      <li aria-current="step"><span class="step-num">2</span>추천</li>
-    </ol>
     <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true">사이드 접기</button>
   </header>
 
@@ -881,10 +882,14 @@
           <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
           <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
         </div>
+        <span class="history" role="group" aria-label="되돌리기">
+          <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
+          <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
+        </span>
         <div id="stage-busy" hidden><span class="spinner" aria-hidden="true"></span></div>
         <p class="over" id="stage-note" aria-hidden="true" hidden></p>
       </div>
-      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구는 눌러서 고른 뒤 끌면 옮겨지고, 위에 뜨는 단추로 돌리거나 늘리거나 없애요.</p>
+      <p class="caption" id="view3d-note" hidden></p>
     </section>
 
     <aside class="col-right" aria-label="말로 수정, 법령, 건축물대장, 점검">
@@ -1092,7 +1097,6 @@
         return b;
       };
       $("cards").replaceChildren(
-        card("empty", "공실", space ? `${space.room.area_m2}㎡` : "", false),
         ...STYLE_VIEWS.map(([id, fallback]) => {
           const c = candidates.find((x) => x.candidate_id === id);
           if (!c) return card(id, fallback, "만들면 열려요", true);
@@ -1101,7 +1105,7 @@
           return card(id, SHORT[c.style] || fallback, `${c.style_name} · ${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
         })
       );
-      $("plan-box").classList.toggle("is-first", view === "empty");
+      $("plan-box").classList.toggle("is-first", view === "empty" || view === "a");
       $("plan-box").classList.toggle("is-last", view === "c");
     }
 
@@ -1168,6 +1172,7 @@
       loading3d = loading3d.then(() => open3d(want)).catch(() => {
         shown3d = "";
         $("view3d-note").textContent = "3D 보기를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+        $("view3d-note").hidden = false;
       });
     }
 
@@ -1210,12 +1215,12 @@
       if (savedCam) {
         // 고치기만 했으면 보던 그대로. 다른 스타일이면 같은 이름의 자리로 (배치가 달라 같은 좌표가 막힐 수 있음)
         const same = [...$("spot-seg").children].find((b) => b.textContent === savedCam.spot);
-        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0]).click();
+        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0])._go();
         else frame.contentWindow.__viewer.setView(savedCam);
       } else {
         // 기본값: 전체(위에서)
         const spots = $("spot-seg").children;
-        if (spots.length > 0) spots[0].click();
+        if (spots.length > 0) spots[0]._go();
       }
       shownStyle = want.style;
       renderChat();
@@ -1404,16 +1409,28 @@
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
     function renderSpots() {
+      // 12.15: 보통은 고른 자리 하나만 보이고, 누르면 나머지가 옆으로 펼쳐짐
       const items = [...$("view3d").contentDocument.querySelectorAll("#views li")];
-      $("spot-seg").replaceChildren(
+      const seg = $("spot-seg");
+      seg.classList.remove("is-open");
+      seg.replaceChildren(
         ...items.map((li, i) => {
           const b = el("button", "", li.textContent.slice(2));
           b.type = "button";
           b.setAttribute("aria-pressed", String(i === activeSpot));
-          b.addEventListener("click", () => {
+          b._go = () => {
             activeSpot = i;
             li.click();
-            [...$("spot-seg").children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+            [...seg.children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+          };
+          b.addEventListener("click", () => {
+            if (!seg.classList.contains("is-open")) {
+              seg.classList.add("is-open");
+              b.setAttribute("aria-expanded", "true");
+              return;
+            }
+            seg.classList.remove("is-open");
+            b._go();
           });
           return b;
         })
@@ -1686,6 +1703,9 @@
       stepHistory(name);
     }
     $("undo-btn").addEventListener("click", () => stepHistory("undo"));
+    document.addEventListener("click", (e) => {
+      if (!$("spot-seg").contains(e.target)) $("spot-seg").classList.remove("is-open");
+    });
     $("redo-btn").addEventListener("click", () => stepHistory("redo"));
     addEventListener("keydown", historyKeys);
 
