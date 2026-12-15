@@ -713,6 +713,9 @@
     .msg-app { align-self: flex-start; background: #f1e7d8; }
     .msg-app.is-error { color: #8a3c0d; background: #fbeadd; }
     .msg ul { margin: 4px 0 0; padding-left: 18px; }
+    .msg.is-wait { color: var(--muted); }
+    .msg.is-wait::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 8px; vertical-align: -1px;
+      border: 2px solid #e0cdb5; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
     /* 예시 칸은 모두 같은 크기·같은 간격 */
     .chat-options { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 40%; overflow-y: auto; }
     .chat-options .option-btn { min-height: 34px; padding: 4px 6px; }
@@ -949,7 +952,7 @@
     </div>
   </div>
 
-  <script src="/static/messages.js"></script>
+  <script src="/static/messages.js?v=1215"></script>
   <script src="/static/view3d.js"></script>
   <script>
     const storeId = new URLSearchParams(location.search).get("store");
@@ -1824,12 +1827,12 @@
 
     async function loadCandidates(next) {
       if (!storeId) {
-        showProgress("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.");
+        showLoadError("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.");
         return;
       }
       const { ok, data } = await api(`${base}/candidates`);
       if (!ok) {
-        showProgress(CafeMessages.errorText(data, "후보를 불러오지 못했어요."));
+        showLoadError(CafeMessages.errorText(data, "후보를 불러오지 못했어요."));
         return;
       }
       candidates = data.candidates;
@@ -2179,10 +2182,27 @@
       if (space && frame) $("plan").style.cursor = hitAt(...pointOf(e)) ? "pointer" : "default";
     });
     // ---------- 작업 대기 ----------
+    // 12.15: 진행 말은 대화창 맨 아래 말풍선으로 잠깐 보이고, 끝나면 사라짐
     function showProgress(text) {
+      let bubble = $("progress-msg");
+      if (!text) {
+        if (bubble) bubble.remove();
+      } else {
+        if (!bubble) {
+          bubble = el("li", "msg msg-app is-wait");
+          bubble.id = "progress-msg";
+        }
+        bubble.textContent = text;
+        $("chat-log").append(bubble);
+        $("chat-log").scrollTop = $("chat-log").scrollHeight;
+      }
+      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
+    }
+
+    // 화면을 못 여는 오류는 왼쪽 위에 계속 둠
+    function showLoadError(text) {
       $("progress").textContent = text;
       $("progress").hidden = !text;
-      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
     }
 
     async function waitJob(jobId) {
@@ -2227,6 +2247,7 @@
         li.append(ul);
       }
       $("chat-log").append(li);
+      if ($("progress-msg")) $("chat-log").append($("progress-msg")); // 진행 말풍선은 늘 맨 아래
       $("chat-log").scrollTop = $("chat-log").scrollHeight;
     }
 
