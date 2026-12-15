@@ -486,7 +486,6 @@
     @media (prefers-reduced-motion: reduce) {
       .ring::after, .stage.is-active .stage-mark::after { animation-duration: 4s; }
     }
-    .foot { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
     /* 12.15 진행 화면은 노트북(1366×768)에서도 스크롤 없이 한눈에 */
     @media (min-width: 901px) {
       body.is-progress { padding-bottom: 12px; }
@@ -494,7 +493,6 @@
       body.is-progress h1 { margin: 2px 0 0; font-size: 26px; }
       body.is-progress .lead { margin: 0 0 10px; font-size: 15px; }
       body.is-progress #precomputed-note { margin: 2px 0 10px; }
-      body.is-progress .foot { margin-top: 8px; }
       body.is-progress .cols .panel { padding: 16px 22px; }
       body.is-progress .total { gap: 16px; margin-bottom: 4px; padding-bottom: 10px; }
       body.is-progress .ring { width: 76px; height: 76px; font-size: 19px; }
@@ -675,7 +673,6 @@
         <p id="model-note"></p>
       </section>
     </div>
-    <p class="foot">허가 판단이 아닌 사전 점검이에요</p>
   </main>
 
   <script src="/static/messages.js"></script>
