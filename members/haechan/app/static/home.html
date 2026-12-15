@@ -20,7 +20,7 @@
     .sub { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
 
     .stage { position: relative; height: min(74vh, 720px); min-height: 360px; overflow: hidden; background: #efe6d8; border-radius: 28px; box-shadow: 0 6px 30px rgba(60, 35, 20, 0.16); }
-    .stage canvas, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; transition: opacity 0.9s; }
+    .stage canvas, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; transition: opacity 0.45s; }
     .stage iframe { opacity: 0; }
     .stage.show-3d iframe { opacity: 1; }
     .stage.show-3d canvas { opacity: 0; }
@@ -180,6 +180,15 @@
       return job;
     }
 
+    // 세 스타일 가구 모델을 미리 읽어 둠 (처음 읽을 때 약 3초, 그 뒤에는 0.1초 안). 무대가 그림을 보여 주는 동안 몰래
+    ready3d.then((ok) => {
+      if (!ok) return;
+      loading = loading.then(async () => {
+        for (const t of [...THEMES.slice(1), THEMES[0]]) await v.load(`c1:home_${t.id}`, t.style, []);
+        await v.load("c1:home_a", "spec", []);
+      }).catch(() => {});
+    });
+
     // 가구가 세트마다 위에서 내려와 놓임
     async function dropIn(id) {
       const sets = furniture().sort((p, q) => p[0].position.x - q[0].position.x);
@@ -204,10 +213,10 @@
 
     async function fade(id, fn) {
       stage.classList.add("dim");
-      await wait(id, 900);
+      await wait(id, 450);
       await fn();
       stage.classList.remove("dim");
-      await wait(id, 600);
+      await wait(id, 300);
     }
 
     let clock = null;
