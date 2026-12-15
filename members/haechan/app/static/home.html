@@ -16,8 +16,10 @@
     h1 { margin: 0; font-size: clamp(50px, 5.4vw, 80px); line-height: 1.1; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
     .lead { margin: 18px 0 32px; font-size: clamp(22px, 2vw, 29px); font-weight: 700; line-height: 1.45; letter-spacing: -0.02em; color: #5e4130; }
     /* 문구가 바뀌어도 아래 단추가 움직이지 않게 두 줄 높이 고정 */
-    .lead { min-height: 3em; transition: opacity 0.45s, transform 0.45s; }
-    .lead.out { opacity: 0; transform: translateY(6px); }
+    .lead { min-height: 2.9em; transition: opacity 0.3s; }
+    .lead.out { opacity: 0; }
+    .lead .ch { display: inline-block; white-space: pre; animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; } /* 한 글자씩 올라오며 */
+    @keyframes rise { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: none; } }
     .start { align-self: flex-start; padding: 13px 38px; font-size: 19px; font-weight: 700; color: #fff; text-decoration: none; background: var(--accent); border-radius: 999px; box-shadow: var(--lift); }
     .start:hover { background: #9c4a2a; box-shadow: var(--lift-on); }
     .sub { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
@@ -306,8 +308,17 @@
       setInterval(async () => {
         at = (at + 1) % LEADS.length;
         lead.classList.add("out");
-        await sleep(450);
-        lead.replaceChildren(LEADS[at][0], document.createElement("br"), LEADS[at][1]);
+        await sleep(300);
+        let k = 0;
+        const chars = (text) => [...text].map((c) => {
+          const ch = document.createElement("span");
+          ch.className = "ch";
+          ch.textContent = c;
+          ch.style.animationDelay = `${k++ * 28}ms`;
+          return ch;
+        });
+        lead.replaceChildren(...chars(LEADS[at][0]), document.createElement("br"), ...chars(LEADS[at][1]));
+        lead.setAttribute("aria-label", LEADS[at].join(" ")); // 글자 조각 대신 한 문장으로 읽히게
         lead.classList.remove("out");
       }, 4000);
     }
