@@ -159,7 +159,7 @@ docs/schemas/space/
 - `scale_method`가 `furniture`면 (v1.9, 기본) 크기는 인식한 가구(테이블 높이·의자 등) 크기로 맞추고, 전용면적은 확인만: `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 전용면적이 없으면 `area_check_ratio` `null`
 - `scale_method`가 `area`면 `area_m2` = `building.area_registered_m2` × `meta.scale_k` (v1.7. 전용면적은 벽 중심선 기준이라 실제 바닥보다 큼 → `scale_k`는 실사 라이다 면적 ÷ 전용면적으로 정함, 처음 0.9)
 - 전용면적은 주소로 조회(v1.7). 조회가 안 되면 `scale_method` = `none`, `quality.warnings`에 `area_unknown` (v1.7): 복원 크기를 보정 없이 쓰고, `area_check_ratio` `null`, `area_mismatch` 없음 (치수 오차가 클 수 있음)
-- `none`이어도 전용면적을 찾았으면 **확인은 함** (12.14): 크기는 그대로 두고 `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 넣는 코드는 `members/hyukjun/recon/area_check.py`
+- `none`이어도 전용면적을 찾았으면 **확인은 함** (12.14): 크기는 그대로 두고 `area_check_ratio` = `area_m2` ÷ (`area_registered_m2` × `scale_k`), 0.7–1.3 밖이면 `area_mismatch`. 넣는 코드는 `backend/space/area_check.py`
 
 **인식 결과 → 종류 ID 변환** (값은 샘플로 확인 예정)
 | 인식 | 종류 | 규칙 |

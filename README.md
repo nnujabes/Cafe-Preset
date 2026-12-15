@@ -10,42 +10,67 @@
 
 | 이름 | 담당 | 폴더 |
 | --- | --- | --- |
-| 조혁준 (팀장) | 공간: 복원, SpatialLM, 합성 상가, C1 배치, C5 3D, C6 도면 | `members/hyukjun/` |
-| 정해찬 | VL·음향, 앱 | `members/haechan/` |
-| 김병수 | LLM: A.X, KURE, C3 점검, C4 스타일 | `members/yappang/` |
+| 조혁준 (팀장) | 공간: 복원, SpatialLM, 합성 상가, C1 배치, C5 3D, C6 도면 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` `training/space` `training/synth` `training/layout` |
+| 정해찬 | VL·음향, 앱 | `frontend/app` `backend/server` `backend/vision` `backend/acoustic` `training/vision` |
+| 김병수 | LLM: A.X, KURE, C3 점검, C4 스타일 | `backend/llm` |
+
+사람별 작업 기록: [`docs/team/`](docs/team/)
 
 ## 폴더
 
 ```
-docs/            팀 기준 문서 7종 (목차: docs/interface.md)
-  id_spec/         1 통합 ID 명세 (병수)
-  schemas/space/   2 공간 스키마, 3 가구 사양표 (혁준)
-  schemas/acoustic/4 음향 스키마 (해찬)
-  schemas/llm/     5 점검 결과 형식 (병수)
-  schemas/style/   6 스타일 정의표 (혁준)
-  api.md           7 앱 API (해찬)
-data/sample/     작은 예시만
-members/         각자 작업 폴더
-  hyukjun/         공간: 복원, 합성 상가, C1 배치, 3D 뷰어
-  haechan/         앱, VL, 음향
-  yappang/         A.X, 법령 검색, 점검, 건축물대장
+frontend/            사장님이 보는 화면 (브라우저)
+  app/                 앱 화면: home·upload·plan.html, theme.css, messages.js, build3d.js, view3d.js, 아이콘
+  viewer/              3D 보기: index.html, main.js, style3d.js, decor.js, equip3d.js … (+ 화면 시험 test-*.mjs)
+backend/             서버와 기능 모듈 (Python)
+  server/              FastAPI 앱 서버: app.py, pipeline.py, video_pipeline.py, viewer3d.py … 경로는 paths.py 한 곳
+  space/               영상 → 공간 복원 (MASt3R-SLAM·SpatialLM 연결, 면적 확인)
+  layout/              가구 배치·말로 고치기·도면 (C1) + 3D 장면 만들기(c1_view)·시제품 서버(serve.py)
+  assets/              3D 모델·질감 목록, 스타일 프리셋 (파일 자체는 저장소 밖)
+  vision/              재질·부착물 인식 VL (추론·평가·학습 스크립트)
+  acoustic/            음향: 울림 시간, 좌석 음량, 스피커 자리
+  llm/                 A.X 연결, 법령 검색, 개업 점검, 건축물대장
+training/            학습·실험 기록 (앱이 부르지 않음)
+  vision/              VL 학습 계획·평가 결과·학습 기록, 소방 설비 데이터 만들기
+  space/sft/           SpatialLM 파인튜닝 설정
+  synth/               합성 상가 만들기
+  layout/              배치 검토 결과(reports, reviews)
+  app_link/            앱 연결 옛 전달본
+docs/                팀 기준 문서 7종 (목차: docs/interface.md)
+  id_spec/             1 통합 ID 명세 (병수)
+  schemas/space/       2 공간 스키마, 3 가구 사양표 (혁준)
+  schemas/acoustic/    4 음향 스키마 (해찬)
+  schemas/llm/         5 점검 결과 형식 (병수)
+  schemas/style/       6 스타일 정의표 (혁준)
+  api.md               7 앱 API (해찬)
+  team/                사람별 작업 기록
+data/sample/         작은 예시만
 ```
+
+## 앱 켜기
+
+```powershell
+pip install fastapi uvicorn httpx python-multipart numpy scipy shapely pillow matplotlib
+python -m uvicorn app:app --app-dir backend/server --port 8000
+```
+
+`http://127.0.0.1:8000/` 을 열어요. 3D 보기는 모델·질감 폴더를 `CAFEPRESET_VIEWER_DATA` 로 알려 줘야 켜져요. 자세한 설정은 [`backend/server/README.md`](backend/server/README.md)에 있어요.
 
 ## 3D로 배치 보기 (혁준 시제품)
 
 모델·질감 파일이 든 SSD(`D:\cafe-preset`)가 있어야 해요. PowerShell에서:
 
 ```powershell
-members/hyukjun/viewer/start_demo.ps1
+backend/layout/start_demo.ps1
 ```
 
-열리는 주소와 할 수 있는 일은 [`members/hyukjun/README.md`](members/hyukjun/README.md)에 있어요.
+열리는 주소와 할 수 있는 일은 [`docs/team/hyukjun.md`](docs/team/hyukjun.md)에 있어요.
 
 ## 규칙
 
 | 규칙 | 내용 |
 | --- | --- |
-| 내 폴더만 | `members/내이름/`만 고침 |
+| 맡은 폴더만 | 위 팀 표의 내 폴더만 고침 |
 | 기준 문서 | `docs/`는 그 문서의 기준인 사람만 고치고, 그 문서만 바꾼 PR을 따로 열어 세 명 모두 확인. `docs/interface.md` 버전·변경 기록도 같이 |
 | main | 직접 push 금지. 브랜치 → PR → 리뷰 → Squash 머지 |
 | 팀장 | 혁준. 저장소·공용 파일 관리 |
