@@ -15,6 +15,9 @@
     .copy { display: flex; flex-direction: column; }
     h1 { margin: 0; font-size: clamp(50px, 5.4vw, 80px); line-height: 1.1; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
     .lead { margin: 16px 0 30px; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.5; color: var(--muted); }
+    /* 문구가 바뀌어도 아래 단추가 움직이지 않게 두 줄 높이 고정 */
+    .lead { min-height: 3em; transition: opacity 0.45s, transform 0.45s; }
+    .lead.out { opacity: 0; transform: translateY(6px); }
     .start { align-self: flex-start; padding: 13px 38px; font-size: 19px; font-weight: 700; color: #fff; text-decoration: none; background: var(--accent); border-radius: 999px; box-shadow: var(--lift); }
     .start:hover { background: #9c4a2a; box-shadow: var(--lift-on); }
     .sub { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
@@ -56,7 +59,7 @@
   <main>
     <section class="copy">
       <h1 lang="en">CafePreset</h1>
-      <p class="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
+      <p class="lead" id="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
       <a class="start" href="/upload">시작하기</a>
       <p class="sub">분석 약 6분 · 주소가 없어도 돼요</p>
     </section>
@@ -287,6 +290,27 @@
 
     [...$("steps").querySelectorAll("button")].forEach((b, i) => b.addEventListener("click", () => play(i)));
     play(0);
+
+    // 제목 밑 문구: 서비스 기능을 하나씩 (첫 문구는 html 에 그대로 있어 화면 읽기 프로그램은 그것만 읽음)
+    const LEADS = [
+      ["빈 매장을 찍으면,", "카페 배치 세 가지가 나와요"],
+      ["영상 한 편으로", "매장을 3D로 만들어요"],
+      ["바닥·벽·천장 재질을", "영상에서 알아봐요"],
+      ["\u201c좌석 두 개 줄여 줘\u201d", "말로 배치를 고쳐요"],
+      ["스피커 자리와 소리 퍼짐을", "미리 보여 드려요"],
+      ["영업 신고 전에", "확인할 것을 짚어 드려요"],
+    ];
+    if (!still) {
+      const lead = $("lead");
+      let at = 0;
+      setInterval(async () => {
+        at = (at + 1) % LEADS.length;
+        lead.classList.add("out");
+        await sleep(450);
+        lead.replaceChildren(LEADS[at][0], document.createElement("br"), LEADS[at][1]);
+        lead.classList.remove("out");
+      }, 4000);
+    }
   </script>
 </body>
 </html>
