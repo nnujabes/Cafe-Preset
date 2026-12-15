@@ -460,7 +460,8 @@ class State:
                     continue
             furniture=[o for o in self.seed['furniture'] if o['type'] in FIXED]+self.p.items+[f]
             trial_cand={**self.seed,'furniture':furniture,
-                'seats':[{'pos':pt,'furniture':o['id']} for o in furniture for pt in layout.seat_points(o)]}
+                'seats':[{'id':f's_{i}_{j}','pos':pt,'furniture':o['id']}
+                         for i,o in enumerate(furniture) for j,pt in enumerate(layout.seat_points(o))]}
             trial=State(self.space,trial_cand)
             if trial.check(f) is not None:
                 continue

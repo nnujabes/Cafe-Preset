@@ -385,33 +385,36 @@ def _store_view(store: dict[str, Any]) -> dict[str, Any]:
 
 # ---------- 화면 ----------
 
+# 12.15: 고친 화면이 바로 보이게 브라우저가 매번 새로 확인하도록
+NO_CACHE = {"Cache-Control": "no-cache"}
+
 @app.get("/static/messages.js", include_in_schema=False)
 def messages_js() -> FileResponse:
     """화면 공통 사장님용 오류·진행 문장 (이슈 #79, ID 명세 v2.2 예정)."""
-    return FileResponse(STATIC_DIR / "messages.js", media_type="text/javascript")
+    return FileResponse(STATIC_DIR / "messages.js", media_type="text/javascript", headers=NO_CACHE)
 
 
 @app.get("/static/view3d.js", include_in_schema=False)
 def view3d_js() -> FileResponse:
     """혁준 viewer 를 틀 안에 띄우는 공통 코드 (진행 화면·추천 화면)."""
-    return FileResponse(STATIC_DIR / "view3d.js", media_type="text/javascript")
+    return FileResponse(STATIC_DIR / "view3d.js", media_type="text/javascript", headers=NO_CACHE)
 
 
 @app.get("/static/build3d.js", include_in_schema=False)
 def build3d_js() -> FileResponse:
     """진행 화면의 매장이 만들어지는 그림."""
-    return FileResponse(STATIC_DIR / "build3d.js", media_type="text/javascript")
+    return FileResponse(STATIC_DIR / "build3d.js", media_type="text/javascript", headers=NO_CACHE)
 
 
 @app.get("/static/theme.css", include_in_schema=False)
 def theme_css() -> FileResponse:
     """모든 화면이 함께 쓰는 색·테두리."""
-    return FileResponse(STATIC_DIR / "theme.css", media_type="text/css")
+    return FileResponse(STATIC_DIR / "theme.css", media_type="text/css", headers=NO_CACHE)
 
 
 def _page(name: str) -> Callable[[], FileResponse]:
     def handler() -> FileResponse:
-        return FileResponse(STATIC_DIR / name)
+        return FileResponse(STATIC_DIR / name, headers=NO_CACHE)
     return handler
 
 
@@ -1554,6 +1557,7 @@ def post_chat(store_id: str, payload: ChatRequest) -> dict[str, str]:
 # ---------- 3D 보기 (혁준 viewer 를 그대로 띄움) ----------
 
 SCENE_RE = re.compile(r"app_(s\d+)_(empty|[abc])(?:_\w+)?\.json")
+HOME_SCENE_RE = re.compile(r"home_([abc])\.json")  # 12.15 홈 화면 배경: S108 세 스타일을 미리 저장한 장면 (static/home)
 
 
 @app.get("/view3d/status")
@@ -1563,7 +1567,10 @@ def get_view3d_status() -> dict[str, bool]:
 
 @app.get("/assets/c1view/{name}", include_in_schema=False)
 def get_view3d_scene(name: str) -> dict[str, Any]:
-    """viewer 가 읽는 장면: app_<매장>_<empty|a|b|c>[_아무 표시].json"""
+    """viewer 가 읽는 장면: app_<매장>_<empty|a|b|c>[_아무 표시].json, 홈 화면은 home_<a|b|c>.json"""
+    home = HOME_SCENE_RE.fullmatch(name)
+    if home:
+        return json.loads((STATIC_DIR / "home" / f"scene_{home.group(1)}.json").read_text(encoding="utf-8"))
     match = SCENE_RE.fullmatch(name)
     if not match:
         raise ApiError(404, "not_found", "없는 장면이에요")

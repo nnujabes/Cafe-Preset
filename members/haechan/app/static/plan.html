@@ -589,7 +589,7 @@
 
     /* ---------- 테마: 크림 바탕에 흰 판 (카페 색, 12.14) ---------- */
     .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
-    .brand { font-size: 18px; color: var(--ink); }
+    .brand { font-size: 18px; color: var(--ink); text-decoration: none; }
     .back, .info-btn, .side-toggle, .compass, .picked { color: var(--accent); }
     .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
     .col-left, .col-right { background: none; border: none; }
@@ -622,6 +622,11 @@
     .side-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #fffdf9; border-radius: var(--round); }
     .side-body.is-first { border-top-left-radius: 0; }
     .side-body.is-last { border-top-right-radius: 0; }
+    /* 법령·건축물대장·점검은 AI 대화와 결이 다른 "확인 자료"라 세이지 바탕 */
+    .col-right.is-fact .side-body, .col-right.is-fact .tabs button[aria-selected="true"] { background: var(--fact-bg); }
+    .col-right.is-fact .tabs button[aria-selected="true"]::after { background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--fact-bg) 16px); }
+    .col-right.is-fact .tabs button[aria-selected="true"]:not(:first-child)::before { background: radial-gradient(circle at 0 0, transparent 15.5px, var(--fact-bg) 16px); }
+    .col-right { --fact-bg: #eef0e3; }
     .law-form input { border: 2px solid var(--line); border-radius: var(--round); padding-left: 14px; }
     #edit-box { margin-top: 10px; padding-top: 10px; border-top: 2px solid #e8dccb; }
     #edit-box select { padding: 4px 8px; font: inherit; font-size: 13px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); }
@@ -713,6 +718,9 @@
     .msg-app { align-self: flex-start; background: #f1e7d8; }
     .msg-app.is-error { color: #8a3c0d; background: #fbeadd; }
     .msg ul { margin: 4px 0 0; padding-left: 18px; }
+    .msg.is-wait { color: var(--muted); }
+    .msg.is-wait::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 8px; vertical-align: -1px;
+      border: 2px solid #e0cdb5; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
     /* 예시 칸은 모두 같은 크기·같은 간격 */
     .chat-options { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 40%; overflow-y: auto; }
     .chat-options .option-btn { min-height: 34px; padding: 4px 6px; }
@@ -724,7 +732,7 @@
     #stage-note { top: auto; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; font-size: 14px; }
     /* 소리 안내: 무엇이 문제이고 무엇을 하면 되는지 */
     .legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #f8ebd5, #b85c38); }
+    .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #fdf7ec, #d68056, #8c3018); }
     #sound-panel { margin-top: 8px; padding-top: 10px; border-top: 2px solid #e8dccb; font-size: 13px; }
     /* 공실·미니멀·빈티지·모던: 오른쪽(대화·법령·건축물대장)과 같은 폴더 탭 */
     .plan-card { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14)); }
@@ -747,6 +755,15 @@
     /* 음향 탭에서는 가구 고치는 단추를 감춤 */
     .plan-box.is-sound :is(#edit-box, #swap-note, #products) { display: none; }
     .drawing-btn { margin-left: auto; white-space: nowrap; }
+    /* 12.15: 매장 번호·안내는 위 막대 오른쪽 끝, 되돌리기는 3D 오른쪽 위, 보는 자리는 접어 둠 */
+    .topbar .store-code { margin-left: 0; margin-right: -8px; }
+    .topbar h1.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .topbar .info-pop { left: auto; right: 0; }
+    .stage .history { position: absolute; top: 8px; right: 8px; z-index: 3; }
+    .stage .history button:disabled { color: #cdbba5; background: rgba(255, 253, 249, 0.85); }
+    #spot-seg:not(.is-open) button[aria-pressed="false"] { display: none; }
+    #spot-seg:not(.is-open) button[aria-pressed="true"]::after { content: " ▸"; font-size: 0.85em; }
+    #spot-seg.is-open { max-width: calc(100% - 96px); }
     /* 추가할 제품 고르기: 고른 종류의 실제 제품을 스타일별로 */
     #products { max-height: 420px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
     @media (min-width: 900px) {  /* 왼쪽 칸은 화면 높이에 맞추고 제품 목록·음향만 스크롤, 재질은 아래에 고정 */
@@ -789,8 +806,9 @@
 </head>
 <body>
   <header class="topbar">
-    <span class="brand">CafePreset</span>
-    <h1>배치 후보</h1>
+    <a class="brand" href="/" title="처음으로">CafePreset</a>
+    <h1 class="sr-only">배치 후보</h1><!-- 화면에는 안 보임 (messages.js 가 h1 을 찾음) -->
+    <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <span class="store-code" data-store-code></span>
     <span class="info">
       <button type="button" class="info-btn" aria-label="안내" aria-describedby="info-pop">i</button>
@@ -798,15 +816,6 @@
         허가 판단이 아닌 사전 점검이에요.
       </span>
     </span>
-    <span class="history" role="group" aria-label="되돌리기">
-      <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
-      <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
-    </span>
-    <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
-    <ol class="steps-nav">
-      <li><span class="step-num">1</span>매장 정보</li>
-      <li aria-current="step"><span class="step-num">2</span>추천</li>
-    </ol>
     <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true">사이드 접기</button>
   </header>
 
@@ -881,10 +890,14 @@
           <iframe class="view3d-frame" id="view3d" title="3D 보기"></iframe>
           <div class="seg" role="group" aria-label="보는 자리" id="spot-seg"></div>
         </div>
+        <span class="history" role="group" aria-label="되돌리기">
+          <button type="button" id="undo-btn" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3" /></svg></button>
+          <button type="button" id="redo-btn" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3" /></svg></button>
+        </span>
         <div id="stage-busy" hidden><span class="spinner" aria-hidden="true"></span></div>
         <p class="over" id="stage-note" aria-hidden="true" hidden></p>
       </div>
-      <p class="caption" id="view3d-note">끌어서 둘러보고, 휠로 가까이·멀리 봐요. 가구는 눌러서 고른 뒤 끌면 옮겨지고, 위에 뜨는 단추로 돌리거나 늘리거나 없애요.</p>
+      <p class="caption" id="view3d-note" hidden></p>
     </section>
 
     <aside class="col-right" aria-label="말로 수정, 법령, 건축물대장, 점검">
@@ -1063,6 +1076,7 @@
       });
       $("side-body").classList.toggle("is-first", name === "chat"); // 고른 탭과 닿는 모서리는 각지게
       $("side-body").classList.toggle("is-last", name === "check");
+      document.querySelector(".col-right").classList.toggle("is-fact", name !== "chat");
     }
     $("tab-chat").addEventListener("click", () => {
       showTab("chat");
@@ -1092,7 +1106,6 @@
         return b;
       };
       $("cards").replaceChildren(
-        card("empty", "공실", space ? `${space.room.area_m2}㎡` : "", false),
         ...STYLE_VIEWS.map(([id, fallback]) => {
           const c = candidates.find((x) => x.candidate_id === id);
           if (!c) return card(id, fallback, "만들면 열려요", true);
@@ -1101,7 +1114,7 @@
           return card(id, SHORT[c.style] || fallback, `${c.style_name} · ${c.seats}석${rt} · 통로 ${c.min_aisle_m}m${warn}`, false);
         })
       );
-      $("plan-box").classList.toggle("is-first", view === "empty");
+      $("plan-box").classList.toggle("is-first", view === "empty" || view === "a");
       $("plan-box").classList.toggle("is-last", view === "c");
     }
 
@@ -1168,6 +1181,7 @@
       loading3d = loading3d.then(() => open3d(want)).catch(() => {
         shown3d = "";
         $("view3d-note").textContent = "3D 보기를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+        $("view3d-note").hidden = false;
       });
     }
 
@@ -1204,18 +1218,19 @@
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
       select3d(picked); // 다시 그려도 고른 가구와 그 위 단추는 그대로
+      heat3d(mode === "sound" && view !== "empty" && sound ? spkOption() : null);
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderFinish();
       renderSpots();
       if (savedCam) {
         // 고치기만 했으면 보던 그대로. 다른 스타일이면 같은 이름의 자리로 (배치가 달라 같은 좌표가 막힐 수 있음)
         const same = [...$("spot-seg").children].find((b) => b.textContent === savedCam.spot);
-        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0]).click();
+        if (savedCam.walk && savedCam.style !== want.style) (same || $("spot-seg").children[0])._go();
         else frame.contentWindow.__viewer.setView(savedCam);
       } else {
         // 기본값: 전체(위에서)
         const spots = $("spot-seg").children;
-        if (spots.length > 0) spots[0].click();
+        if (spots.length > 0) spots[0]._go();
       }
       shownStyle = want.style;
       renderChat();
@@ -1322,6 +1337,74 @@
       win.__redraw?.();
     }
 
+    // 음향 탭: 3D 바닥에 히트맵(2D 와 같은 색·같은 기준), 천장 스피커 자리와 번호
+    let heatGroup = null;
+    function heat3d(option) {
+      const win = $("view3d").contentWindow;
+      const v = win && win.__viewer;
+      if (!v) return;
+      const T = v.THREE;
+      if (heatGroup) {
+        v.scene.remove(heatGroup);
+        heatGroup.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+        heatGroup = null;
+      }
+      if (option) {
+        const [lo, hi] = heatRange(option); // 2D 와 같은 기준
+        const { origin, cell, values } = option.heatmap;
+        const rows = values.length, cols = values[0].length;
+        const cv = document.createElement("canvas");
+        cv.width = cols;
+        cv.height = rows;
+        const g = cv.getContext("2d");
+        const img = g.createImageData(cols, rows);
+        values.forEach((row, i) => row.forEach((x, j) => {
+          if (x === null) return; // 매장 밖은 비움
+          img.data.set([...heatRgb((x - lo) / Math.max(hi - lo, 1)), 255], ((rows - 1 - i) * cols + j) * 4);
+        }));
+        g.putImageData(img, 0, 0);
+        const tex = new T.CanvasTexture(cv);
+        tex.colorSpace = T.SRGBColorSpace;
+        const flat = (map, extra) => new T.MeshBasicMaterial({ map, toneMapped: false, ...extra });
+        heatGroup = new T.Group();
+        const floor = new T.Mesh(new T.PlaneGeometry(cols * cell, rows * cell), flat(tex, { transparent: true, opacity: 0.9, depthWrite: false }));
+        floor.rotation.x = -Math.PI / 2; // 도면 (x, y) → 3D (x, 0, -y)
+        floor.position.set(origin[0] + (cols * cell) / 2, 0.03, -(origin[1] + (rows * cell) / 2));
+        floor.renderOrder = 2;
+        heatGroup.add(floor);
+        const top = 2.5; // 천장 스피커 높이 (그림용)
+        option.speakers.forEach((s, i) => {
+          const [x, z] = [s.pos[0], -s.pos[1]];
+          const puck = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.12, 24), flat(null, { color: 0x3b2a20 }));
+          puck.position.set(x, top, z);
+          const line = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, top, 6), flat(null, { color: 0x3b2a20, transparent: true, opacity: 0.35 }));
+          line.position.set(x, top / 2, z);
+          const lc = document.createElement("canvas");
+          lc.width = lc.height = 64;
+          const lg = lc.getContext("2d");
+          lg.fillStyle = "#b85c38";
+          lg.beginPath();
+          lg.arc(32, 32, 30, 0, Math.PI * 2);
+          lg.fill();
+          lg.fillStyle = "#fff";
+          lg.font = "bold 38px sans-serif";
+          lg.textAlign = "center";
+          lg.textBaseline = "middle";
+          lg.fillText(String(i + 1), 32, 34);
+          const lt = new T.CanvasTexture(lc);
+          lt.colorSpace = T.SRGBColorSpace;
+          const tag = new T.Sprite(new T.SpriteMaterial({ map: lt, depthTest: false, toneMapped: false }));
+          tag.scale.set(0.5, 0.5, 1);
+          tag.position.set(x, top + 0.45, z);
+          tag.renderOrder = 3;
+          heatGroup.add(puck, line, tag);
+        });
+        heatGroup.traverse((o) => { o.raycast = () => {}; }); // 가구 고르기·끌기를 막지 않게
+        v.scene.add(heatGroup);
+      }
+      win.__redraw?.();
+    }
+
     // 3D 에서 끌어 옮기기. 먼저 눌러 고른 가구만 끌림. 옮겨지면 고른 것이 풀림 (나머지를 끌면 전처럼 화면이 돌아감)
     function drag3d(win) {
       const v = win.__viewer;
@@ -1404,16 +1487,28 @@
 
     // viewer 의 "뷰" 목록(위에서, 입구에서 …)을 앱 버튼으로
     function renderSpots() {
+      // 12.15: 보통은 고른 자리 하나만 보이고, 누르면 나머지가 옆으로 펼쳐짐
       const items = [...$("view3d").contentDocument.querySelectorAll("#views li")];
-      $("spot-seg").replaceChildren(
+      const seg = $("spot-seg");
+      seg.classList.remove("is-open");
+      seg.replaceChildren(
         ...items.map((li, i) => {
           const b = el("button", "", li.textContent.slice(2));
           b.type = "button";
           b.setAttribute("aria-pressed", String(i === activeSpot));
-          b.addEventListener("click", () => {
+          b._go = () => {
             activeSpot = i;
             li.click();
-            [...$("spot-seg").children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+            [...seg.children].forEach((x, j) => x.setAttribute("aria-pressed", String(j === i)));
+          };
+          b.addEventListener("click", () => {
+            if (!seg.classList.contains("is-open")) {
+              seg.classList.add("is-open");
+              b.setAttribute("aria-expanded", "true");
+              return;
+            }
+            seg.classList.remove("is-open");
+            b._go();
           });
           return b;
         })
@@ -1686,6 +1781,9 @@
       stepHistory(name);
     }
     $("undo-btn").addEventListener("click", () => stepHistory("undo"));
+    document.addEventListener("click", (e) => {
+      if (!$("spot-seg").contains(e.target)) $("spot-seg").classList.remove("is-open");
+    });
     $("redo-btn").addEventListener("click", () => stepHistory("redo"));
     addEventListener("keydown", historyKeys);
 
@@ -1804,12 +1902,12 @@
 
     async function loadCandidates(next) {
       if (!storeId) {
-        showProgress("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.");
+        showLoadError("매장 정보가 없어요. 주소 입력부터 다시 해 주세요.");
         return;
       }
       const { ok, data } = await api(`${base}/candidates`);
       if (!ok) {
-        showProgress(CafeMessages.errorText(data, "후보를 불러오지 못했어요."));
+        showLoadError(CafeMessages.errorText(data, "후보를 불러오지 못했어요."));
         return;
       }
       candidates = data.candidates;
@@ -1977,11 +2075,25 @@
 
     // ---------- 2D 도면 ----------
     // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
-    const LIGHT = [248, 235, 213];
-    const DARK = [184, 92, 56];
+    // 조용함 → 큼: 거의 흰 크림 → 테라코타 → 진한 적갈색 (차이가 또렷하게 세 단계)
+    const HEAT = [[253, 247, 236], [214, 128, 86], [140, 48, 24]];
     function color(t) {
-      const c = LIGHT.map((v, i) => Math.round(v + (DARK[i] - v) * t));
+      const c = heatRgb(t);
       return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+    // 색 기준: 지금 보는 대수에서 칸 대부분이 걸치는 범위 (아래 5%~위 2%). 구석 한두 칸 때문에
+    // 나머지가 한 색으로 뭉치지 않게, 3대처럼 고르게 퍼져도 차이가 보이게. 범례에 이 dB 를 씀
+    function heatRange(option) {
+      const all = option.heatmap.values.flat().filter((v) => v !== null).sort((a, b) => a - b);
+      if (!all.length) return [option.heatmap.min, option.heatmap.max];
+      const at = (q) => all[Math.min(all.length - 1, Math.floor(q * all.length))];
+      const lo = at(0.05), hi = at(0.98);
+      return hi - lo < 1 ? [lo - 0.5, lo + 0.5] : [lo, hi];
+    }
+    function heatRgb(t) {
+      const x = Math.min(1, Math.max(0, t)) * (HEAT.length - 1);
+      const i = Math.min(HEAT.length - 2, Math.floor(x));
+      return HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * (x - i)));
     }
 
     let frame = null; // 화면 좌표 변환 {scale, x0, y0, h}
@@ -2018,10 +2130,7 @@
       const option = showSound ? spkOption() : null;
       $("legend").hidden = !option;
       if (option) {
-        // 1·2·3대를 서로 견줄 수 있게 색 기준을 같이 씀
-        const heats = sound.speaker_options.map((o) => o.heatmap);
-        const lo = Math.min(...heats.map((h) => h.min));
-        const hi = Math.max(...heats.map((h) => h.max));
+        const [lo, hi] = heatRange(option);
         $("legend-min").textContent = `${Math.round(lo)}dB`;
         $("legend-max").textContent = `${Math.round(hi)}dB`;
         const { origin, cell, values } = option.heatmap;
@@ -2034,6 +2143,7 @@
         }));
         ctx.restore();
       }
+      heat3d(option);
       // 가구: 빈 공실은 고정 물체만
       const items = planItems();
       const group = picked && objectOf(picked) ? objectOf(picked).group : [];
@@ -2159,10 +2269,27 @@
       if (space && frame) $("plan").style.cursor = hitAt(...pointOf(e)) ? "pointer" : "default";
     });
     // ---------- 작업 대기 ----------
+    // 12.15: 진행 말은 대화창 맨 아래 말풍선으로 잠깐 보이고, 끝나면 사라짐
     function showProgress(text) {
+      let bubble = $("progress-msg");
+      if (!text) {
+        if (bubble) bubble.remove();
+      } else {
+        if (!bubble) {
+          bubble = el("li", "msg msg-app is-wait");
+          bubble.id = "progress-msg";
+        }
+        bubble.textContent = text;
+        $("chat-log").append(bubble);
+        $("chat-log").scrollTop = $("chat-log").scrollHeight;
+      }
+      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
+    }
+
+    // 화면을 못 여는 오류는 왼쪽 위에 계속 둠
+    function showLoadError(text) {
       $("progress").textContent = text;
       $("progress").hidden = !text;
-      if (!$("loading-overlay").hidden && text) $("loading-text").textContent = text;
     }
 
     async function waitJob(jobId) {
@@ -2207,6 +2334,7 @@
         li.append(ul);
       }
       $("chat-log").append(li);
+      if ($("progress-msg")) $("chat-log").append($("progress-msg")); // 진행 말풍선은 늘 맨 아래
       $("chat-log").scrollTop = $("chat-log").scrollHeight;
     }
 
