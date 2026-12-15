@@ -7,6 +7,8 @@ credentials*.json
 data/*
 !data/sample/
 members/*/data/
+backend/*/data/
+training/*/data/
 *.mp4
 *.mov
 *.ply
