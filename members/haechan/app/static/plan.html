@@ -622,6 +622,11 @@
     .side-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #fffdf9; border-radius: var(--round); }
     .side-body.is-first { border-top-left-radius: 0; }
     .side-body.is-last { border-top-right-radius: 0; }
+    /* 법령·건축물대장·점검은 AI 대화와 결이 다른 "확인 자료"라 세이지 바탕 */
+    .col-right.is-fact .side-body, .col-right.is-fact .tabs button[aria-selected="true"] { background: var(--fact-bg); }
+    .col-right.is-fact .tabs button[aria-selected="true"]::after { background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--fact-bg) 16px); }
+    .col-right.is-fact .tabs button[aria-selected="true"]:not(:first-child)::before { background: radial-gradient(circle at 0 0, transparent 15.5px, var(--fact-bg) 16px); }
+    .col-right { --fact-bg: #eef0e3; }
     .law-form input { border: 2px solid var(--line); border-radius: var(--round); padding-left: 14px; }
     #edit-box { margin-top: 10px; padding-top: 10px; border-top: 2px solid #e8dccb; }
     #edit-box select { padding: 4px 8px; font: inherit; font-size: 13px; color: var(--ink); background: #fffdf9; border: 2px solid var(--line); border-radius: var(--round); }
@@ -1071,6 +1076,7 @@
       });
       $("side-body").classList.toggle("is-first", name === "chat"); // 고른 탭과 닿는 모서리는 각지게
       $("side-body").classList.toggle("is-last", name === "check");
+      document.querySelector(".col-right").classList.toggle("is-fact", name !== "chat");
     }
     $("tab-chat").addEventListener("click", () => {
       showTab("chat");
