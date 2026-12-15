@@ -482,6 +482,32 @@
       .ring::after, .stage.is-active .stage-mark::after { animation-duration: 4s; }
     }
     .foot { margin: 20px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+    /* 12.15 진행 화면은 노트북(1366×768)에서도 스크롤 없이 한눈에 */
+    @media (min-width: 901px) {
+      body.is-progress { padding-bottom: 12px; }
+      body.is-progress .top { min-height: 48px; }
+      body.is-progress h1 { margin: 2px 0 0; font-size: 26px; }
+      body.is-progress .lead { margin: 0 0 10px; font-size: 15px; }
+      body.is-progress #precomputed-note { margin: 4px 0 6px; padding-top: 6px; padding-bottom: 6px; }
+      body.is-progress .foot { margin-top: 8px; }
+      body.is-progress .cols .panel { padding: 16px 22px; }
+      body.is-progress .total { gap: 16px; margin-bottom: 4px; padding-bottom: 10px; }
+      body.is-progress .ring { width: 76px; height: 76px; font-size: 19px; }
+      body.is-progress .ring::after { inset: 9px; }
+      body.is-progress .total b { font-size: 18px; }
+      body.is-progress .stage { padding: 7px 0; }
+      body.is-progress .stage-mark { width: 32px; height: 32px; }
+      body.is-progress .stage { grid-template-columns: 32px 1fr auto; }
+      body.is-progress .next-row { margin-top: 8px; padding-top: 10px; }
+      body.is-progress .next-link { padding: 11px; }
+      body.is-progress .result { margin-top: 8px; padding: 8px 14px; }
+      body.is-progress #model-panel h2 { margin-bottom: 8px; }
+      body.is-progress .model-stage { min-height: 240px; }
+      body.is-progress #model-note { margin-top: 6px; }
+    }
+    @media (min-width: 901px) and (max-height: 750px) {
+      body.is-progress .stage-desc { display: none; }
+    }
     @media (max-width: 900px) {
       body { padding: 0 16px 24px; }
       .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -1158,6 +1184,7 @@
     function showProgressPanel() {
       colsEl.hidden = true;
       progressColsEl.hidden = false;
+      document.body.classList.add("is-progress");
       resultEl.hidden = true;
       nextRowEl.hidden = true;
       document.getElementById("title").textContent = "매장을 만들고 배치를 추천하고 있어요";
@@ -1171,6 +1198,7 @@
       resetModel();
       build.stop();
       progressColsEl.hidden = true;
+      document.body.classList.remove("is-progress");
       colsEl.hidden = false;
       setTitle();
       startBtnEl.disabled = !chosenFile;
