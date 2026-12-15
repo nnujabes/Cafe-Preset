@@ -1052,6 +1052,9 @@
 
     // ---------- 오른쪽 3D: 만들어지는 그림 → 빈 매장 → 가구를 놓은 매장 ----------
     const build = Build3d.create(document.getElementById("build"));
+    // 그림을 3D 첫 화면(turnModel: 1.22배 뒤로, 0.04초마다 0.006 rad)과 같은 자리·렌즈·방향·빠르기로
+    const TURN = { pull: 1.22, step: 0.006, every: 40 };
+    build.orbit({ fov: 48, pull: () => TURN.pull, speed: (TURN.step * 1000) / TURN.every });
     const modelStageEl = document.getElementById("model-stage");
     const modelEl = document.getElementById("model3d");
     let modelScene = ""; // 지금 보이거나 여는 중인 장면
@@ -1076,22 +1079,25 @@
     }
 
     // 천천히 돌려 보여 줌. 사장님이 직접 돌리면 멈춤
-    function turnModel(win) {
-      const { camera, controls } = win.__viewer;
+    function turnModel(win, turned) {
+      const { camera, controls, THREE } = win.__viewer;
       controls.addEventListener("start", () => clearInterval(turnTimer));
-      camera.position.sub(controls.target).multiplyScalar(1.22).add(controls.target); // 돌 때 모서리가 안 잘리게
+      camera.position.sub(controls.target).multiplyScalar(TURN.pull).add(controls.target); // 돌 때 모서리가 안 잘리게
+      // 그림이 돈 만큼 같이 돌려, 그림에서 3D 로 바뀌는 순간 같은 자리·모양으로 이어지게
+      const off = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), turned);
+      camera.position.copy(controls.target).add(off);
       controls.update();
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       clearInterval(turnTimer);
       turnTimer = setInterval(() => {
         if (document.hidden) return;
         const from = camera.position.clone().sub(controls.target);
-        const angle = 0.006;
+        const angle = TURN.step;
         camera.position.x = controls.target.x + from.x * Math.cos(angle) + from.z * Math.sin(angle);
         camera.position.z = controls.target.z - from.x * Math.sin(angle) + from.z * Math.cos(angle);
         controls.update();
         win.__redraw?.();
-      }, 40);
+      }, TURN.every);
     }
 
     // which: empty(빈 매장)·a(첫 배치). mark 가 다르면 다시 읽음 (재질을 찾은 뒤)
@@ -1112,9 +1118,18 @@
           viewer.controls.target.copy(target);
           viewer.controls.update();
         } else {
-          await CafeView3d.open(modelEl, want);
+          // 그림을 실제 매장 모양으로 바꾸고 멈춘 뒤 3D 를 엶 (여는 동안 화면이 잠깐 멈춤)
+          const spec = await fetch(`/assets/c1view/${scene.slice(3)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          if (spec) build.room(Build3d.roomOf(spec));
+          build.stop();
+          try {
+            await CafeView3d.open(modelEl, want);
+          } catch (err) {
+            build.start();
+            throw err;
+          }
           modelEl.contentWindow.dispatchEvent(new Event("resize"));
-          turnModel(modelEl.contentWindow);
+          turnModel(modelEl.contentWindow, build.turned());
         }
         modelStageEl.classList.add("is-real");
         build.stop();

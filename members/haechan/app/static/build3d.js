@@ -16,6 +16,11 @@
     let running = false;
     let last = 0;
     let spin = 0.6;
+    // orbit: 3D 보기(viewer)의 첫 카메라와 같은 자리·같은 렌즈로 그림 (나올 3D 와 위치·모양이 맞게).
+    // { fov, pull(가로/세로 비 → 뒤로 물러나는 배수), speed(초당 rad) 또는 perFrame(화면 한 장당 rad) }
+    // 각도는 viewer 카메라를 세로축(THREE Y)으로 돌리는 방향: + 면 위에서 볼 때 반시계
+    let orbit = null;
+    let turned = 0; // orbit 일 때 지금까지 돈 각도 (THREE 세로축 기준 rad)
 
     function setRoom(next) {
       room = next;
@@ -58,12 +63,43 @@
     function frame(time) {
       if (!running) return;
       requestAnimationFrame(frame);
+      if (orbit && orbit.perFrame && !still) turned += orbit.perFrame; // 화면 한 장마다 (OrbitControls autoRotate 와 같은 방식)
       if (time - last < 33) return;
       const dt = Math.min(0.1, (time - last) / 1000);
       last = time;
       now += (goal - now) * Math.min(1, dt * 1.5);
-      if (!still) spin += dt * 0.16;
+      if (!still) {
+        spin += dt * 0.16;
+        if (orbit && orbit.speed) turned += dt * orbit.speed;
+      }
       draw(time / 1000);
+    }
+
+    // viewer 의 overview() 카메라: 방 가운데에서 (+0.35, -0.75, 높이+0.9) × 방 크기 자리, 바닥 0.5m 를 봄
+    function orbitCamera(w, h) {
+      const xs = room.poly.map((p) => p[0]), ys = room.poly.map((p) => p[1]);
+      const ctr = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      const target = [ctr[0], ctr[1], 0.5];
+      const k = orbit.pull ? orbit.pull(w / h) : 1;
+      let off = [span * 0.35 * k, -span * 0.75 * k, (room.h + span * 0.9 - 0.5) * k];
+      // THREE 에서 세로축(Y)으로 turned 만큼 돎 = 평면(x, y)에서 같은 각도로 반시계 (P(x,y,z) = (x, z, -y))
+      const [c, s] = [Math.cos(turned), Math.sin(turned)];
+      off = [off[0] * c - off[1] * s, off[0] * s + off[1] * c, off[2]];
+      const eye = [target[0] + off[0], target[1] + off[1], target[2] + off[2]];
+      const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const f = norm(off.map((x) => -x));
+      const r = norm(cross(f, [0, 0, 1]));
+      const u = cross(r, f);
+      const focal = h / 2 / Math.tan((orbit.fov * Math.PI) / 360);
+      const view = ([x, y, z]) => {
+        const d = [x - eye[0], y - eye[1], z - eye[2]];
+        return [d[0] * r[0] + d[1] * r[1] + d[2] * r[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2], d[0] * f[0] + d[1] * f[1] + d[2] * f[2]];
+      };
+      const at = (p) => { const [a, b, z] = view(p); return [w / 2 + (a / z) * focal, h / 2 - (b / z) * focal]; };
+      const mid = view([...target]).at(2);
+      return { at, depth: (x, y) => mid - view([x, y, room.h / 2])[2] }; // 아래 draw 와 같게 depth < 0 이 뒤(먼 쪽)
     }
 
     function draw(sec) {
@@ -79,7 +115,8 @@
       const scale = Math.min(box.width / (size * 1.12), box.height / (size * 0.62 + room.h));
       const [c, s] = [Math.cos(spin), Math.sin(spin)];
       const turn = (x, y) => [(x - center[0]) * c - (y - center[1]) * s, (x - center[0]) * s + (y - center[1]) * c];
-      const at = ([x, y, z]) => {
+      const cam = orbit ? orbitCamera(box.width, box.height) : null;
+      const at = cam ? cam.at : ([x, y, z]) => {
         const [u, v] = turn(x, y);
         return [box.width / 2 + u * scale, box.height / 2 + (v * 0.52 - (z - room.h / 2) * 0.82) * scale];
       };
@@ -102,7 +139,8 @@
       ctx.setLineDash([]);
 
       // 벽: 뒤쪽(화면 위)부터 그림. 앞쪽 벽은 안이 보이게 옅게
-      const order = walls.map((w) => ({ w, depth: turn((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2)[1] })).sort((p, q) => p.depth - q.depth);
+      const depthOf = cam ? cam.depth : (x, y) => turn(x, y)[1];
+      const order = walls.map((w) => ({ w, depth: depthOf((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2) })).sort((p, q) => p.depth - q.depth);
       order.forEach(({ w, depth }) => {
         const grown = Math.max(0, Math.min(1, (line - w.from * 0.6) / 0.4));
         if (!grown) return;
@@ -163,7 +201,8 @@
     setRoom(ROOM);
     return {
       set(value) { goal = value; },
-      room: setRoom, // 실제 방 모양을 알게 되면 (3D 보기를 못 쓰는 PC)
+      // 실제 방 모양을 알게 되면. 바로 다시 그림 (곧 stop 해도 새 모양이 남게)
+      room(next) { setRoom(next); draw(performance.now() / 1000); },
       start() {
         if (running) return;
         running = true;
@@ -171,9 +210,31 @@
         requestAnimationFrame(frame);
       },
       stop() { running = false; },
-      reset() { goal = now = 0; setRoom(ROOM); },
+      reset() { goal = now = 0; turned = 0; setRoom(ROOM); },
+      orbit(opts) { orbit = opts; turned = 0; }, // viewer 카메라와 맞춰 그리기 (위 orbitCamera)
+      turned: () => turned, // 3D 로 넘길 때 viewer 카메라도 이만큼 돌림
     };
   }
 
-  window.Build3d = { create };
+  // viewer 장면(spec)의 방 모양 → 그림의 방 (문 자리 포함). 홈·진행 화면이 같이 씀
+  function roomOf(spec) {
+    const poly = spec.room.polygon;
+    const holes = [];
+    (spec.openings || []).forEach((o) => {
+      const w = (spec.walls || []).find((x) => x.id === o.wall);
+      if (!w) return;
+      const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        let t0 = (o.offset - o.w / 2) / len, t1 = (o.offset + o.w / 2) / len;
+        if (same(a, w.p2) && same(b, w.p1)) [t0, t1] = [1 - t1, 1 - t0];
+        else if (!(same(a, w.p1) && same(b, w.p2))) return;
+        holes.push([i, Math.max(0, t0), Math.min(1, t1), o.sill || 0, o.h || 2.1]);
+      });
+    });
+    return { poly, h: spec.room.h, holes };
+  }
+
+  window.Build3d = { create, roomOf };
 })();
