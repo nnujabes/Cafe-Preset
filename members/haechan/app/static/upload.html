@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon/favicon.ico" sizes="16x16 32x32" />
+  <link rel="icon" href="/static/icon/icon-small.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/static/icon/icon-180.png" />
   <title>매장 정보 넣기 · CafePreset</title>
   <style>
     * {
@@ -400,7 +403,8 @@
     body { padding: 0 24px 32px; }
     .page { max-width: 1200px; }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; }
-    .brand { font-size: 20px; font-weight: 700; color: #713d27; text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #713d27; text-decoration: none; }
+    .brand img { display: block; width: 26px; height: 26px; border-radius: 6px; } /* 앱 아이콘 */
     .steps-nav { margin: 0; font-size: 15px; }
     h1 { margin: 8px 0 2px; font-size: 30px; letter-spacing: -0.03em; }
     .lead { margin: 0 0 20px; font-size: 16px; }
@@ -525,7 +529,7 @@
 <body>
   <main class="page">
     <div class="top">
-      <a class="brand" href="/" title="처음으로">CafePreset</a>
+      <a class="brand" href="/" title="처음으로"><img src="/static/icon/icon.svg" alt="" width="26" height="26" />CafePreset</a>
     </div>
     <h1 id="title">주소와 영상을 넣어 주세요</h1>
     <p class="lead" id="lead">주소로 면적과 용도를 확인하고, 영상으로 매장을 3D로 만들어요.</p>

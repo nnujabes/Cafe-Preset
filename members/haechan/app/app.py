@@ -412,6 +412,29 @@ def theme_css() -> FileResponse:
     return FileResponse(STATIC_DIR / "theme.css", media_type="text/css", headers=NO_CACHE)
 
 
+# 12.15: 앱 아이콘 (G2, 정육면체 위 김 나는 컵). 정해 둔 파일만 내줌
+ICON_FILES = {
+    "icon.svg": "image/svg+xml",
+    "icon-small.svg": "image/svg+xml",
+    "favicon.ico": "image/x-icon",
+    "icon-180.png": "image/png",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+}
+
+
+@app.get("/static/icon/{name}", include_in_schema=False)
+def icon_file(name: str) -> Response:
+    if name not in ICON_FILES:
+        return Response(status_code=404)
+    return FileResponse(STATIC_DIR / "icon" / name, media_type=ICON_FILES[name])
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    return FileResponse(STATIC_DIR / "icon" / "favicon.ico", media_type="image/x-icon")
+
+
 def _page(name: str) -> Callable[[], FileResponse]:
     def handler() -> FileResponse:
         return FileResponse(STATIC_DIR / name, headers=NO_CACHE)

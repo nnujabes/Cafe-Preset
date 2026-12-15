@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/static/icon/favicon.ico" sizes="16x16 32x32" />
+  <link rel="icon" href="/static/icon/icon-small.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/static/icon/icon-180.png" />
   <title>배치 후보</title>
   <style>
     * {
@@ -589,7 +592,8 @@
 
     /* ---------- 테마: 크림 바탕에 흰 판 (카페 색, 12.14) ---------- */
     .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
-    .brand { font-size: 18px; color: var(--ink); text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; color: var(--ink); text-decoration: none; }
+    .brand img { display: block; width: 26px; height: 26px; border-radius: 6px; } /* 앱 아이콘 */
     .back, .info-btn, .side-toggle, .compass, .picked { color: var(--accent); }
     .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
     .col-left, .col-right { background: none; border: none; }
@@ -806,7 +810,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" title="처음으로">CafePreset</a>
+    <a class="brand" href="/" title="처음으로"><img src="/static/icon/icon.svg" alt="" width="26" height="26" />CafePreset</a>
     <h1 class="sr-only">배치 후보</h1><!-- 화면에는 안 보임 (messages.js 가 h1 을 찾음) -->
     <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <span class="store-code" data-store-code></span>
