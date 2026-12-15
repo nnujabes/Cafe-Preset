@@ -732,7 +732,7 @@
     #stage-note { top: auto; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; font-size: 14px; }
     /* 소리 안내: 무엇이 문제이고 무엇을 하면 되는지 */
     .legend { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #f8ebd5, #b85c38); }
+    .legend-bar { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #fdf7ec, #d68056, #8c3018); }
     #sound-panel { margin-top: 8px; padding-top: 10px; border-top: 2px solid #e8dccb; font-size: 13px; }
     /* 공실·미니멀·빈티지·모던: 오른쪽(대화·법령·건축물대장)과 같은 폴더 탭 */
     .plan-card { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14)); }
@@ -1218,6 +1218,7 @@
         frame.contentWindow.dispatchEvent(new Event("resize"));
       }
       select3d(picked); // 다시 그려도 고른 가구와 그 위 단추는 그대로
+      heat3d(mode === "sound" && view !== "empty" && sound ? spkOption() : null);
       frame.contentDocument.body.classList.toggle("app-empty", want.style === "spec");
       renderFinish();
       renderSpots();
@@ -1332,6 +1333,76 @@
         const box = new v.THREE.Box3();
         v.scene.traverse((o) => { if (o.userData.c1 === picked) o.children.forEach((c) => { if (!c.userData.shade) box.expandByObject(c); }); });
         if (!box.isEmpty()) v.scene.add((mark = new v.THREE.Box3Helper(box, 0xff7a00)));
+      }
+      win.__redraw?.();
+    }
+
+    // 음향 탭: 3D 바닥에 히트맵(2D 와 같은 색·같은 기준), 천장 스피커 자리와 번호
+    let heatGroup = null;
+    function heat3d(option) {
+      const win = $("view3d").contentWindow;
+      const v = win && win.__viewer;
+      if (!v) return;
+      const T = v.THREE;
+      if (heatGroup) {
+        v.scene.remove(heatGroup);
+        heatGroup.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+        heatGroup = null;
+      }
+      if (option) {
+        const heats = sound.speaker_options.map((o) => o.heatmap);
+        const lo = Math.min(...heats.map((h) => h.min));
+        const hi = Math.max(...heats.map((h) => h.max));
+        const { origin, cell, values } = option.heatmap;
+        const rows = values.length, cols = values[0].length;
+        const cv = document.createElement("canvas");
+        cv.width = cols;
+        cv.height = rows;
+        const g = cv.getContext("2d");
+        const img = g.createImageData(cols, rows);
+        values.forEach((row, i) => row.forEach((x, j) => {
+          if (x === null) return; // 매장 밖은 비움
+          img.data.set([...heatRgb((x - lo) / Math.max(hi - lo, 1)), 255], ((rows - 1 - i) * cols + j) * 4);
+        }));
+        g.putImageData(img, 0, 0);
+        const tex = new T.CanvasTexture(cv);
+        tex.colorSpace = T.SRGBColorSpace;
+        const flat = (map, extra) => new T.MeshBasicMaterial({ map, toneMapped: false, ...extra });
+        heatGroup = new T.Group();
+        const floor = new T.Mesh(new T.PlaneGeometry(cols * cell, rows * cell), flat(tex, { transparent: true, opacity: 0.9, depthWrite: false }));
+        floor.rotation.x = -Math.PI / 2; // 도면 (x, y) → 3D (x, 0, -y)
+        floor.position.set(origin[0] + (cols * cell) / 2, 0.03, -(origin[1] + (rows * cell) / 2));
+        floor.renderOrder = 2;
+        heatGroup.add(floor);
+        const top = 2.5; // 천장 스피커 높이 (그림용)
+        option.speakers.forEach((s, i) => {
+          const [x, z] = [s.pos[0], -s.pos[1]];
+          const puck = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.12, 24), flat(null, { color: 0x3b2a20 }));
+          puck.position.set(x, top, z);
+          const line = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, top, 6), flat(null, { color: 0x3b2a20, transparent: true, opacity: 0.35 }));
+          line.position.set(x, top / 2, z);
+          const lc = document.createElement("canvas");
+          lc.width = lc.height = 64;
+          const lg = lc.getContext("2d");
+          lg.fillStyle = "#b85c38";
+          lg.beginPath();
+          lg.arc(32, 32, 30, 0, Math.PI * 2);
+          lg.fill();
+          lg.fillStyle = "#fff";
+          lg.font = "bold 38px sans-serif";
+          lg.textAlign = "center";
+          lg.textBaseline = "middle";
+          lg.fillText(String(i + 1), 32, 34);
+          const lt = new T.CanvasTexture(lc);
+          lt.colorSpace = T.SRGBColorSpace;
+          const tag = new T.Sprite(new T.SpriteMaterial({ map: lt, depthTest: false, toneMapped: false }));
+          tag.scale.set(0.5, 0.5, 1);
+          tag.position.set(x, top + 0.45, z);
+          tag.renderOrder = 3;
+          heatGroup.add(puck, line, tag);
+        });
+        heatGroup.traverse((o) => { o.raycast = () => {}; }); // 가구 고르기·끌기를 막지 않게
+        v.scene.add(heatGroup);
       }
       win.__redraw?.();
     }
@@ -2006,11 +2077,16 @@
 
     // ---------- 2D 도면 ----------
     // 한 가지 색(밝음 → 남색)으로 크기만 나타냄
-    const LIGHT = [248, 235, 213];
-    const DARK = [184, 92, 56];
+    // 조용함 → 큼: 거의 흰 크림 → 테라코타 → 진한 적갈색 (차이가 또렷하게 세 단계)
+    const HEAT = [[253, 247, 236], [214, 128, 86], [140, 48, 24]];
     function color(t) {
-      const c = LIGHT.map((v, i) => Math.round(v + (DARK[i] - v) * t));
+      const c = heatRgb(t);
       return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+    function heatRgb(t) {
+      const x = Math.min(1, Math.max(0, t)) * (HEAT.length - 1);
+      const i = Math.min(HEAT.length - 2, Math.floor(x));
+      return HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * (x - i)));
     }
 
     let frame = null; // 화면 좌표 변환 {scale, x0, y0, h}
@@ -2063,6 +2139,7 @@
         }));
         ctx.restore();
       }
+      heat3d(option);
       // 가구: 빈 공실은 고정 물체만
       const items = planItems();
       const group = picked && objectOf(picked) ? objectOf(picked).group : [];
