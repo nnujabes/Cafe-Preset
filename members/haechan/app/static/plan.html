@@ -589,7 +589,7 @@
 
     /* ---------- 테마: 크림 바탕에 흰 판 (카페 색, 12.14) ---------- */
     .topbar { background: none; border: none; min-height: 46px; padding: 4px 24px; }
-    .brand { font-size: 18px; color: var(--ink); }
+    .brand { font-size: 18px; color: var(--ink); text-decoration: none; }
     .back, .info-btn, .side-toggle, .compass, .picked { color: var(--accent); }
     .layout { grid-template-columns: 314px minmax(0, 1fr) 324px; gap: 16px; padding: 0 24px; }
     .col-left, .col-right { background: none; border: none; }
@@ -801,7 +801,7 @@
 </head>
 <body>
   <header class="topbar">
-    <span class="brand">CafePreset</span>
+    <a class="brand" href="/" title="처음으로">CafePreset</a>
     <h1 class="sr-only">배치 후보</h1><!-- 화면에는 안 보임 (messages.js 가 h1 을 찾음) -->
     <button type="button" class="option-btn drawing-btn" id="drawing-btn" title="PDF·PNG·SVG·DXF(CAD)">도면 내려받기</button>
     <span class="store-code" data-store-code></span>
