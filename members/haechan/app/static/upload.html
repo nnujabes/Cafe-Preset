@@ -412,6 +412,7 @@
     .cols h2 small { font-size: 14px; font-weight: 400; color: var(--muted); }
     .cols h2 i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 15px; font-style: normal; color: #5f7052; background: #e9ecdf; }
     .side:not(.has-address) h2 i { display: none; }
+    .cols h2 .no-address { margin-left: auto; font-size: 15px; font-weight: 700; }
     .how { margin: 0; }
     .how-text { min-height: 0; margin: 12px 2px; font-size: 16px; }
     .how-all { margin-top: 8px; }
@@ -530,8 +531,8 @@
         <li><span class="step-num">2</span>추천</li>
       </ol>
     </div>
-    <h1 id="title">매장 영상을 올려 주세요</h1>
-    <p class="lead" id="lead">영상만으로도 매장을 3D로 만들고 배치를 추천해요.</p>
+    <h1 id="title">주소와 영상을 넣어 주세요</h1>
+    <p class="lead" id="lead">주소로 면적과 용도를 확인하고, 영상으로 매장을 3D로 만들어요.</p>
 
     <div class="cols" id="cols">
       <section class="panel">
@@ -603,9 +604,9 @@
         </dl>
       </section>
 
-      <div class="side" id="side">
-        <section class="panel" id="address-panel" hidden>
-          <h2><i>1</i>매장 주소 <small>몰라도 영상을 올릴 수 있어요</small></h2>
+      <div class="side has-address" id="side">
+        <section class="panel" id="address-panel">
+          <h2><i>1</i>매장 주소 <button type="button" class="link no-address" id="address-close">매장 주소가 없어요</button></h2>
           <form class="input-row" id="address-form">
             <input type="text" id="address-input" aria-label="매장 주소 (도로명과 동·호수)" placeholder="예: 서울 강남구 테헤란로 1 상가동 101호" autocomplete="street-address" />
             <button type="submit" id="lookup-btn">조회</button>
@@ -636,7 +637,7 @@
             <button type="button" id="precomputed-btn">이 매장으로 시작</button>
             <p>3D 복원과 재질 인식은 미리 계산한 결과를 써요.</p>
           </div>
-          <div class="more" id="address-more">
+          <div class="more" id="address-more" hidden>
             <span>주소를 알게 되면 면적이 더 정확해져요.</span>
             <button type="button" class="link" id="address-open">주소 넣기</button>
           </div>
@@ -726,7 +727,7 @@
     }
 
     // ---------- 주소 ----------
-    // /address = 주소 + 영상, /upload = 영상만. "주소 넣기"를 누르면 고른 영상은 둔 채 주소 칸만 더 보임
+    // 처음은 주소 + 영상. "매장 주소가 없어요"를 누르면 영상만, "주소 넣기"로 다시 주소 칸. 고른 영상은 그대로 둠
     const addressPanelEl = document.getElementById("address-panel");
     const addressInputEl = document.getElementById("address-input");
     const addressResultEl = document.getElementById("address-result");
@@ -737,6 +738,13 @@
       addressPanelEl.hidden = false;
       document.getElementById("side").classList.add("has-address");
       document.getElementById("address-more").hidden = true;
+      setTitle();
+    }
+
+    function hideAddress() {
+      addressPanelEl.hidden = true;
+      document.getElementById("side").classList.remove("has-address");
+      document.getElementById("address-more").hidden = false;
       setTitle();
     }
 
@@ -855,10 +863,13 @@
     });
     document.getElementById("address-open").addEventListener("click", () => {
       showAddress();
-      history.replaceState(null, "", `/address${location.search}`);
       addressInputEl.focus();
     });
-    if (location.pathname === "/address") showAddress();
+    document.getElementById("address-close").addEventListener("click", () => {
+      hideAddress();
+      document.getElementById("address-open").focus();
+    });
+    showAddress();
 
     // ---------- 영상 ----------
 
