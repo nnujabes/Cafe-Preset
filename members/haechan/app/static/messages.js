@@ -58,7 +58,7 @@
       if (!store.precomputed || !title || document.getElementById("precomputed-note")) return;
       const note = document.createElement("p");
       note.id = "precomputed-note";
-      note.style.cssText = "margin:0 0 16px;padding:8px 12px;background:#efece4;border-radius:8px;font-size:14px;color:#57534e";
+      note.style.cssText = "margin:2px 0 10px;font-size:13px;color:#9a8574"; // 12.15: 네모 없이 작은 회색 글씨 한 줄
       const test = store.precomputed.startsWith("T"); // 합성 시험 공간
       if (test) {
         document.body.classList.add("is-test");

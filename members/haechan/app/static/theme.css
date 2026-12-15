@@ -34,10 +34,16 @@ summary:focus-visible {
   border-radius: var(--round);
   box-shadow: var(--lift);
 }
-.notice-top,
-#precomputed-note {
+.notice-top {
   background: #f1e7d8 !important;
   color: var(--muted) !important;
+}
+/* 예시 매장 안내 (messages.js): 네모 없이 작은 회색 글씨 */
+#precomputed-note {
+  padding: 0 !important;
+  background: none !important;
+  border-radius: 0 !important;
+  color: #9a8574 !important;
 }
 .lead,
 .tips,
