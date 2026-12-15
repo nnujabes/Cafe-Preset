@@ -4,60 +4,116 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>카페프리셋</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; }
-    h1 { margin: 0; font-size: clamp(52px, 6vw, 88px); line-height: 1.15; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
-    .lead { margin: 14px 0 44px; font-size: 21px; color: var(--muted); }
-    .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; gap: 24px; width: 100%; }
-    .choice {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 270px; padding: 28px 20px;
-      font: inherit; color: var(--ink); text-decoration: none; cursor: pointer;
-      background: #fffdf9; border: 4px solid transparent; border-radius: 22px; box-shadow: var(--lift);
-    }
-    .choice:hover { background: var(--glow); box-shadow: var(--lift-on); }
-    .choice svg { width: 60px; height: 60px; margin-bottom: 20px; color: var(--accent); }
-    .choice b { font-size: 28px; line-height: 1.35; letter-spacing: -0.03em; }
-    .choice span { margin-top: 6px; font-size: 17px; color: var(--muted); }
-    .flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 34px; margin: 44px 0 0; padding: 0; list-style: none; font-size: 16px; color: var(--muted); }
-    .flow i { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 9px; border-radius: 50%; font-style: normal; font-weight: 700; color: #5f7052; background: #fffdf9; box-shadow: var(--lift); }
-    footer { padding: 0 16px 22px; text-align: center; font-size: 14px; color: var(--muted); }
-    @media (max-width: 620px) {
-      main { padding: 24px 16px; }
-      .lead { margin: 10px 0 28px; font-size: 17px; }
-      .choices { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-      .choice { min-height: 170px; padding: 20px 16px; }
-      .choice svg { width: 44px; height: 44px; margin-bottom: 10px; }
-      .choice b { font-size: 24px; }
-      .choice span { font-size: 16px; }
-      .flow { flex-direction: column; align-items: flex-start; }
-    }
-  </style>
   <link rel="stylesheet" href="/static/theme.css" />
+  <style>
+    /* 12.15 시안 C: 화면 전체가 예시 매장 3D (세 스타일이 돌아가며, 손으로는 못 움직임), 왼쪽에 글 */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; overflow: hidden; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+    .bg { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+    .bg.is-on { opacity: 1; }
+    .veil { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(90deg, rgba(246, 239, 228, 0.96) 0%, rgba(246, 239, 228, 0.86) 30%, rgba(246, 239, 228, 0.35) 48%, rgba(246, 239, 228, 0) 62%); }
+    main { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: center; height: 100%; max-width: 620px; padding: 0 clamp(24px, 6vw, 96px); }
+    h1 { margin: 0; font-size: clamp(52px, 6vw, 84px); line-height: 1.1; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
+    .lead { margin: 16px 0 30px; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.5; color: #4d3b2f; }
+    .start { align-self: flex-start; padding: 13px 38px; font-size: 19px; font-weight: 700; color: #fff; text-decoration: none; background: var(--accent); border-radius: 999px; box-shadow: var(--lift); }
+    .start:hover { background: #9c4a2a; box-shadow: var(--lift-on); }
+    .sub { margin: 14px 0 0; font-size: 15px; color: #4d3b2f; }
+    .now { position: fixed; right: 24px; bottom: 22px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 7px 16px; font-size: 14px; color: var(--ink);
+      background: rgba(255, 253, 249, 0.92); border-radius: 999px; box-shadow: var(--lift); }
+    .now[hidden] { display: none; }
+    .now b { font-weight: 700; }
+    .now .dots { display: flex; gap: 6px; }
+    .now .dots i { width: 8px; height: 8px; border-radius: 50%; background: #e0cdb5; }
+    .now .dots i.on { background: var(--accent); }
+    footer { position: fixed; left: clamp(24px, 6vw, 96px); bottom: 20px; z-index: 2; font-size: 13px; color: var(--muted); }
+    @media (max-width: 760px) {
+      .veil { background: rgba(246, 239, 228, 0.82); }
+      main { max-width: none; align-items: center; text-align: center; }
+      .start { align-self: center; }
+      .now { left: 50%; right: auto; bottom: 56px; transform: translateX(-50%); white-space: nowrap; }
+      footer { left: 0; right: 0; text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) { .bg { transition: none; } }
+  </style>
 </head>
 <body>
+  <iframe class="bg" id="bg" title="예시 매장 3D" aria-hidden="true" tabindex="-1"></iframe>
+  <div class="veil"></div>
   <main>
     <h1 lang="en">CafePreset</h1>
-    <p class="lead">빈 매장을 찍으면, 카페 배치 세 가지가 나와요</p>
-    <div class="choices">
-      <a class="choice" href="/address">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7-6.2 7-11.5a7 7 0 1 0-14 0c0 5.3 7 11.5 7 11.5z" /><circle cx="12" cy="10" r="2.6" /></svg>
-        <b>주소가 있어요</b>
-        <span>주소가 있으면 더 정확해져요</span>
-      </a>
-      <a class="choice" href="/upload">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="M15.5 10.8l6-3.3v9l-6-3.3z" /></svg>
-        <b>주소가 없어요</b>
-        <span>주소가 없어도 만들 수 있어요</span>
-      </a>
-    </div>
-    <ol class="flow">
-      <li><i>1</i>매장 정보 넣기 (분석 약 6분)</li>
-      <li><i>2</i>배치 비교하고 고치기</li>
-    </ol>
+    <p class="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
+    <a class="start" href="/upload">시작하기</a>
+    <p class="sub">분석 약 6분 · 주소가 없어도 돼요</p>
   </main>
+  <div class="now" id="now" hidden><span><b id="now-name"></b> · <span id="now-seats"></span></span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
   <footer>허가 판단이 아닌 사전 점검이에요</footer>
 
+  <script src="/static/view3d.js"></script>
+  <script>
+    // 예시 매장(S108)의 세 배치를 차례로: 입구에서 천천히 걸어 들어가며 둘러봄. 마우스·터치로는 못 움직임
+    const THEMES = [
+      { id: "a", style: "white_minimal", name: "화이트 미니멀", seats: 16 },
+      { id: "b", style: "vintage_industrial", name: "빈티지 인더스트리얼", seats: 16 },
+      { id: "c", style: "modern", name: "모던", seats: 20 },
+    ];
+    const SHOW_MS = 11000; // 한 테마를 보여 주는 시간
+    const WALK_M = 1.6; // 그동안 앞으로 걷는 거리
+    const frame = document.getElementById("bg");
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function showName(i) {
+      const t = THEMES[i];
+      document.getElementById("now-name").textContent = t.name;
+      document.getElementById("now-seats").textContent = `${t.seats}석`;
+      [...document.querySelectorAll(".now .dots i")].forEach((d, j) => d.classList.toggle("on", j === i));
+      document.getElementById("now").hidden = false;
+    }
+
+    // 입구 눈높이 자리에서 바라보는 쪽으로 천천히 걸음 (viewer 좌표: x, 높이, -y)
+    function walk(v, ms) {
+      const dir = v.controls.target.clone().sub(v.camera.position).setY(0).normalize();
+      const from = v.camera.position.clone(), aim = v.controls.target.clone();
+      const t0 = performance.now();
+      return new Promise((done) => {
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / ms);
+          const d = WALK_M * (1 - Math.cos(Math.PI * k)) / 2; // 천천히 출발해 천천히 멈춤
+          v.camera.position.copy(from).addScaledVector(dir, d);
+          v.controls.target.copy(aim).addScaledVector(dir, d);
+          v.controls.update();
+          frame.contentWindow.__redraw?.(true);
+          if (k < 1) requestAnimationFrame(step); else done();
+        };
+        requestAnimationFrame(step);
+      });
+    }
+
+    async function play() {
+      const res = await fetch("/view3d/status").then((r) => r.json()).catch(() => ({}));
+      if (!res.available) return; // 3D 파일이 없으면 글만 보임
+      await CafeView3d.open(frame, { scene: "c1:home_a", style: THEMES[0].style, mods: [] });
+      const v = frame.contentWindow.__viewer;
+      v.controls.enabled = false;
+      frame.contentWindow.dispatchEvent(new Event("resize"));
+      for (let i = 0; ; i = (i + 1) % THEMES.length) {
+        if (i > 0 || frame.classList.contains("is-on")) {
+          frame.classList.remove("is-on");
+          await sleep(1200);
+          await v.load(`c1:home_${THEMES[i].id}`, THEMES[i].style, []);
+        }
+        const spots = frame.contentDocument.querySelectorAll("#views li");
+        (spots[1] || spots[0])?.click(); // 입구에서 (없으면 위에서)
+        await sleep(400);
+        showName(i);
+        frame.classList.add("is-on");
+        if (still) await sleep(SHOW_MS);
+        else await walk(v, SHOW_MS);
+      }
+    }
+    play().catch(() => frame.classList.remove("is-on"));
+  </script>
 </body>
 </html>

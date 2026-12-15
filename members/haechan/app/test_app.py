@@ -74,7 +74,7 @@ class AppTestBase(unittest.TestCase):
 class PagesTest(AppTestBase):
     def test_pages_serve_html_without_cdn(self) -> None:
         expect = {
-            "/": "주소가 있어요",
+            "/": "시작하기",
             "/address": "매장 주소",
             "/upload": "매장 영상을 올려 주세요",
             "/plan": "배치 후보",
@@ -85,11 +85,18 @@ class PagesTest(AppTestBase):
             self.assertIn(text, res.text, path)
             self.assertNotIn("cdn.jsdelivr", res.text, path)
 
-    def test_home_choices(self) -> None:
+    def test_home_start(self) -> None:
+        # 12.15 홈: 시작하기 하나 (주소는 영상 화면에서 "주소 넣기"), 뒤에 예시 매장 3D
         html = self.client.get("/").text
-        self.assertIn('href="/address"', html)
-        self.assertIn("주소가 없어요", html)
         self.assertIn('href="/upload"', html)
+        self.assertIn("c1:home_a", html)
+
+    def test_home_scenes(self) -> None:
+        for c in "abc":
+            res = self.client.get(f"/assets/c1view/home_{c}.json")
+            self.assertEqual(res.status_code, 200, c)
+            self.assertEqual(res.json()["store_id"], f"home_{c}", c)
+        self.assertEqual(self.client.get("/assets/c1view/home_d.json").status_code, 404)
 
     def test_removed_pages(self) -> None:
         for path in ("/details", "/checkup", "/material"):

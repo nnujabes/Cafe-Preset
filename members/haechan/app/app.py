@@ -1557,6 +1557,7 @@ def post_chat(store_id: str, payload: ChatRequest) -> dict[str, str]:
 # ---------- 3D 보기 (혁준 viewer 를 그대로 띄움) ----------
 
 SCENE_RE = re.compile(r"app_(s\d+)_(empty|[abc])(?:_\w+)?\.json")
+HOME_SCENE_RE = re.compile(r"home_([abc])\.json")  # 12.15 홈 화면 배경: S108 세 스타일을 미리 저장한 장면 (static/home)
 
 
 @app.get("/view3d/status")
@@ -1566,7 +1567,10 @@ def get_view3d_status() -> dict[str, bool]:
 
 @app.get("/assets/c1view/{name}", include_in_schema=False)
 def get_view3d_scene(name: str) -> dict[str, Any]:
-    """viewer 가 읽는 장면: app_<매장>_<empty|a|b|c>[_아무 표시].json"""
+    """viewer 가 읽는 장면: app_<매장>_<empty|a|b|c>[_아무 표시].json, 홈 화면은 home_<a|b|c>.json"""
+    home = HOME_SCENE_RE.fullmatch(name)
+    if home:
+        return json.loads((STATIC_DIR / "home" / f"scene_{home.group(1)}.json").read_text(encoding="utf-8"))
     match = SCENE_RE.fullmatch(name)
     if not match:
         raise ApiError(404, "not_found", "없는 장면이에요")
