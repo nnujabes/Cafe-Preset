@@ -11,10 +11,15 @@
     * { box-sizing: border-box; }
     html, body { height: 100%; }
     body { margin: 0; display: flex; flex-direction: column; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-    main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; align-items: center; gap: clamp(28px, 4vw, 64px); padding: 28px clamp(24px, 4.5vw, 72px) 8px; }
-    .copy { display: flex; flex-direction: column; }
+    main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; align-items: center; gap: clamp(28px, 4vw, 64px); padding: 28px clamp(24px, 4.5vw, 72px) 50px; } /* 아래 50px: 예전 맨 아래 문구 자리만큼 (위아래 자리 그대로) */
+    .copy { display: flex; flex-direction: column; margin-left: 4vw; } /* 글 묶음을 무대 쪽으로 조금 */
     h1 { margin: 0; font-size: clamp(50px, 5.4vw, 80px); line-height: 1.1; font-weight: 800; letter-spacing: -0.045em; color: #713d27; }
-    .lead { margin: 16px 0 30px; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.5; color: var(--muted); }
+    .lead { margin: 18px 0 32px; font-size: clamp(22px, 2vw, 29px); font-weight: 700; line-height: 1.45; letter-spacing: -0.02em; color: #5e4130; }
+    /* 문구가 바뀌어도 아래 단추가 움직이지 않게 두 줄 높이 고정 */
+    .lead { min-height: 2.9em; transition: opacity 0.3s; }
+    .lead.out { opacity: 0; }
+    .lead .ch { display: inline-block; white-space: pre; animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; } /* 한 글자씩 올라오며 */
+    @keyframes rise { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: none; } }
     .start { align-self: flex-start; padding: 13px 38px; font-size: 19px; font-weight: 700; color: #fff; text-decoration: none; background: var(--accent); border-radius: 999px; box-shadow: var(--lift); }
     .start:hover { background: #9c4a2a; box-shadow: var(--lift-on); }
     .sub { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
@@ -38,10 +43,9 @@
     .steps button:hover { color: var(--accent); }
     .steps li.done button { color: var(--ink); }
     .steps li.on button { color: #fff; background: var(--accent); }
-    footer { padding: 6px 16px 16px; text-align: center; font-size: 13px; color: var(--muted); }
     @media (max-width: 860px) {
       main { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 22px; padding-top: 32px; text-align: center; }
-      .copy { align-items: center; }
+      .copy { align-items: center; margin-left: 0; }
       .start { align-self: center; }
       .lead { margin: 10px 0 22px; }
       .stage { height: 58vh; min-height: 320px; border-radius: 22px; }
@@ -56,9 +60,9 @@
   <main>
     <section class="copy">
       <h1 lang="en">CafePreset</h1>
-      <p class="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
+      <p class="lead" id="lead">빈 매장을 찍으면,<br />카페 배치 세 가지가 나와요</p>
       <a class="start" href="/upload">시작하기</a>
-      <p class="sub">분석 약 6분 · 주소가 없어도 돼요</p>
+      <p class="sub">허가 판단이 아닌 사전 점검이에요</p>
     </section>
     <section class="stage" id="stage" aria-label="예시: 빈 매장 영상이 3D 로 바뀌고 가구가 놓이고 세 가지 테마로 바뀌는 모습">
       <canvas id="build" aria-hidden="true"></canvas>
@@ -67,7 +71,6 @@
       <ol class="steps" id="steps" aria-label="예시 단계 (누르면 그 단계부터)"><li><button type="button">영상 찍기</button></li><li><button type="button">3D 복원</button></li><li><button type="button">가구 배치</button></li><li><button type="button">세 가지 테마</button></li></ol>
     </section>
   </main>
-  <footer>허가 판단이 아닌 사전 점검이에요</footer>
 
   <script src="/static/build3d.js"></script>
   <script src="/static/view3d.js"></script>
@@ -287,6 +290,36 @@
 
     [...$("steps").querySelectorAll("button")].forEach((b, i) => b.addEventListener("click", () => play(i)));
     play(0);
+
+    // 제목 밑 문구: 서비스 기능을 하나씩 (첫 문구는 html 에 그대로 있어 화면 읽기 프로그램은 그것만 읽음)
+    const LEADS = [
+      ["빈 매장을 찍으면,", "카페 배치 세 가지가 나와요"],
+      ["영상 한 편으로", "매장을 3D로 만들어요"],
+      ["바닥·벽·천장 재질을", "영상에서 알아봐요"],
+      ["\u201c좌석 두 개 줄여 줘\u201d", "말로 배치를 고쳐요"],
+      ["스피커 자리와 소리 퍼짐을", "미리 보여 드려요"],
+      ["영업 신고 전에", "확인할 것을 짚어 드려요"],
+    ];
+    if (!still) {
+      const lead = $("lead");
+      let at = 0;
+      setInterval(async () => {
+        at = (at + 1) % LEADS.length;
+        lead.classList.add("out");
+        await sleep(300);
+        let k = 0;
+        const chars = (text) => [...text].map((c) => {
+          const ch = document.createElement("span");
+          ch.className = "ch";
+          ch.textContent = c;
+          ch.style.animationDelay = `${k++ * 28}ms`;
+          return ch;
+        });
+        lead.replaceChildren(...chars(LEADS[at][0]), document.createElement("br"), ...chars(LEADS[at][1]));
+        lead.setAttribute("aria-label", LEADS[at].join(" ")); // 글자 조각 대신 한 문장으로 읽히게
+        lead.classList.remove("out");
+      }, 4000);
+    }
   </script>
 </body>
 </html>
