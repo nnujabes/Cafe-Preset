@@ -155,7 +155,7 @@ cd backend/llm/checkup && python -m unittest test_checkup
 
 | 팀원 | 담당 | 주요 결과물 | 서비스에 쓰인 곳 |
 | --- | --- | --- | --- |
-| 조혁준 (팀장) | 공간 복원, 구조 인식, 합성 상가, 배치, 스타일, 3D·도면 | MASt3R-SLAM 자동 복원, SpatialLM 파인튜닝, 합성 상가, C1 배치, 스타일 정의표, 3D 뷰어 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` `docs/schemas/style` |
+| 조혁준 (팀장) | 공간 복원, 구조 인식, 합성 상가, 배치, 스타일, 3D·도면 | MASt3R-SLAM 자동 복원, SpatialLM 파인튜닝, 합성 상가, C1 배치, 공간 스키마, 가구 사양표, 스타일 정의표, 3D 뷰어 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` `docs/schemas/space` `docs/schemas/style` |
 | 정해찬 | 재질·설비 VL, 음향, 앱 | Qwen3-VL-4B QLoRA, 음향 엔진, 앱 서버·화면 | `backend/vision` `backend/acoustic` `backend/server` `frontend/app` |
 | 김병수 | A.X 대화, 법령 검색, 점검 | A.X QLoRA·안전장치, KURE 법령 검색, 점검 로직, 건축물대장 조회 | `backend/llm` |
 
@@ -181,6 +181,13 @@ cd backend/llm/checkup && python -m unittest test_checkup
   - 통로 규칙: 주 통로 1.2 m, 좌석·직원 통로 0.9 m, 쇼케이스 앞 0.9 m, 의자 빼는 여유 0.3 m. 어기는 수정은 반영하지 않고 이유를 알려요.
   - 수정 명령 11종(옮기기·돌리기·추가·없애기·크기·재질·좌석 수·되돌리기 등)을 A.X 출력에서 받아 실행해요 (`ax_bridge.py`, `modify.py`).
   - 결과: 자동 시험 116/116, 말로 연속 수정 150/150 반영, 까다로운 공간 19곳 중 17곳 통과 (남은 2곳은 너무 작거나 좁아 일부러 거절).
+- **공간 스키마** (`docs/schemas/space/`, `space_json_v1.19`)
+  - 팀 모듈이 주고받는 JSON 세 가지를 정했어요: 공간 JSON(벽·문·창·기둥·재질·설비), 배치 후보 JSON(가구·좌석·스피커), 실행 결과 JSON(수정 명령 성공·실패 이유).
+  - VL에 넘기는 키프레임 파일 형식, A.X에 넘기는 물체 목록 문장도 여기서 정해요.
+  - `gen_schemas.py`로 JSON Schema를 만들고 `validate_space.py`로 검사해요. 예시는 `examples/`의 S03.
+- **가구 사양표** (`docs/schemas/space/가구사양표.md`, v1.2)
+  - 가구 종류마다 기본 크기, 좌석 수, 상판 크기·높이, 크기 조절 범위를 정했어요. C1 배치·음향·3D·A.X 학습 데이터가 같은 값을 써요.
+  - 모델 ID 54개의 크기·3D 모양 기준이에요.
 - **스타일 정의표** (`docs/schemas/style/`, 값은 `backend/assets/style_presets.json`)
   - 3스타일(화이트 미니멀 · 빈티지 인더스트리얼 · 모던)마다 기본 가구 모델, 가구 색, 바닥·벽·천장 마감, 카운터, 색온도·조명, 칸막이를 정했어요.
   - 스타일별 배치 값(간격·밀도·가구 순서)은 C1 코드에서 표를 만들어 문서와 코드가 같게 맞춰요 (`style_table_c1.py --check`).
