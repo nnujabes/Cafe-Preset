@@ -22,29 +22,35 @@
   <br><sub>같은 공간을 세 스타일로: 화이트 미니멀 · 빈티지 인더스트리얼 · 모던</sub>
 </p>
 
-## 쓰는 모델과 결과
+## 서비스 흐름
 
-| 단계 | 모델·방법 | 결과 (학습 전 → 후) |
-| --- | --- | --- |
-| 3D 복원 | MASt3R-SLAM | ScanNet++ 19장면 정확도 76.4 → 89.2점, 시연 공간 가로·세로 오차 3.2% |
-| 구조 인식 | SpatialLM 1.1 (합성 상가 + ScanNet++ 파인튜닝) | 벽·문·창 F1 0.50 → 0.81 |
-| 재질·설비 | Qwen3-VL-4B (QLoRA) | 천장 재질 33 → 89% (공개 사진 90장) |
-| 배치 | C1 규칙 기반 | 까다로운 공간 17/19곳 통과, 자동 시험 116/116 |
-| 말로 고치기 | A.X 4.0 Light (QLoRA, 4bit) | 의도 맞힘 62 → 98% (평가 500문항), 노트북에서 답 하나 약 1초 |
-| 음향 | Eyring 공식 | 스피커 3대로 좌석 음량 차이 0.3 dB |
-| 법령 검색 | KURE-v1 | 맞는 조문 5위 안 92.5% (질문 100개) |
+| 단계 | 하는 일 | 모델·방법 | 코드 |
+| --- | --- | --- | --- |
+| 1. 공간 복원 | 매장 영상 → 점구름·카메라 위치 | MASt3R-SLAM (학습 안 함) | `backend/space/` |
+| 2. 구조 인식 | 점구름 → 벽·문·창·기둥·카운터·가구 | SpatialLM 1.1 파인튜닝 | `backend/space/`, `training/space/sft/` |
+| 3. 재질·설비 | 키프레임 사진 → 바닥·벽·천장 재질, 소방 설비 위치 | Qwen3-VL-4B QLoRA | `backend/vision/` |
+| 4. 공간 JSON | 1–3 결과 + 건축물대장 전용면적 → 빈 상가 설계도 | 규칙 코드 | `backend/space/vl2_space.py`, `area_check.py` |
+| 5. 배치 3안 | 주방·카운터 → 좌석 → 통로 검사, 3스타일 | 규칙 기반 (C1) | `backend/layout/` |
+| 6. 말로 고치기 | 사장님 말 → 수정 명령(`ops`) → C1 실행 | A.X 4.0 Light QLoRA (GGUF) | `backend/llm/ax/`, `backend/layout/ax_bridge.py` |
+| 7. 음향 | 울림 시간, 좌석 음량 히트맵, 스피커 자리 | Eyring 공식 | `backend/acoustic/` |
+| 8. 점검·법령 | 개업 전 점검 항목, 근거 조문 찾기 | 규칙 + KURE-v1 검색 | `backend/llm/checkup/`, `backend/llm/lawsearch/` |
+| 9. 3D·도면 | 3D 보기, A3 평면도 내려받기 | three.js, matplotlib | `frontend/viewer/`, `backend/layout/` |
 
-> 수치 대부분은 합성·공개 데이터 기준이에요. 실제 매장 검증은 다음 과제예요.
+화면과 각 단계를 잇는 앱 서버는 `backend/server/`, 화면은 `frontend/app/`이에요.
 
-## 팀
+## 모델
 
-| 이름 | 담당 | 폴더 |
-| --- | --- | --- |
-| 조혁준 (팀장) | 공간: 복원, SpatialLM, 합성 상가, C1 배치, C5 3D, C6 도면 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` `training/space` `training/synth` `training/layout` |
-| 정해찬 | VL·음향, 앱 | `frontend/app` `backend/server` `backend/vision` `backend/acoustic` `training/vision` |
-| 김병수 | LLM: A.X, KURE, C3 점검, C4 스타일 | `backend/llm` |
+| 모델 | 원본 | 학습 | 장비 | 결과 | 담당 |
+| --- | --- | --- | --- | --- | --- |
+| 공간 복원 | MASt3R-SLAM | 학습 안 함. `single_thread`로 매번 같은 결과 | RTX 4090 (WSL) | ScanNet++ 19장면 정확도 76.4 → 89.2점, 시연 공간 가로·세로 오차 3.2% | 혁준 |
+| 구조 인식 | SpatialLM 1.1-Qwen-0.5B | 전체 파인튜닝 10에폭, 학습 1,982장면 (합성 + ScanNet++) | A100 80GB | 벽·문·창 F1 0.50 → 0.81 (검증 93장면) | 혁준 |
+| 재질·설비 | Qwen3-VL-4B-Instruct | 4bit QLoRA (r16, alpha 32, lr 1e-4, 2에폭), 학습 사진 2,444장 | RTX 4060 노트북 8GB | 천장 재질 33 → 89%, 바닥 72 → 84% (공개 사진 90장) | 해찬 |
+| 말로 고치기 | A.X 4.0 Light | 4bit QLoRA, GGUF Q4_K_M로 양자화 | RTX 4090 | 의도 맞힘 62 → 98% (평가 500문항), 노트북 CPU에서 답 하나 약 1초 | 병수 |
+| 법령 검색 | KURE-v1 | 학습 안 함 | CPU | 맞는 조문 5위 안 92.5% (질문 100개) | 병수 |
 
-사람별 작업 기록: [`docs/team/`](docs/team/)
+- 수치 대부분은 합성·공개 데이터 기준이에요. 실제 매장 검증은 다음 과제예요.
+- 모델 가중치·LoRA 어댑터는 용량과 학습 데이터 라이선스(ScanNet++, DMS 비상업) 때문에 저장소에 없어요. 필요하면 담당자에게 요청해요.
+- 보강 필요: A.X 학습 설정 (학습 문장 수, LoRA r·alpha, 에폭, 최종 모델 이름 run8a / run12a 중 무엇인지)
 
 ## 폴더
 
@@ -77,24 +83,143 @@ docs/                팀 기준 문서 7종 (목차: docs/interface.md)
 data/sample/         작은 예시만
 ```
 
-## 앱 켜기
+## 실행
+
+필요한 것: Python 3, Windows PowerShell(시연 스크립트), 3D 보기용 모델·질감 폴더(SSD `D:\cafe-preset`). 복원·구조 인식을 직접 돌리려면 WSL(Ubuntu) + NVIDIA GPU가 더 필요해요.
+
+### 1. 앱 켜기 (가짜 데이터로 화면만)
 
 ```powershell
 pip install fastapi uvicorn httpx python-multipart numpy scipy shapely pillow matplotlib
 python -m uvicorn app:app --app-dir backend/server --port 8000
 ```
 
-`http://127.0.0.1:8000/` 을 열어요. 3D 보기는 모델·질감 폴더를 `CAFEPRESET_VIEWER_DATA` 로 알려 줘야 켜져요. 자세한 설정은 [`backend/server/README.md`](backend/server/README.md)에 있어요.
+`http://127.0.0.1:8000/` 을 열어요. 첫 화면 → 매장 정보(주소·영상) → 추천(`/plan`) 순서예요. 영상 분석은 예시 공간(`docs/schemas/space/examples/space_S03.json`)으로 대신해요.
 
-## 3D로 배치 보기 (혁준 시제품)
+### 2. 실제 모듈을 연결해서 켜기
 
-모델·질감 파일이 든 SSD(`D:\cafe-preset`)가 있어야 해요. PowerShell에서:
+| 무엇 | 켜는 법 | 없으면 |
+| --- | --- | --- |
+| 미리 복원해 둔 매장 | `$env:CAFEPRESET_DATA = "<데이터/비전음향 폴더>"` | 예시 공간만 보임 |
+| 3D 보기 | `$env:CAFEPRESET_VIEWER_DATA = "D:/cafe-preset"` (모델·질감 폴더) | 3D 칸이 꺼짐 |
+| A.X (말로 고치기) | llama-server를 `127.0.0.1:8080`에 켬 (아래 3번) | 가짜 답(`plan_mock`) |
+| 건축물대장 | 저장소 맨 위 `.env`에 `JUSO_API_KEY`, `BLD_API_KEY` | 가짜 조회 |
+| 법령 검색 | `data/M5/chunks.jsonl`, `data/M5/models/KURE-v1`, `pip install sentence-transformers` (`CAFEPRESET_LAWSEARCH=real`로 강제) | 가짜 검색 |
+
+- 시연과 같은 좌석 수를 보려면 `numpy 2.3.5`, `scipy 1.18.1` 을 써요. 버전이 다르면 좌석 수가 조금 달라질 수 있어요.
+- 환경변수 전체와 화면 설명은 [`backend/server/README.md`](backend/server/README.md)에 있어요.
+
+### 3. A.X 서버
+
+```powershell
+llama-server.exe -m ax-run8a-Q4_K_M.gguf -ngl 0 -c 4096 --port 8080
+```
+
+GPU가 있으면 `-ngl 99`. 연결은 `backend/llm/ax/client/`가 하고, 앱은 `GET /ax`로 진짜·가짜 중 어느 쪽인지 알려 줘요.
+
+### 4. 3D 배치 시제품 (혁준)
+
+SSD(`D:\cafe-preset`)에 A.X 모델과 3D 파일이 있으면 한 번에 켜져요.
 
 ```powershell
 backend/layout/start_demo.ps1
 ```
 
-열리는 주소와 할 수 있는 일은 [`docs/team/hyukjun.md`](docs/team/hyukjun.md)에 있어요.
+`http://127.0.0.1:8765/viewer/?scene=c1:demo_start_a&style=white_minimal` 을 열어요.
+
+### 5. 모듈 따로 돌리기
+
+| 모듈 | 명령 | 자세히 |
+| --- | --- | --- |
+| 공간 복원 (WSL) | `bash backend/space/recon_auto.sh <영상.mp4> <결과 폴더>` → `filter_conf.py` → `align_for_spatiallm.py` → SpatialLM | [`backend/space/README.md`](backend/space/README.md) |
+| 배치 C1 | `cd backend/layout && python run_c1.py <공간.json> <요구사항.json> --out out` | [`backend/layout/README.md`](backend/layout/README.md) |
+| 음향 | `cd backend/acoustic && python -I acoustics.py 예시/space_example.json 예시/candidate_a.json --out 결과 --place` | [`backend/acoustic/README.md`](backend/acoustic/README.md) |
+| VL 추론 | `vl_run.py --model Qwen/Qwen3-VL-4B-Instruct --quant 4bit --adapter <어댑터>` | [`training/vision/README.md`](training/vision/README.md) |
+| 법령 검색 | `import law_search as LAW; LAW.search("가게 문 앞에 턱이 있으면?")` | [`backend/llm/lawsearch/README.md`](backend/llm/lawsearch/README.md) |
+| 합성 상가 | `python run_batch.py 0 1000 --out <폴더> --blender <blender.exe>` | [`training/synth/README.md`](training/synth/README.md) |
+
+- 보강 필요: 공간 복원·SpatialLM 환경 설치 순서 (MASt3R-SLAM·SpatialLM conda 환경, `main_wsl_thread.patch` 적용)
+
+## 시험
+
+```bash
+python -m unittest discover -s backend/server      # 앱 서버
+cd backend/layout && python -m unittest             # 배치 C1 (SSD 모델 파일 필요)
+cd backend/acoustic && python -I test_acoustics.py  # 음향
+cd backend/llm/checkup && python -m unittest test_checkup
+```
+
+12.15 main 기준 C1 자동 시험 116/116, 3D 화면 시험 36/36 통과.
+
+## 팀원별 작업
+
+| 팀원 | 담당 | 주요 결과물 | 서비스에 쓰인 곳 |
+| --- | --- | --- | --- |
+| 조혁준 (팀장) | 공간 복원, 구조 인식, 합성 상가, 배치, 3D·도면 | MASt3R-SLAM 자동 복원, SpatialLM 파인튜닝, 합성 상가, C1 배치, 3D 뷰어 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` |
+| 정해찬 | 재질·설비 VL, 음향, 앱 | Qwen3-VL-4B QLoRA, 음향 엔진, 앱 서버·화면 | `backend/vision` `backend/acoustic` `backend/server` `frontend/app` |
+| 김병수 | A.X 대화, 법령 검색, 점검 | A.X QLoRA·안전장치, KURE 법령 검색, 점검 로직, 건축물대장 조회 | `backend/llm` |
+
+사람별 일정·주고받은 것: [`docs/team/`](docs/team/)
+
+### 조혁준 — 공간과 배치
+
+- **합성 상가** (`training/synth/`)
+  - Blender로 가상 상가를 만들고 걷는 영상과 정답을 같이 뽑았어요.
+  - v1.1 직사각형 1,000장면, v2는 구조를 다양하게 (설계 500개 중 ㄱ자 34%, 모서리 상가 28%, 벽 기둥 41%, 막 찍기 카메라 30%).
+  - 처음엔 흰 벽을 정면으로 보고 빨리 돌아 복원이 끊겼어요 → 카메라 회전을 초당 25°로 자르고 벽 장식을 넣었어요.
+- **공간 복원** (`backend/space/`)
+  - MASt3R-SLAM을 학습 없이 써요. 두 작업이 같이 돌아 점수가 매번 달라서(47–97점) `single_thread`로 고정했어요.
+  - 자동 복원 `recon_auto.sh`: 키프레임 기준을 바꿔 가며 다시 하고, 영상 80%를 못 덮으면 다시 찍기를 알려요.
+  - 결과: ScanNet++ 19장면 76.4 → 89.2점, 시연 공간 가로·세로 오차 3.2%.
+- **구조 인식** (`training/space/sft/`)
+  - SpatialLM 1.1 전체 파인튜닝 (학습 1,982 · 검증 93장면, A100 80GB, 약 60GB 필요).
+  - 검증 F1: 벽 .75 → .89, 문 .31 → .75, 창 .43 → .79, 기둥 0 → .88, 카운터 0 → .89.
+  - 파인튜닝 모델이 벽을 1–2° 기울여 내는 문제는 6° 안이면 축에 맞추고 벽 끝을 이어 고쳤어요.
+- **공간 JSON** (`backend/space/vl2_space.py`, `area_check.py`): 복원·인식·VL 결과와 건축물대장 전용면적을 합쳐 빈 상가 설계도를 만들고 `validate_space.py`로 검사해요.
+- **배치 C1** (`backend/layout/`)
+  - 순서: 주방·카운터 → 좌석 → 안전 재조정 → 좌석 채우기 → 독립 점검. 3스타일을 같이 만들어요.
+  - 통로 규칙: 주 통로 1.2 m, 좌석·직원 통로 0.9 m, 쇼케이스 앞 0.9 m, 의자 빼는 여유 0.3 m. 어기는 수정은 반영하지 않고 이유를 알려요.
+  - 수정 명령 11종(옮기기·돌리기·추가·없애기·크기·재질·좌석 수·되돌리기 등)을 A.X 출력에서 받아 실행해요 (`ax_bridge.py`, `modify.py`).
+  - 결과: 자동 시험 116/116, 말로 연속 수정 150/150 반영, 까다로운 공간 19곳 중 17곳 통과 (남은 2곳은 너무 작거나 좁아 일부러 거절).
+- **3D·도면** (`frontend/viewer/`, `backend/assets/`)
+  - three.js 뷰어: 스타일별 장면, 가구 눌러 고르기, 방향 버튼, 말로 바꾼 재질·조명 반영.
+  - 가구 모델 21개(`check_models.py` 21/21), 재질 16종. 출처·라이선스는 `ASSETS.csv`.
+  - A3 평면도 PDF·PNG·SVG·DXF 내려받기.
+
+### 정해찬 — 재질·설비, 음향, 앱
+
+- **재질·설비 VL** (`backend/vision/`, `training/vision/`)
+  - 사진 한 장 → 바닥·벽·천장 재질(14종 + 기타)과 소방 설비 박스를 JSON으로 답해요.
+  - Qwen3-VL-4B 4bit QLoRA. v1(4080 SUPER, 1,932장, 52분) → v2a(4060 노트북, 2,444장, 2시간 12분).
+  - 평가 90장: 바닥 71.9 → 84.4%, 벽 87.2 → 84.6%, 천장 33.3 → 88.9%, 설비 정밀도 73.7 → 88.1%.
+  - 여러 키프레임의 답을 점 지도로 3D 위치에 옮기고 투표해 공간 JSON에 넣어요 (`vl_to_space.py`, 시험 24개).
+  - 남은 약점: 흰 칠한 벽돌 → 페인트, 감지기 ↔ 스프링클러.
+- **음향** (`backend/acoustic/`)
+  - 학습 없이 Eyring 공식으로 울림 시간, 좌석 음량 히트맵을 계산해요.
+  - 가구 모델마다 흡음값을 따로 두고(`values/`), 스피커 자리를 자동으로 정해요 (`--place`).
+  - 예시 매장 좌석 음량 차이 0.3 dB. 실측 검증은 하지 않았어요.
+- **앱** (`backend/server/`, `frontend/app/`)
+  - FastAPI 서버: 주소·영상 받기 → 분석 단계 표시 → 배치 3안 → 대화 수정 → 음향·점검.
+  - 뜻이 분명한 가구 말(옮기기·돌리기·추가·없애기)은 A.X 없이 바로 실행하고, 못 하는 말은 가능한 것을 안내해요 (`guide.py`).
+  - 화살표 버튼(10 cm·30 cm·1 m), 제품 골라 추가·바꾸기, 도면 내려받기.
+- 보강 필요: 시연 영상 링크 (얼굴 가린 것)
+
+### 김병수 — A.X 대화, 법령, 점검
+
+- **A.X 대화** (`backend/llm/ax/`)
+  - A.X 4.0 Light를 4bit QLoRA로 학습해 요구사항 정리, 수정 명령(`ops`), 되묻기, 후보·점검 설명을 맡겨요.
+  - GGUF Q4_K_M로 양자화해 llama-server로 띄우고, 노트북 CPU에서 답 하나 약 1초.
+  - 평가 500문항 의도 맞힘 62 → 98%.
+  - 안전장치(`postcheck.py`): 고정 물체·주방 장비 이동은 거절, 명세 밖 명령은 되묻기, "창가 쪽으로"는 창 벽 방향으로 고침.
+  - 시험 화면(`playground/`)으로 직접 대화해 볼 수 있어요.
+  - 보강 필요: 학습 데이터 규모, QLoRA 설정, 원본·Qwen·최종 모델 비교표, 양자화 전후 용량·속도·정확도
+- **법령 검색** (`backend/llm/lawsearch/`)
+  - KURE-v1로 질문과 뜻이 가까운 조문을 최대 5개 찾아요. 답을 지어내지 않고 허가 판단도 하지 않아요.
+  - 조문 95개 (식품위생, 건축물 용도, 주차장, 간판, 장애인 편의시설, 다중이용업소 안전).
+  - 평가 100문항 Recall@5 92.5%.
+  - 보강 필요: 법령 원문을 모은 방법
+- **개업 점검** (`backend/llm/checkup/`): 공간 JSON·사장님 입력·건축물대장 → 항목별 상태와 이유, 3D 위치. 모르는 항목은 "직접 확인할 것"으로 보여요.
+- **건축물대장** (`backend/llm/bld/`): 주소로 주용도·층·전용면적을 조회해요.
 
 ## 규칙
 
