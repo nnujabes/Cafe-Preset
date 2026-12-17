@@ -155,7 +155,7 @@ cd backend/llm/checkup && python -m unittest test_checkup
 
 | 팀원 | 담당 | 주요 결과물 | 서비스에 쓰인 곳 |
 | --- | --- | --- | --- |
-| 조혁준 (팀장) | 공간 복원, 구조 인식, 합성 상가, 배치, 3D·도면 | MASt3R-SLAM 자동 복원, SpatialLM 파인튜닝, 합성 상가, C1 배치, 3D 뷰어 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` |
+| 조혁준 (팀장) | 공간 복원, 구조 인식, 합성 상가, 배치, 스타일, 3D·도면 | MASt3R-SLAM 자동 복원, SpatialLM 파인튜닝, 합성 상가, C1 배치, 스타일 정의표, 3D 뷰어 | `backend/space` `backend/layout` `backend/assets` `frontend/viewer` `docs/schemas/style` |
 | 정해찬 | 재질·설비 VL, 음향, 앱 | Qwen3-VL-4B QLoRA, 음향 엔진, 앱 서버·화면 | `backend/vision` `backend/acoustic` `backend/server` `frontend/app` |
 | 김병수 | A.X 대화, 법령 검색, 점검 | A.X QLoRA·안전장치, KURE 법령 검색, 점검 로직, 건축물대장 조회 | `backend/llm` |
 
@@ -181,6 +181,10 @@ cd backend/llm/checkup && python -m unittest test_checkup
   - 통로 규칙: 주 통로 1.2 m, 좌석·직원 통로 0.9 m, 쇼케이스 앞 0.9 m, 의자 빼는 여유 0.3 m. 어기는 수정은 반영하지 않고 이유를 알려요.
   - 수정 명령 11종(옮기기·돌리기·추가·없애기·크기·재질·좌석 수·되돌리기 등)을 A.X 출력에서 받아 실행해요 (`ax_bridge.py`, `modify.py`).
   - 결과: 자동 시험 116/116, 말로 연속 수정 150/150 반영, 까다로운 공간 19곳 중 17곳 통과 (남은 2곳은 너무 작거나 좁아 일부러 거절).
+- **스타일 정의표** (`docs/schemas/style/`, 값은 `backend/assets/style_presets.json`)
+  - 3스타일(화이트 미니멀 · 빈티지 인더스트리얼 · 모던)마다 기본 가구 모델, 가구 색, 바닥·벽·천장 마감, 카운터, 색온도·조명, 칸막이를 정했어요.
+  - 스타일별 배치 값(간격·밀도·가구 순서)은 C1 코드에서 표를 만들어 문서와 코드가 같게 맞춰요 (`style_table_c1.py --check`).
+  - 스타일을 바꿀 때 마감·조명도 같이 바꾸고, 사장님이 직접 고친 마감은 남기는 규칙(`set_style`)도 여기서 정해요.
 - **3D·도면** (`frontend/viewer/`, `backend/assets/`)
   - three.js 뷰어: 스타일별 장면, 가구 눌러 고르기, 방향 버튼, 말로 바꾼 재질·조명 반영.
   - 가구 모델 21개(`check_models.py` 21/21), 재질 16종. 출처·라이선스는 `ASSETS.csv`.
