@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="260" viewBox="0 0 960 260" role="img" aria-label="CafePreset: 빈 상가를 찍으면, 카페가 보입니다">
+  <style>
+    text { font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+    .t  { font-size: 44px; font-weight: 800; fill: #38261D; opacity: 0; animation: up .9s ease-out .1s forwards; }
+    .s  { font-size: 20px; font-weight: 600; fill: #A85D39; }
+    .pill rect { fill: #FFFFFF; stroke: #E3D3BD; stroke-width: 1.5; }
+    .pill text { font-size: 15px; font-weight: 700; fill: #6B5444; text-anchor: middle; }
+    .pill { opacity: 0; animation: up .5s ease-out forwards; }
+    .hl { fill: #A85D39; opacity: 0; animation: glow 9s ease-in-out infinite; }
+    .hlt { font-size: 15px; font-weight: 700; fill: #FFFFFF; text-anchor: middle; opacity: 0; animation: glow 9s ease-in-out infinite; }
+    .cup { animation: steam 2.4s ease-in-out infinite; transform-origin: center; }
+    .line { stroke: #E3D3BD; stroke-width: 2; stroke-dasharray: 4 6; animation: dash 1.2s linear infinite; }
+    @keyframes up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes type { from { width: 0; } to { width: 880px; } }
+    @keyframes glow { 0%, 100% { opacity: 0; } 4%, 14% { opacity: 1; } 18% { opacity: 0; } }
+    @keyframes dash { to { stroke-dashoffset: -20; } }
+    @keyframes steam { 0%, 100% { opacity: .25; transform: translateY(4px); } 50% { opacity: .9; transform: translateY(-4px); } }
+    @keyframes dot { 0% { transform: translateX(0); } 100% { transform: translateX(780px); } }
+    .dot { fill: #A85D39; animation: dot 9s linear infinite; }
+  </style>
+  <defs>
+    <clipPath id="typing"><rect x="60" y="100" height="40" width="0" style="animation: type 2.2s steps(40) .9s forwards"/></clipPath>
+    <linearGradient id="bg" x1="0" x2="1"><stop offset="0" stop-color="#FBF6EE"/><stop offset="1" stop-color="#F3E7D6"/></linearGradient>
+  </defs>
+  <rect width="960" height="260" rx="18" fill="url(#bg)"/>
+
+  <!-- cup -->
+  <g transform="translate(860 52)">
+    <path class="cup" d="M-14 -22 q-6 -8 0 -16" stroke="#C9A98B" stroke-width="3" fill="none" style="animation-delay:0s"/>
+    <path class="cup" d="M0 -24 q-6 -8 0 -16" stroke="#C9A98B" stroke-width="3" fill="none" style="animation-delay:.6s"/>
+    <path class="cup" d="M14 -22 q-6 -8 0 -16" stroke="#C9A98B" stroke-width="3" fill="none" style="animation-delay:1.2s"/>
+    <path d="M-28 -6 h56 v20 a24 24 0 0 1 -24 24 h-8 a24 24 0 0 1 -24 -24 z" fill="#A85D39"/>
+    <path d="M28 0 h6 a9 9 0 0 1 0 18 h-8" stroke="#A85D39" stroke-width="5" fill="none"/>
+  </g>
+
+  <text x="60" y="78" class="t">CafePreset · 카페프리셋</text>
+  <g clip-path="url(#typing)">
+    <text x="62" y="128" class="s">빈 상가를 찍으면, 카페가 보입니다 — 영상 하나로 배치·음향·법령까지</text>
+  </g>
+
+  <!-- pipeline -->
+  <line x1="120" y1="200" x2="860" y2="200" class="line"/>
+  <circle cx="90" cy="200" r="5" class="dot"/>
+  <g>
+    <g class="pill" style="animation-delay:1.0s"><rect x="40"  y="182" width="120" height="36" rx="18"/><text x="100" y="206">영상 · 주소</text></g>
+    <g class="pill" style="animation-delay:1.2s"><rect x="196" y="182" width="120" height="36" rx="18"/><text x="256" y="206">3D 복원</text></g>
+    <g class="pill" style="animation-delay:1.4s"><rect x="352" y="182" width="120" height="36" rx="18"/><text x="412" y="206">배치 3안</text></g>
+    <g class="pill" style="animation-delay:1.6s"><rect x="508" y="182" width="120" height="36" rx="18"/><text x="568" y="206">말로 고치기</text></g>
+    <g class="pill" style="animation-delay:1.8s"><rect x="664" y="182" width="120" height="36" rx="18"/><text x="724" y="206">음향</text></g>
+    <g class="pill" style="animation-delay:2.0s"><rect x="820" y="182" width="120" height="36" rx="18"/><text x="880" y="206">법령 · 점검</text></g>
+  </g>
+  <g>
+    <rect class="hl" x="40"  y="182" width="120" height="36" rx="18" style="animation-delay:0s"/><text class="hlt" x="100" y="206" style="animation-delay:0s">영상 · 주소</text>
+    <rect class="hl" x="196" y="182" width="120" height="36" rx="18" style="animation-delay:1.5s"/><text class="hlt" x="256" y="206" style="animation-delay:1.5s">3D 복원</text>
+    <rect class="hl" x="352" y="182" width="120" height="36" rx="18" style="animation-delay:3s"/><text class="hlt" x="412" y="206" style="animation-delay:3s">배치 3안</text>
+    <rect class="hl" x="508" y="182" width="120" height="36" rx="18" style="animation-delay:4.5s"/><text class="hlt" x="568" y="206" style="animation-delay:4.5s">말로 고치기</text>
+    <rect class="hl" x="664" y="182" width="120" height="36" rx="18" style="animation-delay:6s"/><text class="hlt" x="724" y="206" style="animation-delay:6s">음향</text>
+    <rect class="hl" x="820" y="182" width="120" height="36" rx="18" style="animation-delay:7.5s"/><text class="hlt" x="880" y="206" style="animation-delay:7.5s">법령 · 점검</text>
+  </g>
+  <text x="60" y="246" style="font-size:13px;fill:#9C8573">1팀 B&amp;W · 조혁준 · 정해찬 · 김병수 · 2026.12</text>
+</svg>
